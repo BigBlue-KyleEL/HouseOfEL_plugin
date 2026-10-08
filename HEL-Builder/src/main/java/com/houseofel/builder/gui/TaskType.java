@@ -18,7 +18,9 @@ public enum TaskType {
      */
     LANDSCAPE("Landscaping", Material.IRON_SHOVEL, "Shovel"),
     COFFERDAM("Cofferdam", Material.IRON_SHOVEL, "Shovel"),
-    SHAFT_MINER("Shaft Miner", Material.IRON_PICKAXE, "Pickaxe");
+    SHAFT_MINER("Shaft Miner", Material.IRON_PICKAXE, "Pickaxe"),
+    /** Groundworker L16 Pathfinder (Landscaper fork). Phase 1 marks, plans and previews only. */
+    PATHFIND("Pathfinding", Material.IRON_SHOVEL, "Shovel");
 
     private final String label;
     private final Material icon;

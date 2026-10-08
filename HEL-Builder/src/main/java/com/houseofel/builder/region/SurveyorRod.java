@@ -54,6 +54,27 @@ public final class SurveyorRod {
         return item;
     }
 
+    /** Pathfinder's route-marking rod: same tagged item, lore for waypoints instead of corners. */
+    private ItemStack createForRoute() {
+        ItemStack item = create();
+        ItemMeta meta = item.getItemMeta();
+        meta.lore(List.of(
+                Component.text("Click: add a waypoint (the first is the start)", NamedTextColor.GRAY),
+                Component.text("Sneak + click: set the end point", NamedTextColor.GRAY),
+                Component.text("Say \"Wait\" or /builder cancel: call it off", NamedTextColor.GRAY)));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /**
+     * Hands over a route-marking rod. No flavour line — the Pathfinder session explains the
+     * clicks itself. False, with nothing handed over, when the inventory is full.
+     */
+    public boolean giveForRoute(Player player) {
+        removeAllFrom(player);
+        return player.getInventory().addItem(createForRoute()).isEmpty();
+    }
+
     public boolean isSurveyorRod(ItemStack item) {
         if (item == null || !item.hasItemMeta()) {
             return false;

@@ -10,6 +10,10 @@ import com.houseofel.builder.job.LandscapeMode;
 import com.houseofel.builder.npc.BuilderNpcService;
 import com.houseofel.builder.npc.HelperLevelService;
 import com.houseofel.builder.npc.Specialization;
+import com.houseofel.builder.pathfinder.PathLighting;
+import com.houseofel.builder.pathfinder.PathStyle;
+import com.houseofel.builder.pathfinder.PathWidths;
+import com.houseofel.builder.pathfinder.PathfinderAccess;
 import com.houseofel.builder.region.RegionSelectionService;
 import com.houseofel.builder.title.FlavorLadder;
 import io.papermc.paper.dialog.Dialog;
@@ -167,6 +171,19 @@ public final class JavaJobDialog {
                                 if (audience instanceof Player p) {
                                     Bukkit.getScheduler().runTask(plugin, () ->
                                             showDepthStep(p, npc, Target.ANY_EARTH, TaskType.SHAFT_MINER));
+                                }
+                            },
+                            ClickCallback.Options.builder().build())));
+        }
+
+        if (PathfinderAccess.isUnlocked(choiceStore, npc, specialization, level)) {
+            buttons.add(ActionButton.create(
+                    Component.text("Lvl.16: " + TaskType.PATHFIND.label(), NamedTextColor.GOLD),
+                    Component.text("Plans a road between points you mark and shows you the route first."), 150,
+                    DialogAction.customClick(
+                            (view, audience) -> {
+                                if (audience instanceof Player p) {
+                                    Bukkit.getScheduler().runTask(plugin, () -> showPathStyleStep(p, npc));
                                 }
                             },
                             ClickCallback.Options.builder().build())));
@@ -438,6 +455,59 @@ public final class JavaJobDialog {
                 .base(DialogBase.builder(Component.text(
                         BuilderNpcService.baseNameOf(npc) + " — Choose Biome")).build())
                 .type(DialogType.multiAction(buttons).build())));
+    }
+
+    /** Pathfinding step 1 of 3 — the same one-button-per-option dialogs as Landscaping. */
+    private void showPathStyleStep(Player player, NPC npc) {
+        List<ActionButton> buttons = new ArrayList<>();
+        for (PathStyle style : PathStyle.values()) {
+            buttons.add(pathButton(style.label(), p -> showPathWidthStep(p, npc, style)));
+        }
+        player.showDialog(Dialog.create(factory -> factory.empty()
+                .base(DialogBase.builder(Component.text(
+                        BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Style")).build())
+                .type(DialogType.multiAction(buttons).build())));
+    }
+
+    private void showPathWidthStep(Player player, NPC npc, PathStyle style) {
+        List<ActionButton> buttons = new ArrayList<>();
+        for (int width : PathWidths.OPTIONS) {
+            buttons.add(pathButton(PathWidths.label(width), p -> showPathLightingStep(p, npc, style, width)));
+        }
+        player.showDialog(Dialog.create(factory -> factory.empty()
+                .base(DialogBase.builder(Component.text(
+                                BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Width"))
+                        .body(List.of(DialogBody.plainMessage(Component.text(style.label(), NamedTextColor.GOLD))))
+                        .build())
+                .type(DialogType.multiAction(buttons).build())));
+    }
+
+    private void showPathLightingStep(Player player, NPC npc, PathStyle style, int width) {
+        List<ActionButton> buttons = new ArrayList<>();
+        for (PathLighting lighting : PathLighting.values()) {
+            buttons.add(pathButton(lighting.label(), p -> {
+                // Recheck the unlock: the Helper may have been respecced while the dialog was open.
+                if (!PathfinderAccess.isUnlocked(choiceStore, npc, levelService.specializationOf(npc),
+                        levelService.levelOf(npc))) return;
+                regionService.beginPathfinderJob(p, npc, style, width, lighting);
+            }));
+        }
+        player.showDialog(Dialog.create(factory -> factory.empty()
+                .base(DialogBase.builder(Component.text(
+                                BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Lighting"))
+                        .body(List.of(DialogBody.plainMessage(Component.text(
+                                style.label() + ", " + PathWidths.label(width) + " wide", NamedTextColor.GOLD))))
+                        .build())
+                .type(DialogType.multiAction(buttons).build())));
+    }
+
+    private ActionButton pathButton(String label, java.util.function.Consumer<Player> next) {
+        return ActionButton.create(Component.text(label), null, 150,
+                DialogAction.customClick((view, audience) -> {
+                    if (audience instanceof Player p) {
+                        Bukkit.getScheduler().runTask(plugin, () -> { if (p.isOnline()) next.accept(p); });
+                    }
+                }, ClickCallback.Options.builder().build()));
     }
 
     private void showDepthStep(Player player, NPC npc, Target target, TaskType taskType) {

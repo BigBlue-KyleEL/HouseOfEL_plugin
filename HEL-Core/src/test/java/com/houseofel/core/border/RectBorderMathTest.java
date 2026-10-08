@@ -3,8 +3,10 @@ package com.houseofel.core.border;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RectBorderMathTest {
 
@@ -94,5 +96,14 @@ class RectBorderMathTest {
         assertNotNull(RectBorderMath.validate(0, 5, 7, -7));
         assertNotNull(RectBorderMath.validate(-4e7, 4e7, -4e7, 4e7));
         assertNull(RectBorderMath.validate(-4e7, 4e7, 0, 100)); // only the short side matters
+    }
+
+    @Test void containsIsTheBoxEdgesIncluded() {
+        assertTrue(live.contains(0, 0));
+        assertTrue(live.contains(15000, 30000));
+        assertTrue(live.contains(-15000, -20000));
+        assertFalse(live.contains(15000.5, 0));
+        assertFalse(live.contains(0, -20000.5));
+        assertFalse(live.contains(0, 30001));
     }
 }

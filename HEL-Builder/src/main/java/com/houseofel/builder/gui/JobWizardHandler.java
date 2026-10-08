@@ -11,6 +11,10 @@ import com.houseofel.builder.job.LandscapeMode;
 import com.houseofel.builder.npc.BuilderNpcService;
 import com.houseofel.builder.npc.HelperLevelService;
 import com.houseofel.builder.npc.Specialization;
+import com.houseofel.builder.pathfinder.PathLighting;
+import com.houseofel.builder.pathfinder.PathStyle;
+import com.houseofel.builder.pathfinder.PathWidths;
+import com.houseofel.builder.pathfinder.PathfinderAccess;
 import com.houseofel.builder.region.RegionSelectionService;
 import com.houseofel.builder.title.FlavorLadder;
 import com.houseofel.common.net.DispatchValue;
@@ -135,6 +139,9 @@ public final class JobWizardHandler implements ScreenDispatchHandler, Listener {
             case JobMenuLayout.JOB_DEPTH_COORD -> handleDepthCoord(player, values);
             case JobMenuLayout.LANDSCAPE_MODE -> handleLandscapeMode(player, action);
             case JobMenuLayout.LANDSCAPE_BIOME -> handleLandscapeBiome(player, action);
+            case JobMenuLayout.PATH_STYLE -> handlePathStyle(player, action);
+            case JobMenuLayout.PATH_WIDTH -> handlePathWidth(player, action);
+            case JobMenuLayout.PATH_LIGHTING -> handlePathLighting(player, action);
             default -> {
                 screenService.closeScreen(player, screenId);
                 sessions.remove(player.getUniqueId());
@@ -171,7 +178,50 @@ public final class JobWizardHandler implements ScreenDispatchHandler, Listener {
                 session.target = Target.ANY_EARTH;
                 screenService.openScreen(player, JobMenuLayout.depthScreen(npc, TaskType.SHAFT_MINER));
             }
+            case "pathfinder" -> {
+                if (!PathfinderAccess.isUnlocked(choiceStore, npc, levelService.specializationOf(npc),
+                        levelService.levelOf(npc))) return;
+                session.taskType = TaskType.PATHFIND;
+                screenService.openScreen(player, JobMenuLayout.pathStyleScreen(npc));
+            }
         }
+    }
+
+    private void handlePathStyle(Player player, String action) {
+        WizardSession session = sessions.get(player.getUniqueId());
+        if (session == null || session.taskType != TaskType.PATHFIND) return;
+        NPC npc = lookupNpc(session);
+        PathStyle style = PathStyle.fromAction(action);
+        if (npc == null || style == null) return;
+        session.pathStyle = style;
+        screenService.openScreen(player, JobMenuLayout.pathWidthScreen(npc, style));
+    }
+
+    private void handlePathWidth(Player player, String action) {
+        WizardSession session = sessions.get(player.getUniqueId());
+        if (session == null || session.pathStyle == null) return;
+        NPC npc = lookupNpc(session);
+        Integer width = PathWidths.fromAction(action);
+        if (npc == null || width == null) return;
+        session.pathWidth = width;
+        screenService.openScreen(player, JobMenuLayout.pathLightingScreen(npc, session.pathStyle, width));
+    }
+
+    private void handlePathLighting(Player player, String action) {
+        WizardSession session = sessions.get(player.getUniqueId());
+        if (session == null || session.pathStyle == null || session.pathWidth == null) return;
+        NPC npc = lookupNpc(session);
+        PathLighting lighting = PathLighting.fromAction(action);
+        if (npc == null || lighting == null) return;
+        // Recheck the unlock: the Helper may have been respecced while the wizard was open.
+        if (!PathfinderAccess.isUnlocked(choiceStore, npc, levelService.specializationOf(npc), levelService.levelOf(npc))) {
+            screenService.closeScreen(player, JobMenuLayout.PATH_LIGHTING);
+            sessions.remove(player.getUniqueId());
+            return;
+        }
+        sessions.remove(player.getUniqueId());
+        screenService.closeScreen(player, JobMenuLayout.PATH_LIGHTING);
+        regionService.beginPathfinderJob(player, npc, session.pathStyle, session.pathWidth, lighting);
     }
 
     private void advanceToTarget(Player player, WizardSession session, NPC npc, TaskType taskType) {
@@ -419,6 +469,10 @@ public final class JobWizardHandler implements ScreenDispatchHandler, Listener {
             buttons.add(new JobMenuLayout.ButtonOption(
                     "btn_shaft_miner", "shaft_miner", "Lvl.16: Shaft Miner"));
         }
+        if (PathfinderAccess.isUnlocked(choiceStore, npc, specialization, level)) {
+            buttons.add(new JobMenuLayout.ButtonOption(
+                    "btn_pathfinder", "pathfinder", "Lvl.16: " + TaskType.PATHFIND.label()));
+        }
         return buttons;
     }
 
@@ -485,6 +539,8 @@ public final class JobWizardHandler implements ScreenDispatchHandler, Listener {
         List<Material> results = List.of();
         Integer depthLevels;
         Integer depthTargetY;
+        PathStyle pathStyle;
+        Integer pathWidth;
 
         WizardSession(int npcId, Specialization specialization, int level) {
             this.npcId = npcId;

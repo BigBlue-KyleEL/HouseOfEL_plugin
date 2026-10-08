@@ -3,6 +3,9 @@ package com.houseofel.builder.gui;
 import com.houseofel.builder.job.LandscapeBiome;
 import com.houseofel.builder.job.LandscapeMode;
 import com.houseofel.builder.npc.BuilderNpcService;
+import com.houseofel.builder.pathfinder.PathLighting;
+import com.houseofel.builder.pathfinder.PathStyle;
+import com.houseofel.builder.pathfinder.PathWidths;
 import com.houseofel.common.net.Anchor;
 import com.houseofel.common.net.GuiElement;
 import com.houseofel.common.net.OpenScreenPayload;
@@ -24,6 +27,9 @@ public final class JobMenuLayout {
     public static final String LANDSCAPE_MODE = "landscape_mode";
     public static final String LANDSCAPE_BIOME = "landscape_biome";
     public static final String JOB_STATUS = "job_status";
+    public static final String PATH_STYLE = "path_style";
+    public static final String PATH_WIDTH = "path_width";
+    public static final String PATH_LIGHTING = "path_lighting";
 
     private static final int PANEL_W = 426;
     private static final int PANEL_H = 250;
@@ -206,6 +212,47 @@ public final class JobMenuLayout {
             y += BTN_H + BTN_GAP;
         }
         return wrapInPanel(LANDSCAPE_BIOME, y, children);
+    }
+
+    /** Pathfinding step 1 of 3 — same one-button-per-option shape as the Landscaping screens. */
+    public static OpenScreenPayload pathStyleScreen(NPC npc) {
+        List<GuiElement> children = new ArrayList<>();
+        int y = 40;
+        children.add(label("title", y, BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Style", "#FFFFFF"));
+        y += 20;
+        for (PathStyle style : PathStyle.values()) {
+            children.add(button("btn_" + style.name(), y, style.name().toLowerCase(), style.label()));
+            y += BTN_H + BTN_GAP;
+        }
+        return wrapInPanel(PATH_STYLE, y, children);
+    }
+
+    public static OpenScreenPayload pathWidthScreen(NPC npc, PathStyle style) {
+        List<GuiElement> children = new ArrayList<>();
+        int y = 40;
+        children.add(label("title", y, BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Width", "#FFFFFF"));
+        y += 16;
+        children.add(label("chosen", y, style.label(), "#FFD700"));
+        y += 18;
+        for (int width : PathWidths.OPTIONS) {
+            children.add(button("btn_width_" + width, y, "width_" + width, PathWidths.label(width)));
+            y += BTN_H + BTN_GAP;
+        }
+        return wrapInPanel(PATH_WIDTH, y, children);
+    }
+
+    public static OpenScreenPayload pathLightingScreen(NPC npc, PathStyle style, int width) {
+        List<GuiElement> children = new ArrayList<>();
+        int y = 40;
+        children.add(label("title", y, BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Lighting", "#FFFFFF"));
+        y += 16;
+        children.add(label("chosen", y, style.label() + ", " + PathWidths.label(width) + " wide", "#FFD700"));
+        y += 18;
+        for (PathLighting lighting : PathLighting.values()) {
+            children.add(button("btn_" + lighting.name(), y, lighting.name().toLowerCase(), lighting.label()));
+            y += BTN_H + BTN_GAP;
+        }
+        return wrapInPanel(PATH_LIGHTING, y, children);
     }
 
     // --- Internal helpers ---

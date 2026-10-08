@@ -10,6 +10,10 @@ import com.houseofel.builder.job.LandscapeMode;
 import com.houseofel.builder.npc.BuilderNpcService;
 import com.houseofel.builder.npc.HelperLevelService;
 import com.houseofel.builder.npc.Specialization;
+import com.houseofel.builder.pathfinder.PathLighting;
+import com.houseofel.builder.pathfinder.PathStyle;
+import com.houseofel.builder.pathfinder.PathWidths;
+import com.houseofel.builder.pathfinder.PathfinderAccess;
 import com.houseofel.builder.region.RegionSelectionService;
 import com.houseofel.builder.title.FlavorLadder;
 import net.citizensnpcs.api.npc.NPC;
@@ -80,6 +84,7 @@ public final class BedrockJobForm {
                 case QUARRY, SHAFT_MINER -> showDepth(player, npc, type);
                 case LANDSCAPE -> showLandscapeMode(player, npc);
                 case COFFERDAM -> regionService.beginCofferdamJob(player, npc);
+                case PATHFIND -> showPathStyle(player, npc);
                 default -> showTargets(player, npc, type, currentSpec, currentLevel);
             }
         }));
@@ -311,6 +316,46 @@ public final class BedrockJobForm {
         send(player, form.build());
     }
 
+    /** Pathfinding step 1 of 3 — the same one-button-per-option forms as Landscaping. */
+    private void showPathStyle(Player player, NPC npc) {
+        PathStyle[] styles = PathStyle.values();
+        SimpleForm.Builder form = SimpleForm.builder().title(BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Style");
+        for (PathStyle style : styles) form.button(style.label());
+        form.button("Cancel").validResultHandler(response -> onMain(player, () -> {
+            int index = response.clickedButtonId();
+            if (index >= 0 && index < styles.length) showPathWidth(player, npc, styles[index]);
+        })).closedOrInvalidResultHandler(() -> onClosed(player));
+        send(player, form.build());
+    }
+
+    private void showPathWidth(Player player, NPC npc, PathStyle style) {
+        java.util.List<Integer> widths = PathWidths.OPTIONS;
+        SimpleForm.Builder form = SimpleForm.builder().title(BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Width")
+                .content(style.label());
+        for (int width : widths) form.button(PathWidths.label(width));
+        form.button("Cancel").validResultHandler(response -> onMain(player, () -> {
+            int index = response.clickedButtonId();
+            if (index >= 0 && index < widths.size()) showPathLighting(player, npc, style, widths.get(index));
+        })).closedOrInvalidResultHandler(() -> onClosed(player));
+        send(player, form.build());
+    }
+
+    private void showPathLighting(Player player, NPC npc, PathStyle style, int width) {
+        PathLighting[] options = PathLighting.values();
+        SimpleForm.Builder form = SimpleForm.builder().title(BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Lighting")
+                .content(style.label() + ", " + PathWidths.label(width) + " wide");
+        for (PathLighting lighting : options) form.button(lighting.label());
+        form.button("Cancel").validResultHandler(response -> onMain(player, () -> {
+            int index = response.clickedButtonId();
+            if (index < 0 || index >= options.length) return;
+            // Recheck the unlock: the Helper may have been respecced while the form was open.
+            if (!PathfinderAccess.isUnlocked(choiceStore, npc, levelService.specializationOf(npc),
+                    levelService.levelOf(npc))) return;
+            regionService.beginPathfinderJob(player, npc, style, width, options[index]);
+        })).closedOrInvalidResultHandler(() -> onClosed(player));
+        send(player, form.build());
+    }
+
     static String taskLabel(TaskType type, Specialization specialization) {
         if (JobAvailability.comingSoon(type)) return JobAvailability.label(type);
         String label = switch (type) {
@@ -318,6 +363,7 @@ public final class BedrockJobForm {
             case LANDSCAPE -> "Lvl.8: Landscaper";
             case COFFERDAM -> "Lvl.16: Cofferdam";
             case SHAFT_MINER -> "Lvl.16: Shaft Miner";
+            case PATHFIND -> "Lvl.16: " + TaskType.PATHFIND.label();
             default -> type.label();
         };
         if (specialization != null && type == specialization.taskType()) label += " ★ (specialty)";
@@ -340,6 +386,7 @@ public final class BedrockJobForm {
                 else if (GroundworkerL16Choice.SHAFT_MINER.name().equals(l16.choice())) jobs.add(TaskType.SHAFT_MINER);
             }
         }
+        if (PathfinderAccess.isUnlocked(choiceStore, npc, specialization, level)) jobs.add(TaskType.PATHFIND);
         return jobs;
     }
 

@@ -87,6 +87,11 @@ public final class HELCore extends JavaPlugin {
         return screenService;
     }
 
+    /** Lets other modules (Pathfinder's route checks) respect the rectangle border. */
+    public RectBorderService getRectBorderService() {
+        return rectBorderService;
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (command.getName().equalsIgnoreCase("hel")) {

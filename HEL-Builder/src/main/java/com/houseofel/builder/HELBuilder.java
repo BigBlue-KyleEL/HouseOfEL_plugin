@@ -37,6 +37,10 @@ import com.houseofel.builder.npc.MilestoneChoiceRespecListener;
 import com.houseofel.builder.npc.Specialization;
 import com.houseofel.builder.npc.SpecializationDialog;
 import com.houseofel.builder.npc.SpecializationForm;
+import com.houseofel.builder.pathfinder.PathfinderService;
+import com.houseofel.builder.stakeout.StakeOutPreviews;
+import com.houseofel.core.border.RectBorderService;
+import org.bukkit.Location;
 import com.houseofel.builder.region.RegionConfirmListener;
 import com.houseofel.builder.region.RegionSelectionService;
 import com.houseofel.builder.region.SurveyorListener;
@@ -62,6 +66,8 @@ public final class HELBuilder extends JavaPlugin {
     private ToilDatabase toilDatabase;
     private HelperLevelService levelService;
     private BukkitTask ledgerExpiryTask;
+    private StakeOutPreviews stakeOuts;
+    private PathfinderService pathfinder;
 
     @Override
     public void onEnable() {
@@ -111,6 +117,18 @@ public final class HELBuilder extends JavaPlugin {
         HELCore core = (HELCore) getServer().getPluginManager().getPlugin("HEL-Core");
         GuiCapabilityService capabilityService = core.getCapabilityService();
         ScreenService screenService = core.getScreenService();
+
+        stakeOuts = new StakeOutPreviews(this);
+        getServer().getPluginManager().registerEvents(stakeOuts, this);
+        RectBorderService rectBorder = core.getRectBorderService();
+        pathfinder = new PathfinderService(this, jobManager, stakeOuts, rod, (world, x, z) -> {
+            if (!world.getWorldBorder().isInside(new Location(world, x + 0.5, 0, z + 0.5))) return false;
+            // Read live: HEL-Core owns the rectangle and it only applies in its one world.
+            return rectBorder == null || !rectBorder.isEnabled() || !world.getName().equals(rectBorder.worldName())
+                    || rectBorder.math().contains(x + 0.5, z + 0.5);
+        });
+        getServer().getPluginManager().registerEvents(pathfinder, this);
+        regionService.setPathfinder(pathfinder);
         ForkScreenHandler forkScreens = new ForkScreenHandler(this, screenService, capabilityService);
         getServer().getPluginManager().registerEvents(forkScreens, this);
 
@@ -204,6 +222,9 @@ public final class HELBuilder extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        // Before anything else: put every ghost block back and release planning chunk tickets.
+        if (pathfinder != null) pathfinder.shutdown();
+        if (stakeOuts != null) stakeOuts.closeAll();
         helperVisuals.close();
         if (ledgerExpiryTask != null) {
             ledgerExpiryTask.cancel();

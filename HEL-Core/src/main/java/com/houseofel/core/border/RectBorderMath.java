@@ -34,6 +34,11 @@ public record RectBorderMath(double minX, double maxX, double minZ, double maxZ,
 
     public double side() { return Math.min(width(), depth()); }
 
+    /** True when (x, z) is inside the rectangle, edges included. */
+    public boolean contains(double x, double z) {
+        return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+    }
+
     /** The square's center for a player standing at (x, z). */
     public Center centerFor(double x, double z) {
         return new Center(axisCenter(x, minX, maxX), axisCenter(z, minZ, maxZ));

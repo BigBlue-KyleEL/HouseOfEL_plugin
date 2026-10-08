@@ -11,3 +11,12 @@ helpers:
     animation-speed: 2.0
     nameplate-height: 2.6
     debug: false
+pathfinder:
+  # How a planned route is previewed before you confirm it (Stake-Out):
+  #   MARKER_BLOCKS - ghost blocks only you and nearby players see; the world never changes
+  #   OUTLINE       - particles along both edges of the full road width
+  #   CENTRE_LINE   - particles down the middle, bigger at steps and bridges
+  # Read fresh each time a route is previewed: edit and save, then mark a new route. No restart.
+  preview-style: MARKER_BLOCKS
+  # Pull the preview down if nobody says Yep/Wait within this many seconds (0 = never).
+  preview-timeout-seconds: 600

@@ -103,7 +103,7 @@ public final class JobManager {
     void watchCofferdam(JobState state) { cofferdamWatches.add(state); }
 
     /** A job wants this chunk kept loaded — only actually tickets it if nobody already has. */
-    void requestChunk(World world, int chunkX, int chunkZ) {
+    public void requestChunk(World world, int chunkX, int chunkZ) {
         ChunkKey key = new ChunkKey(world.getName(), chunkX, chunkZ);
         if (chunkRefCounts.merge(key, 1, Integer::sum) == 1) {
             world.addPluginChunkTicket(chunkX, chunkZ, plugin);
@@ -111,7 +111,7 @@ public final class JobManager {
     }
 
     /** A job no longer needs this chunk — only actually releases it once nobody else does either. */
-    void releaseChunk(World world, int chunkX, int chunkZ) {
+    public void releaseChunk(World world, int chunkX, int chunkZ) {
         ChunkKey key = new ChunkKey(world.getName(), chunkX, chunkZ);
         Integer remaining = chunkRefCounts.computeIfPresent(key, (k, count) -> count > 1 ? count - 1 : null);
         if (remaining == null) {

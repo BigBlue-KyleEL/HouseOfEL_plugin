@@ -6,6 +6,9 @@ import com.houseofel.builder.gui.TaskType;
 import com.houseofel.builder.job.JobExecutionService;
 import com.houseofel.builder.job.LandscapeBiome;
 import com.houseofel.builder.job.LandscapeMode;
+import com.houseofel.builder.pathfinder.PathLighting;
+import com.houseofel.builder.pathfinder.PathStyle;
+import com.houseofel.builder.pathfinder.PathfinderService;
 import net.citizensnpcs.api.npc.NPC;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -36,9 +39,12 @@ public final class RegionSelectionService {
 
     /** Safety cap on total blocks, to keep future FAWE jobs from lag-bombing the server. */
     private static final long MAX_VOLUME = 1_500_000L;
-    /** Off for now while testing big regions — re-enable once a real duration is chosen. */
-    private static final boolean TIMEOUT_ENABLED = false;
-    private static final int TIMEOUT_TICKS = 20 * 20;
+    /**
+     * Off for now while testing big regions — re-enable once a real duration is chosen.
+     * Public so Pathfinder's route marking follows the same rule as every other job.
+     */
+    public static final boolean TIMEOUT_ENABLED = false;
+    public static final int TIMEOUT_TICKS = 20 * 20;
     private static final int PARTICLE_TICK_PERIOD = 20;
     /**
      * Clicks this close together are treated as one physical gesture, not two separate
@@ -54,12 +60,39 @@ public final class RegionSelectionService {
     private final Map<UUID, PendingJob> jobs = new ConcurrentHashMap<>();
     private final Map<UUID, com.houseofel.builder.job.CofferdamJobTask> entranceSelections = new ConcurrentHashMap<>();
     private final Map<UUID, PendingChestSelection> chestSelections = new ConcurrentHashMap<>();
+    private PathfinderService pathfinder;
 
     public RegionSelectionService(Plugin plugin, SurveyorRod rod, JobExecutionService jobExecutionService) {
         this.plugin = plugin;
         this.logger = plugin.getLogger();
         this.rod = rod;
         this.jobExecutionService = jobExecutionService;
+    }
+
+    /** Set once at enable; Pathfinder sessions share the rod, chat confirm and /builder confirm|cancel. */
+    public void setPathfinder(PathfinderService pathfinder) {
+        this.pathfinder = pathfinder;
+    }
+
+    /** Pathfinding (Groundworker L16 Pathfinder): hands over a route-marking rod and starts the session. */
+    public void beginPathfinderJob(Player player, NPC npc, PathStyle style, int width, PathLighting lighting) {
+        entranceSelections.remove(player.getUniqueId());
+        clearJob(player.getUniqueId());
+        clearChestSelection(player.getUniqueId());
+        discardPathfinder(player);
+        if (pathfinder == null) return;
+        if (!rod.giveForRoute(player)) {
+            player.sendMessage(Component.text(
+                    BuilderNpcService.baseNameOf(npc) + ": You can't even hold the Surveyor's Rod. Make space.",
+                    NamedTextColor.RED));
+            return;
+        }
+        pathfinder.begin(player, npc, style, width, lighting);
+    }
+
+    /** Any other rod hand-off ends a Pathfinder session first, so only one flow owns the rod. */
+    private void discardPathfinder(Player player) {
+        if (pathfinder != null) pathfinder.discard(player);
     }
 
     /** Called once the job is configured and sent off from the Helper NPC's GUI. */
@@ -74,6 +107,7 @@ public final class RegionSelectionService {
         entranceSelections.remove(player.getUniqueId());
         clearJob(player.getUniqueId());
         clearChestSelection(player.getUniqueId());
+        discardPathfinder(player);
         if (!rod.giveTo(player, BuilderNpcService.baseNameOf(npc))) {
             player.sendMessage(Component.text(
                     BuilderNpcService.baseNameOf(npc) + ": You can't even hold the Surveyor's Rod. Make space.",
@@ -89,6 +123,7 @@ public final class RegionSelectionService {
         entranceSelections.remove(player.getUniqueId());
         clearJob(player.getUniqueId());
         clearChestSelection(player.getUniqueId());
+        discardPathfinder(player);
         if (!rod.giveTo(player, BuilderNpcService.baseNameOf(npc))) {
             player.sendMessage(Component.text(
                     BuilderNpcService.baseNameOf(npc) + ": You can't even hold the Surveyor's Rod. Make space.",
@@ -104,6 +139,7 @@ public final class RegionSelectionService {
         entranceSelections.remove(player.getUniqueId());
         clearJob(player.getUniqueId());
         clearChestSelection(player.getUniqueId());
+        discardPathfinder(player);
         if (!rod.giveTo(player, BuilderNpcService.baseNameOf(npc))) {
             player.sendMessage(Component.text(
                     BuilderNpcService.baseNameOf(npc) + ": You can't even hold the Surveyor's Rod. Make space.",
@@ -126,6 +162,7 @@ public final class RegionSelectionService {
         if (!task.waitingForEntrance()) return;
         clearJob(player.getUniqueId());
         clearChestSelection(player.getUniqueId());
+        discardPathfinder(player);
         entranceSelections.remove(player.getUniqueId());
         if (!rod.giveForEntrance(player,BuilderNpcService.baseNameOf(npc))) {
             player.sendMessage(Component.text("Make space for the Surveyor's Rod, then tap me again.",NamedTextColor.RED));
@@ -137,6 +174,7 @@ public final class RegionSelectionService {
     public void beginChestSelection(Player player, NPC npc, Predicate<Block> callback) {
         entranceSelections.remove(player.getUniqueId());
         clearChestSelection(player.getUniqueId());
+        discardPathfinder(player);
         if (!rod.giveTo(player, BuilderNpcService.baseNameOf(npc), true)) {
             player.sendMessage(Component.text(
                     BuilderNpcService.baseNameOf(npc)
@@ -155,6 +193,10 @@ public final class RegionSelectionService {
      * identically regardless of platform.
      */
     public void onClick(Player player, Location location) {
+        if (pathfinder != null && pathfinder.owns(player.getUniqueId())) {
+            pathfinder.onClick(player, location, player.isSneaking());
+            return;
+        }
         var entrance=entranceSelections.get(player.getUniqueId());
         if (entrance!=null) {
             if (!entrance.waitingForEntrance() || entrance.selectEntrance(player,location.getBlock())) {
@@ -332,11 +374,16 @@ public final class RegionSelectionService {
 
     /** Thread-safe existence check for the async chat listener — see {@link RegionConfirmListener}. */
     public boolean hasPending(UUID playerId) {
-        return jobs.containsKey(playerId) || chestSelections.containsKey(playerId) || entranceSelections.containsKey(playerId);
+        return jobs.containsKey(playerId) || chestSelections.containsKey(playerId) || entranceSelections.containsKey(playerId)
+                || (pathfinder != null && pathfinder.owns(playerId));
     }
 
     /** Confirm/cancel entry point for both the "Yep"/"Wait" chat reply and the /builder command fallback. */
     public void confirmPending(Player player) {
+        if (pathfinder != null && pathfinder.owns(player.getUniqueId())) {
+            pathfinder.confirm(player);
+            return;
+        }
         if (entranceSelections.containsKey(player.getUniqueId())) {
             player.sendMessage(Component.text("Tap the wall block for the UPPER half of the door.",NamedTextColor.YELLOW));
             return;
@@ -355,6 +402,10 @@ public final class RegionSelectionService {
     }
 
     public void cancelPending(Player player) {
+        if (pathfinder != null && pathfinder.owns(player.getUniqueId())) {
+            pathfinder.cancel(player);
+            return;
+        }
         if (entranceSelections.remove(player.getUniqueId())!=null) {
             rod.removeAllFrom(player);
             player.sendMessage(Component.text("Rod put away. The dam is still waiting; tap the Helper to choose its entrance later.",NamedTextColor.YELLOW));
