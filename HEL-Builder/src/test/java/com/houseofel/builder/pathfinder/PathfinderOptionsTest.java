@@ -80,6 +80,13 @@ class PathfinderOptionsTest {
     }
 
     @Test
+    void refusalNamesTheBlockReadably() {
+        assertEquals("a chest", PathfinderService.describeBlock(Material.CHEST));
+        assertEquals("a lantern", PathfinderService.describeBlock(Material.LANTERN));
+        assertEquals("an oak fence", PathfinderService.describeBlock(Material.OAK_FENCE));
+    }
+
+    @Test
     void everyLabelHasItsOwnMarkerBlock() {
         Set<Material> markers = EnumSet.noneOf(Material.class);
         for (StakeOutPreview.Label label : StakeOutPreview.Label.values()) {

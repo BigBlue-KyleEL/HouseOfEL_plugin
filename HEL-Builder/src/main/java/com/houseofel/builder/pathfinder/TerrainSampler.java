@@ -192,7 +192,7 @@ public final class TerrainSampler {
                 if (!bounds.inside(x, z)) continue;
                 int top = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
                 List<Integer> entities = blockEntities.getOrDefault(lz * 16 + lx, List.of());
-                columns[lz * 16 + lx] = SurfaceScan.scan(new LiveColumn(x, z), top, minY, entities::contains);
+                columns[lz * 16 + lx] = SurfaceScan.scan(new LiveColumn(world, x, z), top, minY, entities::contains);
             }
         }
         result.put(key, columns);
@@ -200,12 +200,55 @@ public final class TerrainSampler {
         ticketed.remove(key);
     }
 
+    /** Something that stops a road being built at a marked point, for the refusal message. */
+    public record PointBlocker(int x, int y, int z, Material type) {}
+
+    /**
+     * Checks a marked point on the spot: the same scan the planner uses, over every column a
+     * road of this half-width would cover there, nearest the point first. Main thread only;
+     * the point is next to the player so its chunks are loaded, and any that aren't are
+     * skipped rather than loaded. Null when the road fits.
+     */
+    public static PointBlocker blockerNear(World world, int x, int z, int halfWidth) {
+        Set<Long> blockEntities = new HashSet<>();
+        Set<Long> chunksRead = new HashSet<>();
+        List<int[]> offsets = new ArrayList<>();
+        for (int dx = -halfWidth; dx <= halfWidth; dx++) {
+            for (int dz = -halfWidth; dz <= halfWidth; dz++) offsets.add(new int[]{dx, dz});
+        }
+        offsets.sort((a, b) -> Integer.compare(Math.abs(a[0]) + Math.abs(a[1]), Math.abs(b[0]) + Math.abs(b[1])));
+        int minY = world.getMinHeight();
+        for (int[] offset : offsets) {
+            int cx = x + offset[0];
+            int cz = z + offset[1];
+            if (!world.isChunkLoaded(cx >> 4, cz >> 4)) continue;
+            if (chunksRead.add(RouteGeometry.chunkKey(cx >> 4, cz >> 4))) {
+                for (BlockState state : world.getChunkAt(cx >> 4, cz >> 4).getTileEntities(false)) {
+                    blockEntities.add(blockKey(state.getX(), state.getY(), state.getZ()));
+                }
+            }
+            int top = world.getHighestBlockYAt(cx, cz, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            SurfaceScan.Inspection inspection = SurfaceScan.inspect(new LiveColumn(world, cx, cz), top, minY,
+                    y -> blockEntities.contains(blockKey(cx, y, cz)));
+            if (inspection.blocker() != null) {
+                return new PointBlocker(cx, inspection.blockerY(), cz, inspection.blocker());
+            }
+        }
+        return null;
+    }
+
+    private static long blockKey(int x, int y, int z) {
+        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
+    }
+
     /** {@link SurfaceScan.ColumnAccess} over the live world; never loads a neighbouring chunk. */
-    private final class LiveColumn implements SurfaceScan.ColumnAccess {
+    private static final class LiveColumn implements SurfaceScan.ColumnAccess {
+        private final World world;
         private final int x;
         private final int z;
 
-        LiveColumn(int x, int z) {
+        LiveColumn(World world, int x, int z) {
+            this.world = world;
             this.x = x;
             this.z = z;
         }

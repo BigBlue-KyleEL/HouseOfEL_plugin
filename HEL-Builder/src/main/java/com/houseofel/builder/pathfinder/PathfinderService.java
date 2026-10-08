@@ -179,6 +179,18 @@ public final class PathfinderService implements Listener {
                 return;
             }
         }
+        // Check the point on the spot, across the whole road width, so a bad spot is
+        // refused now rather than after the route is finished (Kyle, 2026-10-08).
+        TerrainSampler.PointBlocker blocker = TerrainSampler.blockerNear(world, x, z, PathWidths.halfWidth(session.width));
+        if (blocker != null) {
+            boolean onPoint = blocker.x() == x && blocker.z() == z;
+            say(player, session, "There's " + describeBlock(blocker.type()) + " " + (onPoint ? "right there" : "in the way")
+                    + " at (" + blocker.x() + ", " + blocker.y() + ", " + blocker.z() + ") — a "
+                    + session.width + "-wide road won't fit. Move this point a little.", NamedTextColor.RED);
+            logger.info(player.getName() + " Pathfinder point at (" + x + ", " + z + ") refused: "
+                    + blocker.type() + " at " + blocker.x() + "," + blocker.y() + "," + blocker.z());
+            return;
+        }
         if (session.points.size() >= MAX_POINTS) {
             say(player, session, "That's plenty of bends — sneak + click to set the end.", NamedTextColor.YELLOW);
             return;
@@ -315,6 +327,7 @@ public final class PathfinderService implements Listener {
     /** The route can't be planned: say why, then let them mark it again with the same rod. */
     private void refusePlan(Player player, Session session, String reason) {
         if (sessions.get(player.getUniqueId()) != session) return;
+        logger.info(player.getName() + " Pathfinder plan refused: " + reason);
         session.sampler = null;
         session.points.clear();
         session.phase = Phase.MARKING;
@@ -453,6 +466,12 @@ public final class PathfinderService implements Listener {
             }
             player.spawnParticle(Particle.END_ROD, x, point.getBlockY() + 2.4, z, 1, 0, 0, 0, 0);
         }
+    }
+
+    /** "a chest", "an oak fence" — readable block name with its article. */
+    static String describeBlock(org.bukkit.Material type) {
+        String name = type.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        return ("aeiou".indexOf(name.charAt(0)) >= 0 ? "an " : "a ") + name;
     }
 
     private static List<GridAStar.Point> flatPoints(List<Location> points) {

@@ -82,9 +82,21 @@ public final class SurfaceScan {
      * @param blockEntityAt true when a block entity sits at that y in this column
      */
     public static TerrainColumn scan(ColumnAccess column, int topY, int minY, IntPredicate blockEntityAt) {
+        return inspect(column, topY, minY, blockEntityAt).column();
+    }
+
+    /**
+     * The scan plus what made the column an obstacle, so a refusal can name it ("there's a
+     * chest at …"). {@code blocker} is null when the column is clear, and also for a void
+     * column, where there is nothing to name.
+     */
+    public record Inspection(TerrainColumn column, Material blocker, int blockerY) {}
+
+    public static Inspection inspect(ColumnAccess column, int topY, int minY, IntPredicate blockEntityAt) {
         int floor = Math.max(minY, topY - MAX_SCAN);
         int waterTop = TerrainColumn.NO_WATER;
-        boolean obstacle = false;
+        Material blocker = null;
+        int blockerY = 0;
         boolean trunkChecked = false;
         int groundY = Integer.MIN_VALUE;
 
@@ -97,7 +109,10 @@ public final class SurfaceScan {
                 continue;
             }
             if (name.endsWith("_LEAVES")) {
-                if (column.persistentLeaves(y)) obstacle = true;
+                if (blocker == null && column.persistentLeaves(y)) {
+                    blocker = type;
+                    blockerY = y;
+                }
                 continue;
             }
             if (isTrunk(name)) {
@@ -105,7 +120,10 @@ public final class SurfaceScan {
                 // up there; a placed log pillar or wall does not.
                 if (!trunkChecked) {
                     trunkChecked = true;
-                    if (!column.naturalLeavesNear(y)) obstacle = true;
+                    if (blocker == null && !column.naturalLeavesNear(y)) {
+                        blocker = type;
+                        blockerY = y;
+                    }
                 }
                 continue;
             }
@@ -116,18 +134,22 @@ public final class SurfaceScan {
 
         if (groundY == Integer.MIN_VALUE) {
             // Void, or a column of nothing but water/trunk down past the scan limit.
-            return new TerrainColumn(floor, waterTop, true);
+            return new Inspection(new TerrainColumn(floor, waterTop, true), null, 0);
         }
-        if (column.type(groundY) == Material.LAVA || isObstacleAt(column, groundY)) {
-            obstacle = true;
+        for (int y = groundY; y <= groundY + HEADROOM && blocker == null; y++) {
+            Material type = column.type(y);
+            if ((y == groundY && type == Material.LAVA) || isObstacleAt(column, y)) {
+                blocker = type;
+                blockerY = y;
+            }
         }
-        for (int y = groundY + 1; y <= groundY + HEADROOM && !obstacle; y++) {
-            if (isObstacleAt(column, y)) obstacle = true;
+        for (int y = groundY - BURIED_DEPTH; y <= groundY + HEADROOM && blocker == null; y++) {
+            if (blockEntityAt.test(y)) {
+                blocker = column.type(y);
+                blockerY = y;
+            }
         }
-        for (int y = groundY - BURIED_DEPTH; y <= groundY + HEADROOM && !obstacle; y++) {
-            if (blockEntityAt.test(y)) obstacle = true;
-        }
-        return new TerrainColumn(groundY, waterTop, obstacle);
+        return new Inspection(new TerrainColumn(groundY, waterTop, blocker != null), blocker, blockerY);
     }
 
     /** The biome is only looked up for terracotta, the one family where it matters. */

@@ -132,6 +132,27 @@ class SurfaceScanTest {
     }
 
     @Test
+    void inspectionNamesWhatIsInTheWay() {
+        Column lantern = new Column(64, Material.GRASS_BLOCK).set(65, Material.LANTERN);
+        SurfaceScan.Inspection seen = SurfaceScan.inspect(lantern, 65, -64, y -> false);
+        assertEquals(Material.LANTERN, seen.blocker());
+        assertEquals(65, seen.blockerY());
+
+        Column chest = new Column(64, Material.GRASS_BLOCK).set(65, Material.CHEST);
+        SurfaceScan.Inspection chestSeen = SurfaceScan.inspect(chest, 65, -64, y -> y == 65);
+        assertEquals(Material.CHEST, chestSeen.blocker());
+
+        Column buried = new Column(64, Material.SAND).set(62, Material.CHEST);
+        SurfaceScan.Inspection buriedSeen = SurfaceScan.inspect(buried, 64, -64, y -> y == 62);
+        assertEquals(Material.CHEST, buriedSeen.blocker(), "a buried chest is named too");
+        assertEquals(62, buriedSeen.blockerY());
+
+        SurfaceScan.Inspection clear = SurfaceScan.inspect(new Column(64, Material.GRASS_BLOCK), 64, -64, y -> false);
+        assertEquals(null, clear.blocker());
+        assertFalse(clear.column().obstacle());
+    }
+
+    @Test
     void lavaIsNeverAWayThrough() {
         assertTrue(new Column(30, Material.LAVA).scan(30).obstacle());
     }
