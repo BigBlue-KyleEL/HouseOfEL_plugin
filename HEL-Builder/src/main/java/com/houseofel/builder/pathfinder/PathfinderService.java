@@ -85,6 +85,35 @@ public final class PathfinderService implements Listener {
         this.bounds = bounds;
     }
 
+    /** Hands over the rod for a chest pick — RegionSelectionService's existing flow. */
+    @FunctionalInterface
+    public interface ChestPicker {
+        void accept(Player player, NPC npc, java.util.function.Predicate<org.bukkit.block.Block> onChest);
+    }
+
+    private com.houseofel.builder.job.JobExecutionService jobs;
+    private ChestPicker chestPicker = (player, npc, onChest) -> { };
+
+    /** Set once at enable: what "Yep" on a preview starts (Phase 2 builds the road). */
+    public void setBuilder(com.houseofel.builder.job.JobExecutionService jobs, ChestPicker chestPicker) {
+        this.jobs = jobs;
+        this.chestPicker = chestPicker;
+    }
+
+    // --- The running road job's questions ("Yep"/"Wait" while it builds) ---------------
+
+    /** Thread-safe: true while this player has a road being built. */
+    public boolean hasRoadJob(UUID playerId) {
+        return jobManager.roadJobOf(playerId) != null;
+    }
+
+    public void answerRoadJob(Player player, boolean yes) {
+        com.houseofel.builder.job.PathfinderJobTask road = jobManager.roadJobOf(player.getUniqueId());
+        if (road == null) return;
+        if (yes) road.answerYes();
+        else road.answerNo();
+    }
+
     private enum Phase { MARKING, PLANNING, PREVIEW }
 
     private static final class Session {
@@ -100,6 +129,8 @@ public final class PathfinderService implements Listener {
         BukkitTask previewTimeout;
         TerrainSampler sampler;
         StakeOutPreview preview;
+        /** The plan being previewed — built exactly as shown if the player says "Yep". */
+        RoutePlan plan;
 
         Session(NPC npc, PathStyle style, int width, PathLighting lighting) {
             this.npc = npc;
@@ -149,7 +180,7 @@ public final class PathfinderService implements Listener {
             return;
         }
         if (session.phase == Phase.PREVIEW) {
-            say(player, session, "Say \"Yep\" to stake it out, or \"Wait\" to call it off.", NamedTextColor.YELLOW);
+            say(player, session, "Say \"Yep\" and I'll build it (you'll pick a chest for what I dig up), or \"Wait\" to call it off.", NamedTextColor.YELLOW);
             return;
         }
 
@@ -232,11 +263,16 @@ public final class PathfinderService implements Listener {
                     : "Sneak + click to set the end point first.", NamedTextColor.YELLOW);
             case PLANNING -> say(player, session, "Still looking over the ground — give me a moment.", NamedTextColor.YELLOW);
             case PREVIEW -> {
-                logger.info(player.getName() + " staked a Pathfinder route (" + session.style + ", width "
-                        + session.width + ", lighting " + session.lighting + ") — Phase 1, nothing built");
+                logger.info(player.getName() + " confirmed a Pathfinder route (" + session.style + ", width "
+                        + session.width + ", lighting " + session.lighting + ") — choosing a chest");
+                World world = session.points.getFirst().getWorld();
+                RoutePlan plan = session.plan;
                 end(player, session, true);
-                say(player, session, "Route staked. I'll be able to build it in the next update — "
-                        + "nothing out there has been touched yet.", NamedTextColor.GREEN);
+                // Same chest-backed start as the other dig jobs: tap a chest, then the job runs.
+                java.util.function.Predicate<org.bukkit.block.Block> needsChest = jobs == null ? null
+                        : jobs.dispatchPathfinder(player, session.npc, world, plan, session.style, session.width,
+                                session.lighting);
+                if (needsChest != null) chestPicker.accept(player, session.npc, needsChest);
             }
         }
     }
@@ -362,6 +398,7 @@ public final class PathfinderService implements Listener {
         StakeOutPreview.Look look = previewLook();
         World world = session.points.getFirst().getWorld();
         session.preview = previews.open(world, line, outline, look);
+        session.plan = plan;
         session.phase = Phase.PREVIEW;
         int timeout = previewTimeoutSeconds();
         if (timeout > 0) {
@@ -392,7 +429,7 @@ public final class PathfinderService implements Listener {
                 + "  |  Step stretches: " + stats.stepStretches());
         detail(player, "Highest climb: " + stats.highestClimb() + " blocks  |  Deepest cut: " + stats.deepestCut()
                 + "  |  Highest fill: " + stats.highestFill());
-        player.sendMessage(Component.text("Say \"Yep\" to stake it out, or \"Wait\" to call it off.", NamedTextColor.AQUA));
+        player.sendMessage(Component.text("Say \"Yep\" and I'll build it (you'll pick a chest for what I dig up), or \"Wait\" to call it off.", NamedTextColor.AQUA));
     }
 
     static String describe(StakeOutPreview.Look look) {

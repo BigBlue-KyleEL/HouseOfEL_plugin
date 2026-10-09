@@ -90,6 +90,11 @@ public final class RegionSelectionService {
         pathfinder.begin(player, npc, style, width, lighting);
     }
 
+    /** Quietly takes back a chest-pick rod a running job handed out but no longer needs. */
+    public void dropChestSelection(Player player) {
+        if (chestSelections.remove(player.getUniqueId()) != null) rod.removeAllFrom(player);
+    }
+
     /** Any other rod hand-off ends a Pathfinder session first, so only one flow owns the rod. */
     private void discardPathfinder(Player player) {
         if (pathfinder != null) pathfinder.discard(player);
@@ -375,7 +380,7 @@ public final class RegionSelectionService {
     /** Thread-safe existence check for the async chat listener — see {@link RegionConfirmListener}. */
     public boolean hasPending(UUID playerId) {
         return jobs.containsKey(playerId) || chestSelections.containsKey(playerId) || entranceSelections.containsKey(playerId)
-                || (pathfinder != null && pathfinder.owns(playerId));
+                || (pathfinder != null && (pathfinder.owns(playerId) || pathfinder.hasRoadJob(playerId)));
     }
 
     /** Confirm/cancel entry point for both the "Yep"/"Wait" chat reply and the /builder command fallback. */
@@ -394,6 +399,10 @@ public final class RegionSelectionService {
             return;
         }
         PendingJob job = jobs.get(player.getUniqueId());
+        if ((job == null || !job.locked()) && pathfinder != null && pathfinder.hasRoadJob(player.getUniqueId())) {
+            pathfinder.answerRoadJob(player, true);
+            return;
+        }
         if (job == null || !job.locked()) {
             player.sendMessage(Component.text("No pending region to confirm.", NamedTextColor.RED));
             return;
@@ -420,6 +429,10 @@ public final class RegionSelectionService {
             return;
         }
         PendingJob job = jobs.get(player.getUniqueId());
+        if ((job == null || !job.locked()) && pathfinder != null && pathfinder.hasRoadJob(player.getUniqueId())) {
+            pathfinder.answerRoadJob(player, false);
+            return;
+        }
         if (job == null || !job.locked()) {
             player.sendMessage(Component.text("No pending region to cancel.", NamedTextColor.RED));
             return;

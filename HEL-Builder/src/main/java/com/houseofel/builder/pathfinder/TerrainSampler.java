@@ -238,7 +238,21 @@ public final class TerrainSampler {
     }
 
     private static long blockKey(int x, int y, int z) {
-        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
+        return RouteCodec.blockKey(x, y, z);
+    }
+
+    /**
+     * The planner's scan of one live column, for the road job at build time: where the
+     * real ground is now (trees and plants excluded). Main thread; the column's chunk must
+     * be loaded (the job tickets the chunk it works in).
+     */
+    public static SurfaceScan.Inspection inspectLive(World world, int x, int z) {
+        Set<Integer> entityYs = new HashSet<>();
+        for (BlockState state : world.getChunkAt(x >> 4, z >> 4).getTileEntities(false)) {
+            if (state.getX() == x && state.getZ() == z) entityYs.add(state.getY());
+        }
+        int top = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        return SurfaceScan.inspect(new LiveColumn(world, x, z), top, world.getMinHeight(), entityYs::contains);
     }
 
     /** {@link SurfaceScan.ColumnAccess} over the live world; never loads a neighbouring chunk. */

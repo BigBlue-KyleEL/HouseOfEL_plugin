@@ -159,6 +159,14 @@ public final class JobManager {
         return jobs.get(npcId);
     }
 
+    /** The road job this player owns, if any. Thread-safe — the async chat listener asks it. */
+    public PathfinderJobTask roadJobOf(UUID playerId) {
+        for (JobTask task : jobs.values()) {
+            if (task instanceof PathfinderJobTask road && road.playerId().equals(playerId)) return road;
+        }
+        return null;
+    }
+
     public Outcome pause(int npcId, UUID requester) {
         JobTask task = jobs.get(npcId);
         if (task == null) {
@@ -254,6 +262,7 @@ public final class JobManager {
                 case LANDSCAPE -> LandscaperJobTask.resume(plugin, this, levelService, redundancyTracker, freshLedger, state, npc);
                 case COFFERDAM -> CofferdamJobTask.resume(plugin, this, levelService, redundancyTracker, freshLedger, state, npc);
                 case SHAFT_MINER -> ShaftMinerJobTask.resume(plugin, this, levelService, redundancyTracker, freshLedger, state, npc);
+                case PATHFINDER -> PathfinderJobTask.resume(plugin, this, levelService, redundancyTracker, freshLedger, state, npc);
             };
             if (task == null) {
                 deferred++;

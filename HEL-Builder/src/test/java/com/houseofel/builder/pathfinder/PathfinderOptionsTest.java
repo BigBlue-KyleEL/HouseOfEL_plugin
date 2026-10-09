@@ -22,17 +22,28 @@ class PathfinderOptionsTest {
     void sixStylesEachWithTheirMaterials() {
         assertEquals(6, PathStyle.values().length);
         for (PathStyle style : PathStyle.values()) {
-            assertFalse(style.surface().isEmpty(), style + " surface");
-            assertNotNull(style.stepSlab(), style + " step slab");
-            assertNotNull(style.bridgeDeck(), style + " deck");
-            assertNotNull(style.railing(), style + " railing");
-            assertNotNull(style.pillar(), style + " pillar");
+            assertNotNull(style.road().surface(), style + " surface");
+            assertNotNull(style.road().slab(), style + " step slab");
+            assertTrue(Set.of(Material.DIRT, Material.COBBLESTONE, Material.STONE, Material.SANDSTONE)
+                    .contains(style.road().subgrade()), style + " subgrade");
+            assertNotNull(style.bridge().deck(), style + " deck");
+            assertNotNull(style.bridge().railing(), style + " railing");
+            assertNotNull(style.bridge().pillar(), style + " pillar");
             assertNotNull(style.lampPost(), style + " lamp post");
             assertEquals(Material.LANTERN, style.lamp());
             assertEquals(style, PathStyle.fromAction(style.name().toLowerCase()));
+            if (style.road().stairs() != null) {
+                for (Palette.Entry e : style.road().stairs().entries()) {
+                    assertTrue(e.material().name().endsWith("_STAIRS"), style + " stairs are stairs");
+                }
+            }
+            for (Palette.Entry e : style.road().slab().entries()) {
+                assertTrue(e.material().name().endsWith("_SLAB"), style + " slabs are slabs");
+            }
         }
-        assertEquals(Material.DIRT_PATH, PathStyle.DIRT_TRAIL.mainSurface());
-        assertEquals(Material.POLISHED_ANDESITE, PathStyle.STONE_BRICK_AVENUE.kerb());
+        assertEquals(Material.DIRT_PATH, PathStyle.DIRT_TRAIL.road().surface().main());
+        assertEquals(Material.POLISHED_ANDESITE, PathStyle.STONE_BRICK_AVENUE.road().kerb().main());
+        assertTrue(PathStyle.TIMBER_BOARDWALK.road().kerbIsBeam());
         assertTrue(PathStyle.TIMBER_BOARDWALK.raised());
         assertFalse(PathStyle.COBBLE_ROAD.raised());
         assertNull(PathStyle.fromAction("motorway"));

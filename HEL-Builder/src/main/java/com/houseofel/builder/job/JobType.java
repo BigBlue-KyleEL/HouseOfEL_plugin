@@ -13,5 +13,6 @@ enum JobType {
     QUARRY,
     LANDSCAPE,
     COFFERDAM,
-    SHAFT_MINER
+    SHAFT_MINER,
+    PATHFINDER
 }

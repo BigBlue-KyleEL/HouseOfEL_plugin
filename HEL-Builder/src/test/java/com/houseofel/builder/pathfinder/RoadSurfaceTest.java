@@ -1,0 +1,268 @@
+package com.houseofel.builder.pathfinder;
+
+import org.bukkit.Axis;
+import org.bukkit.Material;
+import org.bukkit.block.BlockFace;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static com.houseofel.builder.pathfinder.HeightProfile.Kind.BRIDGE;
+import static com.houseofel.builder.pathfinder.HeightProfile.Kind.PATH;
+import static com.houseofel.builder.pathfinder.HeightProfile.Kind.STEPS;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Footprint, accents and stair/slab shaping — what Pass 3 lays where. */
+class RoadSurfaceTest {
+
+    private static RoutePlan.Node node(int x, int z, int y, HeightProfile.Kind kind) {
+        return new RoutePlan.Node(x, z, y, y, kind, false);
+    }
+
+    /** A straight road east along z = 0, flat at 64. */
+    private static List<RoutePlan.Node> straight(int length) {
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int x = 0; x < length; x++) nodes.add(node(x, 0, 64, PATH));
+        return nodes;
+    }
+
+    // --- Footprint ----------------------------------------------------------------------
+
+    @Test
+    void straightRoadIsExactlyItsWidth() {
+        RoadFootprint fp = RoadFootprint.of(straight(20), 5);
+        for (int x = 2; x < 18; x++) {
+            for (int z = -2; z <= 2; z++) assertNotNull(fp.at(x, z), "column " + x + "," + z);
+            assertNull(fp.at(x, 3));
+            assertNull(fp.at(x, -3));
+        }
+        assertTrue(fp.at(10, 2).edge());
+        assertTrue(fp.at(10, -2).edge());
+        assertFalse(fp.at(10, 1).edge());
+    }
+
+    @Test
+    void leftAndRightAreSeenLookingAlongTheRoad() {
+        // Travelling east, north (-z) is on the left.
+        RoadFootprint fp = RoadFootprint.of(straight(10), 3);
+        assertTrue(fp.at(5, -1).left());
+        assertFalse(fp.at(5, 1).left());
+    }
+
+    @Test
+    void diagonalRoadHasNoHoles() {
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int i = 0; i < 20; i++) nodes.add(node(i, i, 64, PATH));
+        RoadFootprint fp = RoadFootprint.of(nodes, 3);
+        // Every column within 1.5 of the diagonal line is road — no checkerboard.
+        for (int x = 2; x < 18; x++) {
+            for (int z = 2; z < 18; z++) {
+                double toLine = Math.abs(x - z) / Math.sqrt(2);
+                if (toLine <= 1.0) assertNotNull(fp.at(x, z), "hole at " + x + "," + z);
+                if (toLine > 2.2) assertNull(fp.at(x, z), "too wide at " + x + "," + z);
+            }
+        }
+    }
+
+    @Test
+    void cellsAreOrderedStartToEndAndEachColumnAppearsOnce() {
+        RoadFootprint fp = RoadFootprint.of(straight(15), 7);
+        Set<Long> seen = new HashSet<>();
+        int lastNode = -1;
+        for (RoadFootprint.Cell cell : fp.cells()) {
+            assertTrue(seen.add(RoadFootprint.key(cell.x(), cell.z())));
+            assertTrue(cell.node() >= lastNode, "worked start to end");
+            lastNode = cell.node();
+        }
+        assertEquals(15 * 7, fp.cells().size());
+    }
+
+    // --- Accents -------------------------------------------------------------------------
+
+    @Test
+    void stoneBrickAvenueGetsAKerbAndAChiseledPostEveryEightBlocksAlongTheRoute() {
+        List<RoutePlan.Node> nodes = straight(40);
+        RoadFootprint fp = RoadFootprint.of(nodes, 3);
+        RoadSurface surface = new RoadSurface(PathStyle.STONE_BRICK_AVENUE, 3, nodes, fp);
+        List<Integer> posts = new ArrayList<>();
+        for (int x = 0; x < 40; x++) {
+            Material left = surface.at(fp.at(x, -1)).walkway();
+            Material right = surface.at(fp.at(x, 1)).walkway();
+            assertEquals(left, right, "both edges match at " + x);
+            if (left == Material.CHISELED_STONE_BRICKS) posts.add(x);
+            else assertEquals(Material.POLISHED_ANDESITE, left, "kerb at " + x);
+            assertTrue(PathStyle.STONE_BRICK_AVENUE.road().surface().contains(surface.at(fp.at(x, 0)).walkway()));
+        }
+        assertEquals(List.of(8, 16, 24, 32), posts);
+    }
+
+    @Test
+    void accentSpacingIsMeasuredAlongTheRouteNotWorldCoordinates() {
+        // The same road shifted 3 blocks east keeps its posts 8 blocks from its own start.
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int x = 3; x < 43; x++) nodes.add(node(x, 0, 64, PATH));
+        RoadFootprint fp = RoadFootprint.of(nodes, 3);
+        RoadSurface surface = new RoadSurface(PathStyle.SANDSTONE_ROAD, 3, nodes, fp);
+        List<Integer> posts = new ArrayList<>();
+        for (int x = 3; x < 43; x++) {
+            if (surface.at(fp.at(x, 1)).walkway() == Material.CHISELED_SANDSTONE) posts.add(x);
+        }
+        assertEquals(List.of(11, 19, 27, 35), posts);
+    }
+
+    @Test
+    void diagonalSpacingCountsDiagonalStepsAsLonger() {
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int i = 0; i < 30; i++) nodes.add(node(i, i, 64, PATH));
+        RoadFootprint fp = RoadFootprint.of(nodes, 3);
+        RoadSurface surface = new RoadSurface(PathStyle.GRAVEL_PATH, 3, nodes, fp);
+        Set<Integer> accentNodes = new java.util.TreeSet<>();
+        for (RoadFootprint.Cell cell : fp.cells()) {
+            if (surface.at(cell).walkway() == Material.COBBLESTONE) accentNodes.add(cell.node());
+        }
+        // Every 4 blocks along a diagonal is every 4/√2 ≈ 2.83 route blocks.
+        Set<Integer> expected = new java.util.TreeSet<>();
+        for (int i = 1; i < 30; i++) {
+            if (Math.floor(i * Math.sqrt(2) / 4) != Math.floor((i - 1) * Math.sqrt(2) / 4)) expected.add(i);
+        }
+        assertEquals(expected, accentNodes);
+        assertTrue(accentNodes.size() >= 9, "about one per 2.8 route blocks, not one per 4");
+    }
+
+    @Test
+    void dirtTrailEdgeStonesAlternateSides() {
+        List<RoutePlan.Node> nodes = straight(40);
+        RoadFootprint fp = RoadFootprint.of(nodes, 3);
+        RoadSurface surface = new RoadSurface(PathStyle.DIRT_TRAIL, 3, nodes, fp);
+        List<String> stones = new ArrayList<>();
+        for (int x = 0; x < 40; x++) {
+            if (surface.at(fp.at(x, -1)).walkway() == Material.MOSSY_COBBLESTONE) stones.add("L" + x);
+            if (surface.at(fp.at(x, 1)).walkway() == Material.MOSSY_COBBLESTONE) stones.add("R" + x);
+        }
+        assertEquals(List.of("R7", "L14", "R21", "L28", "R35"), stones);
+    }
+
+    @Test
+    void oneWideRoadsGetNoKerbOrAccents() {
+        List<RoutePlan.Node> nodes = straight(40);
+        RoadFootprint fp = RoadFootprint.of(nodes, 1);
+        RoadSurface surface = new RoadSurface(PathStyle.STONE_BRICK_AVENUE, 1, nodes, fp);
+        for (int x = 0; x < 40; x++) {
+            Material m = surface.at(fp.at(x, 0)).walkway();
+            assertTrue(PathStyle.STONE_BRICK_AVENUE.road().surface().contains(m), "plain surface at " + x + ": " + m);
+        }
+    }
+
+    @Test
+    void boardwalkEdgeBeamsLieAlongTheRoad() {
+        List<RoutePlan.Node> nodes = straight(10);
+        RoadFootprint fp = RoadFootprint.of(nodes, 3);
+        RoadSurface.Placement edge = new RoadSurface(PathStyle.TIMBER_BOARDWALK, 3, nodes, fp).at(fp.at(5, 1));
+        assertEquals(Material.STRIPPED_SPRUCE_LOG, edge.walkway());
+        assertEquals(Axis.X, edge.beamAxis(), "east-west road, east-west beams");
+    }
+
+    // --- Stairs and slabs ------------------------------------------------------------------
+
+    /** Flat at 64 for 5 blocks, then a staircase up 1 per block, then flat at 69. */
+    private static List<RoutePlan.Node> stairway(int dx, int dz) {
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        int y = 64;
+        for (int i = 0; i < 15; i++) {
+            if (i >= 5 && i < 10) y++;
+            HeightProfile.Kind kind = (i >= 4 && i <= 10) ? STEPS : PATH;
+            nodes.add(node(i * dx, i * dz, y, kind));
+        }
+        return nodes;
+    }
+
+    @Test
+    void stairsFaceUphillOnAStraightClimb() {
+        List<RoutePlan.Node> nodes = stairway(1, 0);
+        RoadFootprint fp = RoadFootprint.of(nodes, 3);
+        RoadSurface surface = new RoadSurface(PathStyle.COBBLE_ROAD, 3, nodes, fp);
+        for (int x = 5; x < 10; x++) {
+            for (int z = -1; z <= 1; z++) {
+                RoadSurface.Placement p = surface.at(fp.at(x, z));
+                assertEquals(BlockFace.EAST, p.stairFacing(), "climbing east at " + x + "," + z);
+                assertTrue(p.walkway().name().endsWith("_STAIRS"));
+            }
+        }
+        assertNull(surface.at(fp.at(3, 0)).stairFacing(), "flat before the climb");
+        assertNull(surface.at(fp.at(12, 0)).stairFacing(), "flat after it");
+    }
+
+    @Test
+    void stairsFaceUphillWhenTheRoadGoesDownToo() {
+        // The same staircase walked the other way: travelling west, going down.
+        List<RoutePlan.Node> nodes = new ArrayList<>(stairway(1, 0));
+        java.util.Collections.reverse(nodes);
+        RoadFootprint fp = RoadFootprint.of(nodes, 1);
+        RoadSurface surface = new RoadSurface(PathStyle.STONE_BRICK_AVENUE, 1, nodes, fp);
+        for (int x = 5; x < 10; x++) assertEquals(BlockFace.EAST, surface.at(fp.at(x, 0)).stairFacing());
+    }
+
+    @Test
+    void diagonalStairsAlwaysFaceARealStep() {
+        List<RoutePlan.Node> nodes = stairway(1, 1);
+        RoadFootprint fp = RoadFootprint.of(nodes, 3);
+        RoadSurface surface = new RoadSurface(PathStyle.COBBLE_ROAD, 3, nodes, fp);
+        int stairsFound = 0;
+        for (RoadFootprint.Cell cell : fp.cells()) {
+            RoadSurface.Placement p = surface.at(cell);
+            if (p.stairFacing() == null) continue;
+            stairsFound++;
+            BlockFace face = p.stairFacing();
+            // The block in front (opposite the facing) must be exactly one lower.
+            RoadFootprint.Cell front = fp.at(cell.x() - face.getModX(), cell.z() - face.getModZ());
+            assertNotNull(front, "a stair's front is road at " + cell);
+            assertEquals(surface.height(cell) - 1, surface.height(front), "front is one lower at " + cell);
+            assertTrue(face == BlockFace.EAST || face == BlockFace.SOUTH, "faces uphill (+x/+z): " + face);
+        }
+        assertTrue(stairsFound >= 10, "the diagonal climb is a staircase: " + stairsFound);
+    }
+
+    @Test
+    void singleRiseGetsAHalfStepSlabInFront() {
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int x = 0; x < 10; x++) nodes.add(node(x, 0, x < 5 ? 64 : 65, PATH));
+        RoadFootprint fp = RoadFootprint.of(nodes, 1);
+        RoadSurface surface = new RoadSurface(PathStyle.COBBLE_ROAD, 1, nodes, fp);
+        RoadSurface.Placement before = surface.at(fp.at(4, 0));
+        assertNotNull(before.slabAbove(), "half-step in front of the rise");
+        assertTrue(before.slabAbove().name().endsWith("_SLAB"));
+        assertNull(surface.at(fp.at(5, 0)).stairFacing(), "a lone rise is not a stair");
+        assertNull(surface.at(fp.at(3, 0)).slabAbove());
+    }
+
+    @Test
+    void stylesWithoutStairsUseSlabsAllTheWayUp() {
+        List<RoutePlan.Node> nodes = stairway(1, 0);
+        RoadFootprint fp = RoadFootprint.of(nodes, 1);
+        RoadSurface surface = new RoadSurface(PathStyle.DIRT_TRAIL, 1, nodes, fp);
+        for (int x = 4; x < 9; x++) {
+            RoadSurface.Placement p = surface.at(fp.at(x, 0));
+            assertNull(p.stairFacing());
+            assertEquals(Material.OAK_SLAB, p.slabAbove(), "oak half-step at " + x);
+            assertEquals(Material.COARSE_DIRT, p.walkway(), "no dirt path under a slab (it would revert)");
+        }
+    }
+
+    @Test
+    void bridgeColumnsAreLeftForPhaseThree() {
+        List<RoutePlan.Node> nodes = new ArrayList<>(straight(10));
+        nodes.set(5, node(5, 0, 64, BRIDGE));
+        RoadFootprint fp = RoadFootprint.of(nodes, 1);
+        RoadSurface surface = new RoadSurface(PathStyle.COBBLE_ROAD, 1, nodes, fp);
+        assertNull(surface.at(fp.at(5, 0)));
+        assertFalse(surface.builds(fp.at(5, 0)));
+        assertTrue(surface.builds(fp.at(4, 0)));
+    }
+}

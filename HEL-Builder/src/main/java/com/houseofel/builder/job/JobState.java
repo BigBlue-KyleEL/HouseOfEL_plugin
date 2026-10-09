@@ -71,6 +71,24 @@ final class JobState {
     int strikeCursor;
     List<String> damBlockPositions = new ArrayList<>();
 
+    // Pathfinder road (Groundworker L16 Pathfinder, Phase 2). The route is stored exactly
+    // as previewed (RouteCodec lines) and never re-planned; roadPass + roadCursor say where
+    // in the three passes the Helper is.
+    List<String> roadNodes = new ArrayList<>();
+    String roadStyle;
+    int roadWidth;
+    String roadLighting;
+    int roadPass = 1;
+    int roadCursor;
+    long roadCleared;
+    long roadFilled;
+    long roadPaved;
+    long roadStairs;
+    long roadSlabs;
+    List<String> roadSkipped = new ArrayList<>();
+    /** Which rows near the walkway each column has already been credited Toil for (Base64). */
+    String roadTouched;
+
     long processedCells;
     long clearedCells;
     long deposited;

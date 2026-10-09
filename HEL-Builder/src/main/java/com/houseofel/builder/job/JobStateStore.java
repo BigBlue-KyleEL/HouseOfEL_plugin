@@ -99,6 +99,20 @@ final class JobStateStore {
             yaml.set("buildCursor", state.buildCursor);
             yaml.set("strikeCursor", state.strikeCursor);
             yaml.set("damBlockPositions", state.damBlockPositions);
+        } else if (state.jobType == JobType.PATHFINDER) {
+            yaml.set("roadNodes", state.roadNodes);
+            yaml.set("roadStyle", state.roadStyle);
+            yaml.set("roadWidth", state.roadWidth);
+            yaml.set("roadLighting", state.roadLighting);
+            yaml.set("roadPass", state.roadPass);
+            yaml.set("roadCursor", state.roadCursor);
+            yaml.set("roadCleared", state.roadCleared);
+            yaml.set("roadFilled", state.roadFilled);
+            yaml.set("roadPaved", state.roadPaved);
+            yaml.set("roadStairs", state.roadStairs);
+            yaml.set("roadSlabs", state.roadSlabs);
+            yaml.set("roadSkipped", state.roadSkipped);
+            yaml.set("roadTouched", state.roadTouched);
         }
         yaml.set("chests", state.chests);
         yaml.set("occupiedColumns", state.occupiedColumns);
@@ -216,6 +230,20 @@ final class JobStateStore {
                 state.buildCursor = yaml.getInt("buildCursor");
                 state.strikeCursor = yaml.getInt("strikeCursor");
                 state.damBlockPositions = yaml.getStringList("damBlockPositions");
+            } else if (state.jobType == JobType.PATHFINDER) {
+                state.roadNodes = yaml.getStringList("roadNodes");
+                state.roadStyle = yaml.getString("roadStyle");
+                state.roadWidth = yaml.getInt("roadWidth", 1);
+                state.roadLighting = yaml.getString("roadLighting");
+                state.roadPass = yaml.getInt("roadPass", 1);
+                state.roadCursor = yaml.getInt("roadCursor");
+                state.roadCleared = yaml.getLong("roadCleared");
+                state.roadFilled = yaml.getLong("roadFilled");
+                state.roadPaved = yaml.getLong("roadPaved");
+                state.roadStairs = yaml.getLong("roadStairs");
+                state.roadSlabs = yaml.getLong("roadSlabs");
+                state.roadSkipped = yaml.getStringList("roadSkipped");
+                state.roadTouched = yaml.getString("roadTouched");
             }
             state.chests = yaml.getStringList("chests");
             state.occupiedColumns = yaml.getStringList("occupiedColumns");

@@ -600,6 +600,76 @@ public final class JobExecutionService {
         task.start();
     }
 
+    /**
+     * Pathfinder Phase 2: the route the player just said "Yep" to, exactly as previewed.
+     * Same chest-backed start as Shaft Miner — the player taps the chest the spoil goes to,
+     * then the job is dispatched and saved. Returns the chest callback, or null when the
+     * Helper can't take the job right now (already said why).
+     */
+    public Predicate<Block> dispatchPathfinder(Player player, NPC npc, World world,
+                                               com.houseofel.builder.pathfinder.RoutePlan plan,
+                                               com.houseofel.builder.pathfinder.PathStyle style, int width,
+                                               com.houseofel.builder.pathfinder.PathLighting lighting) {
+        if (!helperAvailable(player, npc)) return null;
+        var footprint = com.houseofel.builder.pathfinder.RoadFootprint.of(plan.nodes(), width);
+        player.sendMessage(Component.text(BuilderNpcService.baseNameOf(npc)
+                + ": Tap the chest you want me to put what I dig up into, with the Surveyor's Rod — "
+                + "one beside the road, not on it. Use /builder cancel to cancel.", NamedTextColor.YELLOW));
+        return chest -> {
+            if (chest.getWorld() != world) {
+                player.sendMessage(Component.text("Choose a chest in the same world as the road.", NamedTextColor.RED));
+                return false;
+            }
+            if (footprint.at(chest.getX(), chest.getZ()) != null) {
+                player.sendMessage(Component.text("That chest is on the road itself — pick one beside it.", NamedTextColor.RED));
+                return false;
+            }
+            if (npc.getEntity() == null || jobManager.find(npc.getId()) != null || jobManager.isAtCeiling()) {
+                player.sendMessage(Component.text("That Helper cannot start right now. Try again when they are available, or /builder cancel.", NamedTextColor.RED));
+                return false;
+            }
+            deathRecordStore.setOwner(npc.getUniqueId(), player.getUniqueId());
+            Entity npcEntity = npc.getEntity();
+            TextDisplay label = ClearJobTask.spawnLabel(npcEntity.getLocation());
+            EntityEquipment equipment = ClearJobTask.equipTool(npcEntity, Material.IRON_AXE,
+                    BuilderNpcService.baseNameOf(npc), TaskType.PATHFIND.toolNoun());
+            PathfinderJobTask task = new PathfinderJobTask(plugin, jobManager, levelService, redundancyTracker,
+                    freshLedger, player.getUniqueId(), npc, npcEntity, equipment, label, world, style, width,
+                    lighting, plan.nodes(), java.util.List.of(chest), 1, 0, java.util.Set.of(), null);
+            player.sendMessage(Component.text(BuilderNpcService.baseNameOf(npc)
+                    + ": Got it, I'll use that chest. Three passes — clear, grade, pave — start to end.",
+                    NamedTextColor.GREEN));
+            logger.info(player.getName() + " dispatched PATHFINDER road: " + plan.nodes().size() + " route blocks, "
+                    + footprint.cells().size() + " columns, " + style + " width " + width + ", chest at "
+                    + chest.getX() + "," + chest.getY() + "," + chest.getZ());
+            jobManager.register(task);
+            jobManager.checkpoint(task);
+            task.start();
+            return true;
+        };
+    }
+
+    /** The checks every dispatch starts with; messages the player and returns false when the Helper can't go. */
+    private boolean helperAvailable(Player player, NPC npc) {
+        if (npc.getEntity() == null) {
+            player.sendMessage(Component.text(
+                    BuilderNpcService.baseNameOf(npc) + " isn't spawned right now — can't start the job.", NamedTextColor.RED));
+            return false;
+        }
+        if (jobManager.isAtCeiling()) {
+            String eta = jobManager.etaOfSoonestJob().orElse("a little while");
+            player.sendMessage(Component.text(
+                    "Every Helper is tied up right now — check back in " + eta + ".", NamedTextColor.RED));
+            return false;
+        }
+        if (jobManager.find(npc.getId()) != null) {
+            player.sendMessage(Component.text(
+                    BuilderNpcService.baseNameOf(npc) + " is already busy — wait for that to finish first.", NamedTextColor.RED));
+            return false;
+        }
+        return true;
+    }
+
     private boolean shouldSurvey(NPC npc) {
         return levelService.specializationOf(npc) == Specialization.GROUNDWORKER
                 && levelService.levelOf(npc) >= RegionSurvey.STAKE_OUT_LEVEL;

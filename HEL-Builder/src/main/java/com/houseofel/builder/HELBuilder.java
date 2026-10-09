@@ -129,6 +129,18 @@ public final class HELBuilder extends JavaPlugin {
         });
         getServer().getPluginManager().registerEvents(pathfinder, this);
         regionService.setPathfinder(pathfinder);
+        pathfinder.setBuilder(jobExecutionService, regionService::beginChestSelection);
+        com.houseofel.builder.job.PathfinderJobTask.setChestPicker(new com.houseofel.builder.job.PathfinderJobTask.ChestPicker() {
+            @Override
+            public void pick(org.bukkit.entity.Player player, NPC npc, java.util.function.Predicate<org.bukkit.block.Block> onChest) {
+                regionService.beginChestSelection(player, npc, onChest);
+            }
+
+            @Override
+            public void drop(org.bukkit.entity.Player player) {
+                regionService.dropChestSelection(player);
+            }
+        });
         ForkScreenHandler forkScreens = new ForkScreenHandler(this, screenService, capabilityService);
         getServer().getPluginManager().registerEvents(forkScreens, this);
 

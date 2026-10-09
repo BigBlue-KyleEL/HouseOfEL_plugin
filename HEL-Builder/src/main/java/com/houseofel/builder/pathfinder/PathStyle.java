@@ -1,104 +1,157 @@
 package com.houseofel.builder.pathfinder;
 
+import static org.bukkit.Material.*;
+
 import org.bukkit.Material;
 
-import java.util.List;
-
 /**
- * The six road styles a Pathfinder offers, and the one place their materials live
- * (Pathfinder spec, style table accepted 2026-10-08). Phase 1 only shows the label;
- * Phases 2–4 read the surface, step, bridge and lamp materials from here, so a style
- * tweak is a one-line change in this file rather than a hunt through the build code.
+ * The six road styles a Pathfinder offers, and the one place their materials live. Every
+ * part is a weighted {@link Palette} picked by position, not a single block (Kyle,
+ * 2026-10-09: "random mix fixed by position plus placed accents"). Phase 2 reads the road
+ * half; the bridge half is stored now for Phase 3, exactly as the spec's bridge table
+ * lists it. Blocks the road places are conjured — nothing here is drawn from a chest.
  *
- * <p>Blocks are conjured, same as Landscaping — nothing here is drawn from a chest.
- *
- * @param label        what the wizard and the Helper's summary call it
- * @param surface      walkway blocks; the first is the main block, the rest are mixed in
- *                     for variation (e.g. mossy cobble in a cobble road)
- * @param kerb         edge block for the outermost columns, or null for none
- * @param stepStairs   stair block for STEPS stretches, or null where the style only uses
- *                     slabs and surface "rises" (Dirt Trail, Gravel Path)
- * @param stepSlab     half-step slab used on single rises and steep bits
- * @param bridgeDeck   bridge walkway block
- * @param railing      bridge railing block
- * @param pillar       bridge support pillar block (down to the riverbed / solid ground);
- *                     the spec only says "in the style's material", so these are a guess
- * @param lampPost     lamp post block, topped with {@link #lamp}
- * @param lamp         light on top of the post
- * @param raised       true for the boardwalk, which sits one block up on posts
+ * @param label  what the wizard and the Helper's summary call it
+ * @param road   surface, kerb, steps, subgrade and accents (Phase 2)
+ * @param bridge deck, railing, pillar and their accents (Phase 3)
+ * @param raised true for the boardwalk, which Phase 3 lifts one block onto posts; Phase 2
+ *               lays it at ground level
  */
 public enum PathStyle {
     DIRT_TRAIL("Dirt Trail",
-            List.of(Material.DIRT_PATH), Material.COARSE_DIRT,
-            null, Material.OAK_SLAB,
-            Material.OAK_PLANKS, Material.OAK_FENCE, Material.OAK_LOG,
-            Material.OAK_FENCE, Material.LANTERN, false),
+            new Road(Palette.of(DIRT_PATH, 1),
+                    Palette.of(DIRT_PATH, 6, COARSE_DIRT, 4), false,
+                    null, Palette.of(OAK_SLAB, 1),
+                    DIRT,
+                    new Accent(MOSSY_COBBLESTONE, 7, Accent.Sides.ALTERNATE)),
+            new Bridge(Palette.of(OAK_PLANKS, 6, SPRUCE_PLANKS, 2, OAK_SLAB, 2),
+                    Palette.of(OAK_FENCE, 1),
+                    Palette.of(OAK_LOG, 7, STRIPPED_OAK_LOG, 3),
+                    Palette.of(STRIPPED_OAK_LOG, 1), OAK_LOG, 4, null,
+                    Palette.of(MOSSY_COBBLESTONE, 1), false, false),
+            OAK_FENCE, false),
     GRAVEL_PATH("Gravel Path",
-            List.of(Material.GRAVEL, Material.COARSE_DIRT), null,
-            null, Material.COBBLESTONE_SLAB,
-            Material.SPRUCE_PLANKS, Material.SPRUCE_FENCE, Material.SPRUCE_LOG,
-            Material.SPRUCE_FENCE, Material.LANTERN, false),
+            new Road(Palette.of(GRAVEL, 7, COARSE_DIRT, 3),
+                    null, false,
+                    null, Palette.of(COBBLESTONE_SLAB, 1),
+                    DIRT,
+                    new Accent(COBBLESTONE, 4, Accent.Sides.BOTH)),
+            new Bridge(Palette.of(SPRUCE_PLANKS, 6, DARK_OAK_PLANKS, 2, SPRUCE_SLAB, 2),
+                    Palette.of(SPRUCE_FENCE, 1),
+                    Palette.of(SPRUCE_LOG, 7, STRIPPED_SPRUCE_LOG, 3),
+                    Palette.of(STRIPPED_SPRUCE_LOG, 1), SPRUCE_LOG, 4, null,
+                    Palette.of(COBBLESTONE, 5, MOSSY_COBBLESTONE, 5), false, false),
+            SPRUCE_FENCE, false),
     COBBLE_ROAD("Cobble Road",
-            List.of(Material.COBBLESTONE, Material.MOSSY_COBBLESTONE, Material.GRAVEL), null,
-            Material.COBBLESTONE_STAIRS, Material.COBBLESTONE_SLAB,
-            Material.COBBLESTONE, Material.COBBLESTONE_WALL, Material.COBBLESTONE,
-            Material.COBBLESTONE_WALL, Material.LANTERN, false),
+            new Road(Palette.of(COBBLESTONE, 7, MOSSY_COBBLESTONE, 2, GRAVEL, 1),
+                    Palette.of(STONE_BRICKS, 8, MOSSY_STONE_BRICKS, 1, CRACKED_STONE_BRICKS, 1), false,
+                    Palette.of(COBBLESTONE_STAIRS, 8, MOSSY_COBBLESTONE_STAIRS, 2),
+                    Palette.of(COBBLESTONE_SLAB, 8, MOSSY_COBBLESTONE_SLAB, 2),
+                    COBBLESTONE,
+                    null),
+            new Bridge(Palette.of(COBBLESTONE, 6, MOSSY_COBBLESTONE, 2, ANDESITE, 1, STONE, 1),
+                    Palette.of(COBBLESTONE_WALL, 7, MOSSY_COBBLESTONE_WALL, 3),
+                    Palette.of(COBBLESTONE, 6, MOSSY_COBBLESTONE, 2, STONE, 2),
+                    Palette.of(STONE_BRICKS, 1), null, 0, null,
+                    null, true, false),
+            COBBLESTONE_WALL, false),
     STONE_BRICK_AVENUE("Stone Brick Avenue",
-            List.of(Material.STONE_BRICKS, Material.CRACKED_STONE_BRICKS, Material.MOSSY_STONE_BRICKS),
-            Material.POLISHED_ANDESITE,
-            Material.STONE_BRICK_STAIRS, Material.STONE_BRICK_SLAB,
-            Material.STONE_BRICKS, Material.STONE_BRICK_WALL, Material.STONE_BRICKS,
-            Material.STONE_BRICK_WALL, Material.LANTERN, false),
+            new Road(Palette.of(STONE_BRICKS, 7, CRACKED_STONE_BRICKS, 2, MOSSY_STONE_BRICKS, 1),
+                    Palette.of(POLISHED_ANDESITE, 1), false,
+                    Palette.of(STONE_BRICK_STAIRS, 8, MOSSY_STONE_BRICK_STAIRS, 2),
+                    Palette.of(STONE_BRICK_SLAB, 8, MOSSY_STONE_BRICK_SLAB, 2),
+                    STONE,
+                    new Accent(CHISELED_STONE_BRICKS, 8, Accent.Sides.BOTH)),
+            new Bridge(Palette.of(STONE_BRICKS, 6, CRACKED_STONE_BRICKS, 2, MOSSY_STONE_BRICKS, 1, POLISHED_ANDESITE, 1),
+                    Palette.of(STONE_BRICK_WALL, 7, MOSSY_STONE_BRICK_WALL, 3),
+                    Palette.of(STONE_BRICKS, 6, MOSSY_STONE_BRICKS, 2, CRACKED_STONE_BRICKS, 2),
+                    Palette.of(POLISHED_ANDESITE, 1), CHISELED_STONE_BRICKS, 4, CHISELED_STONE_BRICKS,
+                    null, true, false),
+            STONE_BRICK_WALL, false),
     SANDSTONE_ROAD("Sandstone Road",
-            List.of(Material.SMOOTH_SANDSTONE, Material.CUT_SANDSTONE), null,
-            Material.SANDSTONE_STAIRS, Material.SANDSTONE_SLAB,
-            Material.CUT_SANDSTONE, Material.SANDSTONE_WALL, Material.CUT_SANDSTONE,
-            Material.SANDSTONE_WALL, Material.LANTERN, false),
+            new Road(Palette.of(SMOOTH_SANDSTONE, 6, CUT_SANDSTONE, 3, SANDSTONE, 1),
+                    Palette.of(CUT_SANDSTONE, 1), false,
+                    Palette.of(SANDSTONE_STAIRS, 7, SMOOTH_SANDSTONE_STAIRS, 3),
+                    Palette.of(SANDSTONE_SLAB, 7, SMOOTH_SANDSTONE_SLAB, 3),
+                    SANDSTONE,
+                    new Accent(CHISELED_SANDSTONE, 8, Accent.Sides.BOTH)),
+            new Bridge(Palette.of(CUT_SANDSTONE, 6, SMOOTH_SANDSTONE, 2, SANDSTONE, 2),
+                    Palette.of(SANDSTONE_WALL, 1),
+                    Palette.of(CUT_SANDSTONE, 5, SANDSTONE, 3, SMOOTH_SANDSTONE, 2),
+                    Palette.of(SMOOTH_SANDSTONE_SLAB, 1), CHISELED_SANDSTONE, 4, CHISELED_SANDSTONE,
+                    null, false, false),
+            SANDSTONE_WALL, false),
     TIMBER_BOARDWALK("Timber Boardwalk",
-            List.of(Material.SPRUCE_PLANKS), null,
-            Material.SPRUCE_STAIRS, Material.SPRUCE_SLAB,
-            Material.SPRUCE_PLANKS, Material.SPRUCE_FENCE, Material.SPRUCE_LOG,
-            Material.SPRUCE_FENCE, Material.LANTERN, true);
+            new Road(Palette.of(SPRUCE_PLANKS, 8, DARK_OAK_PLANKS, 2),
+                    Palette.of(STRIPPED_SPRUCE_LOG, 1), true,
+                    Palette.of(SPRUCE_STAIRS, 8, DARK_OAK_STAIRS, 2),
+                    Palette.of(SPRUCE_SLAB, 8, DARK_OAK_SLAB, 2),
+                    DIRT,
+                    null),
+            new Bridge(Palette.of(SPRUCE_PLANKS, 6, DARK_OAK_PLANKS, 2, SPRUCE_SLAB, 2),
+                    Palette.of(SPRUCE_FENCE, 1),
+                    Palette.of(SPRUCE_LOG, 7, STRIPPED_SPRUCE_LOG, 3),
+                    Palette.of(STRIPPED_SPRUCE_LOG, 1), SPRUCE_LOG, 4, null,
+                    null, false, true),
+            SPRUCE_FENCE, true);
+
+    /**
+     * The road itself (Phase 2).
+     *
+     * @param surface   walkway blocks
+     * @param kerb      outer columns on roads 3+ wide, or null to use the surface there
+     * @param kerbIsBeam the kerb is a log laid along the road (Boardwalk edge beams)
+     * @param stairs    stairs for STEPS stretches, or null where the style only uses slabs
+     * @param slab      half-step for single rises (and every rise when there are no stairs)
+     * @param subgrade  what grading fills with under the walkway: dirt for the earthy
+     *                  styles, cobblestone or stone for the stone ones, sandstone for sand
+     * @param accent    a placed accent on the edges every so many blocks, or null
+     */
+    public record Road(Palette surface, Palette kerb, boolean kerbIsBeam, Palette stairs, Palette slab,
+                       Material subgrade, Accent accent) {}
+
+    /**
+     * An edge accent: {@code material} on the outer columns every {@code every} blocks
+     * measured along the route (not by world coordinates), on both edges or alternating.
+     */
+    public record Accent(Material material, int every, Sides sides) {
+        public enum Sides { BOTH, ALTERNATE }
+    }
+
+    /**
+     * Bridges (Phase 3), from the spec's 2026-10-09 table.
+     *
+     * @param deckEdge         outermost deck columns, or null
+     * @param railPost         post in the railing every {@code railPostEvery} blocks, or null
+     * @param caps             cap block on top of pillars/posts, or null
+     * @param footing          pillar footing block at the bed, or null
+     * @param mossierNearWater shift pillar/deck picks toward the mossy blocks low down near water
+     * @param postsSinkIntoBed boardwalk posts go one block into the bed
+     */
+    public record Bridge(Palette deck, Palette railing, Palette pillar, Palette deckEdge,
+                         Material railPost, int railPostEvery, Material caps, Palette footing,
+                         boolean mossierNearWater, boolean postsSinkIntoBed) {}
 
     private final String label;
-    private final List<Material> surface;
-    private final Material kerb;
-    private final Material stepStairs;
-    private final Material stepSlab;
-    private final Material bridgeDeck;
-    private final Material railing;
-    private final Material pillar;
+    private final Road road;
+    private final Bridge bridge;
     private final Material lampPost;
-    private final Material lamp;
     private final boolean raised;
 
-    PathStyle(String label, List<Material> surface, Material kerb, Material stepStairs, Material stepSlab,
-              Material bridgeDeck, Material railing, Material pillar, Material lampPost, Material lamp,
-              boolean raised) {
+    PathStyle(String label, Road road, Bridge bridge, Material lampPost, boolean raised) {
         this.label = label;
-        this.surface = surface;
-        this.kerb = kerb;
-        this.stepStairs = stepStairs;
-        this.stepSlab = stepSlab;
-        this.bridgeDeck = bridgeDeck;
-        this.railing = railing;
-        this.pillar = pillar;
+        this.road = road;
+        this.bridge = bridge;
         this.lampPost = lampPost;
-        this.lamp = lamp;
         this.raised = raised;
     }
 
     public String label() { return label; }
-    public List<Material> surface() { return surface; }
-    public Material mainSurface() { return surface.getFirst(); }
-    public Material kerb() { return kerb; }
-    public Material stepStairs() { return stepStairs; }
-    public Material stepSlab() { return stepSlab; }
-    public Material bridgeDeck() { return bridgeDeck; }
-    public Material railing() { return railing; }
-    public Material pillar() { return pillar; }
+    public Road road() { return road; }
+    public Bridge bridge() { return bridge; }
+    /** Lamp post block for Phase 4, topped with {@link #lamp()}. */
     public Material lampPost() { return lampPost; }
-    public Material lamp() { return lamp; }
+    public Material lamp() { return LANTERN; }
     public boolean raised() { return raised; }
 
     /** Wizard action / stored value lookup; null for anything unrecognised. */
