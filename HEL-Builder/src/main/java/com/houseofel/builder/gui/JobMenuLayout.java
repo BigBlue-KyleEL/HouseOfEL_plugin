@@ -265,9 +265,14 @@ public final class JobMenuLayout {
                 + lighting.label(), "#FFD700"));
         y += 18;
         for (com.houseofel.builder.pathfinder.PathClimb climb : com.houseofel.builder.pathfinder.PathClimb.values()) {
-            children.add(button("btn_" + climb.name(), y, climb.name().toLowerCase(),
-                    climb.label() + " — " + climb.blurb()));
+            children.add(button("btn_" + climb.name(), y, climb.name().toLowerCase(), climb.label()));
             y += BTN_H + BTN_GAP;
+        }
+        // What each choice means, under the buttons (Kyle, 2026-10-09: just the names on the buttons).
+        y += 6;
+        for (com.houseofel.builder.pathfinder.PathClimb climb : com.houseofel.builder.pathfinder.PathClimb.values()) {
+            children.add(label("about_" + climb.name(), y, climb.label() + ": " + climb.blurb(), "#BBBBBB"));
+            y += 14;
         }
         return wrapInPanel(PATH_CLIMB, y, children);
     }

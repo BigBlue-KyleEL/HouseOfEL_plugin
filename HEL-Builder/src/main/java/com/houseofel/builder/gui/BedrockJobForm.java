@@ -355,8 +355,10 @@ public final class BedrockJobForm {
     private void showPathClimb(Player player, NPC npc, PathStyle style, int width, PathLighting lighting) {
         com.houseofel.builder.pathfinder.PathClimb[] options = com.houseofel.builder.pathfinder.PathClimb.values();
         SimpleForm.Builder form = SimpleForm.builder().title(BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Climb")
-                .content(style.label() + ", " + PathWidths.label(width) + " wide, lighting: " + lighting.label());
-        for (com.houseofel.builder.pathfinder.PathClimb climb : options) form.button(climb.label() + "\n" + climb.blurb());
+                .content(style.label() + ", " + PathWidths.label(width) + " wide, lighting: " + lighting.label()
+                        + "\n\n" + java.util.Arrays.stream(options).map(c -> c.label() + ": " + c.blurb())
+                                .collect(java.util.stream.Collectors.joining("\n")));
+        for (com.houseofel.builder.pathfinder.PathClimb climb : options) form.button(climb.label());
         form.button("Cancel").validResultHandler(response -> onMain(player, () -> {
             int index = response.clickedButtonId();
             if (index < 0 || index >= options.length) return;

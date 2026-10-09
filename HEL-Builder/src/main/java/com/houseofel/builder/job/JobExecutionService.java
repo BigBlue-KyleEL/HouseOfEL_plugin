@@ -610,7 +610,9 @@ public final class JobExecutionService {
                                                com.houseofel.builder.pathfinder.RoutePlan plan,
                                                com.houseofel.builder.pathfinder.PathStyle style, int width,
                                                com.houseofel.builder.pathfinder.PathLighting lighting) {
-        if (!helperAvailable(player, npc)) return null;
+        // Marking a long route walks the player away from the Helper, whose chunk may unload
+        // and despawn it — that's fine: it meets them at the road's start once a chest is picked.
+        if (!helperAvailable(player, npc, false)) return null;
         var footprint = com.houseofel.builder.pathfinder.RoadFootprint.of(plan.nodes(), width);
         player.sendMessage(Component.text(BuilderNpcService.baseNameOf(npc)
                 + ": Tap the chest you want me to put what I dig up into, with the Surveyor's Rod — "
@@ -624,9 +626,21 @@ public final class JobExecutionService {
                 player.sendMessage(Component.text("That chest is on the road itself — pick one beside it.", NamedTextColor.RED));
                 return false;
             }
-            if (npc.getEntity() == null || jobManager.find(npc.getId()) != null || jobManager.isAtCeiling()) {
+            if (jobManager.find(npc.getId()) != null || jobManager.isAtCeiling()) {
                 player.sendMessage(Component.text("That Helper cannot start right now. Try again when they are available, or /builder cancel.", NamedTextColor.RED));
                 return false;
+            }
+            if (npc.getEntity() == null) {
+                if (!spawnAtRoadStart(npc, world, plan.nodes().getFirst())) {
+                    player.sendMessage(Component.text(BuilderNpcService.baseNameOf(npc)
+                            + " couldn't find a safe spot at the start of the road to join you — try again, or /builder cancel.",
+                            NamedTextColor.RED));
+                    return false;
+                }
+                player.sendMessage(Component.text(BuilderNpcService.baseNameOf(npc)
+                        + ": I'll meet you at the start of the road.", NamedTextColor.GREEN));
+                logger.info(BuilderNpcService.baseNameOf(npc) + " wasn't spawned (left behind while marking) — "
+                        + "spawned at the road start for the PATHFINDER job");
             }
             deathRecordStore.setOwner(npc.getUniqueId(), player.getUniqueId());
             Entity npcEntity = npc.getEntity();
@@ -637,7 +651,7 @@ public final class JobExecutionService {
                     freshLedger, player.getUniqueId(), npc, npcEntity, equipment, label, world, style, width,
                     lighting, plan.nodes(), java.util.List.of(chest), 1, 0, java.util.Set.of(), null, PathfinderJobTask.LAYOUT);
             player.sendMessage(Component.text(BuilderNpcService.baseNameOf(npc)
-                    + ": Got it, I'll use that chest. Three passes — clear, grade, pave — start to end.",
+                    + ": Got it, I'll use that chest. Three passes — clear out to the end, grade on the way back, then pave.",
                     NamedTextColor.GREEN));
             logger.info(player.getName() + " dispatched PATHFINDER road: " + plan.nodes().size() + " route blocks, "
                     + footprint.cells().size() + " columns, " + style + " width " + width + ", chest at "
@@ -649,9 +663,38 @@ public final class JobExecutionService {
         };
     }
 
+    /**
+     * Spawns a despawned Helper on a verified standing spot (two clear blocks, solid
+     * underfoot, no fluid) at or near the road's first block. False when there's none.
+     */
+    private static boolean spawnAtRoadStart(NPC npc, World world, com.houseofel.builder.pathfinder.RoutePlan.Node start) {
+        for (int r = 0; r <= 2; r++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    for (int i = 0; i <= 12; i++) {
+                        int y = start.walkwayY() + 1 + ((i % 2 == 0) ? i / 2 : -(i + 1) / 2);
+                        Block feet = world.getBlockAt(start.x() + dx, y, start.z() + dz);
+                        Block head = feet.getRelative(org.bukkit.block.BlockFace.UP);
+                        Block below = feet.getRelative(org.bukkit.block.BlockFace.DOWN);
+                        if (feet.isPassable() && !feet.isLiquid() && head.isPassable() && !head.isLiquid()
+                                && below.getType().isSolid()) {
+                            return npc.spawn(feet.getLocation().add(0.5, 0, 0.5)) && npc.getEntity() != null;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     /** The checks every dispatch starts with; messages the player and returns false when the Helper can't go. */
     private boolean helperAvailable(Player player, NPC npc) {
-        if (npc.getEntity() == null) {
+        return helperAvailable(player, npc, true);
+    }
+
+    private boolean helperAvailable(Player player, NPC npc, boolean mustBeSpawned) {
+        if (mustBeSpawned && npc.getEntity() == null) {
             player.sendMessage(Component.text(
                     BuilderNpcService.baseNameOf(npc) + " isn't spawned right now — can't start the job.", NamedTextColor.RED));
             return false;
