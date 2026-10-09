@@ -13,6 +13,7 @@ import com.houseofel.builder.pathfinder.DeckLayout;
 import com.houseofel.builder.pathfinder.HeightProfile;
 import com.houseofel.builder.pathfinder.PathLighting;
 import com.houseofel.builder.pathfinder.PathStyle;
+import com.houseofel.builder.pathfinder.PassOrder;
 import com.houseofel.builder.pathfinder.PathWidths;
 import com.houseofel.builder.pathfinder.RoadClearing;
 import com.houseofel.builder.pathfinder.RoadFootprint;
@@ -72,17 +73,17 @@ import java.util.logging.Logger;
 
 /**
  * Pathfinder Phase 2: builds the road that was staked out in Phase 1 — exactly the plan
- * that was previewed, never re-planned. Three separate passes, each walking the route from
- * start to end (Kyle, 2026-10-09):
+ * that was previewed, never re-planned. Three separate passes (Kyle, 2026-10-09), turning
+ * round at each end so the Helper never trails back to the start ({@link PassOrder}):
  * <ol>
- *   <li><b>Clear</b> — across the full width, everything that isn't ground from just above
+ *   <li><b>Clear</b>, start → end — across the full width, everything that isn't ground from just above
  *       the real ground up to {@link SurfaceScan#HEADROOM} above the walkway (or above the
  *       ground, where grading will cut it away). A tree whose trunk stands in the road is
  *       felled to the top; leaves outside the road are left to decay on their own.</li>
- *   <li><b>Grade</b> — cut natural ground down to the walkway and fill up to it with the
+ *   <li><b>Grade</b> (with decks and pillars), end → start — cut natural ground down to the walkway and fill up to it with the
  *       style's subgrade (at most {@link #MAX_FILL} blocks; a deeper hole is bridged over by
  *       the fill rather than filled to the bottom).</li>
- *   <li><b>Pave</b> — lay each column as {@link RoadSurface} decides: surface palette, kerb
+ *   <li><b>Pave</b> (with railings), start → end — lay each column as {@link RoadSurface} decides: surface palette, kerb
  *       and accents on the edges, stairs on STEPS, half-step slabs on single rises.</li>
  * </ol>
  * BRIDGE columns are left alone in every pass (Phase 3 builds bridges); the Helper is
@@ -259,23 +260,26 @@ public final class PathfinderJobTask implements JobTask {
         this.chests = new ArrayList<>(chests);
         this.pass = pass;
         this.skipped = new HashSet<>(skipped);
-        this.legacySave = layout < LAYOUT;
-        if (layout >= LAYOUT) {
-            this.cursor = cursor;
-            this.toil = RoadToil.decode(touched, cells.size());
-        } else {
-            // Saved by Phase 2, whose cursor counted road columns only. Re-run the current pass
-            // from the start so this pass's bridge work isn't skipped; finished columns cost
-            // nothing (already cleared / already graded / identical blocks are left alone) and
-            // their Toil memory carries over.
-            this.cursor = 0;
-            this.toil = RoadToil.decode(touched, footprint.cells().size()).remap(phase2Mapping(), cells.size());
-        }
+        this.legacySave = layout <= PassOrder.LAYOUT_PHASE2;
+        // A Phase 2 save (road columns only) re-runs the current pass from its starting end
+        // so this pass's bridge work isn't skipped; so does a Phase 3 save made mid-pass-2,
+        // whose forward cursor doesn't fit a backwards pass (see PassOrder#resumeStep).
+        // Finished columns cost nothing (already cleared / graded / identical blocks are left
+        // alone) and their Toil memory carries over.
+        this.cursor = PassOrder.resumeStep(layout, pass, cursor, cells.size());
+        this.toil = layout > PassOrder.LAYOUT_PHASE2
+                ? RoadToil.decode(touched, cells.size())
+                : RoadToil.decode(touched, footprint.cells().size()).remap(phase2Mapping(), cells.size());
         this.currentTool = toolForPass(pass);
     }
 
-    /** Save-file layout: 1 = Phase 2 (road columns only), 2 = Phase 3 (road, deck and rail work). */
-    static final int LAYOUT = 2;
+    /** Save-file layout written by this build; see {@link PassOrder}. */
+    static final int LAYOUT = PassOrder.LAYOUT;
+
+    /** Work-list index of the column the cursor is on (pass 2 walks the list backwards). */
+    private int at() {
+        return PassOrder.index(pass, cursor, cells.size());
+    }
 
     /** Index in the Phase 3 work list of each Phase 2 road column. */
     private int[] phase2Mapping() {
@@ -325,9 +329,15 @@ public final class PathfinderJobTask implements JobTask {
             Material material = Material.matchMaterial(entry.getKey());
             if (material != null) task.carry(material, entry.getValue());
         }
+        String note = "";
+        if (state.roadLayout <= PassOrder.LAYOUT_PHASE2) {
+            note = " (Phase 2 save — restarting this pass to add the bridge work)";
+        } else if (state.roadLayout < LAYOUT && PassOrder.backwards(pass)) {
+            note = " (saved before pass 2 ran backwards — restarting it from the end)";
+        }
         plugin.getLogger().info("Resuming " + BuilderNpcService.baseNameOf(npc) + "'s road: pass " + pass
-                + ", column " + task.cursor + "/" + task.cells.size()
-                + (state.roadLayout < LAYOUT ? " (Phase 2 save — restarting this pass to add the bridge work)" : ""));
+                + (PassOrder.backwards(pass) ? " (end → start)" : " (start → end)")
+                + ", step " + task.cursor + "/" + task.cells.size() + note);
         return task;
     }
 
@@ -439,7 +449,7 @@ public final class PathfinderJobTask implements JobTask {
         }
         switch (waiting) {
             case BLOCKED -> {
-                DeckLayout.Work cell = cells.get(cursor);
+                DeckLayout.Work cell = cells.get(at());
                 skipped.add(RoadFootprint.key(cell.x(), cell.z()));
                 say("Right, I'll leave that column alone and carry on.", NamedTextColor.GREEN);
                 cursor++;
@@ -494,12 +504,12 @@ public final class PathfinderJobTask implements JobTask {
 
     private void work() {
         // Skipped columns cost nothing; get past a run of them in one tick.
-        while (cursor < cells.size() && !worthWorking(cells.get(cursor))) cursor++;
+        while (cursor < cells.size() && !worthWorking(cells.get(at()))) cursor++;
         if (cursor >= cells.size()) {
             nextPass();
             return;
         }
-        DeckLayout.Work cell = cells.get(cursor);
+        DeckLayout.Work cell = cells.get(at());
         if (!reached(cell.node())) return;
 
         Block stuck = switch (pass) {
@@ -525,7 +535,7 @@ public final class PathfinderJobTask implements JobTask {
             startHauling();
             return;
         }
-        if (cursor < cells.size() && cells.get(cursor).node() != cell.node()) {
+        if (cursor < cells.size() && cells.get(at()).node() != cell.node()) {
             hesitationTicks = HelperTempo.hesitationTicksFor(levelService.levelOf(npc));
         }
     }
@@ -536,19 +546,15 @@ public final class PathfinderJobTask implements JobTask {
      * Puts the staked route back up (Kyle, 2026-10-09: keep the ghosts while the job runs,
      * each disappearing once the road replaces it). Markers sit at the walkway the job is
      * building to — the deck on bridges and the boardwalk — so a cut column's marker shows
-     * once grading reaches it. On a resume, blocks already laid stay retired.
+     * once grading reaches it. On a resume, blocks already laid stay retired — decks from the
+     * far end back, since pass 2 runs backwards.
      */
     private void showGhosts() {
         if (ghosts != null || ghostPreviews == null) return;
         java.util.function.IntUnaryOperator y = deck::deckY;
         ghosts = ghostPreviews.open(world, com.houseofel.builder.pathfinder.RouteStakes.line(nodes, y),
                 com.houseofel.builder.pathfinder.RouteStakes.outline(nodes, width, y), ghostLook.get());
-        for (int i = 0; i < cells.size(); i++) {
-            DeckLayout.Work cell = cells.get(i);
-            if (!isCentre(cell)) continue;
-            int lays = layingPass(cell);
-            if (pass > lays || (pass == lays && i < cursor)) ghosts.complete(cell.node());
-        }
+        for (int node : PassOrder.laidNodes(nodes, cells, pass, cursor)) ghosts.complete(node);
     }
 
     private void closeGhosts() {
@@ -556,19 +562,8 @@ public final class PathfinderJobTask implements JobTask {
         ghosts = null;
     }
 
-    /** The route block's own column, where its marker stands. */
-    private boolean isCentre(DeckLayout.Work cell) {
-        RoutePlan.Node node = nodes.get(cell.node());
-        return cell.kind() != DeckLayout.Kind.RAIL && cell.x() == node.x() && cell.z() == node.z();
-    }
-
-    /** Decks are laid in pass 2 (so they can be walked); road surface in pass 3. */
-    private static int layingPass(DeckLayout.Work cell) {
-        return cell.kind() == DeckLayout.Kind.DECK ? 2 : 3;
-    }
-
     private boolean laidNow(DeckLayout.Work cell) {
-        return isCentre(cell) && pass == layingPass(cell);
+        return PassOrder.isCentre(nodes, cell) && pass == PassOrder.layingPass(cell);
     }
 
     private boolean worthWorking(DeckLayout.Work cell) {
@@ -602,8 +597,10 @@ public final class PathfinderJobTask implements JobTask {
         boolean decks = deck.bridgeCount() > 0 || style.raised();
         return switch (pass) {
             case 1 -> name + ": First pass — clearing the way, start to end.";
-            case 2 -> name + ": Cleared. Second pass — grading it level" + (decks ? " and putting the decks in." : ".");
-            default -> name + ": Graded. Last pass — laying the " + style.label() + (decks ? " and the railings." : ".");
+            case 2 -> name + ": Cleared. Second pass — grading it level" + (decks ? " and putting the decks in" : "")
+                    + ", working back towards the start.";
+            default -> name + ": Graded. Last pass — laying the " + style.label() + (decks ? " and the railings" : "")
+                    + ", start to end again.";
         };
     }
 
@@ -975,7 +972,7 @@ public final class PathfinderJobTask implements JobTask {
 
     /** Landscaping's rule, with RoadToil keeping it to one award per position across passes. */
     private void awardToil(Block block, DeckLayout.Work cell, int h) {
-        if (!toil.credit(cursor, block.getY(), h)) return;
+        if (!toil.credit(at(), block.getY(), h)) return;
         if (levelService.specializationOf(npc) != Specialization.GROUNDWORKER) return;
         int units = creditUnitsFor(block);
         if (units <= 0) return;
@@ -1057,7 +1054,7 @@ public final class PathfinderJobTask implements JobTask {
 
     /** True when a bridge stretch lies between the last block worked and this one. */
     private boolean crossesGap(int node) {
-        int from = lastWorkedNode < 0 ? Math.max(0, node - 1) : lastWorkedNode;
+        int from = lastWorkedNode < 0 ? Math.clamp(node - PassOrder.direction(pass), 0, nodes.size() - 1) : lastWorkedNode;
         for (int i = Math.min(from, node) + 1; i < Math.max(from, node); i++) {
             if (nodes.get(i).kind() == HeightProfile.Kind.BRIDGE) return true;
         }
@@ -1074,10 +1071,15 @@ public final class PathfinderJobTask implements JobTask {
         return true;
     }
 
-    /** The nearest route block (either way along the route) with a verified place to stand. */
+    /**
+     * The nearest route block (either way along the route) with a verified place to stand,
+     * trying the side the pass came from first — that's where the shore or the deck laid so
+     * far is, whichever way the pass runs.
+     */
     private Location nearestFooting(int node) {
+        int behind = -PassOrder.direction(pass);
         for (int offset = 1; offset <= FOOTING_SEARCH; offset++) {
-            for (int i : new int[]{node - offset, node + offset}) {
+            for (int i : new int[]{node + behind * offset, node - behind * offset}) {
                 if (i < 0 || i >= nodes.size()) continue;
                 RoutePlan.Node n = nodes.get(i);
                 Location safe = safeStandAt(n.x(), n.z(), deck.deckY(i));
@@ -1411,9 +1413,7 @@ public final class PathfinderJobTask implements JobTask {
     }
 
     private int percentComplete() {
-        if (cells.isEmpty()) return 100;
-        long done = (long) (pass - 1) * cells.size() + Math.min(cursor, cells.size());
-        return (int) (done * 100 / (3L * cells.size()));
+        return PassOrder.percent(pass, cursor, cells.size());
     }
 
     private void updateLabel() {
@@ -1430,7 +1430,7 @@ public final class PathfinderJobTask implements JobTask {
     private void refreshChunkTickets() {
         Set<Long> desired = new HashSet<>();
         desired.add(chunkKey(npcEntity.getLocation().getBlockX() >> 4, npcEntity.getLocation().getBlockZ() >> 4));
-        if (cursor < cells.size()) desired.add(chunkKey(cells.get(cursor).x() >> 4, cells.get(cursor).z() >> 4));
+        if (cursor < cells.size()) desired.add(chunkKey(cells.get(at()).x() >> 4, cells.get(at()).z() >> 4));
         Block chest = primaryChest();
         if (chest != null && (phase == Phase.HAULING || phase == Phase.DEPOSITING || phase == Phase.WAITING)) {
             desired.add(chunkKey(chest.getX() >> 4, chest.getZ() >> 4));

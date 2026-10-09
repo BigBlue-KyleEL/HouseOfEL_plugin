@@ -66,7 +66,12 @@ class PathfinderJobStateTest {
         state.playerId = UUID.randomUUID();
         state.worldName = "world";
         state.roadLayout = PathfinderJobTask.LAYOUT;
-        assertEquals(2, JobStateStore.decode(JobStateStore.encode(state)).roadLayout);
+        state.roadPillars = 12;
+        state.roadRailings = 40;
+        JobState back = JobStateStore.decode(JobStateStore.encode(state));
+        assertEquals(3, back.roadLayout, "pass 2 runs backwards from layout 3");
+        assertEquals(12, back.roadPillars);
+        assertEquals(40, back.roadRailings);
     }
 
     @Test

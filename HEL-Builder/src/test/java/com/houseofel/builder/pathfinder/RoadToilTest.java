@@ -68,6 +68,36 @@ class RoadToilTest {
     }
 
     @Test
+    void passDirectionDoesNotMatterOneAwardPerPosition() {
+        // Pass 2 walks the work list backwards; credits must still land on each column's own
+        // memory, never the column at the same step from the other end.
+        int size = 9;
+        RoadToil toil = new RoadToil(size);
+        int awards = 0;
+        for (int pass = 1; pass <= 3; pass++) {
+            for (int step = 0; step < size; step++) {
+                int column = PassOrder.index(pass, step, size);
+                // Every pass changes the walkway row and the row under it in every column.
+                if (toil.credit(column, H, H)) awards++;
+                if (toil.credit(column, H - 1, H)) awards++;
+            }
+        }
+        assertEquals(2 * size, awards, "two positions per column, each credited once across the three passes");
+    }
+
+    @Test
+    void aBackwardsPassResumedFromASaveStillRemembersEachColumn() {
+        int size = 6;
+        RoadToil toil = new RoadToil(size);
+        for (int step = 0; step < 3; step++) toil.credit(PassOrder.index(2, step, size), H, H);
+        RoadToil restored = RoadToil.decode(toil.encode(), size);
+        for (int step = 0; step < size; step++) {
+            boolean fresh = restored.credit(PassOrder.index(2, step, size), H, H);
+            assertEquals(step >= 3, fresh, "step " + step);
+        }
+    }
+
+    @Test
     void survivesARestart() {
         RoadToil toil = new RoadToil(5);
         toil.credit(2, H, H);
