@@ -25,7 +25,7 @@ public final class SurveyorListener implements Listener {
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
-        if (event.getHand() != EquipmentSlot.HAND || event.getClickedBlock() == null) {
+        if (event.getHand() != EquipmentSlot.HAND) {
             return;
         }
         if (!rod.isSurveyorRod(event.getPlayer().getInventory().getItemInMainHand())) {
@@ -33,6 +33,13 @@ public final class SurveyorListener implements Listener {
         }
 
         Action action = event.getAction();
+        // Nothing in reach: Pathfinder marking can still use it (a far block, or an air point).
+        if (event.getClickedBlock() == null) {
+            if (action == Action.LEFT_CLICK_AIR || action == Action.RIGHT_CLICK_AIR) {
+                regionService.onAirClick(event.getPlayer());
+            }
+            return;
+        }
         if (action != Action.LEFT_CLICK_BLOCK && action != Action.RIGHT_CLICK_BLOCK) {
             return;
         }

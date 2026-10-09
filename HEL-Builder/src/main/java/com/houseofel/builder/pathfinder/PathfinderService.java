@@ -63,7 +63,9 @@ public final class PathfinderService implements Listener {
 
     private static final int MAX_POINTS = 64;
     private static final long DEBOUNCE_MILLIS = 300;
-    private static final int MARKER_PERIOD_TICKS = 10;
+    private static final int MARKER_PERIOD_TICKS = 4;
+    /** The point markers redraw every this many marker beats (every 12 ticks); the aim outline every beat. */
+    private static final int MARKER_EVERY_BEATS = 3;
     private static final int PROGRESS_PERIOD_TICKS = 20;
     private static final int DEFAULT_PREVIEW_TIMEOUT_SECONDS = 600;
 
@@ -123,6 +125,10 @@ public final class PathfinderService implements Listener {
         final PathLighting lighting;
         final PathClimb climb;
         final List<Location> points = new ArrayList<>();
+        /** Per point: the walkway height of an air point (clicked in the air), or null on the ground. */
+        final List<Integer> air = new ArrayList<>();
+        long lastAimHintMillis;
+        int markerBeat;
         Phase phase = Phase.MARKING;
         long lastClickMillis;
         BukkitTask markerTask;
@@ -160,7 +166,8 @@ public final class PathfinderService implements Listener {
         }
         say(player, session, "A " + style.label() + ", " + PathWidths.label(width) + " wide, "
                 + climb.label().toLowerCase(java.util.Locale.ROOT) + " climb. Click where the road "
-                + "starts, click again for each bend, and sneak + click where it ends. Say \"Wait\" to call it off.",
+                + "starts, click again for each bend, and sneak + click where it ends. Aim at open air (looking down "
+                + "a little) to put a point in mid-air, level with your feet — I'll bridge to it. Say \"Wait\" to call it off.",
                 NamedTextColor.WHITE);
         logger.info(player.getName() + " began a Pathfinder route with " + BuilderNpcService.baseNameOf(npc)
                 + " (" + style + ", width " + width + ", lighting " + lighting + ", climb " + climb + ")");
@@ -171,7 +178,57 @@ public final class PathfinderService implements Listener {
         return sessions.containsKey(playerId);
     }
 
+    /** How far out an air click can put a point. */
+    static final int AIR_REACH = 32;
+
+    /**
+     * A rod click with no block in reach (Phase B, Kyle 2026-10-09). Looking at a block up to
+     * {@link #AIR_REACH} away marks that block, as a close click would. Over open air, the
+     * point goes where the look line comes down to the player's own feet level — so the
+     * road there will be level with where they stand — at most {@link #AIR_REACH} out.
+     */
+    public void onAirClick(Player player, boolean sneaking) {
+        Session session = sessions.get(player.getUniqueId());
+        if (session == null || session.phase != Phase.MARKING) {
+            if (session != null) onClick(player, player.getLocation(), sneaking); // says what to do instead
+            return;
+        }
+        Aim aim = aim(player);
+        if (aim == null) {
+            long now = System.currentTimeMillis();
+            if (now - session.lastAimHintMillis > 2_000) {
+                session.lastAimHintMillis = now;
+                say(player, session, "Look down a little at the spot you want. Over open air I'll put the point level "
+                        + "with your feet, up to " + AIR_REACH + " blocks out.", NamedTextColor.YELLOW);
+            }
+            return;
+        }
+        onClick(player, aim.at(), sneaking, aim.air() ? aim.at().getBlockY() : null);
+    }
+
+    /** Where a rod click with nothing in reach would land: a block, an air point, or null (looking level or up). */
+    record Aim(Location at, boolean air) {}
+
+    static Aim aim(Player player) {
+        org.bukkit.util.RayTraceResult hit = player.rayTraceBlocks(AIR_REACH, org.bukkit.FluidCollisionMode.NEVER);
+        if (hit != null && hit.getHitBlock() != null) return new Aim(hit.getHitBlock().getLocation(), false);
+        Location eye = player.getEyeLocation();
+        org.bukkit.util.Vector dir = eye.getDirection();
+        double feet = player.getLocation().getY();
+        if (dir.getY() > -0.02) return null;
+        double t = (eye.getY() - feet) / -dir.getY();
+        if (t > AIR_REACH) return null;
+        Location at = eye.clone().add(dir.multiply(t));
+        // The walkway is the block a traveller stands on: the one under the player's feet level.
+        return new Aim(new Location(player.getWorld(), at.getBlockX(), (int) Math.floor(feet) - 1, at.getBlockZ()), true);
+    }
+
     public void onClick(Player player, Location location, boolean sneaking) {
+        onClick(player, location, sneaking, null);
+    }
+
+    /** @param airY the walkway height when this is an air point, else null */
+    private void onClick(Player player, Location location, boolean sneaking, Integer airY) {
         Session session = sessions.get(player.getUniqueId());
         if (session == null) return;
         long now = System.currentTimeMillis();
@@ -214,8 +271,17 @@ public final class PathfinderService implements Listener {
             }
         }
         // Check the point on the spot, across the whole road width, so a bad spot is
-        // refused now rather than after the route is finished (Kyle, 2026-10-08).
-        TerrainSampler.PointBlocker blocker = TerrainSampler.blockerNear(world, x, z, PathWidths.halfWidth(session.width));
+        // refused now rather than after the route is finished (Kyle, 2026-10-08). An air
+        // point's deck passes over whatever is below, so only the climb to it is checked.
+        if (airY != null && !session.points.isEmpty()) {
+            String steep = tooSteep(session, x, airY, z);
+            if (steep != null) {
+                say(player, session, steep, NamedTextColor.RED);
+                return;
+            }
+        }
+        TerrainSampler.PointBlocker blocker = airY != null ? null
+                : TerrainSampler.blockerNear(world, x, z, PathWidths.halfWidth(session.width));
         if (blocker != null) {
             boolean onPoint = blocker.x() == x && blocker.z() == z;
             say(player, session, "There's " + describeBlock(blocker.type()) + " " + (onPoint ? "right there" : "in the way")
@@ -239,20 +305,24 @@ public final class PathfinderService implements Listener {
         }
 
         session.points.add(location.toBlockLocation());
+        session.air.add(airY);
         int count = session.points.size();
         String coords = "(" + x + ", " + location.getBlockY() + ", " + z + ")";
+        String inAir = airY == null ? "" : " in the air";
         if (count == 1) {
-            say(player, session, "Start set at " + coords + ". Click for each bend; sneak + click for the end.",
-                    NamedTextColor.AQUA);
+            say(player, session, "Start set" + inAir + " at " + coords + ". Click for each bend; sneak + click for the end."
+                    + (airY == null ? "" : " I'll start it with a lookout platform there."), NamedTextColor.AQUA);
             if (sneaking) say(player, session, "That's the start — I need somewhere to go too.", NamedTextColor.YELLOW);
             return;
         }
         String soFar = Math.round(length) + " blocks";
         if (sneaking) {
-            say(player, session, "End set at " + coords + " — " + soFar + " in all.", NamedTextColor.AQUA);
+            say(player, session, "End set" + inAir + " at " + coords + " — " + soFar + " in all."
+                    + (airY == null ? "" : " I'll finish it with a lookout platform."), NamedTextColor.AQUA);
             finishMarking(player, session);
         } else {
-            say(player, session, "Waypoint " + count + " set — " + soFar + " so far.", NamedTextColor.AQUA);
+            say(player, session, "Waypoint " + count + " set" + inAir + " — " + soFar + " so far."
+                    + (airY == null ? "" : " I'll bridge to it."), NamedTextColor.AQUA);
             player.sendActionBar(Component.text("Waypoint " + count + " — " + soFar + " so far", NamedTextColor.AQUA));
         }
     }
@@ -320,6 +390,7 @@ public final class PathfinderService implements Listener {
         if (session.markingTimeout != null) session.markingTimeout.cancel();
         World world = session.points.getFirst().getWorld();
         List<GridAStar.Point> points = flatPoints(session.points);
+        List<Integer> air = new ArrayList<>(session.air);
         var chunks = RouteGeometry.corridorChunks(points, session.width);
         say(player, session, "Right — let me look over the ground along there.", NamedTextColor.WHITE);
         logger.info(player.getName() + " marked a " + Math.round(RouteGeometry.straightLength(points))
@@ -334,19 +405,20 @@ public final class PathfinderService implements Listener {
                                 + chunks.size() + " chunks", NamedTextColor.GRAY));
                     }
                 },
-                terrain -> plan(player, session, points, terrain),
+                terrain -> plan(player, session, points, air, terrain),
                 failure -> refusePlan(player, session, failure));
         session.sampler.start();
     }
 
-    private void plan(Player player, Session session, List<GridAStar.Point> points, TerrainView terrain) {
+    private void plan(Player player, Session session, List<GridAStar.Point> points, List<Integer> air,
+                      TerrainView terrain) {
         session.sampler = null; // finished; nothing left to release
         player.sendActionBar(Component.text("Working out the route…", NamedTextColor.GRAY));
         long started = System.nanoTime();
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             RoutePlanner.Outcome outcome;
             try {
-                outcome = RoutePlanner.plan(points, session.width, terrain, session.climb);
+                outcome = RoutePlanner.plan(points, session.width, terrain, session.climb, air);
             } catch (RuntimeException e) {
                 logger.warning("Pathfinder planning failed: " + e);
                 outcome = new RoutePlanner.Outcome(null, "Something went wrong working that out — try marking it again.");
@@ -369,6 +441,7 @@ public final class PathfinderService implements Listener {
         logger.info(player.getName() + " Pathfinder plan refused: " + reason);
         session.sampler = null;
         session.points.clear();
+        session.air.clear();
         session.phase = Phase.MARKING;
         say(player, session, reason, NamedTextColor.RED);
         say(player, session, "Mark the route again from the start, or say \"Wait\" to call it off.", NamedTextColor.YELLOW);
@@ -406,10 +479,11 @@ public final class PathfinderService implements Listener {
                         NamedTextColor.RED);
             }, timeout * 20L);
         }
-        sendSummary(player, session, plan.stats(), look);
+        sendSummary(player, session, plan, look);
     }
 
-    private void sendSummary(Player player, Session session, RoutePlan.Stats stats, StakeOutPreview.Look look) {
+    private void sendSummary(Player player, Session session, RoutePlan plan, StakeOutPreview.Look look) {
+        RoutePlan.Stats stats = plan.stats();
         say(player, session, "Here's the way I'd take it — " + describe(look) + ".", NamedTextColor.WHITE);
         detail(player, "Length: " + Math.round(stats.length()) + " blocks  |  " + session.style.label() + ", "
                 + PathWidths.label(session.width) + " wide, " + session.climb.label().toLowerCase(java.util.Locale.ROOT)
@@ -420,6 +494,11 @@ public final class PathfinderService implements Listener {
                 + (stats.ladders() == 0 ? "" : "  |  Ladders: " + stats.ladders() + " (" + stats.ladderBlocks() + " rungs)"));
         detail(player, "Highest climb: " + stats.highestClimb() + " blocks  |  Deepest cut: " + stats.deepestCut()
                 + "  |  Highest fill: " + stats.highestFill());
+        boolean startLookout = RoadFootprint.isPlatformEnd(plan.nodes(), 0);
+        boolean endLookout = RoadFootprint.isPlatformEnd(plan.nodes(), plan.nodes().size() - 1);
+        if (startLookout || endLookout) {
+            detail(player, "Lookout platform at " + (startLookout && endLookout ? "both ends" : startLookout ? "the start" : "the end"));
+        }
         player.sendMessage(Component.text("Say \"Yep\" and I'll build it (you'll pick a chest for what I dig up), or \"Wait\" to call it off.", NamedTextColor.AQUA));
     }
 
@@ -483,10 +562,13 @@ public final class PathfinderService implements Listener {
 
     private void drawMarkers(Player player, Session session) {
         if (!player.isOnline()) return;
+        drawAim(player, session);
+        if (++session.markerBeat % MARKER_EVERY_BEATS != 0) return;
         for (int i = 0; i < session.points.size(); i++) {
             Location point = session.points.get(i);
             if (point.getWorld() != player.getWorld()) continue;
-            Color colour = i == 0 ? Color.fromRGB(90, 255, 90) : Color.fromRGB(255, 225, 60);
+            Color colour = session.air.get(i) != null ? Color.fromRGB(80, 220, 255)
+                    : i == 0 ? Color.fromRGB(90, 255, 90) : Color.fromRGB(255, 225, 60);
             Particle.DustOptions dust = new Particle.DustOptions(colour, 1.2f);
             double x = point.getBlockX() + 0.5;
             double z = point.getBlockZ() + 0.5;
@@ -495,6 +577,45 @@ public final class PathfinderService implements Listener {
             }
             player.spawnParticle(Particle.END_ROD, x, point.getBlockY() + 2.4, z, 1, 0, 0, 0, 0);
         }
+    }
+
+    /**
+     * While marking with the rod in hand and nothing in reach: a light-blue outline of the
+     * block an air click would put the point on, so the player sees exactly where it lands.
+     */
+    private void drawAim(Player player, Session session) {
+        if (session.phase != Phase.MARKING || !rod.isSurveyorRod(player.getInventory().getItemInMainHand())) return;
+        if (player.getTargetBlockExact(5) != null) return; // a normal click marks that block
+        Aim aim = aim(player);
+        if (aim == null || !aim.air()) return;
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(80, 220, 255), 0.8f);
+        double x0 = aim.at().getBlockX();
+        double y0 = aim.at().getBlockY() + 1; // the top of the walkway block, where the road surface will be
+        double z0 = aim.at().getBlockZ();
+        for (double s = 0; s <= 1.0001; s += 0.25) {
+            player.spawnParticle(Particle.DUST, x0 + s, y0, z0, 1, 0, 0, 0, 0, dust);
+            player.spawnParticle(Particle.DUST, x0 + s, y0, z0 + 1, 1, 0, 0, 0, 0, dust);
+            player.spawnParticle(Particle.DUST, x0, y0, z0 + s, 1, 0, 0, 0, 0, dust);
+            player.spawnParticle(Particle.DUST, x0 + 1, y0, z0 + s, 1, 0, 0, 0, 0, dust);
+        }
+    }
+
+    /**
+     * An air point the road can't reach from the point before it: the walkway changes at
+     * most a block per route block, plus the ground's cut/fill slack when the earlier
+     * point is on the ground. Null when it's fine (the planner has the final say).
+     */
+    private static String tooSteep(Session session, int x, int y, int z) {
+        Location last = session.points.getLast();
+        Integer lastAir = session.air.getLast();
+        int lastY = lastAir != null ? lastAir : last.getBlockY();
+        int reach = Math.max(Math.abs(x - last.getBlockX()), Math.abs(z - last.getBlockZ()))
+                + (lastAir != null ? 0 : HeightProfile.Rules.DEFAULT.maxCutFill());
+        int rise = y - lastY;
+        if (Math.abs(rise) <= reach) return null;
+        return "That's " + Math.abs(rise) + " blocks " + (rise > 0 ? "higher" : "lower") + " than the last point but only "
+                + Math.max(Math.abs(x - last.getBlockX()), Math.abs(z - last.getBlockZ())) + " away — too steep for the "
+                + "road to get there. Stand " + (rise > 0 ? "lower" : "higher") + " or aim further out.";
     }
 
     /** "a chest", "an oak fence" — readable block name with its article. */

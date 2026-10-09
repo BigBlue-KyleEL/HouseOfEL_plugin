@@ -79,6 +79,24 @@ public final class HeightProfile {
      *                   (a ladder needs a face to hang on); null = no ladders
      */
     public static Result solve(int[] groundY, int[] waterTop, Rules rules, boolean[] sideBySide) {
+        return solve(groundY, waterTop, rules, sideBySide, null);
+    }
+
+    /** Marks a route block whose walkway is free; anything else in {@code pinned} is a fixed walkway. */
+    public static final int FREE = Integer.MIN_VALUE;
+    /**
+     * Marks a point clicked on the ground: its walkway stays on the ground (within the fill
+     * limit, or over water) — so a road isn't "planned" to an air point by starting it as a
+     * tall bridge right where the player marked the ground.
+     */
+    public static final int GROUNDED = Integer.MIN_VALUE + 1;
+
+    /**
+     * @param pinned per route block, a walkway height it must have (an air point, Phase B), or
+     *               {@link #FREE}; null = none. Null result when the pins can't be met — the
+     *               walkway can't climb or drop fast enough between them.
+     */
+    public static Result solve(int[] groundY, int[] waterTop, Rules rules, boolean[] sideBySide, int[] pinned) {
         int n = groundY.length;
         if (n == 0) return new Result(new int[0], new Kind[0]);
         int limit = rules.maxCutFill();
@@ -93,6 +111,10 @@ public final class HeightProfile {
             lowest = Math.min(lowest, groundY[i]);
             highest = Math.max(highest, groundY[i]);
             if (waterTop[i] != TerrainColumn.NO_WATER) highest = Math.max(highest, waterTop[i] + 1);
+            if (pinned != null && pinned[i] != FREE && pinned[i] != GROUNDED) {
+                lowest = Math.min(lowest, pinned[i] + limit);
+                highest = Math.max(highest, pinned[i]);
+            }
         }
         // Wide enough that a solution always exists: the walkway can sit on the lowest
         // ground's cut limit or a little above the highest requirement.
@@ -105,12 +127,12 @@ public final class HeightProfile {
         byte[] backDelta = new byte[n * layers * range];
         byte[] backLayer = new byte[n * layers * range];
         java.util.Arrays.fill(prev, Double.POSITIVE_INFINITY);
-        for (int r = 0; r < range; r++) prev[landing * range + r] = nodeCost(groundY[0], waterTop[0], yMin + r, limit);
+        for (int r = 0; r < range; r++) prev[landing * range + r] = pinnedCost(groundY, waterTop, pinned, 0, yMin + r, limit);
 
         for (int i = 1; i < n; i++) {
             java.util.Arrays.fill(cur, Double.POSITIVE_INFINITY);
             for (int r = 0; r < range; r++) {
-                double here = nodeCost(groundY[i], waterTop[i], yMin + r, limit);
+                double here = pinnedCost(groundY, waterTop, pinned, i, yMin + r, limit);
                 if (here == Double.POSITIVE_INFINITY) continue;
                 for (int s = 0; s < layers; s++) {
                     double best = Double.POSITIVE_INFINITY;
@@ -168,6 +190,7 @@ public final class HeightProfile {
                 }
             }
         }
+        if (prev[bestS * range + bestR] == Double.POSITIVE_INFINITY) return null;
         int[] walkway = new int[n];
         for (int i = n - 1; i >= 0; i--) {
             walkway[i] = yMin + bestR;
@@ -199,6 +222,15 @@ public final class HeightProfile {
         int upper = y > yPrev ? i : i - 1;
         int lower = y > yPrev ? i - 1 : i;
         return groundY[upper] >= Math.max(y, yPrev) && Math.min(y, yPrev) - groundY[lower] <= limit;
+    }
+
+    private static double pinnedCost(int[] groundY, int[] waterTop, int[] pinned, int i, int y, int limit) {
+        if (pinned != null && pinned[i] == GROUNDED) {
+            if (waterTop[i] == TerrainColumn.NO_WATER && y - groundY[i] > limit) return Double.POSITIVE_INFINITY;
+        } else if (pinned != null && pinned[i] != FREE && pinned[i] != y) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return nodeCost(groundY[i], waterTop[i], y, limit);
     }
 
     static double nodeCost(int ground, int waterTop, int y, int limit) {

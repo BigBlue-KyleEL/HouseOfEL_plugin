@@ -198,6 +198,13 @@ public final class RegionSelectionService {
      * {@code /builder confirm}/{@code /builder cancel} commands, both of which work
      * identically regardless of platform.
      */
+    /** A rod click with no block in reach: only Pathfinder marking uses it (air points). */
+    public void onAirClick(Player player) {
+        if (pathfinder != null && pathfinder.owns(player.getUniqueId())) {
+            pathfinder.onAirClick(player, player.isSneaking());
+        }
+    }
+
     public void onClick(Player player, Location location) {
         if (pathfinder != null && pathfinder.owns(player.getUniqueId())) {
             pathfinder.onClick(player, location, player.isSneaking());

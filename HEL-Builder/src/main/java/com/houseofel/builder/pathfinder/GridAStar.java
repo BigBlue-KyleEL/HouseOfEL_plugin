@@ -179,7 +179,9 @@ public final class GridAStar {
             int idx = (int) (open.pop() & 0xffffffffL);
             if (closed[idx]) continue;
             closed[idx] = true;
-            if (idx == goalIdx) return Result.found(reconstruct(parent, goalIdx, w, minX, minZ));
+            if (idx == goalIdx) {
+                return Result.found(straighten(reconstruct(parent, goalIdx, w, minX, minZ), passable, w, minX, minZ));
+            }
             int ix = idx % w;
             int iz = idx / w;
             double hHere = heuristic(ix, iz, goal, minX, minZ, knights);
@@ -336,6 +338,35 @@ public final class GridAStar {
         }
         Collections.reverse(path);
         return path;
+    }
+
+    /** How far ahead {@link #straighten} looks for the path coming back beside itself. */
+    static final int STRAIGHTEN_LOOKAHEAD = 12;
+
+    /**
+     * Cuts out wiggles: where the path comes back to a cell touching one it passed a few
+     * steps earlier, step straight there (if the move's box is passable). A wiggle packs
+     * route blocks close together, and the walkway climbs a block per route block — so two
+     * of them side by side could stand two or more blocks apart (Kyle, 2026-10-09: a Direct
+     * road up a steep peak came out unwalkable).
+     */
+    static List<Point> straighten(List<Point> path, boolean[] passable, int w, int minX, int minZ) {
+        List<Point> out = new ArrayList<>(path.size());
+        int i = 0;
+        while (i < path.size()) {
+            Point here = path.get(i);
+            out.add(here);
+            int next = i + 1;
+            for (int j = Math.min(path.size() - 1, i + STRAIGHTEN_LOOKAHEAD); j > i + 1; j--) {
+                Point there = path.get(j);
+                if (Math.max(Math.abs(there.x() - here.x()), Math.abs(there.z() - here.z())) > 1) continue;
+                if (!boxPassable(passable, w, here.x() - minX, here.z() - minZ, there.x() - minX, there.z() - minZ)) continue;
+                next = j;
+                break;
+            }
+            i = next;
+        }
+        return out;
     }
 
     /** Non-negative float bits sort the same as the floats, so (f, index) packs into one long. */

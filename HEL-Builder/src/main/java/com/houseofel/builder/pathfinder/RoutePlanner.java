@@ -39,7 +39,17 @@ public final class RoutePlanner {
 
     /** The wizard's way in: search costs and ladder rules come from the climb. */
     public static Outcome plan(List<GridAStar.Point> waypoints, int width, TerrainView terrain, PathClimb climb) {
-        return plan(waypoints, width, terrain, climb.rules(), NODE_CAP, climb.costs());
+        return plan(waypoints, width, terrain, climb, null);
+    }
+
+    /**
+     * @param airHeights per waypoint, the walkway height of an air point (Phase B: clicked in
+     *                   the air with the rod, the road must reach exactly there), or null for
+     *                   a point on the ground; the list itself may be null
+     */
+    public static Outcome plan(List<GridAStar.Point> waypoints, int width, TerrainView terrain, PathClimb climb,
+                               List<Integer> airHeights) {
+        return plan(waypoints, width, terrain, climb.rules(), NODE_CAP, climb.costs(), airHeights);
     }
 
     public static Outcome plan(List<GridAStar.Point> waypoints, int width, TerrainView terrain,
@@ -49,10 +59,16 @@ public final class RoutePlanner {
 
     public static Outcome plan(List<GridAStar.Point> waypoints, int width, TerrainView terrain,
                                HeightProfile.Rules rules, int nodeCap, GridAStar.Costs costs) {
+        return plan(waypoints, width, terrain, rules, nodeCap, costs, null);
+    }
+
+    public static Outcome plan(List<GridAStar.Point> waypoints, int width, TerrainView terrain,
+                               HeightProfile.Rules rules, int nodeCap, GridAStar.Costs costs, List<Integer> airHeights) {
         if (waypoints.size() < 2) return new Outcome(null, "I need a start and an end point.");
         int halfWidth = PathWidths.halfWidth(width);
 
         List<GridAStar.Point> line = new ArrayList<>();
+        int[] waypointAt = new int[waypoints.size()];
         for (int leg = 0; leg + 1 < waypoints.size(); leg++) {
             GridAStar.Point from = waypoints.get(leg);
             GridAStar.Point to = waypoints.get(leg + 1);
@@ -61,6 +77,7 @@ public final class RoutePlanner {
             if (!result.found()) return new Outcome(null, describeFailure(result, leg, width));
             List<GridAStar.Point> path = result.path();
             line.addAll(line.isEmpty() ? path : path.subList(1, path.size()));
+            waypointAt[leg + 1] = line.size() - 1;
         }
 
         int n = line.size();
@@ -74,7 +91,20 @@ public final class RoutePlanner {
             water[i] = column.waterTop();
             sideBySide[i] = i > 0 && (p.x() == line.get(i - 1).x() || p.z() == line.get(i - 1).z());
         }
-        HeightProfile.Result profile = HeightProfile.solve(ground, water, rules, sideBySide);
+        int[] pinned = null;
+        if (airHeights != null) {
+            pinned = new int[n];
+            java.util.Arrays.fill(pinned, HeightProfile.FREE);
+            for (int w = 0; w < waypoints.size() && w < airHeights.size(); w++) {
+                pinned[waypointAt[w]] = airHeights.get(w) != null ? airHeights.get(w) : HeightProfile.GROUNDED;
+            }
+        }
+        HeightProfile.Result profile = HeightProfile.solve(ground, water, rules, sideBySide, pinned);
+        if (profile == null) {
+            return new Outcome(null, "I can't get the road up or down to " + describeAir(waypoints, airHeights)
+                    + " in time — it's too steep from the point before. Put the air point nearer the height of "
+                    + "the ground around it, or further away.");
+        }
 
         Set<GridAStar.Point> marked = new HashSet<>(waypoints);
         List<RoutePlan.Node> nodes = new ArrayList<>(n);
@@ -84,6 +114,16 @@ public final class RoutePlanner {
                     profile.kind()[i], marked.contains(p)));
         }
         return new Outcome(new RoutePlan(List.copyOf(nodes), RoutePlan.measure(nodes)), null);
+    }
+
+    private static String describeAir(List<GridAStar.Point> waypoints, List<Integer> airHeights) {
+        List<String> spots = new ArrayList<>();
+        for (int w = 0; w < waypoints.size(); w++) {
+            if (airHeights != null && w < airHeights.size() && airHeights.get(w) != null) {
+                spots.add("(" + waypoints.get(w).x() + ", " + airHeights.get(w) + ", " + waypoints.get(w).z() + ")");
+            }
+        }
+        return spots.size() == 1 ? "the air point at " + spots.getFirst() : "the air points at " + String.join(", ", spots);
     }
 
     /** Player-facing: says which leg failed and where, in block coordinates. */

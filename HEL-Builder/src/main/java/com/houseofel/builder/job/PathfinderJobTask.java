@@ -257,7 +257,8 @@ public final class PathfinderJobTask implements JobTask {
         this.width = width;
         this.lighting = lighting;
         this.nodes = List.copyOf(nodes);
-        this.footprint = RoadFootprint.of(this.nodes, width);
+        // Column-by-column heights from save layout 4 on; an older save keeps the heights it was built with.
+        this.footprint = RoadFootprint.of(this.nodes, width, layout >= PassOrder.LAYOUT_COLUMNS && !style.raised());
         this.surface = new RoadSurface(style, width, this.nodes, footprint);
         this.deck = new DeckLayout(style, width, this.nodes, footprint);
         this.cells = deck.work();
@@ -616,7 +617,8 @@ public final class PathfinderJobTask implements JobTask {
 
     /** The plan's walkway at a column — the reference height RoadToil's rows are counted from. */
     private int walkway(DeckLayout.Work cell) {
-        return nodes.get(cell.node()).walkwayY();
+        RoadFootprint.Cell column = cell.kind() == DeckLayout.Kind.RAIL ? null : footprint.at(cell.x(), cell.z());
+        return column != null ? column.walkwayY() : nodes.get(cell.node()).walkwayY();
     }
 
     private RoadFootprint.Cell road(DeckLayout.Work cell) {
@@ -642,7 +644,7 @@ public final class PathfinderJobTask implements JobTask {
         } else {
             int ground = TerrainSampler.inspectLive(world, x, z).column().groundY();
             bottom = ground + 1;
-            top = Math.max(ground, deckY) + HEADROOM;
+            top = Math.max(ground, walkway(cell) + deck.raise()) + HEADROOM;
         }
         // A ladder's column is climbed all the way to the top of the cliff.
         int ladderTop = ladderTopAt(cell);
@@ -884,20 +886,21 @@ public final class PathfinderJobTask implements JobTask {
     }
 
     /**
-     * Pass 3: at the top of a ladder the road's other columns stand on the cliff edge —
-     * a railing on each, leaving the ladder's own column open.
+     * Pass 3: a railing on a column at the edge of a drop inside the road — the top of a
+     * ladder (its own column stays open), the cliff beside it, or the wall between two
+     * hairpin legs ({@link RoadSurface#dropRail}).
      */
     private Block railLadderTop(DeckLayout.Work cell) {
-        if (!isLadderTopSide(cell)) return null;
+        if (!needsDropRail(cell)) return null;
         RoadFootprint.Cell roadCell = road(cell);
         if (roadCell == null || surface.slabAbove(roadCell) != null) return null;
-        int y = deck.deckY(cell.node()) + 1;
+        int y = walkway(cell) + deck.raise() + 1;
         Block rail = world.getBlockAt(cell.x(), y, cell.z());
         java.util.Set<BlockFace> joins = java.util.EnumSet.noneOf(BlockFace.class);
         for (BlockFace face : HORIZONTAL_FACES) {
             RoadFootprint.Cell n = footprint.at(cell.x() + face.getModX(), cell.z() + face.getModZ());
-            if (n != null && n.node() == cell.node() && isLadderTopSide(new DeckLayout.Work(n.x(), n.z(), n.node(),
-                    DeckLayout.Kind.ROAD, n.left(), false))) joins.add(face);
+            if (n != null && needsDropRail(new DeckLayout.Work(n.x(), n.z(), n.node(), DeckLayout.Kind.ROAD,
+                    n.left(), false)) && n.walkwayY() == roadCell.walkwayY()) joins.add(face);
         }
         Material m = style.bridge().railing().pick(cell.x(), y, cell.z(), 7);
         BlockData wanted = data(new DeckLayout.Block(m, null, false, java.util.Set.copyOf(joins)));
@@ -905,6 +908,12 @@ public final class PathfinderJobTask implements JobTask {
         put(rail, wanted, cell);
         railings++;
         return null;
+    }
+
+    private boolean needsDropRail(DeckLayout.Work cell) {
+        RoadFootprint.Cell roadCell = road(cell);
+        return cell.kind() != DeckLayout.Kind.RAIL && roadCell != null
+                && (isLadderTopSide(cell) || surface.dropRail(roadCell));
     }
 
     /** A non-centre road column of the route block at the top of a ladder. */
