@@ -88,6 +88,8 @@ final class JobState {
     List<String> roadSkipped = new ArrayList<>();
     /** Which rows near the walkway each column has already been credited Toil for (Base64). */
     String roadTouched;
+    /** Work-list layout the cursor counts in: 1 = Phase 2 (absent in its saves), 2 = Phase 3. */
+    int roadLayout = 1;
 
     long processedCells;
     long clearedCells;

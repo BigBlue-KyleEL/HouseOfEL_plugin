@@ -137,7 +137,7 @@ public final class RoadFootprint {
      * Square ends: the road stops level with its start and end blocks instead of bulging
      * half a width past them, so a 7-wide road marked to a doorstep doesn't run 3 past it.
      */
-    private static boolean beyondEnd(List<RoutePlan.Node> nodes, int x, int z, double reach) {
+    static boolean beyondEnd(List<RoutePlan.Node> nodes, int x, int z, double reach) {
         if (nodes.size() < 2) return false;
         RoutePlan.Node start = nodes.get(0);
         RoutePlan.Node second = nodes.get(1);

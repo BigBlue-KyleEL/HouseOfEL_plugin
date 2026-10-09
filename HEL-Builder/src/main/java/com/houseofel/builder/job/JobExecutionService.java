@@ -635,7 +635,7 @@ public final class JobExecutionService {
                     BuilderNpcService.baseNameOf(npc), TaskType.PATHFIND.toolNoun());
             PathfinderJobTask task = new PathfinderJobTask(plugin, jobManager, levelService, redundancyTracker,
                     freshLedger, player.getUniqueId(), npc, npcEntity, equipment, label, world, style, width,
-                    lighting, plan.nodes(), java.util.List.of(chest), 1, 0, java.util.Set.of(), null);
+                    lighting, plan.nodes(), java.util.List.of(chest), 1, 0, java.util.Set.of(), null, PathfinderJobTask.LAYOUT);
             player.sendMessage(Component.text(BuilderNpcService.baseNameOf(npc)
                     + ": Got it, I'll use that chest. Three passes — clear, grade, pave — start to end.",
                     NamedTextColor.GREEN));

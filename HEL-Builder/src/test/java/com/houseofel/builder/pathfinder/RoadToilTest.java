@@ -32,9 +32,17 @@ class RoadToilTest {
     @Test
     void headroomAndTrunksOnlyEverOnePassSoAlwaysCount() {
         RoadToil toil = new RoadToil(1);
-        assertTrue(toil.credit(0, H + 2, H));
         assertTrue(toil.credit(0, H + 3, H));
+        assertTrue(toil.credit(0, H + 3, H), "above the overlap rows every change counts");
         assertTrue(toil.credit(0, H + 9, H), "felled trunk high above");
+        assertTrue(toil.credit(0, H - 9, H), "deep pillar blocks are only ever placed once");
+    }
+
+    @Test
+    void raisedBoardwalkDeckAndRailingRowCountsOnce() {
+        RoadToil toil = new RoadToil(1);
+        assertTrue(toil.credit(0, H + 2, H), "pass 1 clears a flower at deck+1 / railing height");
+        assertFalse(toil.credit(0, H + 2, H), "the railing or half-step placed there later doesn't count again");
     }
 
     @Test

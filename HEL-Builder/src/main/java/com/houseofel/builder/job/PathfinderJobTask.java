@@ -9,6 +9,7 @@ import com.houseofel.builder.npc.BuilderNpcService;
 import com.houseofel.builder.npc.HelperLevelService;
 import com.houseofel.builder.npc.Specialization;
 import com.houseofel.builder.npc.TicketAwardResult;
+import com.houseofel.builder.pathfinder.DeckLayout;
 import com.houseofel.builder.pathfinder.HeightProfile;
 import com.houseofel.builder.pathfinder.PathLighting;
 import com.houseofel.builder.pathfinder.PathStyle;
@@ -20,6 +21,7 @@ import com.houseofel.builder.pathfinder.RoadToil;
 import com.houseofel.builder.pathfinder.RouteCodec;
 import com.houseofel.builder.pathfinder.RoutePlan;
 import com.houseofel.builder.pathfinder.SurfaceScan;
+import com.houseofel.builder.pathfinder.TerrainColumn;
 import com.houseofel.builder.pathfinder.TerrainSampler;
 import com.houseofel.builder.timing.HelperTempo;
 import com.houseofel.builder.toil.TicketKind;
@@ -42,9 +44,11 @@ import org.bukkit.block.data.Bisected;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Orientable;
 import org.bukkit.block.data.Waterlogged;
+import org.bukkit.block.data.type.Fence;
 import org.bukkit.block.data.type.Leaves;
 import org.bukkit.block.data.type.Slab;
 import org.bukkit.block.data.type.Stairs;
+import org.bukkit.block.data.type.Wall;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
@@ -118,6 +122,10 @@ public final class PathfinderJobTask implements JobTask {
     /** Close enough to a route block to work every column the road has there. */
     private static final double WORK_REACH = 3.0;
     private static final double CHEST_REACH = 3.0;
+    /** Working a bridge block with nowhere to stand on it: from footing this close is fine. */
+    private static final double REMOTE_REACH = 12.0;
+    /** How far along the route to look for footing (shore or finished deck). */
+    private static final int FOOTING_SEARCH = 64;
     private static final double LABEL_HEIGHT_OFFSET = 2.3;
     private static final double PROGRESS_EPSILON = 0.05;
     private static final int NO_PROGRESS_TICKS = 20 * 3;
@@ -168,7 +176,10 @@ public final class PathfinderJobTask implements JobTask {
     private final List<RoutePlan.Node> nodes;
     private final RoadFootprint footprint;
     private final RoadSurface surface;
-    private final List<RoadFootprint.Cell> cells;
+    private final DeckLayout deck;
+    /** Loaded from a Phase 2 save (see {@link #inTheWay}). */
+    private final boolean legacySave;
+    private final List<DeckLayout.Work> cells;
     private final List<Block> chests;
     private final Set<Long> skipped;
     private final RoadToil toil;
@@ -183,6 +194,8 @@ public final class PathfinderJobTask implements JobTask {
     private long paved;
     private long stairs;
     private long slabs;
+    private long pillarBlocks;
+    private long railings;
     private long deposited;
     private int carriedTotal;
 
@@ -209,7 +222,7 @@ public final class PathfinderJobTask implements JobTask {
                       RedundancyTracker redundancyTracker, FreshLedger freshLedger, UUID playerId, NPC npc,
                       Entity npcEntity, EntityEquipment equipment, TextDisplay label, World world,
                       PathStyle style, int width, PathLighting lighting, List<RoutePlan.Node> nodes,
-                      List<Block> chests, int pass, int cursor, Set<Long> skipped, String touched) {
+                      List<Block> chests, int pass, int cursor, Set<Long> skipped, String touched, int layout) {
         this.plugin = plugin;
         this.logger = plugin.getLogger();
         this.jobManager = jobManager;
@@ -228,13 +241,42 @@ public final class PathfinderJobTask implements JobTask {
         this.nodes = List.copyOf(nodes);
         this.footprint = RoadFootprint.of(this.nodes, width);
         this.surface = new RoadSurface(style, width, this.nodes, footprint);
-        this.cells = footprint.cells();
+        this.deck = new DeckLayout(style, width, this.nodes, footprint);
+        this.cells = deck.work();
         this.chests = new ArrayList<>(chests);
         this.pass = pass;
-        this.cursor = cursor;
         this.skipped = new HashSet<>(skipped);
-        this.toil = RoadToil.decode(touched, cells.size());
+        this.legacySave = layout < LAYOUT;
+        if (layout >= LAYOUT) {
+            this.cursor = cursor;
+            this.toil = RoadToil.decode(touched, cells.size());
+        } else {
+            // Saved by Phase 2, whose cursor counted road columns only. Re-run the current pass
+            // from the start so this pass's bridge work isn't skipped; finished columns cost
+            // nothing (already cleared / already graded / identical blocks are left alone) and
+            // their Toil memory carries over.
+            this.cursor = 0;
+            this.toil = RoadToil.decode(touched, footprint.cells().size()).remap(phase2Mapping(), cells.size());
+        }
         this.currentTool = toolForPass(pass);
+    }
+
+    /** Save-file layout: 1 = Phase 2 (road columns only), 2 = Phase 3 (road, deck and rail work). */
+    static final int LAYOUT = 2;
+
+    /** Index in the Phase 3 work list of each Phase 2 road column. */
+    private int[] phase2Mapping() {
+        int[] mapping = new int[footprint.cells().size()];
+        Map<Long, Integer> workIndex = new HashMap<>();
+        for (int i = 0; i < cells.size(); i++) {
+            DeckLayout.Work w = cells.get(i);
+            if (w.kind() != DeckLayout.Kind.RAIL) workIndex.put(RoadFootprint.key(w.x(), w.z()), i);
+        }
+        for (int i = 0; i < mapping.length; i++) {
+            RoadFootprint.Cell cell = footprint.cells().get(i);
+            mapping[i] = workIndex.get(RoadFootprint.key(cell.x(), cell.z()));
+        }
+        return mapping;
     }
 
     /** Rebuilds a saved road job. Null (deferred) when the Helper isn't spawned yet. */
@@ -257,7 +299,7 @@ public final class PathfinderJobTask implements JobTask {
                         TaskType.PATHFIND.toolNoun()),
                 ClearJobTask.spawnLabel(entity.getLocation()), world, style, state.roadWidth,
                 lighting == null ? PathLighting.OFF : lighting, RouteCodec.decode(state.roadNodes), chests,
-                pass, state.roadCursor, skipped, state.roadTouched);
+                pass, state.roadCursor, skipped, state.roadTouched, state.roadLayout);
         task.cleared = state.roadCleared;
         task.filled = state.roadFilled;
         task.paved = state.roadPaved;
@@ -269,7 +311,8 @@ public final class PathfinderJobTask implements JobTask {
             if (material != null) task.carry(material, entry.getValue());
         }
         plugin.getLogger().info("Resuming " + BuilderNpcService.baseNameOf(npc) + "'s road: pass " + pass
-                + ", column " + state.roadCursor + "/" + task.cells.size());
+                + ", column " + task.cursor + "/" + task.cells.size()
+                + (state.roadLayout < LAYOUT ? " (Phase 2 save — restarting this pass to add the bridge work)" : ""));
         return task;
     }
 
@@ -350,6 +393,7 @@ public final class PathfinderJobTask implements JobTask {
         state.deposited = deposited;
         for (long column : skipped) state.roadSkipped.add(JobStorage.encodeColumn(column));
         state.roadTouched = toil.encode();
+        state.roadLayout = LAYOUT;
         for (Block chest : chests) state.chests.add(JobStorage.encodeBlock(chest));
         for (Map.Entry<Material, Integer> entry : carried.entrySet()) state.carried.put(entry.getKey().name(), entry.getValue());
         return state;
@@ -377,7 +421,7 @@ public final class PathfinderJobTask implements JobTask {
         }
         switch (waiting) {
             case BLOCKED -> {
-                RoadFootprint.Cell cell = cells.get(cursor);
+                DeckLayout.Work cell = cells.get(cursor);
                 skipped.add(RoadFootprint.key(cell.x(), cell.z()));
                 say("Right, I'll leave that column alone and carry on.", NamedTextColor.GREEN);
                 cursor++;
@@ -431,13 +475,13 @@ public final class PathfinderJobTask implements JobTask {
     }
 
     private void work() {
-        // Skipped and bridge columns cost nothing; get past a run of them in one tick.
+        // Skipped columns cost nothing; get past a run of them in one tick.
         while (cursor < cells.size() && !worthWorking(cells.get(cursor))) cursor++;
         if (cursor >= cells.size()) {
             nextPass();
             return;
         }
-        RoadFootprint.Cell cell = cells.get(cursor);
+        DeckLayout.Work cell = cells.get(cursor);
         if (!reached(cell.node())) return;
 
         Block stuck = switch (pass) {
@@ -467,8 +511,8 @@ public final class PathfinderJobTask implements JobTask {
         }
     }
 
-    private boolean worthWorking(RoadFootprint.Cell cell) {
-        return surface.builds(cell) && !skipped.contains(RoadFootprint.key(cell.x(), cell.z()));
+    private boolean worthWorking(DeckLayout.Work cell) {
+        return !skipped.contains(RoadFootprint.key(cell.x(), cell.z()));
     }
 
     private void nextPass() {
@@ -495,10 +539,11 @@ public final class PathfinderJobTask implements JobTask {
 
     private String passIntro() {
         String name = BuilderNpcService.baseNameOf(npc);
+        boolean decks = deck.bridgeCount() > 0 || style.raised();
         return switch (pass) {
             case 1 -> name + ": First pass — clearing the way, start to end.";
-            case 2 -> name + ": Cleared. Second pass — grading it level.";
-            default -> name + ": Graded. Last pass — laying the " + style.label() + ".";
+            case 2 -> name + ": Cleared. Second pass — grading it level" + (decks ? " and putting the decks in." : ".");
+            default -> name + ": Graded. Last pass — laying the " + style.label() + (decks ? " and the railings." : ".");
         };
     }
 
@@ -506,21 +551,48 @@ public final class PathfinderJobTask implements JobTask {
         return pass == 1 ? Material.IRON_AXE : Material.IRON_SHOVEL;
     }
 
+    /** The plan's walkway at a column — the reference height RoadToil's rows are counted from. */
+    private int walkway(DeckLayout.Work cell) {
+        return nodes.get(cell.node()).walkwayY();
+    }
+
+    private RoadFootprint.Cell road(DeckLayout.Work cell) {
+        return footprint.at(cell.x(), cell.z());
+    }
+
     // --- Pass 1: clear -----------------------------------------------------------------
 
-    private Block clearColumn(RoadFootprint.Cell cell) {
+    /**
+     * Road columns: from just above the real ground to HEADROOM above the walkway (or the
+     * ground, where grading will cut it). The Boardwalk's raised deck counts as its walkway.
+     * Bridge decks and rail columns: from deck level up — the water and drop below stay.
+     */
+    private Block clearColumn(DeckLayout.Work cell) {
         int x = cell.x();
         int z = cell.z();
-        int h = surface.height(cell);
-        int ground = TerrainSampler.inspectLive(world, x, z).column().groundY();
-        int top = Math.max(ground, h) + HEADROOM;
+        int deckY = deck.deckY(cell.node());
+        int bottom;
+        int top;
+        if (cell.kind() == DeckLayout.Kind.RAIL || deck.isBridge(cell.node())) {
+            bottom = deckY;
+            top = deckY + HEADROOM;
+        } else {
+            int ground = TerrainSampler.inspectLive(world, x, z).column().groundY();
+            bottom = ground + 1;
+            top = Math.max(ground, deckY) + HEADROOM;
+        }
+        return clearBand(cell, x, z, bottom, top);
+    }
+
+    private Block clearBand(DeckLayout.Work cell, int x, int z, int bottom, int top) {
+        int h = walkway(cell);
         // Check the whole band first, so nothing is half-cleared when the job has to stop.
-        for (int y = top; y > ground; y--) {
+        for (int y = top; y >= bottom; y--) {
             Block block = world.getBlockAt(x, y, z);
             if (decide(block) == RoadClearing.Action.NEVER) return block;
         }
         boolean felled = false;
-        for (int y = top; y > ground; y--) {
+        for (int y = top; y >= bottom; y--) {
             Block block = world.getBlockAt(x, y, z);
             if (decide(block) != RoadClearing.Action.REMOVE) continue;
             felled |= RoadClearing.isTrunk(block.getType());
@@ -539,41 +611,124 @@ public final class PathfinderJobTask implements JobTask {
         return null;
     }
 
-    // --- Pass 2: grade -----------------------------------------------------------------
+    // --- Pass 2: grade, plus decks and their substructure ------------------------------
 
-    private Block gradeColumn(RoadFootprint.Cell cell) {
+    private Block gradeColumn(DeckLayout.Work cell) {
+        return switch (cell.kind()) {
+            case ROAD -> grade(cell, walkway(cell), walkway(cell) - 1);
+            case DECK -> deck.isBridge(cell.node()) ? buildBridgeDeck(cell) : buildBoardwalkDeck(cell);
+            case RAIL -> buildEdgeRow(cell);
+        };
+    }
+
+    /** Cuts natural ground above {@code cutAbove} and fills with subgrade up to {@code fillTo}. */
+    private Block grade(DeckLayout.Work cell, int cutAbove, int fillTo) {
         int x = cell.x();
         int z = cell.z();
-        int h = surface.height(cell);
+        int h = walkway(cell);
         int ground = TerrainSampler.inspectLive(world, x, z).column().groundY();
-        if (ground > h) {
-            for (int y = ground; y > h; y--) {
+        if (ground > cutAbove) {
+            for (int y = ground; y > cutAbove; y--) {
                 Block block = world.getBlockAt(x, y, z);
                 if (decide(block) == RoadClearing.Action.NEVER) return block;
             }
-            for (int y = ground; y > h; y--) {
+            for (int y = ground; y > cutAbove; y--) {
                 Block block = world.getBlockAt(x, y, z);
                 if (decide(block) == RoadClearing.Action.REMOVE) {
                     take(block, cell, h);
                     cleared++;
                 }
             }
-        } else if (ground < h - 1) {
+        } else if (ground < fillTo) {
             // Fill from just under the walkway downward, at most MAX_FILL deep.
-            int bottom = Math.max(ground + 1, h - MAX_FILL);
-            for (int y = h - 1; y >= bottom; y--) {
+            int bottom = Math.max(ground + 1, fillTo - MAX_FILL + 1);
+            for (int y = fillTo; y >= bottom; y--) {
                 Block block = world.getBlockAt(x, y, z);
                 if (decide(block) == RoadClearing.Action.NEVER) return block;
             }
-            for (int y = h - 1; y >= bottom; y--) {
+            for (int y = fillTo; y >= bottom; y--) {
                 if (fill(world.getBlockAt(x, y, z), cell, h)) filled++;
             }
         }
         return null;
     }
 
+    /**
+     * The Boardwalk's raised road: graded one block lower than a ground-level road (the
+     * planned walkway level becomes the gap under the deck), then the deck laid one above
+     * the plan's walkway — planks, stairs on STEPS, half-steps — now, so the Helper can walk
+     * it in pass 3. Its two ends sit on filled ground and step down with a stair.
+     */
+    private Block buildBoardwalkDeck(DeckLayout.Work cell) {
+        int h = walkway(cell);
+        RoadFootprint.Cell roadCell = road(cell);
+        boolean end = surface.isBoardwalkEnd(roadCell);
+        Block stuck = end ? grade(cell, h, h) : grade(cell, h - 1, h - 1);
+        if (stuck != null) return stuck;
+        return lay(cell, surface.at(roadCell), deck.deckY(cell.node()));
+    }
+
+    /** A bridge deck block at the planned height, with a half-step where it meets higher road. */
+    private Block buildBridgeDeck(DeckLayout.Work cell) {
+        int deckY = deck.deckY(cell.node());
+        Material slab = surface.slabAbove(road(cell));
+        return lay(cell, new RoadSurface.Placement(deck.deck(cell).material(), null, slab, null), deckY);
+    }
+
+
+    /** The rail row's edge row at deck level, and the pillar under it on post columns. */
+    private Block buildEdgeRow(DeckLayout.Work cell) {
+        int h = walkway(cell);
+        // The boardwalk's rail row is levelled like its road, so its posts stand clear under the beam.
+        if (style.raised() && !deck.isBridge(cell.node())) {
+            boolean end = cell.node() == 0 || cell.node() == nodes.size() - 1;
+            Block stuck = end ? grade(cell, h, h) : grade(cell, h - 1, h - 1);
+            if (stuck != null) return stuck;
+        }
+        int deckY = deck.deckY(cell.node());
+        Block edge = world.getBlockAt(cell.x(), deckY, cell.z());
+        BlockData wanted = data(deck.edge(cell));
+        if (inTheWay(edge, wanted)) return edge;
+        put(edge, wanted, cell);
+        if (cell.post()) buildPillar(cell, deckY);
+        return null;
+    }
+
+    /**
+     * Straight down from just under the deck to the first solid, non-fluid block — the
+     * riverbed, ravine floor or ground — through any water (never deliberately
+     * waterlogged; the water a block displaces is the only water moved), and one block into
+     * it. A bed deeper than {@link DeckLayout#MAX_PILLAR_DEPTH} skips the pillar; a bed that's
+     * something built isn't sunk into.
+     */
+    private void buildPillar(DeckLayout.Work cell, int deckY) {
+        int bedY = Integer.MIN_VALUE;
+        int waterTop = TerrainColumn.NO_WATER;
+        int floor = Math.max(world.getMinHeight(), deckY - 2 - DeckLayout.MAX_PILLAR_DEPTH);
+        for (int y = deckY - 1; y >= floor; y--) {
+            Block block = world.getBlockAt(cell.x(), y, cell.z());
+            if (block.getType() == Material.WATER || block.getType() == Material.BUBBLE_COLUMN) {
+                if (waterTop == TerrainColumn.NO_WATER) waterTop = y;
+                continue;
+            }
+            if (block.isPassable() && !block.isLiquid()) continue; // air, kelp, grass...
+            bedY = y;
+            break;
+        }
+        if (bedY == Integer.MIN_VALUE) return;
+        Block bed = world.getBlockAt(cell.x(), bedY, cell.z());
+        boolean sink = decide(bed) == RoadClearing.Action.REMOVE;
+        for (DeckLayout.PillarBlock part : deck.pillar(cell, bedY, waterTop, sink)) {
+            Block block = world.getBlockAt(cell.x(), part.y(), cell.z());
+            BlockData wanted = data(part.block());
+            if (inTheWay(block, wanted)) continue;
+            put(block, wanted, cell);
+            pillarBlocks++;
+        }
+    }
+
     /** Puts subgrade into an open spot (taking any plant there first). True if it placed. */
-    private boolean fill(Block block, RoadFootprint.Cell cell, int h) {
+    private boolean fill(Block block, DeckLayout.Work cell, int h) {
         RoadClearing.Action action = decide(block);
         if (action == RoadClearing.Action.REMOVE && !block.getType().isSolid()) take(block, cell, h);
         else if (action != RoadClearing.Action.SKIP) return false; // already solid ground
@@ -581,34 +736,56 @@ public final class PathfinderJobTask implements JobTask {
         return true;
     }
 
-    // --- Pass 3: pave ------------------------------------------------------------------
+    // --- Pass 3: pave and rail ---------------------------------------------------------
 
-    private Block paveColumn(RoadFootprint.Cell cell) {
-        RoadSurface.Placement placement = surface.at(cell);
+    private Block paveColumn(DeckLayout.Work cell) {
+        return switch (cell.kind()) {
+            case ROAD -> lay(cell, surface.at(road(cell)), walkway(cell));
+            case DECK -> null; // laid in pass 2 so the Helper could walk it
+            case RAIL -> buildRailing(cell);
+        };
+    }
+
+    private Block buildRailing(DeckLayout.Work cell) {
+        Block rail = world.getBlockAt(cell.x(), deck.deckY(cell.node()) + 1, cell.z());
+        BlockData wanted = data(deck.railing(cell));
+        if (inTheWay(rail, wanted)) return rail;
+        put(rail, wanted, cell);
+        railings++;
+        return null;
+    }
+
+    /** Lays a walkway or deck block (stair, slab, beam...) at {@code y}, plus any half-step on top. */
+    private Block lay(DeckLayout.Work cell, RoadSurface.Placement placement, int y) {
         if (placement == null) return null;
         int x = cell.x();
         int z = cell.z();
-        int h = surface.height(cell);
-        Block walkway = world.getBlockAt(x, h, z);
-        Block step = world.getBlockAt(x, h + 1, z);
-        if (decide(walkway) == RoadClearing.Action.NEVER) return walkway;
-        if (placement.slabAbove() != null && decide(step) == RoadClearing.Action.NEVER) return step;
-
-        // A loose surface (gravel) needs something under it.
-        Block under = world.getBlockAt(x, h - 1, z);
-        if (!under.getType().isSolid() && fill(under, cell, h)) filled++;
-
+        int h = walkway(cell);
+        Block walkway = world.getBlockAt(x, y, z);
+        Block step = world.getBlockAt(x, y + 1, z);
         BlockData data = walkwayData(placement);
+        BlockData slab = null;
+        if (placement.slabAbove() != null) {
+            slab = placement.slabAbove().createBlockData();
+            if (slab instanceof Slab s) s.setType(Slab.Type.BOTTOM);
+            if (slab instanceof Waterlogged w) w.setWaterlogged(false);
+        }
+        if (inTheWay(walkway, data)) return walkway;
+        if (slab != null && inTheWay(step, slab)) return step;
+
+        // A loose surface (gravel) needs something under it — but a bridge deck spans open air.
+        if (cell.kind() == DeckLayout.Kind.ROAD) {
+            Block under = world.getBlockAt(x, y - 1, z);
+            if (!under.getType().isSolid() && fill(under, cell, h)) filled++;
+        }
+
         if (!walkway.getBlockData().matches(data)) {
             if (decide(walkway) == RoadClearing.Action.REMOVE) take(walkway, cell, h);
             place(walkway, data, cell, h);
         }
         paved++;
         if (placement.stairFacing() != null) stairs++;
-        if (placement.slabAbove() != null) {
-            BlockData slab = placement.slabAbove().createBlockData();
-            if (slab instanceof Slab s) s.setType(Slab.Type.BOTTOM);
-            if (slab instanceof Waterlogged w) w.setWaterlogged(false);
+        if (slab != null) {
             if (!step.getBlockData().matches(slab)) {
                 if (decide(step) == RoadClearing.Action.REMOVE) take(step, cell, h);
                 place(step, slab, cell, h);
@@ -618,6 +795,59 @@ public final class PathfinderJobTask implements JobTask {
         return null;
     }
 
+    /**
+     * True when this block stops the job: it isn't already what we'd put there, and it's
+     * something built. A re-run pass (after a restart) meets its own deck and railings —
+     * identical to what it would place, so they pass the first test. A Phase 2 save resumed
+     * after this update may meet road blocks the new layout would place differently (the
+     * boardwalk's old kerb beams); for that one case only, the style's own materials count as
+     * ours, so a player's cobblestone beside a Cobble Road is still never touched.
+     */
+    private boolean inTheWay(Block block, BlockData wanted) {
+        if (block.getBlockData().matches(wanted)) return false;
+        if (decide(block) != RoadClearing.Action.NEVER) return false;
+        return !(legacySave && isStyleMaterial(block.getType()));
+    }
+
+    private boolean isStyleMaterial(Material type) {
+        PathStyle.Road r = style.road();
+        PathStyle.Bridge b = style.bridge();
+        return r.surface().contains(type) || r.slab().contains(type) || (r.stairs() != null && r.stairs().contains(type))
+                || (r.kerb() != null && r.kerb().contains(type)) || (r.accent() != null && r.accent().material() == type)
+                || type == r.subgrade() || b.deck().contains(type) || b.deckEdge().contains(type)
+                || b.railing().contains(type) || b.pillar().contains(type) || type == b.railPost() || type == b.caps()
+                || (b.footing() != null && b.footing().contains(type)) || (b.nearWater() != null && b.nearWater().contains(type));
+    }
+
+    /** Places a conjured block unless the same block is already there; takes whatever natural block it replaces. */
+    private void put(Block block, BlockData data, DeckLayout.Work cell) {
+        if (block.getBlockData().matches(data)) return;
+        int h = walkway(cell);
+        if (decide(block) == RoadClearing.Action.REMOVE) take(block, cell, h);
+        place(block, data, cell, h);
+    }
+
+    private static BlockData data(DeckLayout.Block spec) {
+        BlockData data = spec.material().createBlockData();
+        if (data instanceof Orientable log && spec.axis() != null) log.setAxis(spec.axis());
+        if (data instanceof Slab slab) slab.setType(spec.topSlab() ? Slab.Type.TOP : Slab.Type.BOTTOM);
+        if (data instanceof Fence fence) {
+            for (BlockFace face : fence.getAllowedFaces()) fence.setFace(face, spec.connections().contains(face));
+        }
+        if (data instanceof Wall wall) {
+            for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST}) {
+                wall.setHeight(face, spec.connections().contains(face) ? Wall.Height.LOW : Wall.Height.NONE);
+            }
+            // A wall shows a post unless it runs straight through (exactly two opposite joins).
+            Set<BlockFace> j = spec.connections();
+            boolean straight = j.size() == 2 && ((j.contains(BlockFace.NORTH) && j.contains(BlockFace.SOUTH))
+                    || (j.contains(BlockFace.EAST) && j.contains(BlockFace.WEST)));
+            wall.setUp(!straight);
+        }
+        if (data instanceof Waterlogged w) w.setWaterlogged(false);
+        return data;
+    }
+
     private static BlockData walkwayData(RoadSurface.Placement placement) {
         BlockData data = placement.walkway().createBlockData();
         if (data instanceof Stairs stair && placement.stairFacing() != null) {
@@ -625,6 +855,8 @@ public final class PathfinderJobTask implements JobTask {
             stair.setHalf(Bisected.Half.BOTTOM);
             stair.setShape(Stairs.Shape.STRAIGHT);
         }
+        // A slab as a walkway block (bridge decks mix some in) sits in the top half, flush.
+        if (data instanceof Slab slab) slab.setType(Slab.Type.TOP);
         if (data instanceof Orientable log && placement.beamAxis() != null) log.setAxis(placement.beamAxis());
         if (data instanceof Waterlogged w) w.setWaterlogged(false);
         return data;
@@ -646,7 +878,7 @@ public final class PathfinderJobTask implements JobTask {
     }
 
     /** Removes a natural block into the Helper's load: what Clearing would get for it. */
-    private void take(Block block, RoadFootprint.Cell cell, int h) {
+    private void take(Block block, DeckLayout.Work cell, int h) {
         Material type = block.getType();
         for (ItemStack drop : block.getDrops(new ItemStack(BlockTool.bestToolFor(type)))) {
             carry(drop.getType(), drop.getAmount());
@@ -658,7 +890,7 @@ public final class PathfinderJobTask implements JobTask {
     }
 
     /** Places a conjured road block. No physics, so stairs keep their shape and paths stay paths. */
-    private void place(Block block, BlockData data, RoadFootprint.Cell cell, int h) {
+    private void place(Block block, BlockData data, DeckLayout.Work cell, int h) {
         awardToil(block, cell, h);
         block.setBlockData(data, false);
         jobManager.placed(npc);
@@ -682,7 +914,7 @@ public final class PathfinderJobTask implements JobTask {
     }
 
     /** Landscaping's rule, with RoadToil keeping it to one award per position across passes. */
-    private void awardToil(Block block, RoadFootprint.Cell cell, int h) {
+    private void awardToil(Block block, DeckLayout.Work cell, int h) {
         if (!toil.credit(cursor, block.getY(), h)) return;
         if (levelService.specializationOf(npc) != Specialization.GROUNDWORKER) return;
         int units = creditUnitsFor(block);
@@ -714,10 +946,23 @@ public final class PathfinderJobTask implements JobTask {
      */
     private boolean reached(int node) {
         RoutePlan.Node target = nodes.get(node);
+        int standY = deck.deckY(node);
         Location at = npcEntity.getLocation();
         double dx = at.getX() - (target.x() + 0.5);
         double dz = at.getZ() - (target.z() + 0.5);
-        if (dx * dx + dz * dz <= WORK_REACH * WORK_REACH && Math.abs(at.getY() - (target.walkwayY() + 1)) <= 6) {
+        if (dx * dx + dz * dz <= WORK_REACH * WORK_REACH && Math.abs(at.getY() - (standY + 1)) <= 6) {
+            walkTarget = null;
+            return true;
+        }
+        if (safeStandAt(target.x(), target.z(), standY) == null) {
+            // Nowhere to stand here yet — open water, or a drop before its deck is in. Work
+            // from the nearest footing instead (the shore, or the deck laid so far); never swim.
+            if (dx * dx + dz * dz <= REMOTE_REACH * REMOTE_REACH && !npcEntity.isInWater()) return true;
+            Location footing = nearestFooting(node);
+            if (footing != null && at.distanceSquared(footing) > 4) {
+                npc.getNavigator().cancelNavigation();
+                npc.teleport(footing, PlayerTeleportEvent.TeleportCause.PLUGIN);
+            }
             walkTarget = null;
             return true;
         }
@@ -761,7 +1006,7 @@ public final class PathfinderJobTask implements JobTask {
 
     private boolean teleportToNode(int node) {
         RoutePlan.Node target = nodes.get(node);
-        Location safe = safeStandAt(target.x(), target.z(), target.walkwayY());
+        Location safe = safeStandAt(target.x(), target.z(), deck.deckY(node));
         if (safe == null) return false;
         npc.getNavigator().cancelNavigation();
         npc.teleport(safe, PlayerTeleportEvent.TeleportCause.PLUGIN);
@@ -769,10 +1014,24 @@ public final class PathfinderJobTask implements JobTask {
         return true;
     }
 
+    /** The nearest route block (either way along the route) with a verified place to stand. */
+    private Location nearestFooting(int node) {
+        for (int offset = 1; offset <= FOOTING_SEARCH; offset++) {
+            for (int i : new int[]{node - offset, node + offset}) {
+                if (i < 0 || i >= nodes.size()) continue;
+                RoutePlan.Node n = nodes.get(i);
+                Location safe = safeStandAt(n.x(), n.z(), deck.deckY(i));
+                if (safe != null) return safe;
+            }
+        }
+        return null;
+    }
+
     private Location standOrCentre(int node) {
         RoutePlan.Node target = nodes.get(node);
-        Location safe = safeStandAt(target.x(), target.z(), target.walkwayY());
-        return safe != null ? safe : new Location(world, target.x() + 0.5, target.walkwayY() + 1, target.z() + 0.5);
+        int y = deck.deckY(node);
+        Location safe = safeStandAt(target.x(), target.z(), y);
+        return safe != null ? safe : new Location(world, target.x() + 0.5, y + 1, target.z() + 0.5);
     }
 
     /**
@@ -1035,21 +1294,21 @@ public final class PathfinderJobTask implements JobTask {
     // --- Ending ------------------------------------------------------------------------
 
     private void complete() {
-        long bridgeGaps = countBridgeStretches();
-        String message = BuilderNpcService.baseNameOf(npc) + ": The road's done! " + summary()
-                + (bridgeGaps > 0 ? " I've left " + bridgeGaps + " gap" + (bridgeGaps == 1 ? "" : "s")
-                + " for bridges — those come in the next update." : "");
-        end(message, NamedTextColor.GREEN);
+        end(BuilderNpcService.baseNameOf(npc) + ": The road's done! " + summary(), NamedTextColor.GREEN);
     }
 
     private String summary() {
         boolean done = pass == 3 && cursor >= cells.size();
         String laid = paved + " road block(s) laid, " + stairs + " step(s), " + slabs + " half-step(s)";
         String head = done
-                ? "Paved " + Math.round(pavedLength()) + " blocks of " + style.label() + " road, "
-                        + PathWidths.label(width) + " wide (" + laid + ")"
+                ? "Paved " + Math.round(pavedLength()) + " blocks of " + style.label()
+                        + (style.raised() ? " (raised)" : " road") + ", " + PathWidths.label(width) + " wide (" + laid + ")"
                 : "So far: " + laid;
-        return head + "; cleared " + cleared + " block(s), filled " + filled + ", and put "
+        int bridges = deck.bridgeCount();
+        String bridgeLine = bridges == 0 ? "" : (done ? ", and built " : ", with ") + bridges + " bridge"
+                + (bridges == 1 ? "" : "s") + " (" + Math.round(deck.bridgeLength()) + " blocks in all"
+                + (done ? ", " + pillarBlocks + " pillar block(s), " + railings + " railing block(s)" : "") + ")";
+        return head + bridgeLine + "; cleared " + cleared + " block(s), filled " + filled + ", and put "
                 + deposited + " item(s) in the chest.";
     }
 
@@ -1063,15 +1322,6 @@ public final class PathfinderJobTask implements JobTask {
             length += Math.hypot(b.x() - a.x(), b.z() - a.z());
         }
         return length;
-    }
-
-    private long countBridgeStretches() {
-        long count = 0;
-        for (int i = 0; i < nodes.size(); i++) {
-            if (nodes.get(i).kind() == HeightProfile.Kind.BRIDGE
-                    && (i == 0 || nodes.get(i - 1).kind() != HeightProfile.Kind.BRIDGE)) count++;
-        }
-        return count;
     }
 
     private void end(String message, NamedTextColor colour) {

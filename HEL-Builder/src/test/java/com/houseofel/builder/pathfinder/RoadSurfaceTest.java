@@ -1,6 +1,5 @@
 package com.houseofel.builder.pathfinder;
 
-import org.bukkit.Axis;
 import org.bukkit.Material;
 import org.bukkit.block.BlockFace;
 import org.junit.jupiter.api.Test;
@@ -161,12 +160,30 @@ class RoadSurfaceTest {
     }
 
     @Test
-    void boardwalkEdgeBeamsLieAlongTheRoad() {
+    void groundLevelBeamKerbsLieAlongTheRoad() {
+        // A kerb that's a log (only the Boardwalk has one) lies along the road. The Boardwalk
+        // is raised in Phase 3, which moves its beams out to the rail row — see DeckLayoutTest.
         List<RoutePlan.Node> nodes = straight(10);
         RoadFootprint fp = RoadFootprint.of(nodes, 3);
         RoadSurface.Placement edge = new RoadSurface(PathStyle.TIMBER_BOARDWALK, 3, nodes, fp).at(fp.at(5, 1));
-        assertEquals(Material.STRIPPED_SPRUCE_LOG, edge.walkway());
-        assertEquals(Axis.X, edge.beamAxis(), "east-west road, east-west beams");
+        assertTrue(PathStyle.TIMBER_BOARDWALK.road().surface().contains(edge.walkway()),
+                "raised boardwalk: plain planks to the edge, beams on the rail row");
+        assertNull(edge.beamAxis());
+    }
+
+    @Test
+    void raisedBoardwalkSitsOneUpAndStepsDownAtBothEnds() {
+        List<RoutePlan.Node> nodes = straight(10);
+        RoadFootprint fp = RoadFootprint.of(nodes, 3);
+        RoadSurface surface = new RoadSurface(PathStyle.TIMBER_BOARDWALK, 3, nodes, fp);
+        assertEquals(65, surface.height(fp.at(5, 0)), "one above the planned walkway");
+        assertEquals(BlockFace.EAST, surface.at(fp.at(0, 0)).stairFacing(), "start: climb on going east");
+        assertEquals(BlockFace.WEST, surface.at(fp.at(9, 0)).stairFacing(), "end: climb on coming back");
+        assertTrue(surface.isBoardwalkEnd(fp.at(0, 1)));
+        assertFalse(surface.isBoardwalkEnd(fp.at(5, 0)));
+        assertNull(surface.at(fp.at(5, 0)).stairFacing());
+        assertNull(new RoadSurface(PathStyle.COBBLE_ROAD, 3, nodes, fp).at(fp.at(0, 0)).stairFacing(),
+                "ground-level styles have no end stairs");
     }
 
     // --- Stairs and slabs ------------------------------------------------------------------
@@ -256,13 +273,39 @@ class RoadSurfaceTest {
     }
 
     @Test
-    void bridgeColumnsAreLeftForPhaseThree() {
+    void bridgeColumnsTakeTheirDeckFromDeckLayout() {
         List<RoutePlan.Node> nodes = new ArrayList<>(straight(10));
         nodes.set(5, node(5, 0, 64, BRIDGE));
         RoadFootprint fp = RoadFootprint.of(nodes, 1);
         RoadSurface surface = new RoadSurface(PathStyle.COBBLE_ROAD, 1, nodes, fp);
-        assertNull(surface.at(fp.at(5, 0)));
-        assertFalse(surface.builds(fp.at(5, 0)));
-        assertTrue(surface.builds(fp.at(4, 0)));
+        assertNull(surface.at(fp.at(5, 0)), "the deck block comes from DeckLayout");
+        assertTrue(surface.isBridge(fp.at(5, 0)));
+        assertFalse(surface.isBridge(fp.at(4, 0)));
+    }
+
+    @Test
+    void bridgeAndRoadJoinWithAHalfStepNeverAStepUp() {
+        // Road at 64 up to a bridge deck at 65, then back down to road at 64.
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int x = 0; x < 15; x++) nodes.add(node(x, 0, x >= 5 && x < 10 ? 65 : 64, x >= 5 && x < 10 ? BRIDGE : PATH));
+        RoadFootprint fp = RoadFootprint.of(nodes, 1);
+        RoadSurface surface = new RoadSurface(PathStyle.COBBLE_ROAD, 1, nodes, fp);
+        assertNotNull(surface.slabAbove(fp.at(4, 0)), "half-step on the road up to the deck");
+        assertNotNull(surface.slabAbove(fp.at(10, 0)), "and on the road coming off it");
+        assertNull(surface.slabAbove(fp.at(7, 0)), "level along the deck");
+        for (int x = 1; x < 15; x++) {
+            assertTrue(Math.abs(surface.height(fp.at(x, 0)) - surface.height(fp.at(x - 1, 0))) <= 1,
+                    "never more than one block between deck and road at " + x);
+        }
+    }
+
+    @Test
+    void deckEndBelowTheRoadGetsTheHalfStep() {
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int x = 0; x < 10; x++) nodes.add(node(x, 0, x < 5 ? 64 : 63, x < 5 ? PATH : BRIDGE));
+        RoadFootprint fp = RoadFootprint.of(nodes, 1);
+        RoadSurface surface = new RoadSurface(PathStyle.STONE_BRICK_AVENUE, 1, nodes, fp);
+        assertNotNull(surface.slabAbove(fp.at(5, 0)), "the deck end below the road gets the half-step");
+        assertNull(surface.slabAbove(fp.at(4, 0)));
     }
 }

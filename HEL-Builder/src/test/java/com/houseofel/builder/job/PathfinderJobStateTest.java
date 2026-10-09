@@ -27,6 +27,49 @@ class PathfinderJobStateTest {
     }
 
     @Test
+    void aPhase2SaveLoadsAsTheOldLayout() {
+        // What Phase 2 wrote: no roadLayout key at all.
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("jobType", "PATHFINDER");
+        yaml.set("npcId", 7);
+        yaml.set("playerId", UUID.randomUUID().toString());
+        yaml.set("worldName", "world");
+        yaml.set("roadNodes", List.of("0,0,64,64,PATH,1", "1,0,64,64,BRIDGE,0", "2,0,64,64,PATH,1"));
+        yaml.set("roadStyle", "GRAVEL_PATH");
+        yaml.set("roadWidth", 3);
+        yaml.set("roadPass", 3);
+        yaml.set("roadCursor", 5);
+        JobState state = JobStateStore.decode(yaml);
+        assertEquals(1, state.roadLayout, "Phase 2 layout — the job restarts this pass to add bridge work");
+        assertEquals(3, state.roadPass, "on the same pass");
+        assertEquals(3, RouteCodec.decode(state.roadNodes).size(), "same route");
+    }
+
+    @Test
+    void phase2ToilMemoryFollowsItsColumnsIntoTheNewWorkList() {
+        RoadToil old = new RoadToil(3);
+        old.credit(0, 64, 64);
+        old.credit(2, 65, 64);
+        // Phase 2 column 0 is now work item 0, column 1 is item 3, column 2 is item 4.
+        RoadToil moved = RoadToil.decode(old.encode(), 3).remap(new int[]{0, 3, 4}, 6);
+        assertFalse(moved.credit(0, 64, 64), "column 0's walkway still credited");
+        assertFalse(moved.credit(4, 65, 64), "column 2's half-step still credited");
+        org.junit.jupiter.api.Assertions.assertTrue(moved.credit(3, 64, 64), "column 1 had nothing");
+        org.junit.jupiter.api.Assertions.assertTrue(moved.credit(1, 64, 64), "new rail work starts fresh");
+    }
+
+    @Test
+    void newSavesRecordTheNewLayout() {
+        JobState state = new JobState();
+        state.jobType = JobType.PATHFINDER;
+        state.npcId = 1;
+        state.playerId = UUID.randomUUID();
+        state.worldName = "world";
+        state.roadLayout = PathfinderJobTask.LAYOUT;
+        assertEquals(2, JobStateStore.decode(JobStateStore.encode(state)).roadLayout);
+    }
+
+    @Test
     void passAndCursorSurviveTheSaveFile() throws Exception {
         JobState state = new JobState();
         state.jobType = JobType.PATHFINDER;

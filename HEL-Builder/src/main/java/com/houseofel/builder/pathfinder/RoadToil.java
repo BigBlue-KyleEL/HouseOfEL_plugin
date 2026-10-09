@@ -9,12 +9,13 @@ import java.util.Base64;
  * <p>The road job credits Toil exactly the way Landscaping does — one award per actual
  * block change, cleared or placed — but its passes overlap in a narrow band: Pass 1 may
  * clear grass where Pass 2 then fills, and Pass 3 replaces the walkway block and lays a
- * half-step slab just above it. Those overlaps can only happen in the rows from
- * {@link #ROWS_BELOW} under the walkway up to one above it. Everywhere else only one pass
+ * half-step slab just above it (Phase 3 adds the raised boardwalk deck and railing one
+ * higher). Those overlaps can only happen in the rows from
+ * {@link #ROWS_BELOW} under the walkway up to two above it. Everywhere else only one pass
  * ever touches a position (Pass 1 headroom and felled trunks; Pass 2 cuts above the
  * walkway, which Pass 1 left because they were ground).
  *
- * <p>So each road column keeps a 7-bit mask of those rows. The first change in a row
+ * <p>So each column of work keeps an 8-bit mask of those rows. The first change in a row
  * earns Toil and sets the bit; later changes there earn nothing — including the
  * remove-then-place Pass 3 does on the walkway block, which counts once. The mask is a
  * byte per column, saved with the job as Base64 (about 11 KB for a 1,000-block, 7-wide road).
@@ -23,7 +24,11 @@ public final class RoadToil {
 
     /** Deepest fill row, matching the job's fill limit. */
     public static final int ROWS_BELOW = 5;
-    private static final int ROWS = ROWS_BELOW + 2; // walkway-5 .. walkway+1
+    /**
+     * walkway-5 .. walkway+2. The top row (Phase 3) is the raised boardwalk's half-steps and
+     * railing; adding it changed no existing bit, so Phase 2 masks still read the same.
+     */
+    private static final int ROWS = ROWS_BELOW + 3;
 
     private final byte[] touched;
 
@@ -46,6 +51,13 @@ public final class RoadToil {
         if ((touched[cell] & bit) != 0) return false;
         touched[cell] |= (byte) bit;
         return true;
+    }
+
+    /** The same memory over a re-ordered work list: column {@code i} moves to {@code newIndexOf[i]}. */
+    public RoadToil remap(int[] newIndexOf, int newSize) {
+        byte[] moved = new byte[newSize];
+        for (int i = 0; i < newIndexOf.length && i < touched.length; i++) moved[newIndexOf[i]] = touched[i];
+        return new RoadToil(moved);
     }
 
     public String encode() {

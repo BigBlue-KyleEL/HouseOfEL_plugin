@@ -28,7 +28,7 @@ public enum PathStyle {
                     Palette.of(OAK_FENCE, 1),
                     Palette.of(OAK_LOG, 7, STRIPPED_OAK_LOG, 3),
                     Palette.of(STRIPPED_OAK_LOG, 1), OAK_LOG, 4, null,
-                    Palette.of(MOSSY_COBBLESTONE, 1), false, false),
+                    Palette.of(MOSSY_COBBLESTONE, 1), null, false),
             OAK_FENCE, false),
     GRAVEL_PATH("Gravel Path",
             new Road(Palette.of(GRAVEL, 7, COARSE_DIRT, 3),
@@ -40,7 +40,7 @@ public enum PathStyle {
                     Palette.of(SPRUCE_FENCE, 1),
                     Palette.of(SPRUCE_LOG, 7, STRIPPED_SPRUCE_LOG, 3),
                     Palette.of(STRIPPED_SPRUCE_LOG, 1), SPRUCE_LOG, 4, null,
-                    Palette.of(COBBLESTONE, 5, MOSSY_COBBLESTONE, 5), false, false),
+                    Palette.of(COBBLESTONE, 5, MOSSY_COBBLESTONE, 5), null, false),
             SPRUCE_FENCE, false),
     COBBLE_ROAD("Cobble Road",
             new Road(Palette.of(COBBLESTONE, 7, MOSSY_COBBLESTONE, 2, GRAVEL, 1),
@@ -53,7 +53,7 @@ public enum PathStyle {
                     Palette.of(COBBLESTONE_WALL, 7, MOSSY_COBBLESTONE_WALL, 3),
                     Palette.of(COBBLESTONE, 6, MOSSY_COBBLESTONE, 2, STONE, 2),
                     Palette.of(STONE_BRICKS, 1), null, 0, null,
-                    null, true, false),
+                    null, Palette.of(MOSSY_COBBLESTONE, 6, COBBLESTONE, 4), false),
             COBBLESTONE_WALL, false),
     STONE_BRICK_AVENUE("Stone Brick Avenue",
             new Road(Palette.of(STONE_BRICKS, 7, CRACKED_STONE_BRICKS, 2, MOSSY_STONE_BRICKS, 1),
@@ -66,7 +66,7 @@ public enum PathStyle {
                     Palette.of(STONE_BRICK_WALL, 7, MOSSY_STONE_BRICK_WALL, 3),
                     Palette.of(STONE_BRICKS, 6, MOSSY_STONE_BRICKS, 2, CRACKED_STONE_BRICKS, 2),
                     Palette.of(POLISHED_ANDESITE, 1), CHISELED_STONE_BRICKS, 4, CHISELED_STONE_BRICKS,
-                    null, true, false),
+                    null, Palette.of(MOSSY_STONE_BRICKS, 6, STONE_BRICKS, 2, CRACKED_STONE_BRICKS, 2), false),
             STONE_BRICK_WALL, false),
     SANDSTONE_ROAD("Sandstone Road",
             new Road(Palette.of(SMOOTH_SANDSTONE, 6, CUT_SANDSTONE, 3, SANDSTONE, 1),
@@ -79,7 +79,7 @@ public enum PathStyle {
                     Palette.of(SANDSTONE_WALL, 1),
                     Palette.of(CUT_SANDSTONE, 5, SANDSTONE, 3, SMOOTH_SANDSTONE, 2),
                     Palette.of(SMOOTH_SANDSTONE_SLAB, 1), CHISELED_SANDSTONE, 4, CHISELED_SANDSTONE,
-                    null, false, false),
+                    null, null, false),
             SANDSTONE_WALL, false),
     TIMBER_BOARDWALK("Timber Boardwalk",
             new Road(Palette.of(SPRUCE_PLANKS, 8, DARK_OAK_PLANKS, 2),
@@ -92,7 +92,7 @@ public enum PathStyle {
                     Palette.of(SPRUCE_FENCE, 1),
                     Palette.of(SPRUCE_LOG, 7, STRIPPED_SPRUCE_LOG, 3),
                     Palette.of(STRIPPED_SPRUCE_LOG, 1), SPRUCE_LOG, 4, null,
-                    null, false, true),
+                    null, null, true),
             SPRUCE_FENCE, true);
 
     /**
@@ -121,16 +121,18 @@ public enum PathStyle {
     /**
      * Bridges (Phase 3), from the spec's 2026-10-09 table.
      *
-     * @param deckEdge         outermost deck columns, or null
+     * @param deckEdge         the edge row under the railing, at deck level: a log beam laid
+     *                         along the bridge, or the stone styles' kerb / edge slab
      * @param railPost         post in the railing every {@code railPostEvery} blocks, or null
-     * @param caps             cap block on top of pillars/posts, or null
-     * @param footing          pillar footing block at the bed, or null
-     * @param mossierNearWater shift pillar/deck picks toward the mossy blocks low down near water
+     * @param caps             cap block at the top of each pillar, just under the deck, or null
+     * @param footing          bottom block of each pillar, sunk into the bed, or null
+     * @param nearWater        pillar mix for the part at or just above the water ("mossier
+     *                         near water"), or null for styles that don't change
      * @param postsSinkIntoBed boardwalk posts go one block into the bed
      */
     public record Bridge(Palette deck, Palette railing, Palette pillar, Palette deckEdge,
                          Material railPost, int railPostEvery, Material caps, Palette footing,
-                         boolean mossierNearWater, boolean postsSinkIntoBed) {}
+                         Palette nearWater, boolean postsSinkIntoBed) {}
 
     private final String label;
     private final Road road;

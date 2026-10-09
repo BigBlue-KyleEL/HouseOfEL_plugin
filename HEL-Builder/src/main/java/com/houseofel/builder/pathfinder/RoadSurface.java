@@ -50,6 +50,9 @@ public final class RoadSurface {
     private final List<RoutePlan.Node> nodes;
     private final RoadFootprint footprint;
     private final double[] along;
+    /** Timber Boardwalk: everything sits one block up, and its edge beams move to the rail row. */
+    private final boolean raised;
+    private final int raise;
 
     public RoadSurface(PathStyle style, int width, List<RoutePlan.Node> nodes, RoadFootprint footprint) {
         this.road = style.road();
@@ -57,25 +60,32 @@ public final class RoadSurface {
         this.nodes = nodes;
         this.footprint = footprint;
         this.along = RoadFootprint.alongDistances(nodes);
+        this.raised = style.raised();
+        this.raise = raised ? DeckLayout.BOARDWALK_RAISE : 0;
     }
 
-    /** What to lay in this column; null for a BRIDGE column (left as a gap until Phase 3). */
+    /**
+     * What to lay in this road column (on the Boardwalk, its raised deck). Null for a BRIDGE
+     * column — bridge decks come from {@link DeckLayout}; use {@link #slabAbove} for their
+     * half-step joins.
+     */
     public Placement at(RoadFootprint.Cell cell) {
-        if (!builds(cell)) return null;
+        if (isBridge(cell)) return null;
         int h = height(cell);
         int x = cell.x();
         int z = cell.z();
         int[] travel = RoadFootprint.direction(nodes, cell.node());
 
-        BlockFace stair = stairFacing(cell, travel);
+        BlockFace stair = stairFacing(cell);
         if (stair != null) {
             return new Placement(road.stairs().pick(x, h, z, SALT_STAIRS), stair, null, null);
         }
-        Material slab = needsSlab(cell) ? road.slab().pick(x, h + 1, z, SALT_SLAB) : null;
+        Material slab = slabAbove(cell);
 
         Material walkway;
         Axis axis = null;
-        if (width >= 3 && cell.edge()) {
+        // On the raised boardwalk the edge beams sit on the rail row instead (DeckLayout).
+        if (width >= 3 && cell.edge() && !raised) {
             if (accentHere(cell)) {
                 walkway = road.accent().material();
             } else if (road.kerb() != null) {
@@ -92,18 +102,29 @@ public final class RoadSurface {
         return new Placement(walkway, null, slab, axis);
     }
 
-    /** BRIDGE columns are skipped in every Phase 2 pass. */
-    public boolean builds(RoadFootprint.Cell cell) {
-        return nodes.get(cell.node()).kind() != HeightProfile.Kind.BRIDGE;
+    public boolean isBridge(RoadFootprint.Cell cell) {
+        return nodes.get(cell.node()).kind() == HeightProfile.Kind.BRIDGE;
     }
 
+    /** Walkway (or deck) height of a column: the plan's, raised on the Boardwalk. */
     public int height(RoadFootprint.Cell cell) {
-        return nodes.get(cell.node()).walkwayY();
+        return nodes.get(cell.node()).walkwayY() + raise;
     }
 
-    /** Stair facing for a STEPS column with a lower neighbour, or null. */
-    BlockFace stairFacing(RoadFootprint.Cell cell, int[] travel) {
-        if (road.stairs() == null || nodes.get(cell.node()).kind() != HeightProfile.Kind.STEPS) return null;
+    /** The Boardwalk's first and last road columns step down to the ground with a stair. */
+    public boolean isBoardwalkEnd(RoadFootprint.Cell cell) {
+        return raised && !isBridge(cell) && (cell.node() == 0 || cell.node() == nodes.size() - 1);
+    }
+
+    /** Stair facing for this column, or null: STEPS with a lower neighbour, or a boardwalk end. */
+    BlockFace stairFacing(RoadFootprint.Cell cell) {
+        if (road.stairs() == null || isBridge(cell)) return null;
+        int[] travel = RoadFootprint.direction(nodes, cell.node());
+        if (isBoardwalkEnd(cell)) {
+            BlockFace along = cardinal(travel);
+            return cell.node() == 0 ? along : along.getOppositeFace();
+        }
+        if (nodes.get(cell.node()).kind() != HeightProfile.Kind.STEPS) return null;
         int h = height(cell);
         boolean alongX = Math.abs(travel[0]) >= Math.abs(travel[1]);
         BlockFace best = null;
@@ -120,15 +141,23 @@ public final class RoadSurface {
         return best;
     }
 
-    /** True when a neighbour is one higher and won't be a stair itself — a half-step goes here. */
-    boolean needsSlab(RoadFootprint.Cell cell) {
+    /**
+     * A bottom half-step slab on top of this column when a road or deck neighbour is one
+     * higher and isn't a stair itself — also how a bridge deck and the road meet when the
+     * deck is a block off the road.
+     */
+    public Material slabAbove(RoadFootprint.Cell cell) {
         int h = height(cell);
         for (BlockFace face : new BlockFace[]{BlockFace.WEST, BlockFace.EAST, BlockFace.NORTH, BlockFace.SOUTH}) {
             RoadFootprint.Cell n = neighbour(cell, face);
             if (n == null || height(n) != h + 1) continue;
-            if (stairFacing(n, RoadFootprint.direction(nodes, n.node())) == null) return true;
+            if (stairFacing(n) == null) return road.slab().pick(cell.x(), h + 1, cell.z(), SALT_SLAB);
         }
-        return false;
+        return null;
+    }
+
+    boolean needsSlab(RoadFootprint.Cell cell) {
+        return slabAbove(cell) != null;
     }
 
     /** Edge accent at the first route block past each multiple of the spacing. */
@@ -142,8 +171,13 @@ public final class RoadSurface {
         return accent.sides() == PathStyle.Accent.Sides.BOTH || cell.left() == (multiple % 2 == 0);
     }
 
+    /** Every footprint column counts as a neighbour, bridge decks included, so joins line up. */
     private RoadFootprint.Cell neighbour(RoadFootprint.Cell cell, BlockFace face) {
-        RoadFootprint.Cell n = footprint.at(cell.x() + face.getModX(), cell.z() + face.getModZ());
-        return n != null && builds(n) ? n : null;
+        return footprint.at(cell.x() + face.getModX(), cell.z() + face.getModZ());
+    }
+
+    private static BlockFace cardinal(int[] travel) {
+        if (Math.abs(travel[0]) >= Math.abs(travel[1])) return travel[0] >= 0 ? BlockFace.EAST : BlockFace.WEST;
+        return travel[1] >= 0 ? BlockFace.SOUTH : BlockFace.NORTH;
     }
 }
