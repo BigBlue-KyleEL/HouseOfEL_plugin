@@ -24,8 +24,8 @@ import java.util.List;
  *       above it and fronted by the block below — never a stair facing sideways off a
  *       ledge, because a stair is only placed where a neighbour really is one lower.</li>
  *   <li>A column with a neighbour one block higher that isn't itself a stair gets a bottom
- *       slab on top: the half-step in front of a single rise, and every step on styles with
- *       no stairs (Dirt Trail, Gravel Path).</li>
+ *       slab on top: the half-step in front of a single rise. A run of rises is always
+ *       stairs — slabs on every step still leave a full jump between them.</li>
  * </ul>
  * Road accents and kerbs only appear on roads 3+ wide; accent spacing is measured along the
  * route (see {@link RoadFootprint#alongDistances}), not by world coordinates.

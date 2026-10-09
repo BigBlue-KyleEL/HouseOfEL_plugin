@@ -156,6 +156,19 @@ public final class PathfinderJobTask implements JobTask {
         chestPicker = picker;
     }
 
+    /** Where running jobs show their ghost markers, and in which look — set once at enable. */
+    private static volatile com.houseofel.builder.stakeout.StakeOutPreviews ghostPreviews;
+    private static volatile java.util.function.Supplier<com.houseofel.builder.stakeout.StakeOutPreview.Look> ghostLook;
+
+    public static void setGhosts(com.houseofel.builder.stakeout.StakeOutPreviews previews,
+                                 java.util.function.Supplier<com.houseofel.builder.stakeout.StakeOutPreview.Look> look) {
+        ghostPreviews = previews;
+        ghostLook = look;
+    }
+
+    /** The staked route, kept up while the road is built; each block's marker goes once it's laid. */
+    private com.houseofel.builder.stakeout.StakeOutPreview ghosts;
+
     private boolean chestPickOffered;
 
     private final Plugin plugin;
@@ -331,6 +344,7 @@ public final class PathfinderJobTask implements JobTask {
                 .stuckAction(SafeStuckAction.INSTANCE);
         paused = false;
         refreshChunkTickets();
+        showGhosts();
         if (cursor == 0 && pass == 1 && phase == Phase.WORKING) say(passIntro(), NamedTextColor.GREEN);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 0L, 1L);
     }
@@ -500,6 +514,7 @@ public final class PathfinderJobTask implements JobTask {
             return;
         }
         lastWorkedNode = cell.node();
+        if (ghosts != null && laidNow(cell)) ghosts.complete(cell.node());
         cursor++;
         if (++sinceCheckpoint >= CHECKPOINT_EVERY) checkpoint();
         if (carriedTotal >= CARRY_CAPACITY) {
@@ -509,6 +524,47 @@ public final class PathfinderJobTask implements JobTask {
         if (cursor < cells.size() && cells.get(cursor).node() != cell.node()) {
             hesitationTicks = HelperTempo.hesitationTicksFor(levelService.levelOf(npc));
         }
+    }
+
+    // --- Ghost markers -----------------------------------------------------------------
+
+    /**
+     * Puts the staked route back up (Kyle, 2026-10-09: keep the ghosts while the job runs,
+     * each disappearing once the road replaces it). Markers sit at the walkway the job is
+     * building to — the deck on bridges and the boardwalk — so a cut column's marker shows
+     * once grading reaches it. On a resume, blocks already laid stay retired.
+     */
+    private void showGhosts() {
+        if (ghosts != null || ghostPreviews == null) return;
+        java.util.function.IntUnaryOperator y = deck::deckY;
+        ghosts = ghostPreviews.open(world, com.houseofel.builder.pathfinder.RouteStakes.line(nodes, y),
+                com.houseofel.builder.pathfinder.RouteStakes.outline(nodes, width, y), ghostLook.get());
+        for (int i = 0; i < cells.size(); i++) {
+            DeckLayout.Work cell = cells.get(i);
+            if (!isCentre(cell)) continue;
+            int lays = layingPass(cell);
+            if (pass > lays || (pass == lays && i < cursor)) ghosts.complete(cell.node());
+        }
+    }
+
+    private void closeGhosts() {
+        if (ghosts != null) ghosts.close();
+        ghosts = null;
+    }
+
+    /** The route block's own column, where its marker stands. */
+    private boolean isCentre(DeckLayout.Work cell) {
+        RoutePlan.Node node = nodes.get(cell.node());
+        return cell.kind() != DeckLayout.Kind.RAIL && cell.x() == node.x() && cell.z() == node.z();
+    }
+
+    /** Decks are laid in pass 2 (so they can be walked); road surface in pass 3. */
+    private static int layingPass(DeckLayout.Work cell) {
+        return cell.kind() == DeckLayout.Kind.DECK ? 2 : 3;
+    }
+
+    private boolean laidNow(DeckLayout.Work cell) {
+        return isCentre(cell) && pass == layingPass(cell);
     }
 
     private boolean worthWorking(DeckLayout.Work cell) {
@@ -1326,6 +1382,7 @@ public final class PathfinderJobTask implements JobTask {
 
     private void end(String message, NamedTextColor colour) {
         takeBackChestPick();
+        closeGhosts();
         if (task != null) {
             task.cancel();
             task = null;

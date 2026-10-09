@@ -79,6 +79,18 @@ public final class RoadFootprint {
             }
         }
 
+        // A diagonal step whose two route blocks only touch at a corner can't be walked (Kyle,
+        // 2026-10-09: 1-wide diagonal roads came out as corner-to-corner blocks in a trench).
+        // Wide roads already cover the corner; for the rest, fill it in, taking the earlier
+        // route block's height so a climb meets it as a landing and then a step up.
+        for (int i = 0; i + 1 < n; i++) {
+            RoutePlan.Node a = nodes.get(i);
+            RoutePlan.Node b = nodes.get(i + 1);
+            if (a.x() == b.x() || a.z() == b.z()) continue;
+            if (nearest.containsKey(key(b.x(), a.z())) || nearest.containsKey(key(a.x(), b.z()))) continue;
+            nearest.put(key(b.x(), a.z()), i);
+        }
+
         List<Cell> cells = new ArrayList<>(nearest.size());
         boolean edges = width >= 3;
         for (Map.Entry<Long, Integer> entry : nearest.entrySet()) {

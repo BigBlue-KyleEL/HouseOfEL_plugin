@@ -63,9 +63,15 @@ public final class StakeOutPreview {
 
     /**
      * One staked position. {@code y} is the block the stake marks (for a road, the walkway
-     * block); particles float just above it, marker blocks replace it.
+     * block); particles float just above it, marker blocks replace it. {@code group} ties
+     * stakes to one piece of work (a road's route block) so they can be retired together
+     * with {@link #complete} as that piece is built; -1 for none.
      */
-    public record Stake(double x, int y, double z, Label label) {
+    public record Stake(double x, int y, double z, Label label, int group) {
+        public Stake(double x, int y, double z, Label label) {
+            this(x, y, z, label, -1);
+        }
+
         public int blockX() { return (int) Math.floor(x); }
         public int blockZ() { return (int) Math.floor(z); }
     }
@@ -98,6 +104,8 @@ public final class StakeOutPreview {
     private final Map<UUID, Set<Integer>> ghostsShown = new HashMap<>();
     private Map<Label, BlockData> markerData;
     private boolean closed;
+    /** Groups already built: their stakes are no longer shown. */
+    private final Set<Integer> completed = new HashSet<>();
 
     StakeOutPreview(StakeOutPreviews owner, World world, List<Stake> line, List<Stake> outline,
                     Look look, long openedTick) {
@@ -129,6 +137,34 @@ public final class StakeOutPreview {
         if (look == Look.MARKER_BLOCKS) restoreAll();
         ghostsShown.clear();
         owner.closed(this);
+    }
+
+    /**
+     * The work behind this group is built — stop showing its stakes, and give anyone who
+     * can see its ghost blocks the real block now in their place (Kyle, 2026-10-09: ghosts
+     * stay up while a job runs and disappear as the road replaces them).
+     */
+    public void complete(int group) {
+        if (closed || !completed.add(group)) return;
+        if (look != Look.MARKER_BLOCKS) return;
+        for (Map.Entry<UUID, Set<Integer>> entry : ghostsShown.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            Map<Position, BlockData> real = new HashMap<>();
+            entry.getValue().removeIf(i -> {
+                Stake stake = line.get(i);
+                if (stake.group() != group) return false;
+                if (player != null && player.getWorld() == world && world.isChunkLoaded(stake.blockX() >> 4, stake.blockZ() >> 4)) {
+                    real.put(Position.block(stake.blockX(), stake.y(), stake.blockZ()),
+                            world.getBlockData(stake.blockX(), stake.y(), stake.blockZ()));
+                }
+                return true;
+            });
+            if (player != null && !real.isEmpty()) player.sendMultiBlockChange(real);
+        }
+    }
+
+    boolean isCompleted(Stake stake) {
+        return stake.group() >= 0 && completed.contains(stake.group());
     }
 
     void tick(long tick) {
@@ -166,7 +202,7 @@ public final class StakeOutPreview {
             double pz = player.getLocation().getZ();
             for (int i = 0; i < line.size(); i++) {
                 Stake stake = line.get(i);
-                if (!within(stake, px, pz, GHOST_RANGE)) continue;
+                if (isCompleted(stake) || !within(stake, px, pz, GHOST_RANGE)) continue;
                 if (shown == null) shown = ghostsShown.computeIfAbsent(player.getUniqueId(), id -> new HashSet<>());
                 shown.add(i);
                 changes.put(Position.block(stake.blockX(), stake.y(), stake.blockZ()), markerData.get(stake.label()));
@@ -194,7 +230,8 @@ public final class StakeOutPreview {
 
     // --- Particles ----------------------------------------------------------------------
 
-    private void drawParticles(List<Stake> stakes) {
+    private void drawParticles(List<Stake> all) {
+        List<Stake> stakes = completed.isEmpty() ? all : all.stream().filter(s -> !isCompleted(s)).toList();
         List<Player> viewers = new ArrayList<>();
         for (Player player : world.getPlayers()) {
             double px = player.getLocation().getX();

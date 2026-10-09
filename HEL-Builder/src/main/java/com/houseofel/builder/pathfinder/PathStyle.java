@@ -21,7 +21,7 @@ public enum PathStyle {
     DIRT_TRAIL("Dirt Trail",
             new Road(Palette.of(DIRT_PATH, 1),
                     Palette.of(DIRT_PATH, 6, COARSE_DIRT, 4), false,
-                    null, Palette.of(OAK_SLAB, 1),
+                    Palette.of(OAK_STAIRS, 1), Palette.of(OAK_SLAB, 1),
                     DIRT,
                     new Accent(MOSSY_COBBLESTONE, 7, Accent.Sides.ALTERNATE)),
             new Bridge(Palette.of(OAK_PLANKS, 6, SPRUCE_PLANKS, 2, OAK_SLAB, 2),
@@ -33,7 +33,7 @@ public enum PathStyle {
     GRAVEL_PATH("Gravel Path",
             new Road(Palette.of(GRAVEL, 7, COARSE_DIRT, 3),
                     null, false,
-                    null, Palette.of(COBBLESTONE_SLAB, 1),
+                    Palette.of(COBBLESTONE_STAIRS, 8, MOSSY_COBBLESTONE_STAIRS, 2), Palette.of(COBBLESTONE_SLAB, 1),
                     DIRT,
                     new Accent(COBBLESTONE, 4, Accent.Sides.BOTH)),
             new Bridge(Palette.of(SPRUCE_PLANKS, 6, DARK_OAK_PLANKS, 2, SPRUCE_SLAB, 2),
@@ -101,8 +101,10 @@ public enum PathStyle {
      * @param surface   walkway blocks
      * @param kerb      outer columns on roads 3+ wide, or null to use the surface there
      * @param kerbIsBeam the kerb is a log laid along the road (Boardwalk edge beams)
-     * @param stairs    stairs for STEPS stretches, or null where the style only uses slabs
-     * @param slab      half-step for single rises (and every rise when there are no stairs)
+     * @param stairs    stairs for every staircase stretch. Every style has them: slabs alone
+     *                  can only smooth a single rise — on a climb of one block per block a slab
+     *                  on each step still leaves a full jump between steps (Kyle, 2026-10-09).
+     * @param slab      half-step for a single rise
      * @param subgrade  what grading fills with under the walkway: dirt for the earthy
      *                  styles, cobblestone or stone for the stone ones, sandstone for sand
      * @param accent    a placed accent on the edges every so many blocks, or null

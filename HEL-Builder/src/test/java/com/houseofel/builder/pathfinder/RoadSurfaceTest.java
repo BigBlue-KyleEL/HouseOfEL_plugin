@@ -260,16 +260,29 @@ class RoadSurfaceTest {
     }
 
     @Test
-    void stylesWithoutStairsUseSlabsAllTheWayUp() {
+    void everyStyleClimbsAStaircaseWithStairsNotSlabs() {
+        // Kyle, 2026-10-09: slabs on every step of a climb still left a jump on each one.
         List<RoutePlan.Node> nodes = stairway(1, 0);
         RoadFootprint fp = RoadFootprint.of(nodes, 1);
-        RoadSurface surface = new RoadSurface(PathStyle.DIRT_TRAIL, 1, nodes, fp);
-        for (int x = 4; x < 9; x++) {
-            RoadSurface.Placement p = surface.at(fp.at(x, 0));
-            assertNull(p.stairFacing());
-            assertEquals(Material.OAK_SLAB, p.slabAbove(), "oak half-step at " + x);
-            assertEquals(Material.COARSE_DIRT, p.walkway(), "no dirt path under a slab (it would revert)");
+        for (PathStyle style : PathStyle.values()) {
+            RoadSurface surface = new RoadSurface(style, 1, nodes, fp);
+            for (int x = 5; x < 10; x++) {
+                RoadSurface.Placement p = surface.at(fp.at(x, 0));
+                assertEquals(BlockFace.EAST, p.stairFacing(), style + " stair at " + x);
+                assertNull(p.slabAbove(), style + ": no slab on a staircase at " + x);
+            }
         }
+        assertEquals(Material.OAK_STAIRS, new RoadSurface(PathStyle.DIRT_TRAIL, 1, nodes, fp).at(fp.at(6, 0)).walkway());
+    }
+
+    @Test
+    void dirtTrailHalfStepSitsOnCoarseDirtSoThePathDoesntRevert() {
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int x = 0; x < 10; x++) nodes.add(node(x, 0, x < 5 ? 64 : 65, PATH));
+        RoadFootprint fp = RoadFootprint.of(nodes, 1);
+        RoadSurface.Placement p = new RoadSurface(PathStyle.DIRT_TRAIL, 1, nodes, fp).at(fp.at(4, 0));
+        assertEquals(Material.OAK_SLAB, p.slabAbove(), "a lone rise still gets the oak half-step");
+        assertEquals(Material.COARSE_DIRT, p.walkway(), "no dirt path under a slab (it would revert)");
     }
 
     @Test

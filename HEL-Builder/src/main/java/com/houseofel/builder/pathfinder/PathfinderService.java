@@ -378,22 +378,16 @@ public final class PathfinderService implements Listener {
             session.markerTask.cancel();
             session.markerTask = null;
         }
-        List<StakeOutPreview.Stake> line = new ArrayList<>();
-        int[] stakeY = new int[plan.nodes().size()];
-        for (int i = 0; i < plan.nodes().size(); i++) {
+        // A bridge (and the raised boardwalk) marks its deck; elsewhere whichever is higher,
+        // the walkway or the ground, so the line stays visible through cuts.
+        int raise = session.style.raised() ? DeckLayout.BOARDWALK_RAISE : 0;
+        java.util.function.IntUnaryOperator stakeY = i -> {
             RoutePlan.Node node = plan.nodes().get(i);
-            // A bridge marks its deck; elsewhere mark whichever is higher, the walkway or the
-            // ground, so the line stays visible through cuts.
-            stakeY[i] = node.kind() == HeightProfile.Kind.BRIDGE ? node.walkwayY()
+            return node.kind() == HeightProfile.Kind.BRIDGE || raise > 0 ? node.walkwayY() + raise
                     : Math.max(node.walkwayY(), node.groundY());
-            StakeOutPreview.Label label = node.waypoint() ? StakeOutPreview.Label.POINT : labelOf(node.kind());
-            line.add(new StakeOutPreview.Stake(node.x() + 0.5, stakeY[i], node.z() + 0.5, label));
-        }
-        List<StakeOutPreview.Stake> outline = new ArrayList<>();
-        for (RouteGeometry.Edge edge : RouteGeometry.edges(plan.nodes(), session.width)) {
-            RoutePlan.Node node = plan.nodes().get(edge.nodeIndex());
-            outline.add(new StakeOutPreview.Stake(edge.x(), stakeY[edge.nodeIndex()], edge.z(), labelOf(node.kind())));
-        }
+        };
+        List<StakeOutPreview.Stake> line = RouteStakes.line(plan.nodes(), stakeY);
+        List<StakeOutPreview.Stake> outline = RouteStakes.outline(plan.nodes(), session.width, stakeY);
 
         StakeOutPreview.Look look = previewLook();
         World world = session.points.getFirst().getWorld();
@@ -410,14 +404,6 @@ public final class PathfinderService implements Listener {
             }, timeout * 20L);
         }
         sendSummary(player, session, plan.stats(), look);
-    }
-
-    private static StakeOutPreview.Label labelOf(HeightProfile.Kind kind) {
-        return switch (kind) {
-            case PATH -> StakeOutPreview.Label.LINE;
-            case STEPS -> StakeOutPreview.Label.STEP;
-            case BRIDGE -> StakeOutPreview.Label.BRIDGE;
-        };
     }
 
     private void sendSummary(Player player, Session session, RoutePlan.Stats stats, StakeOutPreview.Look look) {
@@ -442,7 +428,8 @@ public final class PathfinderService implements Listener {
 
     // --- Config (read fresh each time, so editing config.yml needs no restart) -----------
 
-    private StakeOutPreview.Look previewLook() {
+    /** The look in config right now — also what a running road job shows its ghost blocks with. */
+    public StakeOutPreview.Look previewLook() {
         return StakeOutPreview.Look.parse(liveConfigString("pathfinder.preview-style"),
                 StakeOutPreview.Look.MARKER_BLOCKS);
     }
