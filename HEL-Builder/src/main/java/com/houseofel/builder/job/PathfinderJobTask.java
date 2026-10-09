@@ -39,10 +39,12 @@ import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.Chest;
+import org.bukkit.block.DoubleChest;
 import org.bukkit.block.Lidded;
 import org.bukkit.block.TileState;
 import org.bukkit.block.data.Bisected;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.MultipleFacing;
 import org.bukkit.block.data.Orientable;
 import org.bukkit.block.data.Waterlogged;
 import org.bukkit.block.data.type.Fence;
@@ -915,6 +917,10 @@ public final class PathfinderJobTask implements JobTask {
         // A slab as a walkway block (bridge decks mix some in) sits in the top half, flush.
         if (data instanceof Slab slab) slab.setType(Slab.Type.TOP);
         if (data instanceof Orientable log && placement.beamAxis() != null) log.setAxis(placement.beamAxis());
+        // A mushroom block in a surface mix shows its pale "inside" on every face, not the cap.
+        if (data instanceof MultipleFacing faces && placement.walkway().name().endsWith("_MUSHROOM_BLOCK")) {
+            for (BlockFace face : faces.getAllowedFaces()) faces.setFace(face, false);
+        }
         if (data instanceof Waterlogged w) w.setWaterlogged(false);
         return data;
     }
@@ -1291,14 +1297,30 @@ public final class PathfinderJobTask implements JobTask {
         });
     }
 
+    /** Lidded only swings the block it's called on, so a double chest needs both halves opened. */
     private void openLid(Block chest) {
-        if (chest.getState() instanceof Lidded lidded) lidded.open();
+        for (Block half : chestHalves(chest)) {
+            if (half.getState() instanceof Lidded lidded) lidded.open();
+        }
     }
 
     private void closeLids() {
         for (Block chest : chests) {
-            if (chest.getState() instanceof Lidded lidded && lidded.isOpen()) lidded.close();
+            for (Block half : chestHalves(chest)) {
+                if (half.getState() instanceof Lidded lidded && lidded.isOpen()) lidded.close();
+            }
         }
+    }
+
+    /** Both halves of a double chest (as the server pairs them, like Quarryman's), or just the one block. */
+    private static List<Block> chestHalves(Block chest) {
+        List<Block> halves = new ArrayList<>();
+        if (chest.getState() instanceof Chest state && state.getInventory().getHolder() instanceof DoubleChest pair) {
+            if (pair.getLeftSide() instanceof Chest left) halves.add(left.getBlock());
+            if (pair.getRightSide() instanceof Chest right) halves.add(right.getBlock());
+        }
+        if (halves.isEmpty()) halves.add(chest);
+        return halves;
     }
 
     // --- Waiting -----------------------------------------------------------------------

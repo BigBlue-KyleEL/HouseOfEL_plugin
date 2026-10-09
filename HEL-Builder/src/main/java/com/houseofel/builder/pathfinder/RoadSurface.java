@@ -99,6 +99,8 @@ public final class RoadSurface {
         }
         // A dirt path under anything solid reverts to dirt; use coarse dirt so it stays put.
         if (slab != null && walkway == Material.DIRT_PATH) walkway = Material.COARSE_DIRT;
+        // A log in the surface mix lies along the road, bark up, not end-grain up.
+        if (axis == null && DeckLayout.isLog(walkway)) axis = Math.abs(travel[0]) >= Math.abs(travel[1]) ? Axis.X : Axis.Z;
         return new Placement(walkway, null, slab, axis);
     }
 

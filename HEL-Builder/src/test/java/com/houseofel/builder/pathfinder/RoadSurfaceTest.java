@@ -103,6 +103,28 @@ class RoadSurfaceTest {
     }
 
     @Test
+    void surfaceLogsLieAlongTheRoadBarkUp() {
+        // Sandstone Road mixes in stripped birch logs (Kyle, 2026-10-09): along X going east, along Z going south.
+        for (boolean east : new boolean[]{true, false}) {
+            List<RoutePlan.Node> nodes = new ArrayList<>();
+            for (int i = 0; i < 200; i++) nodes.add(east ? node(i, 0, 64, PATH) : node(0, i, 64, PATH));
+            RoadFootprint fp = RoadFootprint.of(nodes, 1);
+            RoadSurface surface = new RoadSurface(PathStyle.SANDSTONE_ROAD, 1, nodes, fp);
+            int logs = 0;
+            for (RoadFootprint.Cell cell : fp.cells()) {
+                RoadSurface.Placement p = surface.at(cell);
+                if (p.walkway() == Material.STRIPPED_BIRCH_LOG) {
+                    logs++;
+                    assertEquals(east ? org.bukkit.Axis.X : org.bukkit.Axis.Z, p.beamAxis());
+                } else if (p.stairFacing() == null) {
+                    assertNull(p.beamAxis(), "only logs get an axis");
+                }
+            }
+            assertTrue(logs > 0, "the mix does include logs");
+        }
+    }
+
+    @Test
     void accentSpacingIsMeasuredAlongTheRouteNotWorldCoordinates() {
         // The same road shifted 3 blocks east keeps its posts 8 blocks from its own start.
         List<RoutePlan.Node> nodes = new ArrayList<>();
