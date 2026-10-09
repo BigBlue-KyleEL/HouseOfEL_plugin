@@ -318,6 +318,8 @@ public final class PathfinderJobTask implements JobTask {
         task.paved = state.roadPaved;
         task.stairs = state.roadStairs;
         task.slabs = state.roadSlabs;
+        task.pillarBlocks = state.roadPillars;
+        task.railings = state.roadRailings;
         task.deposited = state.deposited;
         for (Map.Entry<String, Integer> entry : state.carried.entrySet()) {
             Material material = Material.matchMaterial(entry.getKey());
@@ -404,6 +406,8 @@ public final class PathfinderJobTask implements JobTask {
         state.roadPaved = paved;
         state.roadStairs = stairs;
         state.roadSlabs = slabs;
+        state.roadPillars = pillarBlocks;
+        state.roadRailings = railings;
         state.deposited = deposited;
         for (long column : skipped) state.roadSkipped.add(JobStorage.encodeColumn(column));
         state.roadTouched = toil.encode();
