@@ -121,6 +121,7 @@ public final class PathfinderService implements Listener {
         final PathStyle style;
         final int width;
         final PathLighting lighting;
+        final PathClimb climb;
         final List<Location> points = new ArrayList<>();
         Phase phase = Phase.MARKING;
         long lastClickMillis;
@@ -132,20 +133,21 @@ public final class PathfinderService implements Listener {
         /** The plan being previewed — built exactly as shown if the player says "Yep". */
         RoutePlan plan;
 
-        Session(NPC npc, PathStyle style, int width, PathLighting lighting) {
+        Session(NPC npc, PathStyle style, int width, PathLighting lighting, PathClimb climb) {
             this.npc = npc;
             this.style = style;
             this.width = width;
             this.lighting = lighting;
+            this.climb = climb;
         }
     }
 
     // --- Entry points -------------------------------------------------------------------
 
     /** The rod has already been handed over by {@link RegionSelectionService}. */
-    public void begin(Player player, NPC npc, PathStyle style, int width, PathLighting lighting) {
+    public void begin(Player player, NPC npc, PathStyle style, int width, PathLighting lighting, PathClimb climb) {
         discard(player);
-        Session session = new Session(npc, style, width, lighting);
+        Session session = new Session(npc, style, width, lighting, climb);
         sessions.put(player.getUniqueId(), session);
         session.markerTask = Bukkit.getScheduler().runTaskTimer(plugin,
                 () -> drawMarkers(player, session), 0L, MARKER_PERIOD_TICKS);
@@ -156,11 +158,12 @@ public final class PathfinderService implements Listener {
                 end(player, session, true);
             }, RegionSelectionService.TIMEOUT_TICKS);
         }
-        say(player, session, "A " + style.label() + ", " + PathWidths.label(width) + " wide. Click where the road "
+        say(player, session, "A " + style.label() + ", " + PathWidths.label(width) + " wide, "
+                + climb.label().toLowerCase(java.util.Locale.ROOT) + " climb. Click where the road "
                 + "starts, click again for each bend, and sneak + click where it ends. Say \"Wait\" to call it off.",
                 NamedTextColor.WHITE);
         logger.info(player.getName() + " began a Pathfinder route with " + BuilderNpcService.baseNameOf(npc)
-                + " (" + style + ", width " + width + ", lighting " + lighting + ")");
+                + " (" + style + ", width " + width + ", lighting " + lighting + ", climb " + climb + ")");
     }
 
     /** Thread-safe: the async chat listener asks this before cancelling a "Yep"/"Wait". */
@@ -343,7 +346,7 @@ public final class PathfinderService implements Listener {
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             RoutePlanner.Outcome outcome;
             try {
-                outcome = RoutePlanner.plan(points, session.width, terrain);
+                outcome = RoutePlanner.plan(points, session.width, terrain, session.climb);
             } catch (RuntimeException e) {
                 logger.warning("Pathfinder planning failed: " + e);
                 outcome = new RoutePlanner.Outcome(null, "Something went wrong working that out — try marking it again.");
@@ -409,10 +412,12 @@ public final class PathfinderService implements Listener {
     private void sendSummary(Player player, Session session, RoutePlan.Stats stats, StakeOutPreview.Look look) {
         say(player, session, "Here's the way I'd take it — " + describe(look) + ".", NamedTextColor.WHITE);
         detail(player, "Length: " + Math.round(stats.length()) + " blocks  |  " + session.style.label() + ", "
-                + PathWidths.label(session.width) + " wide, lighting: " + session.lighting.label());
+                + PathWidths.label(session.width) + " wide, " + session.climb.label().toLowerCase(java.util.Locale.ROOT)
+                + " climb, lighting: " + session.lighting.label());
         detail(player, "Bridges: " + stats.bridges()
                 + (stats.bridges() == 0 ? "" : " (" + Math.round(stats.bridgeLength()) + " blocks in all)")
-                + "  |  Step stretches: " + stats.stepStretches());
+                + "  |  Step stretches: " + stats.stepStretches()
+                + (stats.ladders() == 0 ? "" : "  |  Ladders: " + stats.ladders() + " (" + stats.ladderBlocks() + " rungs)"));
         detail(player, "Highest climb: " + stats.highestClimb() + " blocks  |  Deepest cut: " + stats.deepestCut()
                 + "  |  Highest fill: " + stats.highestFill());
         player.sendMessage(Component.text("Say \"Yep\" and I'll build it (you'll pick a chest for what I dig up), or \"Wait\" to call it off.", NamedTextColor.AQUA));

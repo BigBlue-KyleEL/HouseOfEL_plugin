@@ -40,8 +40,11 @@ public final class DeckLayout {
 
     /** Blocks between rail posts / pillars, along the route. */
     public static final int POST_EVERY = 4;
-    /** Deepest pillar; a deeper drop skips that pillar. */
-    public static final int MAX_PILLAR_DEPTH = 32;
+    /**
+     * Deepest pillar; a deeper drop skips that pillar (the deck spans it). 64 since ravines
+     * are bridged too (2026-10-09) — most ravines and cliffs bottom out within that.
+     */
+    public static final int MAX_PILLAR_DEPTH = 64;
     /** How far the Timber Boardwalk's deck sits above the planned walkway. */
     public static final int BOARDWALK_RAISE = 1;
     /** Pillars change to the "near water" mix this far above the water surface. */

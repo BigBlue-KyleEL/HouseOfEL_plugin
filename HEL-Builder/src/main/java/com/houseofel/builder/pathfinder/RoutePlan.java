@@ -23,7 +23,20 @@ public record RoutePlan(List<Node> nodes, Stats stats) {
      * @param highestFill  most blocks filled under the walkway (PATH blocks; bridges don't fill)
      */
     public record Stats(double length, int bridges, double bridgeLength, int stepStretches,
-                        int highestClimb, int deepestCut, int highestFill) {}
+                        int highestClimb, int deepestCut, int highestFill, int ladders, int ladderBlocks) {}
+
+    /**
+     * True when a ladder climbs between route block {@code i - 1} and {@code i}: the only
+     * place the walkway changes by more than one block (Direct climb, see HeightProfile).
+     */
+    public static boolean ladderBefore(List<Node> nodes, int i) {
+        return i > 0 && i < nodes.size() && Math.abs(nodes.get(i).walkwayY() - nodes.get(i - 1).walkwayY()) > 1;
+    }
+
+    /** The lower of the two route blocks around a ladder — the ladder stands in its column. */
+    public static int ladderFoot(List<Node> nodes, int i) {
+        return nodes.get(i).walkwayY() < nodes.get(i - 1).walkwayY() ? i : i - 1;
+    }
 
     public static Stats measure(List<Node> nodes) {
         double length = 0;
@@ -35,6 +48,8 @@ public record RoutePlan(List<Node> nodes, Stats stats) {
         int highestClimb = 0;
         int climbStart = 0;
         int climbDir = 0;
+        int ladders = 0;
+        int ladderBlocks = 0;
         HeightProfile.Kind previous = null;
         for (int i = 0; i < nodes.size(); i++) {
             Node node = nodes.get(i);
@@ -50,6 +65,10 @@ public record RoutePlan(List<Node> nodes, Stats stats) {
             if (node.kind() == HeightProfile.Kind.STEPS && previous != HeightProfile.Kind.STEPS) steps++;
             previous = node.kind();
 
+            if (ladderBefore(nodes, i)) {
+                ladders++;
+                ladderBlocks += Math.abs(node.walkwayY() - nodes.get(i - 1).walkwayY());
+            }
             if (i > 0) {
                 int dir = Integer.signum(node.walkwayY() - nodes.get(i - 1).walkwayY());
                 if (dir != 0 && dir != climbDir) {
@@ -59,7 +78,7 @@ public record RoutePlan(List<Node> nodes, Stats stats) {
                 if (climbDir != 0) highestClimb = Math.max(highestClimb, Math.abs(node.walkwayY() - climbStart));
             }
         }
-        return new Stats(length, bridges, bridgeLength, steps, highestClimb, deepestCut, highestFill);
+        return new Stats(length, bridges, bridgeLength, steps, highestClimb, deepestCut, highestFill, ladders, ladderBlocks);
     }
 
     private static double stepLength(Node a, Node b) {

@@ -48,6 +48,7 @@ import org.bukkit.block.data.MultipleFacing;
 import org.bukkit.block.data.Orientable;
 import org.bukkit.block.data.Waterlogged;
 import org.bukkit.block.data.type.Fence;
+import org.bukkit.block.data.type.Ladder;
 import org.bukkit.block.data.type.Leaves;
 import org.bukkit.block.data.type.Slab;
 import org.bukkit.block.data.type.Stairs;
@@ -212,6 +213,7 @@ public final class PathfinderJobTask implements JobTask {
     private long slabs;
     private long pillarBlocks;
     private long railings;
+    private long ladderRungs;
     private long deposited;
     private int carriedTotal;
 
@@ -326,6 +328,7 @@ public final class PathfinderJobTask implements JobTask {
         task.slabs = state.roadSlabs;
         task.pillarBlocks = state.roadPillars;
         task.railings = state.roadRailings;
+        task.ladderRungs = state.roadLadders;
         task.deposited = state.deposited;
         for (Map.Entry<String, Integer> entry : state.carried.entrySet()) {
             Material material = Material.matchMaterial(entry.getKey());
@@ -420,6 +423,7 @@ public final class PathfinderJobTask implements JobTask {
         state.roadSlabs = slabs;
         state.roadPillars = pillarBlocks;
         state.roadRailings = railings;
+        state.roadLadders = ladderRungs;
         state.deposited = deposited;
         for (long column : skipped) state.roadSkipped.add(JobStorage.encodeColumn(column));
         state.roadTouched = toil.encode();
@@ -640,6 +644,9 @@ public final class PathfinderJobTask implements JobTask {
             bottom = ground + 1;
             top = Math.max(ground, deckY) + HEADROOM;
         }
+        // A ladder's column is climbed all the way to the top of the cliff.
+        int ladderTop = ladderTopAt(cell);
+        if (ladderTop >= 0) top = Math.max(top, deck.deckY(ladderTop) + HEADROOM);
         return clearBand(cell, x, z, bottom, top);
     }
 
@@ -673,11 +680,12 @@ public final class PathfinderJobTask implements JobTask {
     // --- Pass 2: grade, plus decks and their substructure ------------------------------
 
     private Block gradeColumn(DeckLayout.Work cell) {
-        return switch (cell.kind()) {
+        Block stuck = switch (cell.kind()) {
             case ROAD -> grade(cell, walkway(cell), walkway(cell) - 1);
             case DECK -> deck.isBridge(cell.node()) ? buildBridgeDeck(cell) : buildBoardwalkDeck(cell);
             case RAIL -> buildEdgeRow(cell);
         };
+        return stuck != null ? stuck : backLadder(cell);
     }
 
     /** Cuts natural ground above {@code cutAbove} and fills with subgrade up to {@code fillTo}. */
@@ -798,11 +806,123 @@ public final class PathfinderJobTask implements JobTask {
     // --- Pass 3: pave and rail ---------------------------------------------------------
 
     private Block paveColumn(DeckLayout.Work cell) {
-        return switch (cell.kind()) {
+        Block stuck = switch (cell.kind()) {
             case ROAD -> lay(cell, surface.at(road(cell)), walkway(cell));
             case DECK -> null; // laid in pass 2 so the Helper could walk it
             case RAIL -> buildRailing(cell);
         };
+        if (stuck != null || cell.kind() == DeckLayout.Kind.RAIL) return stuck;
+        stuck = buildLadder(cell);
+        return stuck != null ? stuck : railLadderTop(cell);
+    }
+
+    // --- Ladders (Direct climb) ---------------------------------------------------------
+
+    /**
+     * For the centre column of a ladder's foot block: the route block at the top of the
+     * ladder, else -1. The ladder stands in the foot's centre column against the top
+     * block's face. Landings keep two ladders from ever sharing a foot.
+     */
+    private int ladderTopAt(DeckLayout.Work cell) {
+        if (!PassOrder.isCentre(nodes, cell)) return -1;
+        int foot = cell.node();
+        for (int i : new int[]{foot, foot + 1}) {
+            if (RoutePlan.ladderBefore(nodes, i) && RoutePlan.ladderFoot(nodes, i) == foot) return i == foot ? foot - 1 : foot + 1;
+        }
+        return -1;
+    }
+
+    /** Lowest rung: just above the walkway, or above the half-step slab if the foot has one. */
+    private int lowestRung(DeckLayout.Work cell) {
+        int y = deck.deckY(cell.node()) + 1;
+        RoadFootprint.Cell roadCell = road(cell);
+        return roadCell != null && surface.slabAbove(roadCell) != null ? y + 1 : y;
+    }
+
+    /** Pass 2: the face the ladder hangs on must be solid — fill any cave or gap with subgrade. */
+    private Block backLadder(DeckLayout.Work cell) {
+        int top = ladderTopAt(cell);
+        if (top < 0) return null;
+        RoutePlan.Node face = nodes.get(top);
+        int h = walkway(cell);
+        for (int y = lowestRung(cell); y <= deck.deckY(top); y++) {
+            Block block = world.getBlockAt(face.x(), y, face.z());
+            if (block.getType().isSolid()) continue;
+            if (decide(block) == RoadClearing.Action.NEVER) return block;
+            if (fill(block, cell, h)) filled++;
+        }
+        return null;
+    }
+
+    /** Pass 3: the rungs, from the foot's walkway up to the top block's walkway. */
+    private Block buildLadder(DeckLayout.Work cell) {
+        int top = ladderTopAt(cell);
+        if (top < 0) return null;
+        RoutePlan.Node foot = nodes.get(cell.node());
+        RoutePlan.Node face = nodes.get(top);
+        BlockData data = Material.LADDER.createBlockData();
+        if (data instanceof Ladder ladder) {
+            // A ladder faces away from the block it hangs on.
+            ladder.setFacing(faceToward(face.x(), face.z(), foot.x(), foot.z()));
+            ladder.setWaterlogged(false);
+        }
+        int bottom = lowestRung(cell);
+        int y0 = deck.deckY(top);
+        for (int y = bottom; y <= y0; y++) {
+            Block block = world.getBlockAt(cell.x(), y, cell.z());
+            if (inTheWay(block, data)) return block;
+        }
+        for (int y = bottom; y <= y0; y++) {
+            Block block = world.getBlockAt(cell.x(), y, cell.z());
+            if (block.getBlockData().matches(data)) continue;
+            if (decide(block) == RoadClearing.Action.REMOVE) take(block, cell, walkway(cell));
+            // Ladders are fittings, like a lamp: placing them earns no Toil (the clearing does).
+            set(block, data);
+            ladderRungs++;
+        }
+        return null;
+    }
+
+    /**
+     * Pass 3: at the top of a ladder the road's other columns stand on the cliff edge —
+     * a railing on each, leaving the ladder's own column open.
+     */
+    private Block railLadderTop(DeckLayout.Work cell) {
+        if (!isLadderTopSide(cell)) return null;
+        RoadFootprint.Cell roadCell = road(cell);
+        if (roadCell == null || surface.slabAbove(roadCell) != null) return null;
+        int y = deck.deckY(cell.node()) + 1;
+        Block rail = world.getBlockAt(cell.x(), y, cell.z());
+        java.util.Set<BlockFace> joins = java.util.EnumSet.noneOf(BlockFace.class);
+        for (BlockFace face : HORIZONTAL_FACES) {
+            RoadFootprint.Cell n = footprint.at(cell.x() + face.getModX(), cell.z() + face.getModZ());
+            if (n != null && n.node() == cell.node() && isLadderTopSide(new DeckLayout.Work(n.x(), n.z(), n.node(),
+                    DeckLayout.Kind.ROAD, n.left(), false))) joins.add(face);
+        }
+        Material m = style.bridge().railing().pick(cell.x(), y, cell.z(), 7);
+        BlockData wanted = data(new DeckLayout.Block(m, null, false, java.util.Set.copyOf(joins)));
+        if (inTheWay(rail, wanted)) return rail;
+        put(rail, wanted, cell);
+        railings++;
+        return null;
+    }
+
+    /** A non-centre road column of the route block at the top of a ladder. */
+    private boolean isLadderTopSide(DeckLayout.Work cell) {
+        if (cell.kind() == DeckLayout.Kind.RAIL || PassOrder.isCentre(nodes, cell)) return false;
+        int node = cell.node();
+        for (int i : new int[]{node, node + 1}) {
+            if (RoutePlan.ladderBefore(nodes, i) && RoutePlan.ladderFoot(nodes, i) != node) return true;
+        }
+        return false;
+    }
+
+    private static BlockFace faceToward(int fromX, int fromZ, int toX, int toZ) {
+        int dx = Integer.signum(toX - fromX);
+        int dz = Integer.signum(toZ - fromZ);
+        if (dx > 0) return BlockFace.EAST;
+        if (dx < 0) return BlockFace.WEST;
+        return dz > 0 ? BlockFace.SOUTH : BlockFace.NORTH;
     }
 
     private Block buildRailing(DeckLayout.Work cell) {
@@ -955,6 +1075,10 @@ public final class PathfinderJobTask implements JobTask {
     /** Places a conjured road block. No physics, so stairs keep their shape and paths stay paths. */
     private void place(Block block, BlockData data, DeckLayout.Work cell, int h) {
         awardToil(block, cell, h);
+        set(block, data);
+    }
+
+    private void set(Block block, BlockData data) {
         block.setBlockData(data, false);
         jobManager.placed(npc);
         world.playSound(block.getLocation(), data.getSoundGroup().getPlaceSound(), 0.6f, 1.0f);
@@ -1058,11 +1182,15 @@ public final class PathfinderJobTask implements JobTask {
         return false;
     }
 
-    /** True when a bridge stretch lies between the last block worked and this one. */
+    /**
+     * True when a bridge stretch or a ladder lies between the last block worked and this
+     * one — the Helper hops to a verified spot rather than swim or try to climb.
+     */
     private boolean crossesGap(int node) {
         int from = lastWorkedNode < 0 ? Math.clamp(node - PassOrder.direction(pass), 0, nodes.size() - 1) : lastWorkedNode;
-        for (int i = Math.min(from, node) + 1; i < Math.max(from, node); i++) {
-            if (nodes.get(i).kind() == HeightProfile.Kind.BRIDGE) return true;
+        for (int i = Math.min(from, node) + 1; i <= Math.max(from, node); i++) {
+            if (RoutePlan.ladderBefore(nodes, i)) return true;
+            if (i < Math.max(from, node) && nodes.get(i).kind() == HeightProfile.Kind.BRIDGE) return true;
         }
         return false;
     }
@@ -1392,7 +1520,8 @@ public final class PathfinderJobTask implements JobTask {
         String bridgeLine = bridges == 0 ? "" : (done ? ", and built " : ", with ") + bridges + " bridge"
                 + (bridges == 1 ? "" : "s") + " (" + Math.round(deck.bridgeLength()) + " blocks in all"
                 + (done ? ", " + pillarBlocks + " pillar block(s), " + railings + " railing block(s)" : "") + ")";
-        return head + bridgeLine + "; cleared " + cleared + " block(s), filled " + filled + ", and put "
+        String ladderLine = ladderRungs == 0 ? "" : ", " + ladderRungs + " ladder rung(s)";
+        return head + bridgeLine + ladderLine + "; cleared " + cleared + " block(s), filled " + filled + ", and put "
                 + deposited + " item(s) in the chest.";
     }
 

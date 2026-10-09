@@ -347,11 +347,23 @@ public final class BedrockJobForm {
         for (PathLighting lighting : options) form.button(lighting.label());
         form.button("Cancel").validResultHandler(response -> onMain(player, () -> {
             int index = response.clickedButtonId();
+            if (index >= 0 && index < options.length) showPathClimb(player, npc, style, width, options[index]);
+        })).closedOrInvalidResultHandler(() -> onClosed(player));
+        send(player, form.build());
+    }
+
+    private void showPathClimb(Player player, NPC npc, PathStyle style, int width, PathLighting lighting) {
+        com.houseofel.builder.pathfinder.PathClimb[] options = com.houseofel.builder.pathfinder.PathClimb.values();
+        SimpleForm.Builder form = SimpleForm.builder().title(BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Climb")
+                .content(style.label() + ", " + PathWidths.label(width) + " wide, lighting: " + lighting.label());
+        for (com.houseofel.builder.pathfinder.PathClimb climb : options) form.button(climb.label() + "\n" + climb.blurb());
+        form.button("Cancel").validResultHandler(response -> onMain(player, () -> {
+            int index = response.clickedButtonId();
             if (index < 0 || index >= options.length) return;
             // Recheck the unlock: the Helper may have been respecced while the form was open.
             if (!PathfinderAccess.isUnlocked(choiceStore, npc, levelService.specializationOf(npc),
                     levelService.levelOf(npc))) return;
-            regionService.beginPathfinderJob(player, npc, style, width, options[index]);
+            regionService.beginPathfinderJob(player, npc, style, width, lighting, options[index]);
         })).closedOrInvalidResultHandler(() -> onClosed(player));
         send(player, form.build());
     }

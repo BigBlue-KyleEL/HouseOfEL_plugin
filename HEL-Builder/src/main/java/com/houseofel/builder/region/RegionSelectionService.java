@@ -75,7 +75,8 @@ public final class RegionSelectionService {
     }
 
     /** Pathfinding (Groundworker L16 Pathfinder): hands over a route-marking rod and starts the session. */
-    public void beginPathfinderJob(Player player, NPC npc, PathStyle style, int width, PathLighting lighting) {
+    public void beginPathfinderJob(Player player, NPC npc, PathStyle style, int width, PathLighting lighting,
+                                   com.houseofel.builder.pathfinder.PathClimb climb) {
         entranceSelections.remove(player.getUniqueId());
         clearJob(player.getUniqueId());
         clearChestSelection(player.getUniqueId());
@@ -87,7 +88,7 @@ public final class RegionSelectionService {
                     NamedTextColor.RED));
             return;
         }
-        pathfinder.begin(player, npc, style, width, lighting);
+        pathfinder.begin(player, npc, style, width, lighting, climb);
     }
 
     /** Quietly takes back a chest-pick rod a running job handed out but no longer needs. */

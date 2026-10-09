@@ -30,6 +30,7 @@ public final class JobMenuLayout {
     public static final String PATH_STYLE = "path_style";
     public static final String PATH_WIDTH = "path_width";
     public static final String PATH_LIGHTING = "path_lighting";
+    public static final String PATH_CLIMB = "path_climb";
 
     private static final int PANEL_W = 426;
     private static final int PANEL_H = 250;
@@ -253,6 +254,22 @@ public final class JobMenuLayout {
             y += BTN_H + BTN_GAP;
         }
         return wrapInPanel(PATH_LIGHTING, y, children);
+    }
+
+    public static OpenScreenPayload pathClimbScreen(NPC npc, PathStyle style, int width, PathLighting lighting) {
+        List<GuiElement> children = new ArrayList<>();
+        int y = 40;
+        children.add(label("title", y, BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Climb", "#FFFFFF"));
+        y += 16;
+        children.add(label("chosen", y, style.label() + ", " + PathWidths.label(width) + " wide, lighting: "
+                + lighting.label(), "#FFD700"));
+        y += 18;
+        for (com.houseofel.builder.pathfinder.PathClimb climb : com.houseofel.builder.pathfinder.PathClimb.values()) {
+            children.add(button("btn_" + climb.name(), y, climb.name().toLowerCase(),
+                    climb.label() + " — " + climb.blurb()));
+            y += BTN_H + BTN_GAP;
+        }
+        return wrapInPanel(PATH_CLIMB, y, children);
     }
 
     // --- Internal helpers ---

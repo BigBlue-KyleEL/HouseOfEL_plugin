@@ -15,13 +15,25 @@ public final class RouteStakes {
 
     private RouteStakes() {}
 
-    /** One marker per route block down the centre line; {@code yOf} gives each block's marker height. */
+    /**
+     * One marker per route block down the centre line; {@code yOf} gives each block's marker
+     * height. A ladder (Direct climb) also gets a column of step markers up its face, in the
+     * foot block's group so it retires with that block.
+     */
     public static List<StakeOutPreview.Stake> line(List<RoutePlan.Node> nodes, IntUnaryOperator yOf) {
         List<StakeOutPreview.Stake> line = new ArrayList<>(nodes.size());
         for (int i = 0; i < nodes.size(); i++) {
             RoutePlan.Node node = nodes.get(i);
             StakeOutPreview.Label label = node.waypoint() ? StakeOutPreview.Label.POINT : labelOf(node.kind());
             line.add(new StakeOutPreview.Stake(node.x() + 0.5, yOf.applyAsInt(i), node.z() + 0.5, label, i));
+            if (RoutePlan.ladderBefore(nodes, i)) {
+                int foot = RoutePlan.ladderFoot(nodes, i);
+                int top = foot == i ? i - 1 : i;
+                RoutePlan.Node f = nodes.get(foot);
+                for (int y = yOf.applyAsInt(foot) + 1; y < yOf.applyAsInt(top); y++) {
+                    line.add(new StakeOutPreview.Stake(f.x() + 0.5, y, f.z() + 0.5, StakeOutPreview.Label.STEP, foot));
+                }
+            }
         }
         return line;
     }

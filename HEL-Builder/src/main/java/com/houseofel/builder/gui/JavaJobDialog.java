@@ -457,7 +457,7 @@ public final class JavaJobDialog {
                 .type(DialogType.multiAction(buttons).build())));
     }
 
-    /** Pathfinding step 1 of 3 — the same one-button-per-option dialogs as Landscaping. */
+    /** Pathfinding step 1 of 4 (style, width, lighting, climb) — the same one-button-per-option dialogs as Landscaping. */
     private void showPathStyleStep(Player player, NPC npc) {
         List<ActionButton> buttons = new ArrayList<>();
         for (PathStyle style : PathStyle.values()) {
@@ -485,18 +485,36 @@ public final class JavaJobDialog {
     private void showPathLightingStep(Player player, NPC npc, PathStyle style, int width) {
         List<ActionButton> buttons = new ArrayList<>();
         for (PathLighting lighting : PathLighting.values()) {
-            buttons.add(pathButton(lighting.label(), p -> {
-                // Recheck the unlock: the Helper may have been respecced while the dialog was open.
-                if (!PathfinderAccess.isUnlocked(choiceStore, npc, levelService.specializationOf(npc),
-                        levelService.levelOf(npc))) return;
-                regionService.beginPathfinderJob(p, npc, style, width, lighting);
-            }));
+            buttons.add(pathButton(lighting.label(), p -> showPathClimbStep(p, npc, style, width, lighting)));
         }
         player.showDialog(Dialog.create(factory -> factory.empty()
                 .base(DialogBase.builder(Component.text(
                                 BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Lighting"))
                         .body(List.of(DialogBody.plainMessage(Component.text(
                                 style.label() + ", " + PathWidths.label(width) + " wide", NamedTextColor.GOLD))))
+                        .build())
+                .type(DialogType.multiAction(buttons).build())));
+    }
+
+    private void showPathClimbStep(Player player, NPC npc, PathStyle style, int width, PathLighting lighting) {
+        List<ActionButton> buttons = new ArrayList<>();
+        for (com.houseofel.builder.pathfinder.PathClimb climb : com.houseofel.builder.pathfinder.PathClimb.values()) {
+            buttons.add(pathButton(climb.label(), p -> {
+                // Recheck the unlock: the Helper may have been respecced while the dialog was open.
+                if (!PathfinderAccess.isUnlocked(choiceStore, npc, levelService.specializationOf(npc),
+                        levelService.levelOf(npc))) return;
+                regionService.beginPathfinderJob(p, npc, style, width, lighting, climb);
+            }));
+        }
+        StringBuilder body = new StringBuilder(style.label() + ", " + PathWidths.label(width) + " wide, lighting: "
+                + lighting.label());
+        for (com.houseofel.builder.pathfinder.PathClimb climb : com.houseofel.builder.pathfinder.PathClimb.values()) {
+            body.append("\n").append(climb.label()).append(": ").append(climb.blurb());
+        }
+        player.showDialog(Dialog.create(factory -> factory.empty()
+                .base(DialogBase.builder(Component.text(
+                                BuilderNpcService.baseNameOf(npc) + " — Pathfinding: Climb"))
+                        .body(List.of(DialogBody.plainMessage(Component.text(body.toString(), NamedTextColor.GOLD))))
                         .build())
                 .type(DialogType.multiAction(buttons).build())));
     }

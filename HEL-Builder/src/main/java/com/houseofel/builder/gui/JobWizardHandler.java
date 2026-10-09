@@ -142,6 +142,7 @@ public final class JobWizardHandler implements ScreenDispatchHandler, Listener {
             case JobMenuLayout.PATH_STYLE -> handlePathStyle(player, action);
             case JobMenuLayout.PATH_WIDTH -> handlePathWidth(player, action);
             case JobMenuLayout.PATH_LIGHTING -> handlePathLighting(player, action);
+            case JobMenuLayout.PATH_CLIMB -> handlePathClimb(player, action);
             default -> {
                 screenService.closeScreen(player, screenId);
                 sessions.remove(player.getUniqueId());
@@ -213,15 +214,25 @@ public final class JobWizardHandler implements ScreenDispatchHandler, Listener {
         NPC npc = lookupNpc(session);
         PathLighting lighting = PathLighting.fromAction(action);
         if (npc == null || lighting == null) return;
+        session.pathLighting = lighting;
+        screenService.openScreen(player, JobMenuLayout.pathClimbScreen(npc, session.pathStyle, session.pathWidth, lighting));
+    }
+
+    private void handlePathClimb(Player player, String action) {
+        WizardSession session = sessions.get(player.getUniqueId());
+        if (session == null || session.pathStyle == null || session.pathWidth == null || session.pathLighting == null) return;
+        NPC npc = lookupNpc(session);
+        com.houseofel.builder.pathfinder.PathClimb climb = com.houseofel.builder.pathfinder.PathClimb.fromAction(action);
+        if (npc == null || climb == null) return;
         // Recheck the unlock: the Helper may have been respecced while the wizard was open.
         if (!PathfinderAccess.isUnlocked(choiceStore, npc, levelService.specializationOf(npc), levelService.levelOf(npc))) {
-            screenService.closeScreen(player, JobMenuLayout.PATH_LIGHTING);
+            screenService.closeScreen(player, JobMenuLayout.PATH_CLIMB);
             sessions.remove(player.getUniqueId());
             return;
         }
         sessions.remove(player.getUniqueId());
-        screenService.closeScreen(player, JobMenuLayout.PATH_LIGHTING);
-        regionService.beginPathfinderJob(player, npc, session.pathStyle, session.pathWidth, lighting);
+        screenService.closeScreen(player, JobMenuLayout.PATH_CLIMB);
+        regionService.beginPathfinderJob(player, npc, session.pathStyle, session.pathWidth, session.pathLighting, climb);
     }
 
     private void advanceToTarget(Player player, WizardSession session, NPC npc, TaskType taskType) {
@@ -541,6 +552,7 @@ public final class JobWizardHandler implements ScreenDispatchHandler, Listener {
         Integer depthTargetY;
         PathStyle pathStyle;
         Integer pathWidth;
+        PathLighting pathLighting;
 
         WizardSession(int npcId, Specialization specialization, int level) {
             this.npcId = npcId;

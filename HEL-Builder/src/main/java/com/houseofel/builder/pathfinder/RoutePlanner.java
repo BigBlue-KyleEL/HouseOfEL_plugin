@@ -37,8 +37,18 @@ public final class RoutePlanner {
         return plan(waypoints, width, terrain, HeightProfile.Rules.DEFAULT, NODE_CAP);
     }
 
+    /** The wizard's way in: search costs and ladder rules come from the climb. */
+    public static Outcome plan(List<GridAStar.Point> waypoints, int width, TerrainView terrain, PathClimb climb) {
+        return plan(waypoints, width, terrain, climb.rules(), NODE_CAP, climb.costs());
+    }
+
     public static Outcome plan(List<GridAStar.Point> waypoints, int width, TerrainView terrain,
                                HeightProfile.Rules rules, int nodeCap) {
+        return plan(waypoints, width, terrain, rules, nodeCap, GridAStar.Costs.LEGACY);
+    }
+
+    public static Outcome plan(List<GridAStar.Point> waypoints, int width, TerrainView terrain,
+                               HeightProfile.Rules rules, int nodeCap, GridAStar.Costs costs) {
         if (waypoints.size() < 2) return new Outcome(null, "I need a start and an end point.");
         int halfWidth = PathWidths.halfWidth(width);
 
@@ -47,7 +57,7 @@ public final class RoutePlanner {
             GridAStar.Point from = waypoints.get(leg);
             GridAStar.Point to = waypoints.get(leg + 1);
             int corridor = corridorFor(RouteGeometry.distance(from, to));
-            GridAStar.Result result = GridAStar.find(terrain, from, to, halfWidth, corridor, nodeCap);
+            GridAStar.Result result = GridAStar.find(terrain, from, to, halfWidth, corridor, nodeCap, costs);
             if (!result.found()) return new Outcome(null, describeFailure(result, leg, width));
             List<GridAStar.Point> path = result.path();
             line.addAll(line.isEmpty() ? path : path.subList(1, path.size()));
@@ -56,13 +66,15 @@ public final class RoutePlanner {
         int n = line.size();
         int[] ground = new int[n];
         int[] water = new int[n];
+        boolean[] sideBySide = new boolean[n];
         for (int i = 0; i < n; i++) {
             GridAStar.Point p = line.get(i);
             TerrainColumn column = terrain.column(p.x(), p.z());
             ground[i] = column.groundY();
             water[i] = column.waterTop();
+            sideBySide[i] = i > 0 && (p.x() == line.get(i - 1).x() || p.z() == line.get(i - 1).z());
         }
-        HeightProfile.Result profile = HeightProfile.solve(ground, water, rules);
+        HeightProfile.Result profile = HeightProfile.solve(ground, water, rules, sideBySide);
 
         Set<GridAStar.Point> marked = new HashSet<>(waypoints);
         List<RoutePlan.Node> nodes = new ArrayList<>(n);
