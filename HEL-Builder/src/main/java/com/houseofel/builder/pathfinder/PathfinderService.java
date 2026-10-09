@@ -182,10 +182,10 @@ public final class PathfinderService implements Listener {
     static final int AIR_REACH = 32;
 
     /**
-     * A rod click with no block in reach (Phase B, Kyle 2026-10-09). Looking at a block up to
-     * {@link #AIR_REACH} away marks that block, as a close click would. Over open air, the
-     * point goes where the look line comes down to the player's own feet level — so the
-     * road there will be level with where they stand — at most {@link #AIR_REACH} out.
+     * A rod click with no block in reach (Phase B, Kyle 2026-10-09): an air point where the
+     * look line comes down to the player's own feet level — so the road there will be level
+     * with where they stand — at most {@link #AIR_REACH} out. Blocks further away don't
+     * count; only one in the way before that spot does.
      */
     public void onAirClick(Player player, boolean sneaking) {
         Session session = sessions.get(player.getUniqueId());
@@ -210,14 +210,17 @@ public final class PathfinderService implements Listener {
     record Aim(Location at, boolean air) {}
 
     static Aim aim(Player player) {
-        org.bukkit.util.RayTraceResult hit = player.rayTraceBlocks(AIR_REACH, org.bukkit.FluidCollisionMode.NEVER);
-        if (hit != null && hit.getHitBlock() != null) return new Aim(hit.getHitBlock().getLocation(), false);
+        // Always an air point (Kyle, 2026-10-09: far blocks shouldn't win — "it's just like I
+        // have infinite reach"). Only something solid between the eye and that spot (a slope
+        // rising in front) takes the point instead, since the air point would be behind it.
         Location eye = player.getEyeLocation();
         org.bukkit.util.Vector dir = eye.getDirection();
         double feet = player.getLocation().getY();
         if (dir.getY() > -0.02) return null;
         double t = (eye.getY() - feet) / -dir.getY();
         if (t > AIR_REACH) return null;
+        org.bukkit.util.RayTraceResult hit = player.rayTraceBlocks(t, org.bukkit.FluidCollisionMode.NEVER);
+        if (hit != null && hit.getHitBlock() != null) return new Aim(hit.getHitBlock().getLocation(), false);
         Location at = eye.clone().add(dir.multiply(t));
         // The walkway is the block a traveller stands on: the one under the player's feet level.
         return new Aim(new Location(player.getWorld(), at.getBlockX(), (int) Math.floor(feet) - 1, at.getBlockZ()), true);
