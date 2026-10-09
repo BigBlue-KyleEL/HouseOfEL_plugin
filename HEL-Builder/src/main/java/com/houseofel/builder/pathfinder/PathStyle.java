@@ -69,7 +69,7 @@ public enum PathStyle {
                     null, Palette.of(MOSSY_STONE_BRICKS, 6, STONE_BRICKS, 2, CRACKED_STONE_BRICKS, 2), false),
             STONE_BRICK_WALL, false),
     SANDSTONE_ROAD("Sandstone Road",
-            new Road(Palette.of(SMOOTH_SANDSTONE, 6, CUT_SANDSTONE, 3, SANDSTONE, 1),
+            new Road(Palette.of(SANDSTONE, 5, SMOOTH_SANDSTONE, 3, CUT_SANDSTONE, 3, CUT_RED_SANDSTONE, 1, SMOOTH_RED_SANDSTONE, 1),
                     Palette.of(CUT_SANDSTONE, 1), false,
                     Palette.of(SANDSTONE_STAIRS, 7, SMOOTH_SANDSTONE_STAIRS, 3),
                     Palette.of(SANDSTONE_SLAB, 7, SMOOTH_SANDSTONE_SLAB, 3),
