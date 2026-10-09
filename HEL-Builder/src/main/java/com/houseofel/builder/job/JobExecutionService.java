@@ -613,7 +613,7 @@ public final class JobExecutionService {
         // Marking a long route walks the player away from the Helper, whose chunk may unload
         // and despawn it — that's fine: it meets them at the road's start once a chest is picked.
         if (!helperAvailable(player, npc, false)) return null;
-        var footprint = com.houseofel.builder.pathfinder.RoadFootprint.of(plan.nodes(), width, !style.raised());
+        var footprint = com.houseofel.builder.pathfinder.RoadFootprint.of(plan.nodes(), width);
         player.sendMessage(Component.text(BuilderNpcService.baseNameOf(npc)
                 + ": Tap the chest you want me to put what I dig up into, with the Surveyor's Rod — "
                 + "one beside the road, not on it. Use /builder cancel to cancel.", NamedTextColor.YELLOW));

@@ -112,6 +112,31 @@ public final class DeckLayout {
 
     public int raise() { return raise; }
 
+    /**
+     * Deck (or walkway) height at a column: a road column's own height (column by column,
+     * see RoadFootprint), raised on the Boardwalk; a rail column sits level with the
+     * highest deck beside it, so the edge row and railing follow the deck as it steps
+     * (Kyle, 2026-10-09: rails at their route block's height left gaps and odd steps).
+     */
+    public int deckAt(int x, int z) {
+        RoadFootprint.Cell cell = footprint.at(x, z);
+        if (cell != null) return cell.walkwayY() + raise;
+        Work rail = rails.get(RoadFootprint.key(x, z));
+        int best = Integer.MIN_VALUE;
+        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            RoadFootprint.Cell n = footprint.at(x + d[0], z + d[1]);
+            if (n != null) best = Math.max(best, n.walkwayY() + raise);
+        }
+        if (best == Integer.MIN_VALUE) {
+            for (int[] d : new int[][]{{1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
+                RoadFootprint.Cell n = footprint.at(x + d[0], z + d[1]);
+                if (n != null) best = Math.max(best, n.walkwayY() + raise);
+            }
+        }
+        if (best != Integer.MIN_VALUE) return best;
+        return rail != null ? deckY(rail.node()) : Integer.MIN_VALUE;
+    }
+
     public Work railAt(int x, int z) { return rails.get(RoadFootprint.key(x, z)); }
 
     /** Number of separate bridge stretches (BRIDGE runs) and their total length along the route. */
@@ -139,19 +164,19 @@ public final class DeckLayout {
 
     /** A bridge deck block (the Boardwalk's raised road deck comes from RoadSurface instead). */
     public Block deck(Work cell) {
-        Material m = bridge.deck().pick(cell.x(), deckY(cell.node()), cell.z(), SALT_DECK);
+        Material m = bridge.deck().pick(cell.x(), deckAt(cell.x(), cell.z()), cell.z(), SALT_DECK);
         return new Block(m, null, isSlab(m), Set.of());
     }
 
     /** The edge row under the railing, at deck level. */
     public Block edge(Work rail) {
-        Material m = bridge.deckEdge().pick(rail.x(), deckY(rail.node()), rail.z(), SALT_EDGE);
+        Material m = bridge.deckEdge().pick(rail.x(), deckAt(rail.x(), rail.z()), rail.z(), SALT_EDGE);
         return new Block(m, isLog(m) ? travelAxis(rail.node()) : null, isSlab(m), Set.of());
     }
 
     /** The railing (or rail post) one above the edge row, joined to its rail neighbours. */
     public Block railing(Work rail) {
-        int y = deckY(rail.node()) + 1;
+        int y = deckAt(rail.x(), rail.z()) + 1;
         if (rail.post() && bridge.railPost() != null) {
             Material post = bridge.railPost();
             return new Block(post, isLog(post) ? Axis.Y : null, false, Set.of());
@@ -160,7 +185,7 @@ public final class DeckLayout {
         Set<BlockFace> joins = EnumSet.noneOf(BlockFace.class);
         for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST}) {
             Work n = railAt(rail.x() + face.getModX(), rail.z() + face.getModZ());
-            if (n != null && deckY(n.node()) == deckY(rail.node())) joins.add(face);
+            if (n != null && deckAt(n.x(), n.z()) == y - 1) joins.add(face);
         }
         return new Block(m, null, false, Set.copyOf(joins));
     }
@@ -175,7 +200,7 @@ public final class DeckLayout {
      * @param waterTop highest water under the deck, or {@link TerrainColumn#NO_WATER}
      */
     public List<PillarBlock> pillar(Work rail, int bedY, int waterTop, boolean sink) {
-        int top = deckY(rail.node()) - 1;
+        int top = deckAt(rail.x(), rail.z()) - 1;
         if (bedY == Integer.MIN_VALUE || bedY >= top || top - bedY > MAX_PILLAR_DEPTH) return List.of();
         int bottom = sink ? bedY : bedY + 1;
         List<PillarBlock> blocks = new ArrayList<>();

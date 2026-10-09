@@ -284,4 +284,25 @@ class DeckLayoutTest {
                 .map(w -> w.x() + "," + w.z()).toList();
         assertEquals(road.stream().map(c -> c.x() + "," + c.z()).toList(), fromWork);
     }
+
+    @Test
+    void boardwalkRailsFollowTheDeckAsItClimbs() {
+        // A diagonal boardwalk climbing a block per route block: column heights vary across
+        // the width, and every rail sits level with the highest deck beside it.
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int i = 0; i < 20; i++) nodes.add(node(i, i, 64 + i / 2, PATH));
+        RoadFootprint fp = RoadFootprint.of(nodes, 3);
+        DeckLayout layout = layout(PathStyle.TIMBER_BOARDWALK, 3, nodes);
+        for (DeckLayout.Work rail : rails(layout)) {
+            int best = Integer.MIN_VALUE;
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                RoadFootprint.Cell n = fp.at(rail.x() + d[0], rail.z() + d[1]);
+                if (n != null) best = Math.max(best, n.walkwayY() + DeckLayout.BOARDWALK_RAISE);
+            }
+            if (best != Integer.MIN_VALUE) assertEquals(best, layout.deckAt(rail.x(), rail.z()), "rail at " + rail);
+        }
+        for (RoadFootprint.Cell c : fp.cells()) {
+            assertEquals(c.walkwayY() + 1, layout.deckAt(c.x(), c.z()), "deck one above each column's walkway");
+        }
+    }
 }

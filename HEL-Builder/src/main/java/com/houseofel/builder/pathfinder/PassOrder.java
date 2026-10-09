@@ -20,7 +20,8 @@ public final class PassOrder {
     public static final int LAYOUT_PHASE3 = 2;      // road, deck and rail work, every pass forward
     public static final int LAYOUT_PASS2_BACK = 3;  // same work list; cursor is a step, pass 2 backwards
     public static final int LAYOUT_COLUMNS = 4;     // as 3, plus column-by-column walkway heights (RoadFootprint)
-    public static final int LAYOUT = LAYOUT_COLUMNS;
+    public static final int LAYOUT_POLISH = 5;      // as 4, and the raised boardwalk gets column heights too
+    public static final int LAYOUT = LAYOUT_POLISH;
 
     private PassOrder() {}
 

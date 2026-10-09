@@ -214,6 +214,7 @@ public final class PathfinderJobTask implements JobTask {
     private long pillarBlocks;
     private long railings;
     private long ladderRungs;
+    private long walls;
     private long deposited;
     private int carriedTotal;
 
@@ -258,7 +259,8 @@ public final class PathfinderJobTask implements JobTask {
         this.lighting = lighting;
         this.nodes = List.copyOf(nodes);
         // Column-by-column heights from save layout 4 on; an older save keeps the heights it was built with.
-        this.footprint = RoadFootprint.of(this.nodes, width, layout >= PassOrder.LAYOUT_COLUMNS && !style.raised());
+        this.footprint = RoadFootprint.of(this.nodes, width, layout >= PassOrder.LAYOUT_COLUMNS
+                && (!style.raised() || layout >= PassOrder.LAYOUT_POLISH));
         this.surface = new RoadSurface(style, width, this.nodes, footprint);
         this.deck = new DeckLayout(style, width, this.nodes, footprint);
         this.cells = deck.work();
@@ -330,6 +332,7 @@ public final class PathfinderJobTask implements JobTask {
         task.pillarBlocks = state.roadPillars;
         task.railings = state.roadRailings;
         task.ladderRungs = state.roadLadders;
+        task.walls = state.roadWalls;
         task.deposited = state.deposited;
         for (Map.Entry<String, Integer> entry : state.carried.entrySet()) {
             Material material = Material.matchMaterial(entry.getKey());
@@ -425,6 +428,7 @@ public final class PathfinderJobTask implements JobTask {
         state.roadPillars = pillarBlocks;
         state.roadRailings = railings;
         state.roadLadders = ladderRungs;
+        state.roadWalls = walls;
         state.deposited = deposited;
         for (long column : skipped) state.roadSkipped.add(JobStorage.encodeColumn(column));
         state.roadTouched = toil.encode();
@@ -635,7 +639,7 @@ public final class PathfinderJobTask implements JobTask {
     private Block clearColumn(DeckLayout.Work cell) {
         int x = cell.x();
         int z = cell.z();
-        int deckY = deck.deckY(cell.node());
+        int deckY = deck.deckAt(cell.x(), cell.z());
         int bottom;
         int top;
         if (cell.kind() == DeckLayout.Kind.RAIL || deck.isBridge(cell.node())) {
@@ -692,6 +696,10 @@ public final class PathfinderJobTask implements JobTask {
 
     /** Cuts natural ground above {@code cutAbove} and fills with subgrade up to {@code fillTo}. */
     private Block grade(DeckLayout.Work cell, int cutAbove, int fillTo) {
+        return grade(cell, cutAbove, fillTo, true);
+    }
+
+    private Block grade(DeckLayout.Work cell, int cutAbove, int fillTo, boolean fill) {
         int x = cell.x();
         int z = cell.z();
         int h = walkway(cell);
@@ -708,7 +716,7 @@ public final class PathfinderJobTask implements JobTask {
                     cleared++;
                 }
             }
-        } else if (ground < fillTo) {
+        } else if (fill && ground < fillTo) {
             // Fill from just under the walkway downward, at most MAX_FILL deep.
             int bottom = Math.max(ground + 1, fillTo - MAX_FILL + 1);
             for (int y = fillTo; y >= bottom; y--) {
@@ -723,23 +731,24 @@ public final class PathfinderJobTask implements JobTask {
     }
 
     /**
-     * The Boardwalk's raised road: graded one block lower than a ground-level road (the
-     * planned walkway level becomes the gap under the deck), then the deck laid one above
-     * the plan's walkway — planks, stairs on STEPS, half-steps — now, so the Helper can walk
-     * it in pass 3. Its two ends sit on filled ground and step down with a stair.
+     * The Boardwalk's raised road: ground above the gap under the deck is cut away, but low
+     * ground is never filled — the deck stands on its posts, which run straight down to the
+     * ground (Kyle, 2026-10-09: no dirt built up under it). Then the deck is laid one above
+     * the plan's walkway — planks, stairs, half-steps — now, so the Helper can walk it in
+     * pass 3. Its two ends sit on the ground and step down with a stair.
      */
     private Block buildBoardwalkDeck(DeckLayout.Work cell) {
         int h = walkway(cell);
         RoadFootprint.Cell roadCell = road(cell);
         boolean end = surface.isBoardwalkEnd(roadCell);
-        Block stuck = end ? grade(cell, h, h) : grade(cell, h - 1, h - 1);
+        Block stuck = end ? grade(cell, h, h) : grade(cell, h - 1, h - 1, false);
         if (stuck != null) return stuck;
-        return lay(cell, surface.at(roadCell), deck.deckY(cell.node()));
+        return lay(cell, surface.at(roadCell), deck.deckAt(cell.x(), cell.z()));
     }
 
     /** A bridge deck block at the planned height, with a half-step where it meets higher road. */
     private Block buildBridgeDeck(DeckLayout.Work cell) {
-        int deckY = deck.deckY(cell.node());
+        int deckY = deck.deckAt(cell.x(), cell.z());
         Material slab = surface.slabAbove(road(cell));
         return lay(cell, new RoadSurface.Placement(deck.deck(cell).material(), null, slab, null), deckY);
     }
@@ -751,10 +760,10 @@ public final class PathfinderJobTask implements JobTask {
         // The boardwalk's rail row is levelled like its road, so its posts stand clear under the beam.
         if (style.raised() && !deck.isBridge(cell.node())) {
             boolean end = cell.node() == 0 || cell.node() == nodes.size() - 1;
-            Block stuck = end ? grade(cell, h, h) : grade(cell, h - 1, h - 1);
+            Block stuck = end ? grade(cell, h, h) : grade(cell, h - 1, h - 1, false);
             if (stuck != null) return stuck;
         }
-        int deckY = deck.deckY(cell.node());
+        int deckY = deck.deckAt(cell.x(), cell.z());
         Block edge = world.getBlockAt(cell.x(), deckY, cell.z());
         BlockData wanted = data(deck.edge(cell));
         if (inTheWay(edge, wanted)) return edge;
@@ -815,7 +824,66 @@ public final class PathfinderJobTask implements JobTask {
         };
         if (stuck != null || cell.kind() == DeckLayout.Kind.RAIL) return stuck;
         stuck = buildLadder(cell);
-        return stuck != null ? stuck : railLadderTop(cell);
+        if (stuck == null) stuck = railLadderTop(cell);
+        if (stuck == null) dressWalls(cell);
+        return stuck;
+    }
+
+    // --- Walls (Kyle, 2026-10-09: "walls should also be decorated") ----------------------
+
+    /** How high a dressed cut wall goes above the road; the hillside above is left natural. */
+    static final int WALL_HEIGHT = 3;
+
+    /**
+     * Faces the bare earth the road leaves showing, in the style's own deck material
+     * (planks for the timber styles, stone bricks, cobble, cut sandstone...):
+     * <ul>
+     *   <li>a <b>drop inside the road</b> — the cliff a ladder climbs, the wall between two
+     *       hairpin legs: the high column's face, from just above the low side to just
+     *       under its walkway;</li>
+     *   <li>a <b>cut</b> — the hillside standing above the road beside it: the hillside
+     *       column's face, up to {@link #WALL_HEIGHT} above the road;</li>
+     *   <li>a <b>fill</b> (ground styles; the boardwalk stands on posts) — the road standing
+     *       above the ground beside it: the road column's own face down to that ground.</li>
+     * </ul>
+     * Only natural ground and the road's own subgrade are faced; air, plants, ladders and
+     * anything built are left alone. Decoration never stops the job.
+     */
+    private void dressWalls(DeckLayout.Work cell) {
+        RoadFootprint.Cell here = road(cell);
+        if (here == null || deck.isBridge(cell.node())) return;
+        int top = deck.deckAt(cell.x(), cell.z());
+        for (BlockFace face : HORIZONTAL_FACES) {
+            int nx = cell.x() + face.getModX();
+            int nz = cell.z() + face.getModZ();
+            RoadFootprint.Cell n = footprint.at(nx, nz);
+            if (n != null) {
+                int nTop = deck.deckAt(nx, nz);
+                if (top - nTop >= 2) faceColumn(cell, cell.x(), cell.z(), nTop + 1, top - 1);
+                continue;
+            }
+            if (deck.railAt(nx, nz) != null) continue; // the rail row has its own edge row and posts
+            int ground = TerrainSampler.inspectLive(world, nx, nz).column().groundY();
+            if (ground > top) {
+                faceColumn(cell, nx, nz, top + 1, Math.min(ground, top + WALL_HEIGHT));
+            } else if (!style.raised() && ground < top - 1) {
+                faceColumn(cell, cell.x(), cell.z(), Math.max(ground + 1, top - MAX_FILL), top - 1);
+            }
+        }
+    }
+
+    private void faceColumn(DeckLayout.Work cell, int x, int z, int from, int to) {
+        for (int y = from; y <= to; y++) {
+            Block block = world.getBlockAt(x, y, z);
+            if (!block.getType().isSolid() || block.getType() == Material.LADDER) continue;
+            Material m = style.bridge().deck().pick(x, y, z, 9);
+            BlockData wanted = data(new DeckLayout.Block(m, null, false, java.util.Set.of()));
+            if (block.getBlockData().matches(wanted)) continue;
+            boolean ours = block.getType() == style.road().subgrade();
+            if (!ours && decide(block) != RoadClearing.Action.REMOVE) continue;
+            put(block, wanted, cell);
+            walls++;
+        }
     }
 
     // --- Ladders (Direct climb) ---------------------------------------------------------
@@ -935,7 +1003,7 @@ public final class PathfinderJobTask implements JobTask {
     }
 
     private Block buildRailing(DeckLayout.Work cell) {
-        Block rail = world.getBlockAt(cell.x(), deck.deckY(cell.node()) + 1, cell.z());
+        Block rail = world.getBlockAt(cell.x(), deck.deckAt(cell.x(), cell.z()) + 1, cell.z());
         BlockData wanted = data(deck.railing(cell));
         if (inTheWay(rail, wanted)) return rail;
         put(rail, wanted, cell);
@@ -1529,7 +1597,8 @@ public final class PathfinderJobTask implements JobTask {
         String bridgeLine = bridges == 0 ? "" : (done ? ", and built " : ", with ") + bridges + " bridge"
                 + (bridges == 1 ? "" : "s") + " (" + Math.round(deck.bridgeLength()) + " blocks in all"
                 + (done ? ", " + pillarBlocks + " pillar block(s), " + railings + " railing block(s)" : "") + ")";
-        String ladderLine = ladderRungs == 0 ? "" : ", " + ladderRungs + " ladder rung(s)";
+        String ladderLine = (ladderRungs == 0 ? "" : ", " + ladderRungs + " ladder rung(s)")
+                + (walls == 0 ? "" : ", " + walls + " wall block(s) faced");
         return head + bridgeLine + ladderLine + "; cleared " + cleared + " block(s), filled " + filled + ", and put "
                 + deposited + " item(s) in the chest.";
     }

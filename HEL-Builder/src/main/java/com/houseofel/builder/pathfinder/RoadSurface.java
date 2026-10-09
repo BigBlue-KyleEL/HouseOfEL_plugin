@@ -16,16 +16,17 @@ import java.util.List;
  * real walkway heights of its four side-by-side road neighbours, not from the route's
  * heading alone:
  * <ul>
- *   <li>A STEPS column with a neighbour one block lower becomes a stair facing <em>up</em> the
+ *   <li>Any column with a neighbour one block lower becomes a stair facing <em>up</em> the
  *       step — from the lower neighbour towards itself — so its low front meets the lower
- *       block. When several neighbours are lower (corners on a diagonal), the one along the
+ *       block (Kyle, 2026-10-09: mixed slabs and stairs looked messy; every rise is now a
+ *       stair, not only STEPS stretches). When several neighbours are lower (corners on a diagonal), the one along the
  *       road's main axis of travel wins. On a diagonal stretch this gives a staircase that
  *       climbs along whichever axis the road mostly runs, every stair backed by the block
  *       above it and fronted by the block below — never a stair facing sideways off a
  *       ledge, because a stair is only placed where a neighbour really is one lower.</li>
- *   <li>A column with a neighbour one block higher that isn't itself a stair gets a bottom
- *       slab on top: the half-step in front of a single rise. A run of rises is always
- *       stairs — slabs on every step still leave a full jump between them.</li>
+ *   <li>A column with a neighbour one block higher gets a bottom slab on top only where
+ *       that neighbour's stair doesn't face it — beside a stair's side or back, where
+ *       stepping up would otherwise need a jump.</li>
  * </ul>
  * Road accents and kerbs only appear on roads 3+ wide; accent spacing is measured along the
  * route (see {@link RoadFootprint#alongDistances}), not by world coordinates.
@@ -118,7 +119,7 @@ public final class RoadSurface {
         return raised && !isBridge(cell) && (cell.node() == 0 || cell.node() == nodes.size() - 1);
     }
 
-    /** Stair facing for this column, or null: STEPS with a lower neighbour, or a boardwalk end. */
+    /** Stair facing for this column, or null: a column with a lower neighbour, or a boardwalk end. */
     BlockFace stairFacing(RoadFootprint.Cell cell) {
         if (road.stairs() == null || isBridge(cell)) return null;
         int[] travel = RoadFootprint.direction(nodes, cell.node());
@@ -126,7 +127,6 @@ public final class RoadSurface {
             BlockFace along = cardinal(travel);
             return cell.node() == 0 ? along : along.getOppositeFace();
         }
-        if (nodes.get(cell.node()).kind() != HeightProfile.Kind.STEPS) return null;
         int h = height(cell);
         boolean alongX = Math.abs(travel[0]) >= Math.abs(travel[1]);
         BlockFace best = null;
@@ -153,7 +153,8 @@ public final class RoadSurface {
         for (BlockFace face : new BlockFace[]{BlockFace.WEST, BlockFace.EAST, BlockFace.NORTH, BlockFace.SOUTH}) {
             RoadFootprint.Cell n = neighbour(cell, face);
             if (n == null || height(n) != h + 1) continue;
-            if (stairFacing(n) == null) return road.slab().pick(cell.x(), h + 1, cell.z(), SALT_SLAB);
+            // Walking from here onto n (direction face) meets its low front only when it faces that way.
+            if (stairFacing(n) != face) return road.slab().pick(cell.x(), h + 1, cell.z(), SALT_SLAB);
         }
         return null;
     }

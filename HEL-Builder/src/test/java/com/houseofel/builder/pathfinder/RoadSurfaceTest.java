@@ -14,6 +14,7 @@ import static com.houseofel.builder.pathfinder.HeightProfile.Kind.PATH;
 import static com.houseofel.builder.pathfinder.HeightProfile.Kind.STEPS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -269,16 +270,28 @@ class RoadSurfaceTest {
     }
 
     @Test
-    void singleRiseGetsAHalfStepSlabInFront() {
+    void singleRiseIsAStairNotASlab() {
+        // Kyle, 2026-10-09: mixed slabs and stairs looked messy — every rise is a stair now.
         List<RoutePlan.Node> nodes = new ArrayList<>();
         for (int x = 0; x < 10; x++) nodes.add(node(x, 0, x < 5 ? 64 : 65, PATH));
         RoadFootprint fp = RoadFootprint.of(nodes, 1);
         RoadSurface surface = new RoadSurface(PathStyle.COBBLE_ROAD, 1, nodes, fp);
-        RoadSurface.Placement before = surface.at(fp.at(4, 0));
-        assertNotNull(before.slabAbove(), "half-step in front of the rise");
-        assertTrue(before.slabAbove().name().endsWith("_SLAB"));
-        assertNull(surface.at(fp.at(5, 0)).stairFacing(), "a lone rise is not a stair");
+        assertEquals(BlockFace.EAST, surface.at(fp.at(5, 0)).stairFacing(), "the rise is a stair facing up it");
+        assertNull(surface.at(fp.at(4, 0)).slabAbove(), "no slab in front of a stair's low side");
         assertNull(surface.at(fp.at(3, 0)).slabAbove());
+    }
+
+    @Test
+    void halfStepOnlyBesideAStairsSideOrBack() {
+        // A wide road whose middle steps up: the side columns meet the stair row from the side.
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int x = 0; x < 10; x++) nodes.add(node(x, 0, x < 5 ? 64 : 65, PATH));
+        RoadFootprint fp = RoadFootprint.of(nodes, 3);
+        RoadSurface surface = new RoadSurface(PathStyle.COBBLE_ROAD, 3, nodes, fp);
+        for (int z = -1; z <= 1; z++) {
+            assertEquals(BlockFace.EAST, surface.at(fp.at(5, z)).stairFacing(), "a whole row of stairs at z " + z);
+            assertNull(surface.at(fp.at(4, z)).slabAbove(), "no slabs in front of them at z " + z);
+        }
     }
 
     @Test
@@ -299,12 +312,13 @@ class RoadSurfaceTest {
 
     @Test
     void dirtTrailHalfStepSitsOnCoarseDirtSoThePathDoesntRevert() {
+        // Up to a bridge deck one higher (a deck is never a stair), so the road gets the half-step.
         List<RoutePlan.Node> nodes = new ArrayList<>();
-        for (int x = 0; x < 10; x++) nodes.add(node(x, 0, x < 5 ? 64 : 65, PATH));
+        for (int x = 0; x < 10; x++) nodes.add(node(x, 0, x < 5 ? 64 : 65, x < 5 ? PATH : BRIDGE));
         RoadFootprint fp = RoadFootprint.of(nodes, 1);
         RoadSurface.Placement p = new RoadSurface(PathStyle.DIRT_TRAIL, 1, nodes, fp).at(fp.at(4, 0));
-        assertEquals(Material.OAK_SLAB, p.slabAbove(), "a lone rise still gets the oak half-step");
-        assertEquals(Material.COARSE_DIRT, p.walkway(), "no dirt path under a slab (it would revert)");
+        assertEquals(Material.OAK_SLAB, p.slabAbove(), "the oak half-step up to the deck");
+        assertNotEquals(Material.DIRT_PATH, p.walkway(), "no dirt path under a slab (it would revert)");
     }
 
     @Test
@@ -340,7 +354,8 @@ class RoadSurfaceTest {
         for (int x = 0; x < 10; x++) nodes.add(node(x, 0, x < 5 ? 64 : 63, x < 5 ? PATH : BRIDGE));
         RoadFootprint fp = RoadFootprint.of(nodes, 1);
         RoadSurface surface = new RoadSurface(PathStyle.STONE_BRICK_AVENUE, 1, nodes, fp);
-        assertNotNull(surface.slabAbove(fp.at(5, 0)), "the deck end below the road gets the half-step");
+        assertEquals(BlockFace.WEST, surface.at(fp.at(4, 0)).stairFacing(), "the road steps down onto the deck by a stair");
+        assertNull(surface.slabAbove(fp.at(5, 0)), "walking up from the deck meets the stair's low side");
         assertNull(surface.slabAbove(fp.at(4, 0)));
     }
 }

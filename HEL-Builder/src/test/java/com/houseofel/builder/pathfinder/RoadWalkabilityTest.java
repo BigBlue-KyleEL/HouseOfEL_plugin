@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 
 import static com.houseofel.builder.pathfinder.HeightProfile.Kind.PATH;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -129,5 +130,48 @@ class RoadWalkabilityTest {
         List<RoutePlan.Node> nodes = new ArrayList<>();
         for (int i = 0; i < 10; i++) nodes.add(new RoutePlan.Node(i, i / 2, 64, 64, PATH, false));
         assertWalkable(PathStyle.COBBLE_ROAD, 1, nodes);
+    }
+
+    /**
+     * Kyle, 2026-10-09: the top of a 5-wide road up a peak was a jumble. Every column of the
+     * road — not just the route — must be reachable from the start without jumping, apart
+     * from the high side of a drop the job rails off.
+     */
+    @Test
+    void everyColumnOfAWideRoadUpAPeakIsWalkable() {
+        TerrainView cone = (x, z) -> (Math.abs(x) > 120 || Math.abs(z) > 120) ? null
+                : new TerrainColumn(120 - (int) Math.round(Math.hypot(x, z)), TerrainColumn.NO_WATER, false);
+        for (PathClimb climb : PathClimb.values()) {
+            for (int width : new int[]{3, 5}) {
+                RoutePlanner.Outcome outcome = RoutePlanner.plan(
+                        List.of(new GridAStar.Point(-50, -30), new GridAStar.Point(0, 0)), width, cone, climb);
+                assertTrue(outcome.ok(), outcome.failure());
+                List<RoutePlan.Node> nodes = outcome.plan().nodes();
+                RoadFootprint fp = RoadFootprint.of(nodes, width);
+                RoadSurface surface = new RoadSurface(PathStyle.COBBLE_ROAD, width, nodes, fp);
+                Set<Long> reached = reach(surface, fp, nodes);
+                int stranded = 0;
+                for (RoadFootprint.Cell c : fp.cells()) {
+                    if (!reached.contains(RoadFootprint.key(c.x(), c.z())) && !surface.dropRail(c)) stranded++;
+                }
+                assertEquals(0, stranded, climb + " width " + width + ": columns you'd have to jump to");
+            }
+        }
+    }
+
+    private static Set<Long> reach(RoadSurface surface, RoadFootprint fp, List<RoutePlan.Node> nodes) {
+        RoadFootprint.Cell start = fp.at(nodes.getFirst().x(), nodes.getFirst().z());
+        Set<Long> reached = new HashSet<>();
+        ArrayDeque<RoadFootprint.Cell> queue = new ArrayDeque<>(List.of(start));
+        while (!queue.isEmpty()) {
+            RoadFootprint.Cell c = queue.poll();
+            if (!reached.add(RoadFootprint.key(c.x(), c.z()))) continue;
+            for (BlockFace dir : SIDES) {
+                RoadFootprint.Cell n = fp.at(c.x() + dir.getModX(), c.z() + dir.getModZ());
+                if (n == null) continue;
+                if (surface(surface, n, dir, true) - surface(surface, c, dir, false) <= 0.5 + 1e-9) queue.add(n);
+            }
+        }
+        return reached;
     }
 }

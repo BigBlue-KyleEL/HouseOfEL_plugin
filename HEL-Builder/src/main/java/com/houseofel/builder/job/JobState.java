@@ -88,6 +88,7 @@ final class JobState {
     long roadPillars;
     long roadRailings;
     long roadLadders;
+    long roadWalls;
     List<String> roadSkipped = new ArrayList<>();
     /** Which rows near the walkway each column has already been credited Toil for (Base64). */
     String roadTouched;

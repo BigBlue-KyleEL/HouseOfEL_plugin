@@ -114,6 +114,7 @@ final class JobStateStore {
             yaml.set("roadPillars", state.roadPillars);
             yaml.set("roadRailings", state.roadRailings);
             yaml.set("roadLadders", state.roadLadders);
+            yaml.set("roadWalls", state.roadWalls);
             yaml.set("roadSkipped", state.roadSkipped);
             yaml.set("roadTouched", state.roadTouched);
             yaml.set("roadLayout", state.roadLayout);
@@ -249,6 +250,7 @@ final class JobStateStore {
                 state.roadPillars = yaml.getLong("roadPillars");
                 state.roadRailings = yaml.getLong("roadRailings");
                 state.roadLadders = yaml.getLong("roadLadders");
+                state.roadWalls = yaml.getLong("roadWalls");
                 state.roadSkipped = yaml.getStringList("roadSkipped");
                 state.roadTouched = yaml.getString("roadTouched");
                 state.roadLayout = yaml.getInt("roadLayout", 1);
