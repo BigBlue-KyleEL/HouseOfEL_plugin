@@ -110,7 +110,7 @@ public final class RoadSurface {
 
     /** Walkway (or deck) height of a column: the plan's, raised on the Boardwalk. */
     public int height(RoadFootprint.Cell cell) {
-        return nodes.get(cell.node()).walkwayY() + raise;
+        return cell.walkwayY() + raise;
     }
 
     /** The Boardwalk's first and last road columns step down to the ground with a stair. */
@@ -156,6 +156,24 @@ public final class RoadSurface {
             if (stairFacing(n) == null) return road.slab().pick(cell.x(), h + 1, cell.z(), SALT_SLAB);
         }
         return null;
+    }
+
+    /**
+     * A railing on top of this column: a side column (never the route's own) standing two
+     * or more above a road column beside it — the cliff beside a ladder, or the wall
+     * between two hairpin legs — so nobody steps off a drop. Not on the raised boardwalk
+     * (its rail row does that) or under a half-step.
+     */
+    public boolean dropRail(RoadFootprint.Cell cell) {
+        if (raised || isBridge(cell) || slabAbove(cell) != null) return false;
+        RoutePlan.Node node = nodes.get(cell.node());
+        if (cell.x() == node.x() && cell.z() == node.z()) return false;
+        int h = height(cell);
+        for (BlockFace face : new BlockFace[]{BlockFace.WEST, BlockFace.EAST, BlockFace.NORTH, BlockFace.SOUTH}) {
+            RoadFootprint.Cell n = neighbour(cell, face);
+            if (n != null && h - height(n) >= 2) return true;
+        }
+        return false;
     }
 
     boolean needsSlab(RoadFootprint.Cell cell) {

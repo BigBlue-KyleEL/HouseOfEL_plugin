@@ -18,8 +18,25 @@ import java.util.Map;
  * centre block would leave a checkerboard. Each column then takes the height and kind of
  * the route block nearest to it, so the walkway steps the way the centre line does.
  *
- * <p>Cells are ordered route block by route block, start to end, which is the order the
- * Helper works them in every pass.
+ * <p><b>Heights.</b> Taking each column's height from its nearest route block left a
+ * 5-wide Direct road up a peak with edge columns two blocks apart (Kyle, 2026-10-09): on a
+ * climbing diagonal or bend, two columns side by side can be nearest to route blocks two
+ * steps apart. So with {@code smooth} on, the route blocks' own columns, every bridge
+ * column and every column of the two blocks either side of a ladder keep their block's
+ * height (fixed), and every other column takes the middle of the range that stays within
+ * one block of each fixed column per step away — L = max(F − distance), U = min(F +
+ * distance), height = ⌊(L + U) / 2⌋. Both bounds change by at most one per step, so two
+ * side-by-side columns never differ by more than one block wherever the fixed columns can
+ * be joined that gently. Steps aren't counted across a ladder. Where they can't (two legs
+ * of a tight hairpin at different heights side by side, the cliff beside a ladder), L &gt;
+ * U and the column keeps its nearest block's height — a real drop there. Off for the
+ * raised boardwalk and saves from before this change.
+ *
+ * <p><b>Lookouts.</b> A road that ends (or starts) on a bridge block — an air point, or out
+ * over water — finishes in a square platform one block wider than the road each side,
+ * and isn't cut square there (so its rails close it in).
+ *
+ * <p>Cells are ordered route block by route block, start to end.
  */
 public final class RoadFootprint {
 
@@ -30,8 +47,9 @@ public final class RoadFootprint {
      * @param edge  an outermost column (a 4-neighbour is off the road), on roads 3+ wide
      * @param left  which side of the centre line this column is on, looking along the route
      * @param along distance along the route at its route block, for accent spacing
+     * @param walkwayY this column's walkway (see Heights above)
      */
-    public record Cell(int x, int z, int node, boolean edge, boolean left, double along) {}
+    public record Cell(int x, int z, int node, boolean edge, boolean left, double along, int walkwayY) {}
 
     private final List<Cell> cells;
     private final Map<Long, Cell> byColumn;
@@ -52,6 +70,10 @@ public final class RoadFootprint {
     }
 
     public static RoadFootprint of(List<RoutePlan.Node> nodes, int width) {
+        return of(nodes, width, true);
+    }
+
+    public static RoadFootprint of(List<RoutePlan.Node> nodes, int width, boolean smooth) {
         int n = nodes.size();
         double reach = PathWidths.halfWidth(width) + 0.5;
         int box = PathWidths.halfWidth(width) + 1;
@@ -91,6 +113,18 @@ public final class RoadFootprint {
             nearest.put(key(b.x(), a.z()), i);
         }
 
+        // A lookout platform at a bridge-block end: the square around it, one wider each side.
+        int platform = PathWidths.halfWidth(width) + 1;
+        for (int end : new int[]{0, n - 1}) {
+            if (n == 0 || !isPlatformEnd(nodes, end)) continue;
+            RoutePlan.Node e = nodes.get(end);
+            for (int dx = -platform; dx <= platform; dx++) {
+                for (int dz = -platform; dz <= platform; dz++) nearest.putIfAbsent(key(e.x() + dx, e.z() + dz), end);
+            }
+        }
+
+        Map<Long, Integer> heights = smooth ? smoothHeights(nodes, nearest) : Map.of();
+
         List<Cell> cells = new ArrayList<>(nearest.size());
         boolean edges = width >= 3;
         for (Map.Entry<Long, Integer> entry : nearest.entrySet()) {
@@ -102,7 +136,7 @@ public final class RoadFootprint {
                     || sideOpen(nearest, x, z, 0, 1, dir) || sideOpen(nearest, x, z, 0, -1, dir));
             RoutePlan.Node node = nodes.get(i);
             long cross = (long) dir[0] * (z - node.z()) - (long) dir[1] * (x - node.x());
-            cells.add(new Cell(x, z, i, edge, cross < 0, along[i]));
+            cells.add(new Cell(x, z, i, edge, cross < 0, along[i], heights.getOrDefault(entry.getKey(), node.walkwayY())));
         }
         cells.sort(Comparator.comparingInt(Cell::node)
                 .thenComparingInt(c -> Math.abs(c.x() - nodes.get(c.node()).x()) + Math.abs(c.z() - nodes.get(c.node()).z()))
@@ -145,21 +179,95 @@ public final class RoadFootprint {
         return new int[]{dx, dz};
     }
 
+    /** A road end on a bridge block gets a lookout platform. */
+    public static boolean isPlatformEnd(List<RoutePlan.Node> nodes, int i) {
+        return nodes.size() >= 2 && (i == 0 || i == nodes.size() - 1)
+                && nodes.get(i).kind() == HeightProfile.Kind.BRIDGE;
+    }
+
+    /** Column heights per the Heights rule in the class comment. */
+    static Map<Long, Integer> smoothHeights(List<RoutePlan.Node> nodes, Map<Long, Integer> nearest) {
+        Map<Long, Integer> fixed = new HashMap<>();
+        for (Map.Entry<Long, Integer> e : nearest.entrySet()) {
+            int i = e.getValue();
+            RoutePlan.Node node = nodes.get(i);
+            int x = (int) (e.getKey() >> 32);
+            int z = (int) (long) e.getKey();
+            boolean centre = x == node.x() && z == node.z();
+            if (centre || node.kind() == HeightProfile.Kind.BRIDGE || besideLadder(nodes, i)) fixed.put(e.getKey(), node.walkwayY());
+        }
+        for (int i = 0; i < nodes.size(); i++) {
+            RoutePlan.Node node = nodes.get(i);
+            long k = key(node.x(), node.z());
+            if (nearest.containsKey(k)) fixed.put(k, node.walkwayY());
+        }
+        Map<Long, Integer> lower = spread(nodes, nearest, fixed, true);
+        Map<Long, Integer> upper = spread(nodes, nearest, fixed, false);
+        Map<Long, Integer> heights = new HashMap<>();
+        for (Map.Entry<Long, Integer> e : nearest.entrySet()) {
+            Integer l = lower.get(e.getKey());
+            Integer u = upper.get(e.getKey());
+            Integer f = fixed.get(e.getKey());
+            int own = nodes.get(e.getValue()).walkwayY();
+            heights.put(e.getKey(), f != null ? f : l == null || u == null || l > u ? own : Math.floorDiv(l + u, 2));
+        }
+        return heights;
+    }
+
+    private static boolean besideLadder(List<RoutePlan.Node> nodes, int i) {
+        return RoutePlan.ladderBefore(nodes, i) || RoutePlan.ladderBefore(nodes, i + 1);
+    }
+
+    /**
+     * Lower bound (max of F − steps) or upper bound (min of F + steps) over the road's
+     * columns from the fixed ones, stepping side to side; never across a ladder.
+     */
+    private static Map<Long, Integer> spread(List<RoutePlan.Node> nodes, Map<Long, Integer> nearest,
+                                             Map<Long, Integer> fixed, boolean lower) {
+        Map<Long, Integer> bound = new HashMap<>(fixed);
+        java.util.PriorityQueue<long[]> queue = new java.util.PriorityQueue<>(
+                (a, b) -> lower ? Long.compare(b[1], a[1]) : Long.compare(a[1], b[1]));
+        for (Map.Entry<Long, Integer> e : fixed.entrySet()) queue.add(new long[]{e.getKey(), e.getValue()});
+        int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!queue.isEmpty()) {
+            long[] top = queue.poll();
+            long k = top[0];
+            if (bound.get(k) != top[1]) continue;
+            int x = (int) (k >> 32);
+            int z = (int) (long) k;
+            int from = nearest.get(k);
+            for (int[] d : sides) {
+                long nk = key(x + d[0], z + d[1]);
+                Integer to = nearest.get(nk);
+                if (to == null || fixed.containsKey(nk)) continue;
+                if (Math.abs(to - from) == 1 && RoutePlan.ladderBefore(nodes, Math.max(to, from))) continue;
+                int value = (int) top[1] + (lower ? -1 : 1);
+                Integer have = bound.get(nk);
+                if (have == null || (lower ? value > have : value < have)) {
+                    bound.put(nk, value);
+                    queue.add(new long[]{nk, value});
+                }
+            }
+        }
+        return bound;
+    }
+
     /**
      * Square ends: the road stops level with its start and end blocks instead of bulging
      * half a width past them, so a 7-wide road marked to a doorstep doesn't run 3 past it.
+     * Not at a lookout end, which is closed in by its platform and rails.
      */
     static boolean beyondEnd(List<RoutePlan.Node> nodes, int x, int z, double reach) {
         if (nodes.size() < 2) return false;
         RoutePlan.Node start = nodes.get(0);
         RoutePlan.Node second = nodes.get(1);
-        if (Math.hypot(x - start.x(), z - start.z()) <= reach + 1
+        if (!isPlatformEnd(nodes, 0) && Math.hypot(x - start.x(), z - start.z()) <= reach + 1
                 && (long) (x - start.x()) * (second.x() - start.x()) + (long) (z - start.z()) * (second.z() - start.z()) < 0) {
             return true;
         }
         RoutePlan.Node end = nodes.getLast();
         RoutePlan.Node before = nodes.get(nodes.size() - 2);
-        return Math.hypot(x - end.x(), z - end.z()) <= reach + 1
+        return !isPlatformEnd(nodes, nodes.size() - 1) && Math.hypot(x - end.x(), z - end.z()) <= reach + 1
                 && (long) (x - end.x()) * (end.x() - before.x()) + (long) (z - end.z()) * (end.z() - before.z()) > 0;
     }
 

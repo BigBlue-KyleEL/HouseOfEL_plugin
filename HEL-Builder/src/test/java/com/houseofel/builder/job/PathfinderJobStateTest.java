@@ -69,7 +69,7 @@ class PathfinderJobStateTest {
         state.roadPillars = 12;
         state.roadRailings = 40;
         JobState back = JobStateStore.decode(JobStateStore.encode(state));
-        assertEquals(3, back.roadLayout, "pass 2 runs backwards from layout 3");
+        assertEquals(4, back.roadLayout, "column-by-column heights from layout 4");
         assertEquals(12, back.roadPillars);
         assertEquals(40, back.roadRailings);
     }
