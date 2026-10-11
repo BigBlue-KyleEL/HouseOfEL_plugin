@@ -47,6 +47,11 @@ public final class ScreenService implements PluginMessageListener, Listener {
         logger.info("Closed screen '" + screenId + "' for " + player.getName());
     }
 
+    /** A panel beside the chest window the player has open (or {@link ChestPanelPayload#close()}). */
+    public void sendChestPanel(Player player, com.houseofel.common.net.ChestPanelPayload payload) {
+        player.sendPluginMessage(plugin, GuiConstants.CHEST_PANEL_CHANNEL, payload.toBytes());
+    }
+
     public String getOpenScreen(Player player) {
         return openScreens.get(player.getUniqueId());
     }

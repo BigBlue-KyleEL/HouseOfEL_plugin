@@ -2,6 +2,7 @@ package com.houseofel.fabric;
 
 import com.houseofel.common.net.GuiConstants;
 import com.houseofel.common.net.HandshakePayload;
+import com.houseofel.fabric.net.ChestPanelCustomPayload;
 import com.houseofel.fabric.net.CloseScreenCustomPayload;
 import com.houseofel.fabric.net.DispatchCustomPayload;
 import com.houseofel.fabric.net.HandshakeCustomPayload;
@@ -10,6 +11,8 @@ import com.houseofel.fabric.net.ScreenClosedCustomPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
@@ -42,6 +45,8 @@ public class HouseOfElClient implements ClientModInitializer {
                 OpenScreenCustomPayload.TYPE, OpenScreenCustomPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
                 CloseScreenCustomPayload.TYPE, CloseScreenCustomPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+                ChestPanelCustomPayload.TYPE, ChestPanelCustomPayload.CODEC);
 
         // --- Receivers ---
 
@@ -69,6 +74,17 @@ public class HouseOfElClient implements ClientModInitializer {
                         }
                     });
                 });
+
+        // Material checklist beside a job's chest (schema 4).
+        ClientPlayNetworking.registerGlobalReceiver(
+                ChestPanelCustomPayload.TYPE,
+                (payload, context) -> Minecraft.getInstance().execute(() -> ChestPanel.receive(payload.inner())));
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (!(screen instanceof ContainerScreen chest)) return;
+            ChestPanel.attach(chest);
+            ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) -> ChestPanel.render(chest, g, mouseX, mouseY));
+            ScreenEvents.remove(screen).register(ChestPanel::detach);
+        });
 
         // --- Handshake on join ---
 

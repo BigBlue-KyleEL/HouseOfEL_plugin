@@ -159,6 +159,13 @@ public final class JobManager {
         return jobs.get(npcId);
     }
 
+    /** Every running road job (the chest checklist looks up which one a chest belongs to). */
+    public List<PathfinderJobTask> roadJobs() {
+        List<PathfinderJobTask> roads = new java.util.ArrayList<>();
+        for (JobTask task : jobs.values()) if (task instanceof PathfinderJobTask road) roads.add(road);
+        return roads;
+    }
+
     /** The road job this player owns, if any. Thread-safe — the async chat listener asks it. */
     public PathfinderJobTask roadJobOf(UUID playerId) {
         for (JobTask task : jobs.values()) {

@@ -118,6 +118,8 @@ public final class HELBuilder extends JavaPlugin {
         GuiCapabilityService capabilityService = core.getCapabilityService();
         ScreenService screenService = core.getScreenService();
 
+        getServer().getPluginManager().registerEvents(
+                new com.houseofel.builder.gui.ChestChecklist(this, jobManager, screenService, capabilityService), this);
         stakeOuts = new StakeOutPreviews(this);
         getServer().getPluginManager().registerEvents(stakeOuts, this);
         RectBorderService rectBorder = core.getRectBorderService();

@@ -46,6 +46,7 @@ public final class HELCore extends JavaPlugin {
         // Screen payloads — outgoing (S2C)
         messenger.registerOutgoingPluginChannel(this, GuiConstants.OPEN_SCREEN_CHANNEL);
         messenger.registerOutgoingPluginChannel(this, GuiConstants.CLOSE_SCREEN_CHANNEL);
+        messenger.registerOutgoingPluginChannel(this, GuiConstants.CHEST_PANEL_CHANNEL);
 
         // Screen payloads — incoming (C2S)
         messenger.registerIncomingPluginChannel(
@@ -72,6 +73,7 @@ public final class HELCore extends JavaPlugin {
                 this, GuiConstants.HANDSHAKE_CHANNEL, capabilityService);
         messenger.unregisterOutgoingPluginChannel(this, GuiConstants.OPEN_SCREEN_CHANNEL);
         messenger.unregisterOutgoingPluginChannel(this, GuiConstants.CLOSE_SCREEN_CHANNEL);
+        messenger.unregisterOutgoingPluginChannel(this, GuiConstants.CHEST_PANEL_CHANNEL);
         messenger.unregisterIncomingPluginChannel(
                 this, GuiConstants.DISPATCH_CHANNEL, screenService);
         messenger.unregisterIncomingPluginChannel(

@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ForkScreenLayoutTest {
     @Test void milestoneDescriptionsSurviveV3RoundTripInVisibleLinesForEveryFork() {
-        assertEquals(3, GuiConstants.SCHEMA_VERSION);
+        assertTrue(GuiConstants.SCHEMA_VERSION >= 3, "fork screens need schema 3+");
         for (String parent : List.of("QUARRYMAN", "LANDSCAPER")) {
             for (int level : List.of(8, 16)) {
                 var source = MilestoneChoiceRegistry.optionsFor(Specialization.GROUNDWORKER, level, parent);
@@ -99,7 +99,7 @@ class ForkScreenLayoutTest {
     }
 
     @Test void namingTextboxAndValidationMessageRoundTripOnSchemaV3() {
-        assertEquals(3,GuiConstants.SCHEMA_VERSION);
+        assertTrue(GuiConstants.SCHEMA_VERSION >= 3, "naming needs schema 3+");
         var screen = OpenScreenPayload.fromBytes(ForkScreenLayout.nameScreen("naming","Ann Marie",
                 "That Helper name is already in use.").toBytes());
         var panel = (GuiElement.Panel)screen.root().getFirst();
