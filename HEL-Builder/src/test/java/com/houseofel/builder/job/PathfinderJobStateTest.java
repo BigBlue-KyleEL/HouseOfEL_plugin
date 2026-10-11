@@ -121,4 +121,13 @@ class PathfinderJobStateTest {
         assertEquals(List.of("10,64,-3"), back.chests);
         assertFalse(RoadToil.decode(back.roadTouched, 10).credit(4, 64, 64), "Toil memory restored");
     }
+
+    @Test
+    void laddersSpanTheRoadLessItsEdgesOnWideRoads() {
+        // Kyle, 2026-10-11: one ladder up a 7-wide road looked odd.
+        assertEquals(1, PathfinderJobTask.ladderSpan(1));
+        assertEquals(1, PathfinderJobTask.ladderSpan(3));
+        assertEquals(3, PathfinderJobTask.ladderSpan(5));
+        assertEquals(5, PathfinderJobTask.ladderSpan(7));
+    }
 }

@@ -651,8 +651,8 @@ public final class PathfinderJobTask implements JobTask {
             top = Math.max(ground, walkway(cell) + deck.raise()) + HEADROOM;
         }
         // A ladder's column is climbed all the way to the top of the cliff.
-        int ladderTop = ladderTopAt(cell);
-        if (ladderTop >= 0) top = Math.max(top, deck.deckY(ladderTop) + HEADROOM);
+        int[] face = ladderFace(cell);
+        if (face != null) top = Math.max(top, deck.deckAt(face[0], face[1]) + HEADROOM);
         return clearBand(cell, x, z, bottom, top);
     }
 
@@ -899,30 +899,79 @@ public final class PathfinderJobTask implements JobTask {
      * ladder, else -1. The ladder stands in the foot's centre column against the top
      * block's face. Landings keep two ladders from ever sharing a foot.
      */
-    private int ladderTopAt(DeckLayout.Work cell) {
-        if (!PassOrder.isCentre(nodes, cell)) return -1;
-        int foot = cell.node();
+    /**
+     * How many columns wide a ladder is (Kyle, 2026-10-11: one ladder up a 7-wide road looked
+     * odd): one on 1- and 3-wide roads, the road's width less its two edge columns on 5 and 7
+     * — the edges get railings at the top.
+     */
+    static int ladderSpan(int width) {
+        return width >= 5 ? width - 2 : 1;
+    }
+
+    /** The route block at the top of the ladder whose foot is route block {@code foot}, else -1. */
+    private int ladderTopOf(int foot) {
         for (int i : new int[]{foot, foot + 1}) {
             if (RoutePlan.ladderBefore(nodes, i) && RoutePlan.ladderFoot(nodes, i) == foot) return i == foot ? foot - 1 : foot + 1;
         }
         return -1;
     }
 
+    /** Sideways distance of a column from its route block, across the ladder's climbing direction, or -1. */
+    private int ladderOffset(DeckLayout.Work cell, int from, int to) {
+        RoutePlan.Node a = nodes.get(from);
+        RoutePlan.Node b = nodes.get(to);
+        int dx = b.x() - a.x();
+        int dz = b.z() - a.z();
+        int ox = cell.x() - a.x();
+        int oz = cell.z() - a.z();
+        if (ox * dx + oz * dz != 0) return -1; // not in the block's row across the climb
+        return Math.abs(ox) + Math.abs(oz);
+    }
+
+    /**
+     * For a column of a ladder's foot within the ladder's span: the column it hangs on —
+     * one step up the climb, [x, z] — else null. The ladder stands in this column.
+     */
+    private int[] ladderFace(DeckLayout.Work cell) {
+        if (cell.kind() == DeckLayout.Kind.RAIL) return null;
+        int foot = cell.node();
+        int top = ladderTopOf(foot);
+        if (top < 0) return null;
+        int offset = ladderOffset(cell, foot, top);
+        if (offset < 0 || offset > (ladderSpan(width) - 1) / 2) return null;
+        RoutePlan.Node a = nodes.get(foot);
+        RoutePlan.Node b = nodes.get(top);
+        int fx = cell.x() + (b.x() - a.x());
+        int fz = cell.z() + (b.z() - a.z());
+        return footprint.at(fx, fz) == null ? null : new int[]{fx, fz};
+    }
+
+    /** A top-of-ladder column within the ladder's span: where a climber steps off, so never railed. */
+    private boolean ladderExit(DeckLayout.Work cell) {
+        if (cell.kind() == DeckLayout.Kind.RAIL) return false;
+        int top = cell.node();
+        for (int foot : new int[]{top - 1, top + 1}) {
+            if (foot < 0 || foot >= nodes.size() || ladderTopOf(foot) != top) continue;
+            int offset = ladderOffset(cell, top, foot);
+            return offset >= 0 && offset <= (ladderSpan(width) - 1) / 2;
+        }
+        return false;
+    }
+
     /** Lowest rung: just above the walkway, or above the half-step slab if the foot has one. */
     private int lowestRung(DeckLayout.Work cell) {
-        int y = deck.deckY(cell.node()) + 1;
+        int y = deck.deckAt(cell.x(), cell.z()) + 1;
         RoadFootprint.Cell roadCell = road(cell);
         return roadCell != null && surface.slabAbove(roadCell) != null ? y + 1 : y;
     }
 
     /** Pass 2: the face the ladder hangs on must be solid — fill any cave or gap with subgrade. */
     private Block backLadder(DeckLayout.Work cell) {
-        int top = ladderTopAt(cell);
-        if (top < 0) return null;
-        RoutePlan.Node face = nodes.get(top);
+        int[] face = ladderFace(cell);
+        if (face == null) return null;
         int h = walkway(cell);
-        for (int y = lowestRung(cell); y <= deck.deckY(top); y++) {
-            Block block = world.getBlockAt(face.x(), y, face.z());
+        for (int y = lowestRung(cell); y <= deck.deckAt(face[0], face[1]); y++) {
+            Block block = world.getBlockAt(face[0], y, face[1]);
             if (block.getType().isSolid()) continue;
             if (decide(block) == RoadClearing.Action.NEVER) return block;
             if (fill(block, cell, h)) filled++;
@@ -930,20 +979,18 @@ public final class PathfinderJobTask implements JobTask {
         return null;
     }
 
-    /** Pass 3: the rungs, from the foot's walkway up to the top block's walkway. */
+    /** Pass 3: the rungs, from the foot's walkway up to the top block's walkway, across the ladder's span. */
     private Block buildLadder(DeckLayout.Work cell) {
-        int top = ladderTopAt(cell);
-        if (top < 0) return null;
-        RoutePlan.Node foot = nodes.get(cell.node());
-        RoutePlan.Node face = nodes.get(top);
+        int[] face = ladderFace(cell);
+        if (face == null) return null;
         BlockData data = Material.LADDER.createBlockData();
         if (data instanceof Ladder ladder) {
             // A ladder faces away from the block it hangs on.
-            ladder.setFacing(faceToward(face.x(), face.z(), foot.x(), foot.z()));
+            ladder.setFacing(faceToward(face[0], face[1], cell.x(), cell.z()));
             ladder.setWaterlogged(false);
         }
         int bottom = lowestRung(cell);
-        int y0 = deck.deckY(top);
+        int y0 = deck.deckAt(face[0], face[1]);
         for (int y = bottom; y <= y0; y++) {
             Block block = world.getBlockAt(cell.x(), y, cell.z());
             if (inTheWay(block, data)) return block;
@@ -951,7 +998,7 @@ public final class PathfinderJobTask implements JobTask {
         for (int y = bottom; y <= y0; y++) {
             Block block = world.getBlockAt(cell.x(), y, cell.z());
             if (block.getBlockData().matches(data)) continue;
-            if (decide(block) == RoadClearing.Action.REMOVE) take(block, cell, walkway(cell));
+            if (decide(block) == RoadClearing.Action.REMOVE) take(block, cell, walkway(cell), false);
             // Ladders are fittings, like a lamp: placing them earns no Toil (the clearing does).
             set(block, data);
             ladderRungs++;
@@ -986,13 +1033,13 @@ public final class PathfinderJobTask implements JobTask {
 
     private boolean needsDropRail(DeckLayout.Work cell) {
         RoadFootprint.Cell roadCell = road(cell);
-        return cell.kind() != DeckLayout.Kind.RAIL && roadCell != null
+        return cell.kind() != DeckLayout.Kind.RAIL && roadCell != null && !ladderExit(cell)
                 && (isLadderTopSide(cell) || surface.dropRail(roadCell));
     }
 
-    /** A non-centre road column of the route block at the top of a ladder. */
+    /** A road column of the route block at the top of a ladder, outside the ladder's span. */
     private boolean isLadderTopSide(DeckLayout.Work cell) {
-        if (cell.kind() == DeckLayout.Kind.RAIL || PassOrder.isCentre(nodes, cell)) return false;
+        if (cell.kind() == DeckLayout.Kind.RAIL || ladderExit(cell)) return false;
         int node = cell.node();
         for (int i : new int[]{node, node + 1}) {
             if (RoutePlan.ladderBefore(nodes, i) && RoutePlan.ladderFoot(nodes, i) != node) return true;

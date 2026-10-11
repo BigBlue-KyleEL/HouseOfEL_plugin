@@ -211,47 +211,59 @@ public final class RoadFootprint {
             Integer u = upper.get(e.getKey());
             Integer f = fixed.get(e.getKey());
             int own = nodes.get(e.getValue()).walkwayY();
-            heights.put(e.getKey(), f != null ? f : l == null || u == null || l > u ? own : Math.floorDiv(l + u, 2));
+            if (f != null) {
+                heights.put(e.getKey(), f);
+                continue;
+            }
+            heights.put(e.getKey(), l == null || u == null || l > u ? own : Math.floorDiv(l + u, 2));
         }
         clipColumns(nodes, nearest, fixed, heights);
         return heights;
     }
 
     /**
-     * Across the width (Kyle, 2026-10-11: spiky): a free column standing above every road
-     * column beside it comes down to the highest of them, and one sunk below them all comes up
-     * to the lowest. Stays within a block of each neighbour, so it can only smooth.
+     * Spikes and ridges (Kyle, 2026-10-11: "spiky", and a raised strip down the middle that
+     * looked like it went somewhere else): a column higher than both its neighbours along one
+     * line — along the road or across it — comes down to the higher of the two, and one lower
+     * than both comes up to the lower, but only if that leaves it within a block of all four
+     * neighbours, so it can only smooth. Route blocks' own columns count too; the blocks
+     * beside a ladder and a lookout platform keep their height.
      */
     private static void clipColumns(List<RoutePlan.Node> nodes, Map<Long, Integer> nearest, Map<Long, Integer> fixed,
                                     Map<Long, Integer> heights) {
-        int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        for (int round = 0; round < 4; round++) {
+        int[][] axes = {{1, 0}, {0, 1}};
+        for (int round = 0; round < 8; round++) {
             boolean changed = false;
             for (Map.Entry<Long, Integer> e : nearest.entrySet()) {
                 long k = e.getKey();
-                if (fixed.containsKey(k)) continue;
+                int i = e.getValue();
+                if (besideLadder(nodes, i) || isPlatformEnd(nodes, i)) continue;
                 int x = (int) (k >> 32);
                 int z = (int) (long) k;
                 int h = heights.get(k);
-                int hi = Integer.MIN_VALUE;
-                int lo = Integer.MAX_VALUE;
-                int count = 0;
-                for (int[] d : sides) {
-                    long nk = key(x + d[0], z + d[1]);
+                Integer[] around = new Integer[4];
+                int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+                for (int s = 0; s < 4; s++) {
+                    long nk = key(x + sides[s][0], z + sides[s][1]);
                     Integer to = nearest.get(nk);
                     if (to == null) continue;
-                    if (Math.abs(to - e.getValue()) == 1 && RoutePlan.ladderBefore(nodes, Math.max(to, e.getValue()))) continue;
-                    int nh = heights.get(nk);
-                    hi = Math.max(hi, nh);
-                    lo = Math.min(lo, nh);
-                    count++;
+                    if (Math.abs(to - i) == 1 && RoutePlan.ladderBefore(nodes, Math.max(to, i))) continue;
+                    around[s] = heights.get(nk);
                 }
-                if (count < 2) continue;
-                int want = h > hi ? hi : h < lo ? lo : h;
-                if (want != h) {
-                    heights.put(k, want);
-                    changed = true;
+                int want = h;
+                for (int a = 0; a < 2 && want == h; a++) {
+                    Integer p = around[2 * a];
+                    Integer q = around[2 * a + 1];
+                    if (p == null || q == null) continue;
+                    if (p < h && q < h) want = Math.max(p, q);
+                    else if (p > h && q > h) want = Math.min(p, q);
                 }
+                if (want == h) continue;
+                boolean gentle = true;
+                for (Integer n : around) if (n != null && Math.abs(n - want) > 1) gentle = false;
+                if (!gentle) continue;
+                heights.put(k, want);
+                changed = true;
             }
             if (!changed) return;
         }

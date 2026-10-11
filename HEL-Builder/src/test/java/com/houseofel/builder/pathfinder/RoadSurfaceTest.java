@@ -312,12 +312,13 @@ class RoadSurfaceTest {
 
     @Test
     void dirtTrailHalfStepSitsOnCoarseDirtSoThePathDoesntRevert() {
-        // Up to a lookout platform one higher (a platform is never a stair), so the road gets the half-step.
+        // Beside a one-block ridge (never a stair), so the road gets the half-step up to it.
         List<RoutePlan.Node> nodes = new ArrayList<>();
-        for (int x = 0; x < 6; x++) nodes.add(node(x, 0, x < 5 ? 64 : 65, x < 5 ? PATH : BRIDGE));
-        RoadFootprint fp = RoadFootprint.of(nodes, 1);
+        int[] heights = {64, 64, 64, 64, 64, 65, 64, 64};
+        for (int x = 0; x < heights.length; x++) nodes.add(node(x, 0, heights[x], PATH));
+        RoadFootprint fp = RoadFootprint.of(nodes, 1, false);
         RoadSurface.Placement p = new RoadSurface(PathStyle.DIRT_TRAIL, 1, nodes, fp).at(fp.at(4, 0));
-        assertEquals(Material.OAK_SLAB, p.slabAbove(), "the oak half-step up to the deck");
+        assertEquals(Material.OAK_SLAB, p.slabAbove(), "the oak half-step up to the ridge");
         assertNotEquals(Material.DIRT_PATH, p.walkway(), "no dirt path under a slab (it would revert)");
     }
 
