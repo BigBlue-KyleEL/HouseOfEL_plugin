@@ -17,6 +17,8 @@ import com.houseofel.builder.pathfinder.PassOrder;
 import com.houseofel.builder.pathfinder.PathWidths;
 import com.houseofel.builder.pathfinder.RoadClearing;
 import com.houseofel.builder.pathfinder.RoadFootprint;
+import com.houseofel.builder.pathfinder.RoadMaterials;
+import com.houseofel.builder.pathfinder.RoadMaterials.Part;
 import com.houseofel.builder.pathfinder.RoadSurface;
 import com.houseofel.builder.pathfinder.RoadToil;
 import com.houseofel.builder.pathfinder.RouteCodec;
@@ -114,7 +116,17 @@ public final class PathfinderJobTask implements JobTask {
     private enum Phase { WORKING, HAULING, DEPOSITING, WAITING }
 
     /** What the Helper is waiting to be told. */
-    private enum Wait { CHEST_FULL, BLOCKED, STOP_CHEST_FULL }
+    private enum Wait { CHEST_FULL, BLOCKED, STOP_CHEST_FULL, MATERIALS }
+
+    /** A part of the road ran out mid-column: the column is redone once more arrives (every step is idempotent). */
+    private static final class OutOfMaterial extends RuntimeException {
+        final Part part;
+
+        OutOfMaterial(Part part) {
+            super(null, null, false, false);
+            this.part = part;
+        }
+    }
 
     /** Same load as Clearing and Quarryman. */
     static final int CARRY_CAPACITY = 4 * 64;
@@ -200,6 +212,13 @@ public final class PathfinderJobTask implements JobTask {
     private final List<Block> chests;
     private final Set<Long> skipped;
     private final RoadToil toil;
+    /** Saves from before real materials (layout &lt; 6) keep conjuring, so a running road isn't stranded. */
+    private final boolean conjured;
+    private final Map<Part, java.util.Set<Material>> accepted;
+    /** What the road needs per part (worked out once, at the first start) and what it has used. */
+    private final java.util.EnumMap<Part, Integer> needed = new java.util.EnumMap<>(Part.class);
+    private final java.util.EnumMap<Part, Integer> used = new java.util.EnumMap<>(Part.class);
+    private Part shortage;
     private final Map<Material, Integer> carried = new LinkedHashMap<>();
     private final Set<Long> ticketedChunks = new HashSet<>();
     private final long startedAtMillis = System.currentTimeMillis();
@@ -268,6 +287,8 @@ public final class PathfinderJobTask implements JobTask {
         this.pass = pass;
         this.skipped = new HashSet<>(skipped);
         this.legacySave = layout <= PassOrder.LAYOUT_PHASE2;
+        this.conjured = layout < PassOrder.LAYOUT_MATERIALS;
+        this.accepted = RoadMaterials.accepted(style);
         // A Phase 2 save (road columns only) re-runs the current pass from its starting end
         // so this pass's bridge work isn't skipped; so does a Phase 3 save made mid-pass-2,
         // whose forward cursor doesn't fit a backwards pass (see PassOrder#resumeStep).
@@ -333,6 +354,8 @@ public final class PathfinderJobTask implements JobTask {
         task.railings = state.roadRailings;
         task.ladderRungs = state.roadLadders;
         task.walls = state.roadWalls;
+        for (Map.Entry<String, Integer> e : state.roadNeeds.entrySet()) task.needed.put(Part.valueOf(e.getKey()), e.getValue());
+        for (Map.Entry<String, Integer> e : state.roadUsed.entrySet()) task.used.put(Part.valueOf(e.getKey()), e.getValue());
         task.deposited = state.deposited;
         for (Map.Entry<String, Integer> entry : state.carried.entrySet()) {
             Material material = Material.matchMaterial(entry.getKey());
@@ -365,6 +388,7 @@ public final class PathfinderJobTask implements JobTask {
                 .stuckAction(SafeStuckAction.INSTANCE);
         paused = false;
         refreshChunkTickets();
+        if (!conjured && needed.isEmpty()) workOutNeeds();
         showGhosts();
         if (cursor == 0 && pass == 1 && phase == Phase.WORKING) say(passIntro(), NamedTextColor.GREEN);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 0L, 1L);
@@ -429,6 +453,8 @@ public final class PathfinderJobTask implements JobTask {
         state.roadRailings = railings;
         state.roadLadders = ladderRungs;
         state.roadWalls = walls;
+        for (Map.Entry<Part, Integer> e : needed.entrySet()) state.roadNeeds.put(e.getKey().name(), e.getValue());
+        for (Map.Entry<Part, Integer> e : used.entrySet()) state.roadUsed.put(e.getKey().name(), e.getValue());
         state.deposited = deposited;
         for (long column : skipped) state.roadSkipped.add(JobStorage.encodeColumn(column));
         state.roadTouched = toil.encode();
@@ -478,6 +504,14 @@ public final class PathfinderJobTask implements JobTask {
                 if (storeCarried()) cancelJob();
                 else say("Still no room for " + carriedTotal + " block(s).", NamedTextColor.YELLOW);
             }
+            case MATERIALS -> {
+                if (available(shortage) > 0) {
+                    say("Got it — back to the road.", NamedTextColor.GREEN);
+                    resumeWork();
+                } else {
+                    say(shortageLine(), NamedTextColor.YELLOW);
+                }
+            }
         }
     }
 
@@ -523,11 +557,17 @@ public final class PathfinderJobTask implements JobTask {
         DeckLayout.Work cell = cells.get(at());
         if (!reached(cell.node())) return;
 
-        Block stuck = switch (pass) {
-            case 1 -> clearColumn(cell);
-            case 2 -> gradeColumn(cell);
-            default -> paveColumn(cell);
-        };
+        Block stuck;
+        try {
+            stuck = switch (pass) {
+                case 1 -> clearColumn(cell);
+                case 2 -> gradeColumn(cell);
+                default -> paveColumn(cell);
+            };
+        } catch (OutOfMaterial out) {
+            askForMaterial(out.part);
+            return;
+        }
         if (stuck != null) {
             blocker = stuck;
             say("There's " + describe(stuck.getType()) + " at (" + stuck.getX() + ", " + stuck.getY() + ", "
@@ -768,8 +808,8 @@ public final class PathfinderJobTask implements JobTask {
         int deckY = deck.deckAt(cell.x(), cell.z());
         Block edge = world.getBlockAt(cell.x(), deckY, cell.z());
         BlockData wanted = data(deck.edge(cell));
-        if (inTheWay(edge, wanted)) return edge;
-        put(edge, wanted, cell);
+        if (inTheWay(edge, wanted, Part.EDGES)) return edge;
+        put(edge, wanted, cell, Part.EDGES);
         if (cell.post()) buildPillar(cell, deckY);
         return null;
     }
@@ -801,8 +841,8 @@ public final class PathfinderJobTask implements JobTask {
         for (DeckLayout.PillarBlock part : deck.pillar(cell, bedY, waterTop, sink)) {
             Block block = world.getBlockAt(cell.x(), part.y(), cell.z());
             BlockData wanted = data(part.block());
-            if (inTheWay(block, wanted)) continue;
-            put(block, wanted, cell);
+            if (inTheWay(block, wanted, Part.PILLARS)) continue;
+            put(block, wanted, cell, Part.PILLARS);
             pillarBlocks++;
         }
     }
@@ -810,9 +850,11 @@ public final class PathfinderJobTask implements JobTask {
     /** Puts subgrade into an open spot (taking any plant there first). True if it placed. */
     private boolean fill(Block block, DeckLayout.Work cell, int h) {
         RoadClearing.Action action = decide(block);
-        if (action == RoadClearing.Action.REMOVE && !block.getType().isSolid()) take(block, cell, h, false);
-        else if (action != RoadClearing.Action.SKIP) return false; // already solid ground
-        place(block, style.road().subgrade().createBlockData(), cell, h);
+        boolean plant = action == RoadClearing.Action.REMOVE && !block.getType().isSolid();
+        if (!plant && action != RoadClearing.Action.SKIP) return false; // already solid ground
+        BlockData use = supply(Part.FILL, style.road().subgrade().createBlockData());
+        if (plant) take(block, cell, h, false);
+        place(block, use, cell, h);
         return true;
     }
 
@@ -882,11 +924,11 @@ public final class PathfinderJobTask implements JobTask {
             if (block.getType() == Material.LADDER) continue;
             if (!block.getType().isSolid() && !(fillGaps && decide(block) != RoadClearing.Action.NEVER)) continue;
             BlockData wanted = wallBlock(x, y, z);
-            if (block.getBlockData().matches(wanted)) continue;
+            if (isDone(block, wanted, Part.WALLS)) continue;
             boolean ours = block.getType() == style.road().subgrade();
             RoadClearing.Action action = decide(block);
             if (!ours && action != RoadClearing.Action.REMOVE && !(fillGaps && action == RoadClearing.Action.SKIP)) continue;
-            put(block, wanted, cell);
+            put(block, wanted, cell, Part.WALLS);
             walls++;
         }
     }
@@ -976,14 +1018,86 @@ public final class PathfinderJobTask implements JobTask {
             Block block = world.getBlockAt(face[0], y, face[1]);
             if (block.getType().isSolid()) continue;
             if (decide(block) == RoadClearing.Action.NEVER) return block;
-            put(block, wallBlock(face[0], y, face[1]), cell);
+            put(block, wallBlock(face[0], y, face[1]), cell, Part.WALLS);
             walls++;
         }
         return null;
     }
 
     private BlockData wallBlock(int x, int y, int z) {
-        return data(new DeckLayout.Block(style.bridge().deck().pick(x, y, z, 9), null, false, java.util.Set.of()));
+        Material m = style.bridge().deck().pick(x, y, z, 9);
+        // A deck mix can include slabs; a wall is whole blocks.
+        if (m.name().endsWith("_SLAB")) m = style.bridge().deck().main();
+        return data(new DeckLayout.Block(m, null, false, java.util.Set.of()));
+    }
+
+    /**
+     * What the whole road needs, part by part — worked out once at the first start, from the
+     * plan alone (no chunk loading): exact for surface, stairs, half-steps, deck, edges,
+     * railings and ladders; pillars, walls and fill estimated from the ground heights sampled
+     * when the route was planned. The checklist shows it; the job asks when a part runs out.
+     */
+    private void workOutNeeds() {
+        for (DeckLayout.Work cell : cells) {
+            RoadFootprint.Cell roadCell = road(cell);
+            RoutePlan.Node node = nodes.get(cell.node());
+            switch (cell.kind()) {
+                case ROAD -> {
+                    countWalkway(roadCell);
+                    int fill = Math.min(MAX_FILL, walkway(cell) - 1 - node.groundY());
+                    if (fill > 0) need(Part.FILL, fill);
+                }
+                case DECK -> {
+                    if (deck.isBridge(cell.node())) {
+                        if (surface.deckStair(roadCell) != null) {
+                            need(Part.STAIRS, 1);
+                        } else {
+                            need(Part.DECK, 1);
+                            if (surface.slabAbove(roadCell) != null) need(Part.SLABS, 1);
+                        }
+                    } else {
+                        countWalkway(roadCell);
+                    }
+                }
+                case RAIL -> {
+                    need(Part.EDGES, 1);
+                    need(Part.RAILINGS, 1);
+                    if (cell.post()) {
+                        int depth = deck.deckAt(cell.x(), cell.z()) - 1 - node.groundY();
+                        if (depth > 0 && depth <= DeckLayout.MAX_PILLAR_DEPTH) need(Part.PILLARS, depth + 1);
+                    }
+                }
+            }
+            int[] face = ladderFace(cell);
+            if (face != null) need(Part.LADDERS, deck.deckAt(face[0], face[1]) - lowestRung(cell) + 1);
+            if (needsDropRail(cell)) need(Part.RAILINGS, 1);
+            if (roadCell != null && cell.kind() != DeckLayout.Kind.RAIL && !deck.isBridge(cell.node())) {
+                int top = deck.deckAt(cell.x(), cell.z());
+                for (BlockFace f : HORIZONTAL_FACES) {
+                    int nx = cell.x() + f.getModX();
+                    int nz = cell.z() + f.getModZ();
+                    if (footprint.at(nx, nz) != null) {
+                        int drop = top - deck.deckAt(nx, nz);
+                        if (drop >= 2) need(Part.WALLS, drop - 1);
+                    } else if (deck.railAt(nx, nz) == null) {
+                        int cut = node.groundY() - top;
+                        if (cut > 0) need(Part.WALLS, Math.min(cut, WALL_HEIGHT));
+                    }
+                }
+            }
+        }
+        logger.info(BuilderNpcService.baseNameOf(npc) + "'s road needs " + needed);
+    }
+
+    private void countWalkway(RoadFootprint.Cell roadCell) {
+        RoadSurface.Placement p = surface.at(roadCell);
+        if (p == null) return;
+        need(p.stairFacing() != null ? Part.STAIRS : Part.SURFACE, 1);
+        if (p.slabAbove() != null) need(Part.SLABS, 1);
+    }
+
+    private void need(Part part, int count) {
+        if (count > 0) needed.merge(part, count, Integer::sum);
     }
 
     /** Pass 3: the rungs, from the foot's walkway up to the top block's walkway, across the ladder's span. */
@@ -1000,14 +1114,15 @@ public final class PathfinderJobTask implements JobTask {
         int y0 = deck.deckAt(face[0], face[1]);
         for (int y = bottom; y <= y0; y++) {
             Block block = world.getBlockAt(cell.x(), y, cell.z());
-            if (inTheWay(block, data)) return block;
+            if (inTheWay(block, data, Part.LADDERS)) return block;
         }
         for (int y = bottom; y <= y0; y++) {
             Block block = world.getBlockAt(cell.x(), y, cell.z());
-            if (block.getBlockData().matches(data)) continue;
+            if (isDone(block, data, Part.LADDERS)) continue;
+            BlockData use = supply(Part.LADDERS, data);
             if (decide(block) == RoadClearing.Action.REMOVE) take(block, cell, walkway(cell), false);
             // Ladders are fittings, like a lamp: placing them earns no Toil (the clearing does).
-            set(block, data);
+            set(block, use);
             ladderRungs++;
         }
         return null;
@@ -1032,8 +1147,8 @@ public final class PathfinderJobTask implements JobTask {
         }
         Material m = style.bridge().railing().pick(cell.x(), y, cell.z(), 7);
         BlockData wanted = data(new DeckLayout.Block(m, null, false, java.util.Set.copyOf(joins)));
-        if (inTheWay(rail, wanted)) return rail;
-        put(rail, wanted, cell);
+        if (inTheWay(rail, wanted, Part.RAILINGS)) return rail;
+        put(rail, wanted, cell, Part.RAILINGS);
         railings++;
         return null;
     }
@@ -1065,8 +1180,8 @@ public final class PathfinderJobTask implements JobTask {
     private Block buildRailing(DeckLayout.Work cell) {
         Block rail = world.getBlockAt(cell.x(), deck.deckAt(cell.x(), cell.z()) + 1, cell.z());
         BlockData wanted = data(deck.railing(cell));
-        if (inTheWay(rail, wanted)) return rail;
-        put(rail, wanted, cell);
+        if (inTheWay(rail, wanted, Part.RAILINGS)) return rail;
+        put(rail, wanted, cell, Part.RAILINGS);
         railings++;
         return null;
     }
@@ -1086,8 +1201,10 @@ public final class PathfinderJobTask implements JobTask {
             if (slab instanceof Slab s) s.setType(Slab.Type.BOTTOM);
             if (slab instanceof Waterlogged w) w.setWaterlogged(false);
         }
-        if (inTheWay(walkway, data)) return walkway;
-        if (slab != null && inTheWay(step, slab)) return step;
+        Part part = placement.stairFacing() != null ? Part.STAIRS
+                : cell.kind() == DeckLayout.Kind.DECK && deck.isBridge(cell.node()) ? Part.DECK : Part.SURFACE;
+        if (inTheWay(walkway, data, part)) return walkway;
+        if (slab != null && inTheWay(step, slab, Part.SLABS)) return step;
 
         // A loose surface (gravel) needs something under it — but a bridge deck spans open air.
         if (cell.kind() == DeckLayout.Kind.ROAD) {
@@ -1095,16 +1212,18 @@ public final class PathfinderJobTask implements JobTask {
             if (!under.getType().isSolid() && fill(under, cell, h)) filled++;
         }
 
-        if (!walkway.getBlockData().matches(data)) {
+        if (!isDone(walkway, data, part)) {
+            BlockData use = supply(part, data);
             if (decide(walkway) == RoadClearing.Action.REMOVE) take(walkway, cell, h, false);
-            place(walkway, data, cell, h);
+            place(walkway, use, cell, h);
         }
         paved++;
         if (placement.stairFacing() != null) stairs++;
         if (slab != null) {
-            if (!step.getBlockData().matches(slab)) {
+            if (!isDone(step, slab, Part.SLABS)) {
+                BlockData use = supply(Part.SLABS, slab);
                 if (decide(step) == RoadClearing.Action.REMOVE) take(step, cell, h, false);
-                place(step, slab, cell, h);
+                place(step, use, cell, h);
             }
             slabs++;
         }
@@ -1119,8 +1238,8 @@ public final class PathfinderJobTask implements JobTask {
      * boardwalk's old kerb beams); for that one case only, the style's own materials count as
      * ours, so a player's cobblestone beside a Cobble Road is still never touched.
      */
-    private boolean inTheWay(Block block, BlockData wanted) {
-        if (block.getBlockData().matches(wanted)) return false;
+    private boolean inTheWay(Block block, BlockData wanted, Part part) {
+        if (isDone(block, wanted, part)) return false;
         if (decide(block) != RoadClearing.Action.NEVER) return false;
         return !(legacySave && isStyleMaterial(block.getType()));
     }
@@ -1136,11 +1255,156 @@ public final class PathfinderJobTask implements JobTask {
     }
 
     /** Places a conjured block unless the same block is already there; takes whatever natural block it replaces. */
-    private void put(Block block, BlockData data, DeckLayout.Work cell) {
-        if (block.getBlockData().matches(data)) return;
+    private void put(Block block, BlockData data, DeckLayout.Work cell, Part part) {
+        if (isDone(block, data, part)) return;
+        BlockData use = supply(part, data);
         int h = walkway(cell);
         if (decide(block) == RoadClearing.Action.REMOVE) take(block, cell, h, false);
-        place(block, data, cell, h);
+        place(block, use, cell, h);
+    }
+
+    // --- Materials (Kyle, 2026-10-11: the player supplies them) --------------------------
+
+    /**
+     * Already built: the block wanted there, or another block of the same part standing in
+     * for it in the same shape (so a resumed or re-run pass never pays twice).
+     */
+    private boolean isDone(Block block, BlockData wanted, Part part) {
+        if (block.getBlockData().matches(wanted)) return true;
+        if (conjured) return false;
+        Material m = block.getType();
+        if (!accepted.get(part).contains(RoadMaterials.itemFor(m))) return false;
+        return block.getBlockData().matches(RoadMaterials.substitute(wanted, m));
+    }
+
+    /**
+     * Takes one block for {@code part} — the designed one if it's to hand, otherwise the part's
+     * best-stocked other block — from what the Helper is carrying first (what he dug up counts),
+     * then the chests. Throws {@link OutOfMaterial} when the part has nothing left.
+     */
+    private BlockData supply(Part part, BlockData wanted) {
+        if (conjured) return wanted;
+        java.util.Set<Material> ok = accepted.get(part);
+        Material designed = RoadMaterials.itemFor(wanted.getMaterial());
+        Material use = null;
+        if (ok.contains(designed) && available(designed) > 0) {
+            use = designed;
+        } else {
+            int best = 0;
+            for (Material m : ok) {
+                int have = available(m);
+                if (have > best) {
+                    best = have;
+                    use = m;
+                }
+            }
+        }
+        if (use == null) throw new OutOfMaterial(part);
+        consume(use);
+        used.merge(part, 1, Integer::sum);
+        return RoadMaterials.substitute(wanted, use);
+    }
+
+    /** How many of an item the Helper is carrying plus what's in the chosen chests. */
+    private int available(Material m) {
+        int count = carried.getOrDefault(m, 0);
+        for (Inventory inventory : chestInventories()) {
+            for (ItemStack stack : inventory.getContents()) {
+                if (stack != null && stack.getType() == m) count += stack.getAmount();
+            }
+        }
+        return count;
+    }
+
+    private int available(Part part) {
+        if (part == null) return 0;
+        int count = 0;
+        for (Material m : accepted.get(part)) count += available(m);
+        return count;
+    }
+
+    private void consume(Material m) {
+        Integer held = carried.get(m);
+        if (held != null && held > 0) {
+            if (held == 1) carried.remove(m);
+            else carried.put(m, held - 1);
+            carriedTotal--;
+            return;
+        }
+        for (Inventory inventory : chestInventories()) {
+            if (inventory.containsAtLeast(new ItemStack(m), 1)) {
+                inventory.removeItem(new ItemStack(m, 1));
+                return;
+            }
+        }
+    }
+
+    /** The chosen chests' inventories, a double chest counted once. */
+    private List<Inventory> chestInventories() {
+        List<Inventory> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Block chest : chests) {
+            if (!(chest.getState() instanceof Chest state)) continue;
+            Inventory inventory = state.getInventory();
+            Location at = inventory.getLocation();
+            String key = at == null ? chest.toString() : at.getBlockX() + "," + at.getBlockY() + "," + at.getBlockZ();
+            if (seen.add(key)) out.add(inventory);
+        }
+        return out;
+    }
+
+    private void askForMaterial(Part part) {
+        shortage = part;
+        say(shortageLine(), NamedTextColor.YELLOW);
+        logger.info(BuilderNpcService.baseNameOf(npc) + "'s road paused: out of " + part + " (pass " + pass + ")");
+        ask(Wait.MATERIALS, null);
+    }
+
+    private String shortageLine() {
+        Part part = shortage == null ? Part.SURFACE : shortage;
+        int left = Math.max(0, needed.getOrDefault(part, 0) - used.getOrDefault(part, 0));
+        return BuilderNpcService.baseNameOf(npc) + ": I'm out of " + part.label().toLowerCase(java.util.Locale.ROOT)
+                + " blocks" + (left > 0 ? " (about " + left + " more needed)" : "") + ". Put some "
+                + RoadMaterials.describe(accepted.get(part)) + " in " + chestName() + " and I'll carry on.";
+    }
+
+    /** One checklist line: a part, the block to show for it, what's to hand, and what's still needed. */
+    public record MaterialLine(Part part, Material icon, int have, int need) {
+        public boolean done() { return have >= need; }
+    }
+
+    /** The checklist for the chest window: every part the road still needs or has used. */
+    public List<MaterialLine> checklist() {
+        List<MaterialLine> lines = new ArrayList<>();
+        for (Part part : Part.values()) {
+            int need = Math.max(0, needed.getOrDefault(part, 0) - used.getOrDefault(part, 0));
+            if (need == 0 && !needed.containsKey(part)) continue;
+            Material icon = accepted.get(part).iterator().next();
+            int best = 0;
+            int have = 0;
+            for (Material m : accepted.get(part)) {
+                int n = available(m);
+                have += n;
+                if (n > best) {
+                    best = n;
+                    icon = m;
+                }
+            }
+            lines.add(new MaterialLine(part, icon, have, need));
+        }
+        return lines;
+    }
+
+    public boolean usesChest(Block block) {
+        for (Block chest : chests) {
+            if (chest.equals(block)) return true;
+            for (Block half : chestHalves(chest)) if (half.equals(block)) return true;
+        }
+        return false;
+    }
+
+    public boolean usesRealMaterials() {
+        return !conjured;
     }
 
     private static BlockData data(DeckLayout.Block spec) {
@@ -1610,6 +1874,12 @@ public final class PathfinderJobTask implements JobTask {
 
     private void keepWaiting() {
         waitTicks++;
+        // Materials arrived (the player filled the chest): carry on without being told.
+        if (waiting == Wait.MATERIALS && waitTicks % RETRY_DEPOSIT_TICKS == 0 && available(shortage) > 0) {
+            say("That's what I needed — back to the road.", NamedTextColor.GREEN);
+            resumeWork();
+            return;
+        }
         // A chest with room again is enough to carry on — no need to say anything.
         if ((waiting == Wait.CHEST_FULL || waiting == Wait.STOP_CHEST_FULL) && waitTicks % RETRY_DEPOSIT_TICKS == 0
                 && storeCarried()) {
@@ -1629,6 +1899,7 @@ public final class PathfinderJobTask implements JobTask {
                 case CHEST_FULL -> say(chestFullLine(), NamedTextColor.GRAY);
                 case STOP_CHEST_FULL -> say("Still holding " + carriedTotal + " block(s) with nowhere to put them.",
                         NamedTextColor.GRAY);
+                case MATERIALS -> say(shortageLine(), NamedTextColor.GRAY);
             }
         }
     }
@@ -1730,7 +2001,8 @@ public final class PathfinderJobTask implements JobTask {
         desired.add(chunkKey(npcEntity.getLocation().getBlockX() >> 4, npcEntity.getLocation().getBlockZ() >> 4));
         if (cursor < cells.size()) desired.add(chunkKey(cells.get(at()).x() >> 4, cells.get(at()).z() >> 4));
         Block chest = primaryChest();
-        if (chest != null && (phase == Phase.HAULING || phase == Phase.DEPOSITING || phase == Phase.WAITING)) {
+        // With real materials every block comes out of the chest, so its chunk stays loaded.
+        if (chest != null && (!conjured || phase == Phase.HAULING || phase == Phase.DEPOSITING || phase == Phase.WAITING)) {
             desired.add(chunkKey(chest.getX() >> 4, chest.getZ() >> 4));
         }
         for (long key : desired) {

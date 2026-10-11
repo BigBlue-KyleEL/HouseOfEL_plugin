@@ -89,6 +89,9 @@ final class JobState {
     long roadRailings;
     long roadLadders;
     long roadWalls;
+    /** Real materials (layout 6+): what the road needs per part, and what it has used. */
+    Map<String, Integer> roadNeeds = new LinkedHashMap<>();
+    Map<String, Integer> roadUsed = new LinkedHashMap<>();
     List<String> roadSkipped = new ArrayList<>();
     /** Which rows near the walkway each column has already been credited Toil for (Base64). */
     String roadTouched;

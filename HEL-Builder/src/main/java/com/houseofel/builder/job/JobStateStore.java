@@ -115,6 +115,8 @@ final class JobStateStore {
             yaml.set("roadRailings", state.roadRailings);
             yaml.set("roadLadders", state.roadLadders);
             yaml.set("roadWalls", state.roadWalls);
+            for (var entry : state.roadNeeds.entrySet()) yaml.set("roadNeeds." + entry.getKey(), entry.getValue());
+            for (var entry : state.roadUsed.entrySet()) yaml.set("roadUsed." + entry.getKey(), entry.getValue());
             yaml.set("roadSkipped", state.roadSkipped);
             yaml.set("roadTouched", state.roadTouched);
             yaml.set("roadLayout", state.roadLayout);
@@ -251,6 +253,13 @@ final class JobStateStore {
                 state.roadRailings = yaml.getLong("roadRailings");
                 state.roadLadders = yaml.getLong("roadLadders");
                 state.roadWalls = yaml.getLong("roadWalls");
+                for (String section : new String[]{"roadNeeds", "roadUsed"}) {
+                    if (!yaml.isConfigurationSection(section)) continue;
+                    var into = section.equals("roadNeeds") ? state.roadNeeds : state.roadUsed;
+                    for (String key : yaml.getConfigurationSection(section).getKeys(false)) {
+                        into.put(key, yaml.getInt(section + "." + key));
+                    }
+                }
                 state.roadSkipped = yaml.getStringList("roadSkipped");
                 state.roadTouched = yaml.getString("roadTouched");
                 state.roadLayout = yaml.getInt("roadLayout", 1);
