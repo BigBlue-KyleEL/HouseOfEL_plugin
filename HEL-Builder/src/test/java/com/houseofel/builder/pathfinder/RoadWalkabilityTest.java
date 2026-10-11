@@ -40,7 +40,8 @@ class RoadWalkabilityTest {
     private static double surface(RoadSurface surface, RoadFootprint.Cell cell, BlockFace dir, boolean entering) {
         RoadSurface.Placement p = surface.at(cell);
         int h = surface.height(cell);
-        if (p == null) return h + 1; // bridge deck: a full block
+        if (p == null) p = surface.deckStair(cell); // a bridge deck: a stair where it steps up
+        if (p == null) return surface.slabAbove(cell) != null ? h + 1.5 : h + 1; // a flat deck block
         if (p.slabAbove() != null) return h + 1.5;
         if (p.stairFacing() != null) {
             // A stair facing F: its low front is on the side away from F, its full back on F's side.
@@ -156,6 +157,28 @@ class RoadWalkabilityTest {
                 }
                 assertEquals(0, stranded, climb + " width " + width + ": columns you'd have to jump to");
             }
+        }
+    }
+
+    /** Kyle, 2026-10-09: the far side of a hill, a diagonal bridge stepping down, had steps you had to jump. */
+    @Test
+    void aBridgeSteppingDownADiagonalIsWalkableAcrossItsWidth() {
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            boolean bridge = i >= 5 && i < 15;
+            nodes.add(new RoutePlan.Node(i, i, bridge ? 50 : 80 - i, 80 - i, bridge ? HeightProfile.Kind.BRIDGE : PATH, false));
+        }
+        for (int width : new int[]{1, 3, 5}) {
+            RoadFootprint fp = RoadFootprint.of(nodes, width);
+            RoadSurface surface = new RoadSurface(PathStyle.TIMBER_BOARDWALK, width, nodes, fp);
+            Set<Long> reached = reach(surface, fp, nodes);
+            for (RoadFootprint.Cell c : fp.cells()) {
+                assertTrue(reached.contains(RoadFootprint.key(c.x(), c.z())),
+                        "width " + width + ": (" + c.x() + ", " + c.z() + ") needs a jump");
+            }
+            int deckStairs = 0;
+            for (RoadFootprint.Cell c : fp.cells()) if (surface.isBridge(c) && surface.deckStair(c) != null) deckStairs++;
+            assertTrue(deckStairs > 0, "the deck steps down with stairs");
         }
     }
 

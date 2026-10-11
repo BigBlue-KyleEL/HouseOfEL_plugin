@@ -749,6 +749,8 @@ public final class PathfinderJobTask implements JobTask {
     /** A bridge deck block at the planned height, with a half-step where it meets higher road. */
     private Block buildBridgeDeck(DeckLayout.Work cell) {
         int deckY = deck.deckAt(cell.x(), cell.z());
+        RoadSurface.Placement stair = surface.deckStair(road(cell));
+        if (stair != null) return lay(cell, stair, deckY);
         Material slab = surface.slabAbove(road(cell));
         return lay(cell, new RoadSurface.Placement(deck.deck(cell).material(), null, slab, null), deckY);
     }

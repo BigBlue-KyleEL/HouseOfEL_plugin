@@ -312,9 +312,9 @@ class RoadSurfaceTest {
 
     @Test
     void dirtTrailHalfStepSitsOnCoarseDirtSoThePathDoesntRevert() {
-        // Up to a bridge deck one higher (a deck is never a stair), so the road gets the half-step.
+        // Up to a lookout platform one higher (a platform is never a stair), so the road gets the half-step.
         List<RoutePlan.Node> nodes = new ArrayList<>();
-        for (int x = 0; x < 10; x++) nodes.add(node(x, 0, x < 5 ? 64 : 65, x < 5 ? PATH : BRIDGE));
+        for (int x = 0; x < 6; x++) nodes.add(node(x, 0, x < 5 ? 64 : 65, x < 5 ? PATH : BRIDGE));
         RoadFootprint fp = RoadFootprint.of(nodes, 1);
         RoadSurface.Placement p = new RoadSurface(PathStyle.DIRT_TRAIL, 1, nodes, fp).at(fp.at(4, 0));
         assertEquals(Material.OAK_SLAB, p.slabAbove(), "the oak half-step up to the deck");
@@ -339,8 +339,10 @@ class RoadSurfaceTest {
         for (int x = 0; x < 15; x++) nodes.add(node(x, 0, x >= 5 && x < 10 ? 65 : 64, x >= 5 && x < 10 ? BRIDGE : PATH));
         RoadFootprint fp = RoadFootprint.of(nodes, 1);
         RoadSurface surface = new RoadSurface(PathStyle.COBBLE_ROAD, 1, nodes, fp);
-        assertNotNull(surface.slabAbove(fp.at(4, 0)), "half-step on the road up to the deck");
-        assertNotNull(surface.slabAbove(fp.at(10, 0)), "and on the road coming off it");
+        // The deck end one above the road is a stair facing up onto the deck, so no half-step.
+        assertEquals(BlockFace.EAST, surface.deckStair(fp.at(5, 0)).stairFacing(), "a stair up onto the deck");
+        assertEquals(BlockFace.WEST, surface.deckStair(fp.at(9, 0)).stairFacing(), "and at the far end");
+        assertNull(surface.slabAbove(fp.at(4, 0)));
         assertNull(surface.slabAbove(fp.at(7, 0)), "level along the deck");
         for (int x = 1; x < 15; x++) {
             assertTrue(Math.abs(surface.height(fp.at(x, 0)) - surface.height(fp.at(x - 1, 0))) <= 1,

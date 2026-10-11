@@ -21,8 +21,8 @@ import java.util.Map;
  * <p><b>Heights.</b> Taking each column's height from its nearest route block left a
  * 5-wide Direct road up a peak with edge columns two blocks apart (Kyle, 2026-10-09): on a
  * climbing diagonal or bend, two columns side by side can be nearest to route blocks two
- * steps apart. So with {@code smooth} on, the route blocks' own columns, every bridge
- * column and every column of the two blocks either side of a ladder keep their block's
+ * steps apart. So with {@code smooth} on, the route blocks' own columns, a lookout
+ * platform, and every column of the two blocks either side of a ladder keep their block's
  * height (fixed), and every other column takes the middle of the range that stays within
  * one block of each fixed column per step away — L = max(F − distance), U = min(F +
  * distance), height = ⌊(L + U) / 2⌋. Both bounds change by at most one per step, so two
@@ -194,7 +194,9 @@ public final class RoadFootprint {
             int x = (int) (e.getKey() >> 32);
             int z = (int) (long) e.getKey();
             boolean centre = x == node.x() && z == node.z();
-            if (centre || node.kind() == HeightProfile.Kind.BRIDGE || besideLadder(nodes, i)) fixed.put(e.getKey(), node.walkwayY());
+            // Bridge decks step column by column too (Kyle, 2026-10-09: a diagonal bridge on a
+            // hillside left deck blocks two apart); a lookout platform stays flat.
+            if (centre || isPlatformEnd(nodes, i) || besideLadder(nodes, i)) fixed.put(e.getKey(), node.walkwayY());
         }
         for (int i = 0; i < nodes.size(); i++) {
             RoutePlan.Node node = nodes.get(i);

@@ -105,6 +105,17 @@ public final class RoadSurface {
         return new Placement(walkway, null, slab, axis);
     }
 
+    /**
+     * A bridge deck column that steps up from a lower neighbour: the style's stair, facing up
+     * the step, instead of a flat deck block — so a climbing deck is a staircase like the road
+     * (Kyle, 2026-10-09). Null when the deck block is level there.
+     */
+    public Placement deckStair(RoadFootprint.Cell cell) {
+        BlockFace facing = stairFacing(cell);
+        if (facing == null) return null;
+        return new Placement(road.stairs().pick(cell.x(), height(cell), cell.z(), SALT_STAIRS), facing, null, null);
+    }
+
     public boolean isBridge(RoadFootprint.Cell cell) {
         return nodes.get(cell.node()).kind() == HeightProfile.Kind.BRIDGE;
     }
@@ -121,7 +132,7 @@ public final class RoadSurface {
 
     /** Stair facing for this column, or null: a column with a lower neighbour, or a boardwalk end. */
     BlockFace stairFacing(RoadFootprint.Cell cell) {
-        if (road.stairs() == null || isBridge(cell)) return null;
+        if (road.stairs() == null || RoadFootprint.isPlatformEnd(nodes, cell.node())) return null;
         int[] travel = RoadFootprint.direction(nodes, cell.node());
         if (isBoardwalkEnd(cell)) {
             BlockFace along = cardinal(travel);
