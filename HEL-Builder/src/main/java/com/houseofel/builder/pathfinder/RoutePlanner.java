@@ -102,9 +102,23 @@ public final class RoutePlanner {
         HeightProfile.Result profile = HeightProfile.solve(ground, water, rules, sideBySide, pinned,
                 landings(line, halfWidth));
         if (profile == null) {
+            // Name the leg that can't be done, not every air point on the route.
+            for (int w = 0; w + 1 < waypoints.size(); w++) {
+                int a = waypointAt[w];
+                int b = waypointAt[w + 1];
+                List<TerrainColumn> columns = new ArrayList<>();
+                for (int i = a; i <= b; i++) columns.add(new TerrainColumn(ground[i], water[i], false));
+                String problem = legProblem(columns, java.util.Arrays.copyOfRange(sideBySide, a, b + 1),
+                        airAt(airHeights, w), airAt(airHeights, w + 1), rules);
+                if (problem != null) {
+                    Integer air = airAt(airHeights, w + 1);
+                    return new Outcome(null, "I can't get the road from point " + (w + 1) + " to point " + (w + 2)
+                            + " at (" + waypoints.get(w + 1).x() + ", " + (air != null ? air + ", " : "")
+                            + waypoints.get(w + 1).z() + "): " + problem);
+                }
+            }
             return new Outcome(null, "I can't get the road up or down to " + describeAir(waypoints, airHeights)
-                    + " in time — it's too steep from the point before. Put the air point nearer the height of "
-                    + "the ground around it, or further away.");
+                    + " in time — it's too steep. Put the air points nearer the height of the ground, or further apart.");
         }
 
         Set<GridAStar.Point> marked = new HashSet<>(waypoints);
@@ -141,6 +155,50 @@ public final class RoutePlanner {
             }
         }
         return landing;
+    }
+
+    private static Integer airAt(List<Integer> airHeights, int w) {
+        return airHeights != null && w < airHeights.size() ? airHeights.get(w) : null;
+    }
+
+    /**
+     * Can a road get from one point to the next over these columns (in order, both points
+     * included)? Null when it can, else the reason in the Helper's words. Pure: the marking
+     * check runs it on each new point with the live ground along the straight line, so a
+     * point the road can't reach is refused on the spot (Kyle, 2026-10-11), and the planner
+     * runs it per leg to say which one failed.
+     *
+     * @param fromAir / toAir the walkway height of an air point, or null on the ground
+     */
+    public static String legProblem(List<TerrainColumn> columns, boolean[] sideBySide, Integer fromAir, Integer toAir,
+                                    HeightProfile.Rules rules) {
+        int n = columns.size();
+        if (n < 2 || (fromAir == null && toAir == null)) return null;
+        int[] ground = new int[n];
+        int[] water = new int[n];
+        int[] pinned = new int[n];
+        java.util.Arrays.fill(pinned, HeightProfile.FREE);
+        boolean wet = false;
+        for (int i = 0; i < n; i++) {
+            ground[i] = columns.get(i).groundY();
+            water[i] = columns.get(i).waterTop();
+            wet |= columns.get(i).isWater();
+        }
+        pinned[0] = fromAir != null ? fromAir : HeightProfile.GROUNDED;
+        pinned[n - 1] = toAir != null ? toAir : HeightProfile.GROUNDED;
+        if (HeightProfile.solve(ground, water, rules, sideBySide, pinned) != null) return null;
+        int fromY = fromAir != null ? fromAir : columns.getFirst().surfaceY();
+        int toY = toAir != null ? toAir : columns.getLast().surfaceY();
+        int rise = toY - fromY;
+        String what = Math.abs(rise) + " blocks " + (rise >= 0 ? "higher" : "lower") + " but only " + (n - 1) + " away";
+        if (rules.ladderMax() <= 1) {
+            return "it's " + what + " — a Gentle road climbs a block per block. Aim further out, or pick Direct to use ladders.";
+        }
+        if (wet) {
+            return "it's " + what + ", and the climb would need a ladder standing in water — aim further out, "
+                    + "or away from the water.";
+        }
+        return "it's " + what + " — too steep even with ladders. Aim further out.";
     }
 
     private static String describeAir(List<GridAStar.Point> waypoints, List<Integer> airHeights) {

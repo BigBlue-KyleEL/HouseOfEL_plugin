@@ -7,6 +7,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Phase A (Kyle, 2026-10-09): ravines bridged, and the Gentle / Direct climb. */
@@ -136,15 +138,15 @@ class PathClimbTest {
     void directClimbsACliffByLadderInFlightsWithLandings() {
         RoutePlan plan = plan(List.of(p(0, 0), p(60, 0)), 3, cliff(), PathClimb.DIRECT);
         List<RoutePlan.Node> nodes = plan.nodes();
-        // 20 up: flights of at most 8 with landings between; the last few may be stairs cut in.
-        assertTrue(plan.stats().ladders() >= 2 && plan.stats().ladderBlocks() >= 12, "climbed mostly by ladder: " + plan.stats());
+        // 20 up a sheer cliff: climbed mostly by ladder (one flight can take it all now).
+        assertTrue(plan.stats().ladders() >= 1 && plan.stats().ladderBlocks() >= 12, "climbed mostly by ladder: " + plan.stats());
         int lastLadder = -100;
         for (int i = 1; i < nodes.size(); i++) {
             if (!RoutePlan.ladderBefore(nodes, i)) continue;
             RoutePlan.Node a = nodes.get(i - 1);
             RoutePlan.Node b = nodes.get(i);
             int rise = Math.abs(b.walkwayY() - a.walkwayY());
-            assertTrue(rise >= 2 && rise <= 8, "flight of " + rise);
+            assertTrue(rise >= 2 && rise <= HeightProfile.Rules.DIRECT.ladderMax(), "flight of " + rise);
             assertTrue(a.x() == b.x() || a.z() == b.z(), "a ladder hangs on a face, not a corner");
             assertTrue(i - lastLadder >= 3, "a landing of two blocks between flights");
             lastLadder = i;
@@ -218,8 +220,48 @@ class PathClimbTest {
         assertTrue(direct.plan().stats().ladders() >= 1, "climbed by ladder");
         assertFalse(RoutePlanner.plan(List.of(p(0, 0), p(5, 0)), 3, valley, PathClimb.GENTLE, air).ok(),
                 "Gentle can't — a block a block");
-        assertEquals(19, HeightProfile.maxClimb(5, HeightProfile.Rules.DIRECT), "two flights of 8 and three steps");
-        assertEquals(8, HeightProfile.maxClimb(1, HeightProfile.Rules.DIRECT));
-        assertEquals(5, HeightProfile.maxClimb(5, HeightProfile.Rules.DEFAULT));
+    }
+
+    // --- The check while marking (Kyle, 2026-10-11: refuse a bad point when it's set) -----
+
+    private static List<TerrainColumn> flat(int n, int ground, boolean waterInMiddle) {
+        List<TerrainColumn> columns = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            boolean wet = waterInMiddle && i > 0 && i < n - 1;
+            columns.add(new TerrainColumn(wet ? ground - 3 : ground, wet ? ground : TerrainColumn.NO_WATER, false));
+        }
+        return columns;
+    }
+
+    private static boolean[] straight(int n) {
+        boolean[] side = new boolean[n];
+        java.util.Arrays.fill(side, 1, n, true);
+        return side;
+    }
+
+    @Test
+    void directCanClimbAWallOfLaddersRightNextToTheLastPoint() {
+        // 13 up, one block away: a single tall ladder on a wall Carthus builds.
+        assertNull(RoutePlanner.legProblem(flat(2, 40, false), straight(2), 70, 83, HeightProfile.Rules.DIRECT));
+    }
+
+    @Test
+    void gentleRefusesItOnTheSpotAndSaysWhy() {
+        String why = RoutePlanner.legProblem(flat(2, 40, false), straight(2), 70, 83, HeightProfile.Rules.DEFAULT);
+        assertNotNull(why);
+        assertTrue(why.contains("Gentle") && why.contains("13 blocks higher"), why);
+    }
+
+    @Test
+    void aLadderCantStandInWater() {
+        // Over a lake, from one air point to another far higher: no ladder in the water.
+        String why = RoutePlanner.legProblem(flat(4, 62, true), straight(4), 70, 90, HeightProfile.Rules.DIRECT);
+        assertNotNull(why);
+        assertTrue(why.contains("water"), why);
+    }
+
+    @Test
+    void twoGroundPointsAreNeverRefused() {
+        assertNull(RoutePlanner.legProblem(flat(3, 40, false), straight(3), null, null, HeightProfile.Rules.DEFAULT));
     }
 }

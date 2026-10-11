@@ -276,10 +276,13 @@ public final class PathfinderService implements Listener {
         // Check the point on the spot, across the whole road width, so a bad spot is
         // refused now rather than after the route is finished (Kyle, 2026-10-08). An air
         // point's deck passes over whatever is below, so only the climb to it is checked.
-        if (airY != null && !session.points.isEmpty()) {
-            String steep = tooSteep(session, x, airY, z);
-            if (steep != null) {
-                say(player, session, steep, NamedTextColor.RED);
+        // A point next to an air point (or one itself): check the road can actually get there
+        // from the last point, over the real ground in between, before taking it.
+        if (!session.points.isEmpty() && (airY != null || session.air.getLast() != null)) {
+            String problem = legProblem(session, world, x, z, airY);
+            if (problem != null) {
+                say(player, session, "Not that spot — " + problem, NamedTextColor.RED);
+                logger.info(player.getName() + " Pathfinder point at (" + x + ", " + z + ") refused: " + problem);
                 return;
             }
         }
@@ -604,25 +607,31 @@ public final class PathfinderService implements Listener {
     }
 
     /**
-     * An air point the road can't reach from the point before it: the walkway changes at
-     * most a block per route block, plus the ground's cut/fill slack when the earlier
-     * point is on the ground. Null when it's fine (the planner has the final say).
+     * The planner's own leg check (RoutePlanner#legProblem) over the live ground along the
+     * straight line from the last point to this one. Null when the road can get there.
      */
-    private static String tooSteep(Session session, int x, int y, int z) {
+    private static String legProblem(Session session, World world, int x, int z, Integer airY) {
         Location last = session.points.getLast();
-        Integer lastAir = session.air.getLast();
-        int lastY = lastAir != null ? lastAir : last.getBlockY();
-        int away = Math.max(Math.abs(x - last.getBlockX()), Math.abs(z - last.getBlockZ()));
-        int reach = HeightProfile.maxClimb(away, session.climb.rules())
-                + (lastAir != null ? 0 : HeightProfile.Rules.DEFAULT.maxCutFill());
-        int rise = y - lastY;
-        if (Math.abs(rise) <= reach) return null;
-        String how = session.climb == PathClimb.DIRECT
-                ? " — even with ladders (" + HeightProfile.Rules.DIRECT.ladderMax() + " a flight, with a landing between) "
-                        + "the road can only climb " + reach + " there."
-                : " — a Gentle road climbs a block per block. Direct can use ladders.";
-        return "That's " + Math.abs(rise) + " blocks " + (rise > 0 ? "higher" : "lower") + " than the last point but only "
-                + away + " away" + how + " Stand " + (rise > 0 ? "lower" : "higher") + " or aim further out.";
+        List<TerrainColumn> columns = new ArrayList<>();
+        List<Boolean> side = new ArrayList<>();
+        int x0 = last.getBlockX(), z0 = last.getBlockZ();
+        int dx = Math.abs(x - x0), dz = Math.abs(z - z0);
+        int sx = Integer.signum(x - x0), sz = Integer.signum(z - z0);
+        int err = dx - dz;
+        int cx = x0, cz = z0;
+        columns.add(TerrainSampler.inspectLive(world, cx, cz).column());
+        side.add(false);
+        while (cx != x || cz != z) {
+            int e2 = 2 * err;
+            boolean stepX = e2 > -dz, stepZ = e2 < dx;
+            if (stepX) { err -= dz; cx += sx; }
+            if (stepZ) { err += dx; cz += sz; }
+            columns.add(TerrainSampler.inspectLive(world, cx, cz).column());
+            side.add(!(stepX && stepZ));
+        }
+        boolean[] sideBySide = new boolean[side.size()];
+        for (int i = 0; i < sideBySide.length; i++) sideBySide[i] = side.get(i);
+        return RoutePlanner.legProblem(columns, sideBySide, session.air.getLast(), airY, session.climb.rules());
     }
 
     /** "a chest", "an oak fence" — readable block name with its article. */

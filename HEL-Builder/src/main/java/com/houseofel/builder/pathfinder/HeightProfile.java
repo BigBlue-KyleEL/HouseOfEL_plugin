@@ -45,7 +45,11 @@ public final class HeightProfile {
      */
     public record Rules(int maxCutFill, int stepRun, int ladderMax, int landing) {
         public static final Rules DEFAULT = new Rules(3, 2);
-        public static final Rules DIRECT = new Rules(3, 2, 8, 2);
+        /**
+         * Direct: a ladder of up to 64 between two route blocks — a wall with ladders, even from
+         * a point right next to the last (Kyle, 2026-10-11) — and a landing of 2 between ladders.
+         */
+        public static final Rules DIRECT = new Rules(3, 2, 64, 2);
 
         public Rules(int maxCutFill, int stepRun) {
             this(maxCutFill, stepRun, 0, 0);
@@ -66,7 +70,12 @@ public final class HeightProfile {
     static final double TURN_CHANGE_COST = 2.5;
     /** Longest one-block bump or dip that {@link #clip} flattens. */
     static final int CLIP_RUN = 6;
-    static final double LADDER_PER_BLOCK = 0.5;
+    /**
+     * Per block of ladder. Ladders can be tall now (a wall of ladders, up to 64), so this
+     * keeps them from beating a bridge: climbing down into a ravine and back up costs more
+     * than spanning it (Kyle wants ravines bridged).
+     */
+    static final double LADDER_PER_BLOCK = 8.0;
     /**
      * Extra for a ladder that needs a built wall (no ground behind it, or its foot on a deck
      * over a drop): only worth it when nothing else reaches the height — an air point above
@@ -258,17 +267,6 @@ public final class HeightProfile {
         return groundY[upper] >= Math.max(y, yPrev) && Math.min(y, yPrev) - groundY[lower] <= limit;
     }
 
-    /**
-     * The most the walkway can climb (or drop) over {@code steps} route blocks: one a block,
-     * or with ladders (Direct) a ladder of up to {@link Rules#ladderMax()} then the landing
-     * between flights. A quick check for a point being marked; the planner has the final say.
-     */
-    public static int maxClimb(int steps, Rules rules) {
-        if (steps <= 0) return 0;
-        if (rules.ladderMax() <= 1) return steps;
-        int ladders = (steps + rules.landing()) / (rules.landing() + 1);
-        return ladders * rules.ladderMax() + (steps - ladders);
-    }
 
     private static double pinnedCost(int[] groundY, int[] waterTop, int[] pinned, int i, int y, int limit) {
         if (pinned != null && pinned[i] == GROUNDED) {
