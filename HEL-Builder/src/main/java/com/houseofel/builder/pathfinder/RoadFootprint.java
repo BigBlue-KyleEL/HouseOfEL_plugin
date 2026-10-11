@@ -213,7 +213,48 @@ public final class RoadFootprint {
             int own = nodes.get(e.getValue()).walkwayY();
             heights.put(e.getKey(), f != null ? f : l == null || u == null || l > u ? own : Math.floorDiv(l + u, 2));
         }
+        clipColumns(nodes, nearest, fixed, heights);
         return heights;
+    }
+
+    /**
+     * Across the width (Kyle, 2026-10-11: spiky): a free column standing above every road
+     * column beside it comes down to the highest of them, and one sunk below them all comes up
+     * to the lowest. Stays within a block of each neighbour, so it can only smooth.
+     */
+    private static void clipColumns(List<RoutePlan.Node> nodes, Map<Long, Integer> nearest, Map<Long, Integer> fixed,
+                                    Map<Long, Integer> heights) {
+        int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int round = 0; round < 4; round++) {
+            boolean changed = false;
+            for (Map.Entry<Long, Integer> e : nearest.entrySet()) {
+                long k = e.getKey();
+                if (fixed.containsKey(k)) continue;
+                int x = (int) (k >> 32);
+                int z = (int) (long) k;
+                int h = heights.get(k);
+                int hi = Integer.MIN_VALUE;
+                int lo = Integer.MAX_VALUE;
+                int count = 0;
+                for (int[] d : sides) {
+                    long nk = key(x + d[0], z + d[1]);
+                    Integer to = nearest.get(nk);
+                    if (to == null) continue;
+                    if (Math.abs(to - e.getValue()) == 1 && RoutePlan.ladderBefore(nodes, Math.max(to, e.getValue()))) continue;
+                    int nh = heights.get(nk);
+                    hi = Math.max(hi, nh);
+                    lo = Math.min(lo, nh);
+                    count++;
+                }
+                if (count < 2) continue;
+                int want = h > hi ? hi : h < lo ? lo : h;
+                if (want != h) {
+                    heights.put(k, want);
+                    changed = true;
+                }
+            }
+            if (!changed) return;
+        }
     }
 
     private static boolean besideLadder(List<RoutePlan.Node> nodes, int i) {

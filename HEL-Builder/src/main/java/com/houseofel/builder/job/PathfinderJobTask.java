@@ -810,7 +810,7 @@ public final class PathfinderJobTask implements JobTask {
     /** Puts subgrade into an open spot (taking any plant there first). True if it placed. */
     private boolean fill(Block block, DeckLayout.Work cell, int h) {
         RoadClearing.Action action = decide(block);
-        if (action == RoadClearing.Action.REMOVE && !block.getType().isSolid()) take(block, cell, h);
+        if (action == RoadClearing.Action.REMOVE && !block.getType().isSolid()) take(block, cell, h, false);
         else if (action != RoadClearing.Action.SKIP) return false; // already solid ground
         place(block, style.road().subgrade().createBlockData(), cell, h);
         return true;
@@ -861,28 +861,32 @@ public final class PathfinderJobTask implements JobTask {
             RoadFootprint.Cell n = footprint.at(nx, nz);
             if (n != null) {
                 int nTop = deck.deckAt(nx, nz);
-                if (top - nTop >= 2) faceColumn(cell, cell.x(), cell.z(), nTop + 1, top - 1);
+                // A drop inside the road: faced solid, gaps and all — on the boardwalk the
+                // space under a higher deck would otherwise show (Kyle, 2026-10-11).
+                if (top - nTop >= 2) faceColumn(cell, cell.x(), cell.z(), nTop + 1, top - 1, true);
                 continue;
             }
             if (deck.railAt(nx, nz) != null) continue; // the rail row has its own edge row and posts
             int ground = TerrainSampler.inspectLive(world, nx, nz).column().groundY();
             if (ground > top) {
-                faceColumn(cell, nx, nz, top + 1, Math.min(ground, top + WALL_HEIGHT));
+                faceColumn(cell, nx, nz, top + 1, Math.min(ground, top + WALL_HEIGHT), false);
             } else if (!style.raised() && ground < top - 1) {
-                faceColumn(cell, cell.x(), cell.z(), Math.max(ground + 1, top - MAX_FILL), top - 1);
+                faceColumn(cell, cell.x(), cell.z(), Math.max(ground + 1, top - MAX_FILL), top - 1, false);
             }
         }
     }
 
-    private void faceColumn(DeckLayout.Work cell, int x, int z, int from, int to) {
+    private void faceColumn(DeckLayout.Work cell, int x, int z, int from, int to, boolean fillGaps) {
         for (int y = from; y <= to; y++) {
             Block block = world.getBlockAt(x, y, z);
-            if (!block.getType().isSolid() || block.getType() == Material.LADDER) continue;
+            if (block.getType() == Material.LADDER) continue;
+            if (!block.getType().isSolid() && !(fillGaps && decide(block) != RoadClearing.Action.NEVER)) continue;
             Material m = style.bridge().deck().pick(x, y, z, 9);
             BlockData wanted = data(new DeckLayout.Block(m, null, false, java.util.Set.of()));
             if (block.getBlockData().matches(wanted)) continue;
             boolean ours = block.getType() == style.road().subgrade();
-            if (!ours && decide(block) != RoadClearing.Action.REMOVE) continue;
+            RoadClearing.Action action = decide(block);
+            if (!ours && action != RoadClearing.Action.REMOVE && !(fillGaps && action == RoadClearing.Action.SKIP)) continue;
             put(block, wanted, cell);
             walls++;
         }
@@ -1038,14 +1042,14 @@ public final class PathfinderJobTask implements JobTask {
         }
 
         if (!walkway.getBlockData().matches(data)) {
-            if (decide(walkway) == RoadClearing.Action.REMOVE) take(walkway, cell, h);
+            if (decide(walkway) == RoadClearing.Action.REMOVE) take(walkway, cell, h, false);
             place(walkway, data, cell, h);
         }
         paved++;
         if (placement.stairFacing() != null) stairs++;
         if (slab != null) {
             if (!step.getBlockData().matches(slab)) {
-                if (decide(step) == RoadClearing.Action.REMOVE) take(step, cell, h);
+                if (decide(step) == RoadClearing.Action.REMOVE) take(step, cell, h, false);
                 place(step, slab, cell, h);
             }
             slabs++;
@@ -1081,7 +1085,7 @@ public final class PathfinderJobTask implements JobTask {
     private void put(Block block, BlockData data, DeckLayout.Work cell) {
         if (block.getBlockData().matches(data)) return;
         int h = walkway(cell);
-        if (decide(block) == RoadClearing.Action.REMOVE) take(block, cell, h);
+        if (decide(block) == RoadClearing.Action.REMOVE) take(block, cell, h, false);
         place(block, data, cell, h);
     }
 
@@ -1141,6 +1145,15 @@ public final class PathfinderJobTask implements JobTask {
 
     /** Removes a natural block into the Helper's load: what Clearing would get for it. */
     private void take(Block block, DeckLayout.Work cell, int h) {
+        take(block, cell, h, true);
+    }
+
+    /**
+     * @param physics false when a block goes straight into its place: no neighbour update for
+     *                the moment of air, so a ladder hanging on the block being swapped stays
+     *                (Kyle, 2026-10-11: dressing the wall behind a ladder knocked it off)
+     */
+    private void take(Block block, DeckLayout.Work cell, int h, boolean physics) {
         Material type = block.getType();
         for (ItemStack drop : block.getDrops(new ItemStack(BlockTool.bestToolFor(type)))) {
             carry(drop.getType(), drop.getAmount());
@@ -1148,7 +1161,7 @@ public final class PathfinderJobTask implements JobTask {
         world.spawnParticle(Particle.BLOCK, block.getLocation().add(0.5, 0.5, 0.5), 6, 0.25, 0.25, 0.25,
                 block.getBlockData());
         awardToil(block, cell, h);
-        block.setType(Material.AIR, true);
+        block.setType(Material.AIR, physics);
     }
 
     /** Places a conjured road block. No physics, so stairs keep their shape and paths stay paths. */

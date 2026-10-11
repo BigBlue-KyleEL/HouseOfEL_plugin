@@ -99,7 +99,8 @@ public final class RoutePlanner {
                 pinned[waypointAt[w]] = airHeights.get(w) != null ? airHeights.get(w) : HeightProfile.GROUNDED;
             }
         }
-        HeightProfile.Result profile = HeightProfile.solve(ground, water, rules, sideBySide, pinned);
+        HeightProfile.Result profile = HeightProfile.solve(ground, water, rules, sideBySide, pinned,
+                landings(line, halfWidth));
         if (profile == null) {
             return new Outcome(null, "I can't get the road up or down to " + describeAir(waypoints, airHeights)
                     + " in time — it's too steep from the point before. Put the air point nearer the height of "
@@ -114,6 +115,32 @@ public final class RoutePlanner {
                     profile.kind()[i], marked.contains(p)));
         }
         return new Outcome(new RoutePlan(List.copyOf(nodes), RoutePlan.measure(nodes)), null);
+    }
+
+    /** How sharp a bend has to be (angle between the headings either side) to get a landing. */
+    static final double LANDING_TURN_DEGREES = 50;
+
+    /**
+     * Route blocks on a sharp curve, plus the road's half-width either side of it: the
+     * walkway is asked to stay level there, so the inside of the bend isn't higher or lower
+     * than the outside.
+     */
+    static boolean[] landings(List<GridAStar.Point> line, int halfWidth) {
+        int n = line.size();
+        boolean[] landing = new boolean[n];
+        int k = 3;
+        double threshold = Math.cos(Math.toRadians(LANDING_TURN_DEGREES));
+        for (int i = k; i + k < n; i++) {
+            GridAStar.Point a = line.get(i - k);
+            GridAStar.Point b = line.get(i);
+            GridAStar.Point c = line.get(i + k);
+            double ax = b.x() - a.x(), az = b.z() - a.z(), cx = c.x() - b.x(), cz = c.z() - b.z();
+            double cos = (ax * cx + az * cz) / (Math.hypot(ax, az) * Math.hypot(cx, cz));
+            if (cos < threshold) {
+                for (int j = Math.max(0, i - halfWidth - 1); j <= Math.min(n - 1, i + halfWidth + 1); j++) landing[j] = true;
+            }
+        }
+        return landing;
     }
 
     private static String describeAir(List<GridAStar.Point> waypoints, List<Integer> airHeights) {

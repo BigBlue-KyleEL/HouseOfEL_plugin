@@ -62,6 +62,10 @@ public final class HeightProfile {
     static final double DECK_HEIGHT_COST = 0.3;
     static final double CHANGE_COST = 0.6;
     static final double LADDER_COST = 6.0;
+    /** A height change on a sharp curve (see {@code curve}): a staircase lands before it turns. */
+    static final double TURN_CHANGE_COST = 2.5;
+    /** Longest one-block bump or dip that {@link #clip} flattens. */
+    static final int CLIP_RUN = 6;
     static final double LADDER_PER_BLOCK = 0.5;
 
     private HeightProfile() {}
@@ -97,6 +101,16 @@ public final class HeightProfile {
      *               walkway can't climb or drop fast enough between them.
      */
     public static Result solve(int[] groundY, int[] waterTop, Rules rules, boolean[] sideBySide, int[] pinned) {
+        return solve(groundY, waterTop, rules, sideBySide, pinned, null);
+    }
+
+    /**
+     * @param curve per route block: on a sharp curve, where the walkway should stay level
+     *                (Kyle, 2026-10-11: climbing round a tight curve split the road — the
+     *                inside of the bend took its height from further up the climb); null = none
+     */
+    public static Result solve(int[] groundY, int[] waterTop, Rules rules, boolean[] sideBySide, int[] pinned,
+                               boolean[] curve) {
         int n = groundY.length;
         if (n == 0) return new Result(new int[0], new Kind[0]);
         int limit = rules.maxCutFill();
@@ -145,7 +159,8 @@ public final class HeightProfile {
                         for (int delta = -1; delta <= 1; delta++) {
                             int pr = r + delta;
                             if (pr < 0 || pr >= range) continue;
-                            double c = prev[ps * range + pr] + (delta == 0 ? 0 : CHANGE_COST);
+                            double change = curve != null && (curve[i] || curve[i - 1]) ? TURN_CHANGE_COST : CHANGE_COST;
+                            double c = prev[ps * range + pr] + (delta == 0 ? 0 : change);
                             if (c < best) {
                                 best = c;
                                 fromDelta = delta;
@@ -160,7 +175,10 @@ public final class HeightProfile {
                             int pr = r + delta;
                             if (pr < 0 || pr >= range) continue;
                             if (!ladderFits(groundY, waterTop, i, yMin + pr, yMin + r, limit)) continue;
-                            double c = prev[landing * range + pr] + LADDER_COST + LADDER_PER_BLOCK * Math.abs(delta);
+                            // On a curve a ladder pays the curve's charge per block too, so it never
+                            // beats stairs just because stairs on a bend are discouraged.
+                            double bend = curve != null && (curve[i] || curve[i - 1]) ? TURN_CHANGE_COST * Math.abs(delta) : 0;
+                            double c = prev[landing * range + pr] + LADDER_COST + LADDER_PER_BLOCK * Math.abs(delta) + bend;
                             if (c < best) {
                                 best = c;
                                 fromDelta = delta;
@@ -200,6 +218,8 @@ public final class HeightProfile {
                 bestS = backLayer[at];
             }
         }
+
+        clip(walkway, groundY, waterTop, pinned, limit);
 
         Kind[] kind = new Kind[n];
         for (int i = 0; i < n; i++) {
@@ -242,6 +262,52 @@ public final class HeightProfile {
         if (d > limit) return DRY_BRIDGE_COST + DECK_HEIGHT_COST * (d - limit - 1);
         if (d < -limit) return STEPS_COST + STEPS_EXTRA_CUT_COST * (-d - limit);
         return EARTH_COST * Math.abs(d);
+    }
+
+    /**
+     * Flattens short spikes (Kyle, 2026-10-11: "it's spiky — these could have been flat"): a
+     * run of up to {@link #CLIP_RUN} route blocks one above (or below) both its neighbours
+     * drops (or rises) to their level, where the ground there allows it — within the cut/fill
+     * limit, or still a bridge where it was one, never into water, never at a pinned (air)
+     * point. Repeats until nothing changes, so a two-step bump comes down one step at a time.
+     */
+    static void clip(int[] walkway, int[] groundY, int[] waterTop, int[] pinned, int limit) {
+        int n = walkway.length;
+        for (int guard = 0; guard < 64; guard++) {
+            boolean changed = false;
+            int i = 1;
+            while (i < n - 1) {
+                int v = walkway[i];
+                int j = i;
+                while (j + 1 < n && walkway[j + 1] == v) j++;
+                if (j + 1 < n) {
+                    int a = walkway[i - 1];
+                    if (a == walkway[j + 1] && Math.abs(a - v) == 1 && j - i + 1 <= CLIP_RUN
+                            && canTake(i, j, a, v, groundY, waterTop, pinned, limit)) {
+                        for (int k = i; k <= j; k++) walkway[k] = a;
+                        changed = true;
+                    }
+                }
+                i = j + 1;
+            }
+            if (!changed) return;
+        }
+    }
+
+    private static boolean canTake(int from, int to, int y, int was, int[] groundY, int[] waterTop, int[] pinned,
+                                   int limit) {
+        for (int k = from; k <= to; k++) {
+            if (pinned != null && pinned[k] != FREE && pinned[k] != GROUNDED) return false;
+            if (waterTop[k] != TerrainColumn.NO_WATER) {
+                if (y < waterTop[k] + 1) return false;
+                continue;
+            }
+            int d = y - groundY[k];
+            boolean bridgeBefore = was - groundY[k] > limit;
+            if (bridgeBefore ? d <= limit && d < -limit : Math.abs(d) > limit) return false;
+            if (pinned != null && pinned[k] == GROUNDED && d > limit) return false;
+        }
+        return true;
     }
 
     /** Runs of same-direction one-block changes of at least {@code stepRun} become STEPS. */

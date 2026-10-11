@@ -31,8 +31,9 @@ class AirPointAndSmoothTest {
             for (int[] d : new int[][]{{1, 0}, {0, 1}}) {
                 RoadFootprint.Cell n = fp.at(c.x() + d[0], c.z() + d[1]);
                 if (n == null) continue;
+                // The cliff beside a ladder is a real drop (railed in game), as is the ladder itself.
                 boolean ladder = false;
-                for (int k = Math.min(c.node(), n.node()) + 1; k <= Math.max(c.node(), n.node()); k++) {
+                for (int k = Math.max(1, Math.min(c.node(), n.node()) - 3); k <= Math.min(nodes.size() - 1, Math.max(c.node(), n.node()) + 3); k++) {
                     ladder |= RoutePlan.ladderBefore(nodes, k);
                 }
                 if (!ladder && Math.abs(c.walkwayY() - n.walkwayY()) >= 2) bad++;
@@ -190,5 +191,35 @@ class AirPointAndSmoothTest {
         RoutePlanner.Outcome outcome = RoutePlanner.plan(List.of(p(0, 0), p(10, 0)), 3, cliffEdge(), PathClimb.GENTLE, air);
         assertFalse(outcome.ok());
         assertTrue(outcome.failure().contains("(10, 120, 0)"), outcome.failure());
+    }
+
+    // --- Clipping (Kyle, 2026-10-11: "spiky — these could have been flat") ---------------
+
+    @Test
+    void aShortBumpIsFlattenedButAWideRiseStays() {
+        int[] ground = new int[30];
+        Arrays.fill(ground, 64);
+        for (int i = 10; i < 13; i++) ground[i] = 65; // a 3-block bump
+        for (int i = 20; i < 30; i++) ground[i] = 65; // a real rise that stays up
+        int[] water = new int[30];
+        Arrays.fill(water, TerrainColumn.NO_WATER);
+        int[] w = HeightProfile.solve(ground, water, HeightProfile.Rules.DEFAULT).walkwayY();
+        for (int i = 9; i < 14; i++) assertEquals(64, w[i], "bump clipped at " + i);
+        assertEquals(65, w[25], "the rise is kept");
+    }
+
+    @Test
+    void aRidgeColumnIsNeverAStair() {
+        // 64, 65, 64 along the road: the middle is lower on both sides, so not a stair either way.
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        int[] heights = {64, 64, 64, 65, 64, 64, 64};
+        for (int x = 0; x < heights.length; x++) {
+            nodes.add(new RoutePlan.Node(x, 0, heights[x], heights[x], HeightProfile.Kind.PATH, x == 0));
+        }
+        RoadFootprint fp = RoadFootprint.of(nodes, 1, false);
+        RoadSurface surface = new RoadSurface(PathStyle.COBBLE_ROAD, 1, nodes, fp);
+        assertNull(surface.at(fp.at(3, 0)).stairFacing(), "a ridge stays a plain block");
+        assertNotNull(surface.at(fp.at(2, 0)).slabAbove(), "a half-step up onto it from one side");
+        assertNotNull(surface.at(fp.at(4, 0)).slabAbove(), "and from the other");
     }
 }

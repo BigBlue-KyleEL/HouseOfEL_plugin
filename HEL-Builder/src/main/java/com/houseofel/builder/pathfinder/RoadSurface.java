@@ -144,6 +144,10 @@ public final class RoadSurface {
         for (BlockFace towardLower : new BlockFace[]{BlockFace.WEST, BlockFace.EAST, BlockFace.NORTH, BlockFace.SOUTH}) {
             RoadFootprint.Cell n = neighbour(cell, towardLower);
             if (n == null || height(n) != h - 1) continue;
+            // A ridge (lower on both sides of this axis) isn't a stair either way: one side would
+            // meet its back (Kyle, 2026-10-11: "blocked by a backward stairs").
+            RoadFootprint.Cell other = neighbour(cell, towardLower.getOppositeFace());
+            if (other != null && height(other) < h) continue;
             BlockFace uphill = towardLower.getOppositeFace();
             boolean onMainAxis = (towardLower.getModX() != 0) == alongX;
             if (best == null || onMainAxis) {
