@@ -30,16 +30,32 @@ import java.util.Set;
  * entrance isn't railed shut. Each rail column carries an edge row at deck level (a log
  * beam laid along the route, or the stone styles' deck edge) with the railing on top.
  *
- * <p><b>Posts and pillars.</b> Along each decked stretch, at its start, its end and every
+ * <p><b>Rail posts.</b> Along each decked stretch, at its start, its end and every
  * {@link #POST_EVERY} blocks between (measured along the route), the rail column nearest
- * the route block on each side becomes a post: the railing there is the style's rail post,
- * and a pillar runs from just under the deck down to the first solid block (at most
- * {@link #MAX_PILLAR_DEPTH}; deeper and that pillar is skipped), sunk one block into it.
+ * the route block on each side becomes a rail post: the railing there is the style's post.
+ *
+ * <p><b>Pillars</b> (Kyle, 2026-10-11: fewer, not "spamming them everywhere"). Chosen
+ * separately from the rail posts, from the plan's ground heights:
+ * <ul>
+ *   <li>each decked stretch's ends, where the deck there is off the ground;</li>
+ *   <li>between them, spaced by how tall the pillar would be ({@link #pillarSpacing}): every
+ *       4 when short, 8 when middling, 12 when tall;</li>
+ *   <li>one pillar under the middle of a deck up to {@link #SINGLE_PILLAR_MAX_WIDTH} wide,
+ *       a pair under the rails on wider ones;</li>
+ *   <li>never one within {@link #MIN_PILLAR_GAP} of another (turns and hairpins).</li>
+ * </ul>
+ * Each runs from just under the deck down to the first solid block (at most
+ * {@link #MAX_PILLAR_DEPTH}; deeper and that pillar is skipped), sunk one block into it, with
+ * an upside-down stair bracing the deck on each side of its top, along the route.
  */
 public final class DeckLayout {
 
-    /** Blocks between rail posts / pillars, along the route. */
+    /** Blocks between rail posts, along the route. */
     public static final int POST_EVERY = 4;
+    /** No pillar closer than this (straight-line) to another pillar. */
+    public static final int MIN_PILLAR_GAP = 4;
+    /** Decks up to this wide stand on one middle pillar; wider ones on a pair under the rails. */
+    public static final int SINGLE_PILLAR_MAX_WIDTH = 3;
     /**
      * Deepest pillar; a deeper drop skips that pillar (the deck spans it). 64 since ravines
      * are bridged too (2026-10-09) — most ravines and cliffs bottom out within that.
@@ -54,6 +70,7 @@ public final class DeckLayout {
     static final int SALT_EDGE = 6;
     static final int SALT_RAILING = 7;
     static final int SALT_PILLAR = 8;
+    static final int SALT_BRACE = 9;
 
     public enum Kind { ROAD, DECK, RAIL }
 
@@ -76,6 +93,9 @@ public final class DeckLayout {
     /** One pillar block at height {@code y}. */
     public record PillarBlock(int y, Block block) {}
 
+    /** An upside-down stair under the deck beside a pillar's top, its back to the pillar. */
+    public record Brace(int x, int z, BlockFace facing) {}
+
     private final PathStyle.Bridge bridge;
     private final List<RoutePlan.Node> nodes;
     private final RoadFootprint footprint;
@@ -84,6 +104,7 @@ public final class DeckLayout {
     private final double[] along;
     private final List<Work> work;
     private final Map<Long, Work> rails = new HashMap<>();
+    private final Map<Long, Integer> pillars = new HashMap<>();
 
     public DeckLayout(PathStyle style, int width, List<RoutePlan.Node> nodes, RoadFootprint footprint) {
         this.bridge = style.bridge();
@@ -98,6 +119,7 @@ public final class DeckLayout {
         List<Work> railCells = railRing(width);
         for (Work rail : railCells) rails.put(RoadFootprint.key(rail.x(), rail.z()), rail);
         this.work = interleave(railCells);
+        placePillars(width);
     }
 
     // --- Queries -------------------------------------------------------------------------
@@ -138,6 +160,52 @@ public final class DeckLayout {
     }
 
     public Work railAt(int x, int z) { return rails.get(RoadFootprint.key(x, z)); }
+
+    /** True when a pillar stands under this column (a deck column or a rail column). */
+    public boolean pillarAt(int x, int z) { return pillars.containsKey(RoadFootprint.key(x, z)); }
+
+    /** Every pillar column as {x, z}, sorted. */
+    public List<int[]> pillarColumns() {
+        List<int[]> out = new ArrayList<>();
+        for (long k : pillars.keySet()) out.add(new int[]{(int) (k >> 32), (int) k});
+        out.sort(Comparator.<int[]>comparingInt(c -> c[0]).thenComparingInt(c -> c[1]));
+        return out;
+    }
+
+    /**
+     * How tall the pillar under a route block would be, from the plan's ground: blocks
+     * between the deck and the ground (0 or less when the deck sits on the ground).
+     */
+    public int pillarHeight(int node) {
+        return deckY(node) - 1 - nodes.get(node).groundY();
+    }
+
+    /** Blocks between pillars along the route, by how tall they are. */
+    public static int pillarSpacing(int height) {
+        return height <= 6 ? 4 : height <= 16 ? 8 : 12;
+    }
+
+    /**
+     * The braces beside a pillar's top: the columns either side of it along the route that
+     * carry deck (or edge row) at the same height, each an upside-down stair facing the pillar.
+     */
+    public List<Brace> braces(int x, int z) {
+        Integer node = pillars.get(RoadFootprint.key(x, z));
+        if (node == null) return List.of();
+        int top = deckAt(x, z);
+        boolean alongX = travelAxis(node) == Axis.X;
+        List<Brace> out = new ArrayList<>(2);
+        for (int s : new int[]{-1, 1}) {
+            int bx = alongX ? x + s : x;
+            int bz = alongX ? z : z + s;
+            if (footprint.at(bx, bz) == null && railAt(bx, bz) == null) continue;
+            if (deckAt(bx, bz) != top) continue;
+            BlockFace facing = alongX ? (s < 0 ? BlockFace.EAST : BlockFace.WEST)
+                    : (s < 0 ? BlockFace.SOUTH : BlockFace.NORTH);
+            out.add(new Brace(bx, bz, facing));
+        }
+        return out;
+    }
 
     /** Number of separate bridge stretches (BRIDGE runs) and their total length along the route. */
     public int bridgeCount() {
@@ -221,7 +289,66 @@ public final class DeckLayout {
         return blocks;
     }
 
+    /** The stair a brace is made of: the style's own road stairs. */
+    public Material brace(Brace b, int y, PathStyle.Road road) {
+        return road.stairs().pick(b.x(), y, b.z(), SALT_BRACE);
+    }
+
     // --- Layout --------------------------------------------------------------------------
+
+    /** Picks the pillar columns (see the class comment): stretch ends first, then the spans between. */
+    private void placePillars(int width) {
+        List<Integer> ends = new ArrayList<>();
+        List<Integer> between = new ArrayList<>();
+        int i = 0;
+        while (i < nodes.size()) {
+            if (!decked[i]) {
+                i++;
+                continue;
+            }
+            int start = i;
+            while (i + 1 < nodes.size() && decked[i + 1]) i++;
+            int end = i;
+            if (pillarHeight(start) > 0) ends.add(start);
+            if (end != start && pillarHeight(end) > 0) ends.add(end);
+            double last = along[start];
+            for (int k = start + 1; k < end; k++) {
+                int h = pillarHeight(k);
+                if (h <= 0) continue;
+                if (along[k] - last >= pillarSpacing(h) - 1e-9 && along[end] - along[k] >= MIN_PILLAR_GAP - 1e-9) {
+                    between.add(k);
+                    last = along[k];
+                }
+            }
+            i++;
+        }
+        List<Integer> order = new ArrayList<>(ends);
+        order.addAll(between);
+        boolean single = width <= SINGLE_PILLAR_MAX_WIDTH;
+        List<int[]> kept = new ArrayList<>();
+        for (int node : order) {
+            RoutePlan.Node n = nodes.get(node);
+            List<int[]> columns = new ArrayList<>(2);
+            if (single) {
+                columns.add(new int[]{n.x(), n.z()});
+            } else {
+                for (boolean left : new boolean[]{true, false}) {
+                    work.stream()
+                            .filter(r -> r.kind() == Kind.RAIL && r.node() == node && r.left() == left)
+                            .min(Comparator.comparingDouble((Work r) -> Math.hypot(r.x() - n.x(), r.z() - n.z()))
+                                    .thenComparingInt(Work::x).thenComparingInt(Work::z))
+                            .ifPresent(r -> columns.add(new int[]{r.x(), r.z()}));
+                }
+            }
+            for (int[] c : columns) {
+                boolean crowded = kept.stream().anyMatch(k -> k[2] != node
+                        && Math.hypot(c[0] - k[0], c[1] - k[1]) < MIN_PILLAR_GAP - 1e-9);
+                if (crowded) continue;
+                kept.add(new int[]{c[0], c[1], node});
+                pillars.put(RoadFootprint.key(c[0], c[1]), node);
+            }
+        }
+    }
 
     private List<Work> railRing(int width) {
         double reach = PathWidths.halfWidth(width) + 0.5;

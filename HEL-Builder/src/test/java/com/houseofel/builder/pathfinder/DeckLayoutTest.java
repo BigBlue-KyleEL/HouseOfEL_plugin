@@ -305,4 +305,114 @@ class DeckLayoutTest {
             assertEquals(c.walkwayY() + 1, layout.deckAt(c.x(), c.z()), "deck one above each column's walkway");
         }
     }
+
+    // --- Fewer pillars (Kyle, 2026-10-11) ---------------------------------------------------
+
+    /** A V-shaped valley under x = 10..50, 34 deep in the middle. */
+    private static int valley(int x) {
+        if (x < 10 || x > 50) return 64;
+        return (int) Math.round(64 - 34 * (1 - Math.abs(x - 30) / 20.0));
+    }
+
+    /** Road east along z = 0 at 64, bridging the valley from x = 10 to 50. */
+    private static List<RoutePlan.Node> valleyBridge() {
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int x = 0; x <= 60; x++) {
+            boolean bridge = x >= 10 && x <= 50;
+            nodes.add(new RoutePlan.Node(x, 0, valley(x), bridge ? 64 : valley(x), bridge ? BRIDGE : PATH, false));
+        }
+        return nodes;
+    }
+
+    /** A bridge 20 up: east 20, a tight U-turn, and back west 8 blocks over. */
+    private static List<RoutePlan.Node> hairpin() {
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        List<int[]> pts = new ArrayList<>();
+        for (int x = 0; x <= 20; x++) pts.add(new int[]{x, 0});
+        for (int a = -90; a <= 90; a += 5) {
+            double t = Math.toRadians(a);
+            pts.add(new int[]{20 + (int) Math.round(4 * Math.cos(t)), 4 + (int) Math.round(4 * Math.sin(t))});
+        }
+        for (int x = 20; x >= 0; x--) pts.add(new int[]{x, 8});
+        for (int[] p : pts) {
+            if (seen.add(p[0] + "," + p[1])) nodes.add(new RoutePlan.Node(p[0], p[1], 50, 70, BRIDGE, false));
+        }
+        return nodes;
+    }
+
+    @Test
+    void tallValleyBridgeStandsOnAFewPillarsNotAForest() {
+        DeckLayout layout = layout(PathStyle.DIRT_TRAIL, 3, valleyBridge());
+        List<int[]> pillars = layout.pillarColumns();
+        assertTrue(pillars.size() <= 5, "was 18 at a pair every 4; got " + pillars.size());
+        for (int[] p : pillars) assertEquals(0, p[1], "one middle pillar under a 3-wide deck");
+        // Along the deck the gaps grow with height: 12 apart where it's tall.
+        List<Integer> xs = pillars.stream().map(p -> p[0]).sorted().toList();
+        for (int i = 1; i < xs.size(); i++) {
+            int gap = xs.get(i) - xs.get(i - 1);
+            int h = 63 - valley(xs.get(i));
+            assertTrue(gap >= Math.min(DeckLayout.pillarSpacing(h), DeckLayout.MIN_PILLAR_GAP), "gap " + gap + " at x=" + xs.get(i));
+        }
+    }
+
+    @Test
+    void wideDecksStandOnPairsUnderTheRails() {
+        DeckLayout layout = layout(PathStyle.STONE_BRICK_AVENUE, 5, valleyBridge());
+        List<int[]> pillars = layout.pillarColumns();
+        assertFalse(pillars.isEmpty());
+        for (int[] p : pillars) {
+            assertNotNull(layout.railAt(p[0], p[1]), "under a rail column");
+            assertTrue(layout.pillarAt(p[0], -p[1]), "with its partner on the other side");
+        }
+        assertTrue(pillars.size() <= 10, "was 18; got " + pillars.size());
+    }
+
+    @Test
+    void noTwoPillarsCrowdTogetherOnAHairpin() {
+        DeckLayout layout = layout(PathStyle.DIRT_TRAIL, 3, hairpin());
+        List<int[]> pillars = layout.pillarColumns();
+        assertTrue(pillars.size() < 28, "was 28 at a pair every 4; got " + pillars.size());
+        for (int i = 0; i < pillars.size(); i++) {
+            for (int j = i + 1; j < pillars.size(); j++) {
+                double d = Math.hypot(pillars.get(i)[0] - pillars.get(j)[0], pillars.get(i)[1] - pillars.get(j)[1]);
+                assertTrue(d >= DeckLayout.MIN_PILLAR_GAP, "pillars " + i + " and " + j + " only " + d + " apart");
+            }
+        }
+    }
+
+    @Test
+    void aShortBridgeIsStillHeldUpAtBothEnds() {
+        // Bridge x = 10..18 at 66 over a bed at 59.
+        List<RoutePlan.Node> nodes = new ArrayList<>();
+        for (int x = 0; x <= 27; x++) {
+            boolean bridge = x >= 10 && x <= 18;
+            nodes.add(new RoutePlan.Node(x, 0, bridge ? 59 : 64, bridge ? 66 : 64, bridge ? BRIDGE : PATH, false));
+        }
+        DeckLayout layout = layout(PathStyle.DIRT_TRAIL, 3, nodes);
+        assertTrue(layout.pillarAt(10, 0), "start");
+        assertTrue(layout.pillarAt(18, 0), "end");
+        assertTrue(layout.pillarAt(14, 0), "every 4 when short (6 tall)");
+    }
+
+    @Test
+    void aDeckOnTheGroundGetsNoPillars() {
+        assertTrue(layout(PathStyle.DIRT_TRAIL, 3, riverCrossing()).pillarColumns().isEmpty(),
+                "the test crossing's ground is level with its deck");
+    }
+
+    @Test
+    void bracesHugThePillarTopAlongTheRoute() {
+        DeckLayout layout = layout(PathStyle.DIRT_TRAIL, 3, valleyBridge());
+        int[] p = layout.pillarColumns().get(1);
+        List<DeckLayout.Brace> braces = layout.braces(p[0], p[1]);
+        assertEquals(2, braces.size());
+        for (DeckLayout.Brace b : braces) {
+            assertEquals(p[1], b.z());
+            assertEquals(1, Math.abs(b.x() - p[0]));
+            assertEquals(b.x() < p[0] ? BlockFace.EAST : BlockFace.WEST, b.facing(), "back to the pillar");
+            assertTrue(layout.brace(b, 62, PathStyle.DIRT_TRAIL.road()).name().endsWith("_STAIRS"));
+        }
+        assertTrue(layout.braces(p[0], p[1] + 5).isEmpty(), "no pillar, no braces");
+    }
 }

@@ -783,20 +783,25 @@ public final class PathfinderJobTask implements JobTask {
         boolean end = surface.isBoardwalkEnd(roadCell);
         Block stuck = end ? grade(cell, h, h) : grade(cell, h - 1, h - 1, false);
         if (stuck != null) return stuck;
-        return lay(cell, surface.at(roadCell), deck.deckAt(cell.x(), cell.z()));
+        return withPillar(cell, lay(cell, surface.at(roadCell), deck.deckAt(cell.x(), cell.z())));
     }
 
     /** A bridge deck block at the planned height, with a half-step where it meets higher road. */
     private Block buildBridgeDeck(DeckLayout.Work cell) {
         int deckY = deck.deckAt(cell.x(), cell.z());
         RoadSurface.Placement stair = surface.deckStair(road(cell));
-        if (stair != null) return lay(cell, stair, deckY);
+        if (stair != null) return withPillar(cell, lay(cell, stair, deckY));
         Material slab = surface.slabAbove(road(cell));
-        return lay(cell, new RoadSurface.Placement(deck.deck(cell).material(), null, slab, null), deckY);
+        return withPillar(cell, lay(cell, new RoadSurface.Placement(deck.deck(cell).material(), null, slab, null), deckY));
     }
 
+    /** Once a deck column is laid, the middle pillar under it if it's one (narrow decks). */
+    private Block withPillar(DeckLayout.Work cell, Block stuck) {
+        if (stuck == null && deck.pillarAt(cell.x(), cell.z())) buildPillar(cell, deck.deckAt(cell.x(), cell.z()));
+        return stuck;
+    }
 
-    /** The rail row's edge row at deck level, and the pillar under it on post columns. */
+    /** The rail row's edge row at deck level, and the pillar under it on wide decks' pillar columns. */
     private Block buildEdgeRow(DeckLayout.Work cell) {
         int h = walkway(cell);
         // The boardwalk's rail row is levelled like its road, so its posts stand clear under the beam.
@@ -810,7 +815,7 @@ public final class PathfinderJobTask implements JobTask {
         BlockData wanted = data(deck.edge(cell));
         if (inTheWay(edge, wanted, Part.EDGES)) return edge;
         put(edge, wanted, cell, Part.EDGES);
-        if (cell.post()) buildPillar(cell, deckY);
+        if (deck.pillarAt(cell.x(), cell.z())) buildPillar(cell, deckY);
         return null;
     }
 
@@ -819,7 +824,7 @@ public final class PathfinderJobTask implements JobTask {
      * riverbed, ravine floor or ground — through any water (never deliberately
      * waterlogged; the water a block displaces is the only water moved), and one block into
      * it. A bed deeper than {@link DeckLayout#MAX_PILLAR_DEPTH} skips the pillar; a bed that's
-     * something built isn't sunk into.
+     * something built isn't sunk into. Then a brace either side of its top.
      */
     private void buildPillar(DeckLayout.Work cell, int deckY) {
         int bedY = Integer.MIN_VALUE;
@@ -838,13 +843,42 @@ public final class PathfinderJobTask implements JobTask {
         if (bedY == Integer.MIN_VALUE) return;
         Block bed = world.getBlockAt(cell.x(), bedY, cell.z());
         boolean sink = decide(bed) == RoadClearing.Action.REMOVE;
-        for (DeckLayout.PillarBlock part : deck.pillar(cell, bedY, waterTop, sink)) {
+        List<DeckLayout.PillarBlock> pillar = deck.pillar(cell, bedY, waterTop, sink);
+        for (DeckLayout.PillarBlock part : pillar) {
             Block block = world.getBlockAt(cell.x(), part.y(), cell.z());
             BlockData wanted = data(part.block());
             if (inTheWay(block, wanted, Part.PILLARS)) continue;
             put(block, wanted, cell, Part.PILLARS);
             pillarBlocks++;
         }
+        if (!pillar.isEmpty()) buildBraces(cell, deckY);
+    }
+
+    /**
+     * An upside-down stair under the deck on each side of a pillar's top, back to the pillar,
+     * where it hangs in open air (not sat on the ground, not in water, not over something built).
+     */
+    private void buildBraces(DeckLayout.Work cell, int deckY) {
+        int y = deckY - 1;
+        for (DeckLayout.Brace b : deck.braces(cell.x(), cell.z())) {
+            Block at = world.getBlockAt(b.x(), y, b.z());
+            BlockData wanted = braceData(b, y);
+            if (isDone(at, wanted, Part.STAIRS)) continue;
+            if (at.getType().isSolid() || at.isLiquid() || decide(at) == RoadClearing.Action.NEVER) continue;
+            if (world.getBlockAt(b.x(), y - 1, b.z()).getType().isSolid()) continue;
+            put(at, wanted, cell, Part.STAIRS);
+        }
+    }
+
+    private BlockData braceData(DeckLayout.Brace b, int y) {
+        BlockData data = deck.brace(b, y, style.road()).createBlockData();
+        if (data instanceof Stairs s) {
+            s.setHalf(Bisected.Half.TOP);
+            s.setFacing(b.facing());
+            s.setShape(Stairs.Shape.STRAIGHT);
+        }
+        if (data instanceof Waterlogged w) w.setWaterlogged(false);
+        return data;
     }
 
     /** Puts subgrade into an open spot (taking any plant there first). True if it placed. */
@@ -1062,10 +1096,13 @@ public final class PathfinderJobTask implements JobTask {
                 case RAIL -> {
                     need(Part.EDGES, 1);
                     need(Part.RAILINGS, 1);
-                    if (cell.post()) {
-                        int depth = deck.deckAt(cell.x(), cell.z()) - 1 - node.groundY();
-                        if (depth > 0 && depth <= DeckLayout.MAX_PILLAR_DEPTH) need(Part.PILLARS, depth + 1);
-                    }
+                }
+            }
+            if (deck.pillarAt(cell.x(), cell.z())) {
+                int depth = deck.deckAt(cell.x(), cell.z()) - 1 - node.groundY();
+                if (depth > 0 && depth <= DeckLayout.MAX_PILLAR_DEPTH) {
+                    need(Part.PILLARS, depth + 1);
+                    if (depth >= 2) need(Part.STAIRS, deck.braces(cell.x(), cell.z()).size());
                 }
             }
             int[] face = ladderFace(cell);
