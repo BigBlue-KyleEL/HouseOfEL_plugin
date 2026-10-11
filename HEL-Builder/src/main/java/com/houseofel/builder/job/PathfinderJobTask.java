@@ -830,7 +830,18 @@ public final class PathfinderJobTask implements JobTask {
         int bedY = Integer.MIN_VALUE;
         int waterTop = TerrainColumn.NO_WATER;
         int floor = Math.max(world.getMinHeight(), deckY - 2 - DeckLayout.MAX_PILLAR_DEPTH);
-        for (int y = deckY - 1; y >= floor; y--) {
+        // Our own pillar from an earlier go (a pause for blocks, a restart): look past it. If
+        // it already reaches solid ground it's finished; if it stops in mid-air, carry on down.
+        int start = deckY - 1;
+        while (start >= floor && isPillarBlock(world.getBlockAt(cell.x(), start, cell.z()).getType())) start--;
+        if (start < deckY - 1) {
+            Block below = world.getBlockAt(cell.x(), start, cell.z());
+            if (!(below.isPassable() || below.isLiquid())) {
+                buildBraces(cell, deckY);
+                return;
+            }
+        }
+        for (int y = start; y >= floor; y--) {
             Block block = world.getBlockAt(cell.x(), y, cell.z());
             if (block.getType() == Material.WATER || block.getType() == Material.BUBBLE_COLUMN) {
                 if (waterTop == TerrainColumn.NO_WATER) waterTop = y;
@@ -852,6 +863,15 @@ public final class PathfinderJobTask implements JobTask {
             pillarBlocks++;
         }
         if (!pillar.isEmpty()) buildBraces(cell, deckY);
+    }
+
+    /** A block one of our pillars could be made of: the style's pillar mixes, or a stand-in from the checklist. */
+    private boolean isPillarBlock(Material m) {
+        PathStyle.Bridge b = style.bridge();
+        if (b.pillar().contains(m) || m == b.caps()) return true;
+        if (b.footing() != null && b.footing().contains(m)) return true;
+        if (b.nearWater() != null && b.nearWater().contains(m)) return true;
+        return !conjured && accepted.get(Part.PILLARS).contains(RoadMaterials.itemFor(m));
     }
 
     /**
