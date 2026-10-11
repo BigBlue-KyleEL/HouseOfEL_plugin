@@ -612,13 +612,17 @@ public final class PathfinderService implements Listener {
         Location last = session.points.getLast();
         Integer lastAir = session.air.getLast();
         int lastY = lastAir != null ? lastAir : last.getBlockY();
-        int reach = Math.max(Math.abs(x - last.getBlockX()), Math.abs(z - last.getBlockZ()))
+        int away = Math.max(Math.abs(x - last.getBlockX()), Math.abs(z - last.getBlockZ()));
+        int reach = HeightProfile.maxClimb(away, session.climb.rules())
                 + (lastAir != null ? 0 : HeightProfile.Rules.DEFAULT.maxCutFill());
         int rise = y - lastY;
         if (Math.abs(rise) <= reach) return null;
+        String how = session.climb == PathClimb.DIRECT
+                ? " — even with ladders (" + HeightProfile.Rules.DIRECT.ladderMax() + " a flight, with a landing between) "
+                        + "the road can only climb " + reach + " there."
+                : " — a Gentle road climbs a block per block. Direct can use ladders.";
         return "That's " + Math.abs(rise) + " blocks " + (rise > 0 ? "higher" : "lower") + " than the last point but only "
-                + Math.max(Math.abs(x - last.getBlockX()), Math.abs(z - last.getBlockZ())) + " away — too steep for the "
-                + "road to get there. Stand " + (rise > 0 ? "lower" : "higher") + " or aim further out.";
+                + away + " away" + how + " Stand " + (rise > 0 ? "lower" : "higher") + " or aim further out.";
     }
 
     /** "a chest", "an oak fence" — readable block name with its article. */

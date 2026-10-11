@@ -146,8 +146,6 @@ class PathClimbTest {
             int rise = Math.abs(b.walkwayY() - a.walkwayY());
             assertTrue(rise >= 2 && rise <= 8, "flight of " + rise);
             assertTrue(a.x() == b.x() || a.z() == b.z(), "a ladder hangs on a face, not a corner");
-            RoutePlan.Node top = b.walkwayY() > a.walkwayY() ? b : a;
-            assertTrue(top.groundY() >= top.walkwayY(), "hangs on real ground, not fill");
             assertTrue(i - lastLadder >= 3, "a landing of two blocks between flights");
             lastLadder = i;
         }
@@ -178,15 +176,16 @@ class PathClimbTest {
     }
 
     @Test
-    void noLadderOverWaterOrOntoFill() {
+    void laddersNeverInWaterButCanClimbToAPointInTheAir() {
         int[] ground = {64, 64, 80, 80};
         int[] water = {TerrainColumn.NO_WATER, 63, TerrainColumn.NO_WATER, TerrainColumn.NO_WATER};
         assertFalse(HeightProfile.ladderFits(ground, water, 2, 64, 70, 3), "foot in water");
         int[] dry = {TerrainColumn.NO_WATER, TerrainColumn.NO_WATER, TerrainColumn.NO_WATER, TerrainColumn.NO_WATER};
         assertTrue(HeightProfile.ladderFits(ground, dry, 2, 64, 72, 3));
-        assertFalse(HeightProfile.ladderFits(ground, dry, 2, 64, 82, 3), "top would stand on fill");
-        assertFalse(HeightProfile.ladderFits(new int[]{50, 80}, new int[]{TerrainColumn.NO_WATER, TerrainColumn.NO_WATER},
-                1, 64, 72, 3), "foot over a drop");
+        // Kyle, 2026-10-11: Direct climbs to air points by ladder too; the job builds the wall behind it.
+        assertTrue(HeightProfile.ladderFits(ground, dry, 2, 64, 82, 3), "top above the ground: a built wall backs it");
+        assertTrue(HeightProfile.ladderFits(new int[]{50, 80}, new int[]{TerrainColumn.NO_WATER, TerrainColumn.NO_WATER},
+                1, 64, 72, 3), "foot on a deck over a drop");
     }
 
     @Test
@@ -205,5 +204,22 @@ class PathClimbTest {
     @Test
     void climbNamesRoundTrip() {
         for (PathClimb climb : PathClimb.values()) assertEquals(climb, PathClimb.fromAction(climb.name().toLowerCase()));
+    }
+
+    @Test
+    void directReachesAnAirPointHighAboveTheLastByLadder() {
+        // Kyle, 2026-10-11: an air point 9 above the one before, 5 blocks out.
+        TerrainView valley = (x, z) -> (Math.abs(z) > 40 || x < -10 || x > 60) ? null
+                : new TerrainColumn(40, TerrainColumn.NO_WATER, false);
+        List<Integer> air = new java.util.ArrayList<>(java.util.Arrays.asList(70, 79));
+        RoutePlanner.Outcome direct = RoutePlanner.plan(List.of(p(0, 0), p(5, 0)), 3, valley, PathClimb.DIRECT, air);
+        assertTrue(direct.ok(), direct.failure());
+        assertEquals(79, direct.plan().nodes().getLast().walkwayY());
+        assertTrue(direct.plan().stats().ladders() >= 1, "climbed by ladder");
+        assertFalse(RoutePlanner.plan(List.of(p(0, 0), p(5, 0)), 3, valley, PathClimb.GENTLE, air).ok(),
+                "Gentle can't — a block a block");
+        assertEquals(19, HeightProfile.maxClimb(5, HeightProfile.Rules.DIRECT), "two flights of 8 and three steps");
+        assertEquals(8, HeightProfile.maxClimb(1, HeightProfile.Rules.DIRECT));
+        assertEquals(5, HeightProfile.maxClimb(5, HeightProfile.Rules.DEFAULT));
     }
 }

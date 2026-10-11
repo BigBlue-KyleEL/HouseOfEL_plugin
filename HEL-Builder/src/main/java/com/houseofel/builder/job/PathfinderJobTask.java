@@ -881,8 +881,7 @@ public final class PathfinderJobTask implements JobTask {
             Block block = world.getBlockAt(x, y, z);
             if (block.getType() == Material.LADDER) continue;
             if (!block.getType().isSolid() && !(fillGaps && decide(block) != RoadClearing.Action.NEVER)) continue;
-            Material m = style.bridge().deck().pick(x, y, z, 9);
-            BlockData wanted = data(new DeckLayout.Block(m, null, false, java.util.Set.of()));
+            BlockData wanted = wallBlock(x, y, z);
             if (block.getBlockData().matches(wanted)) continue;
             boolean ours = block.getType() == style.road().subgrade();
             RoadClearing.Action action = decide(block);
@@ -965,18 +964,26 @@ public final class PathfinderJobTask implements JobTask {
         return roadCell != null && surface.slabAbove(roadCell) != null ? y + 1 : y;
     }
 
-    /** Pass 2: the face the ladder hangs on must be solid — fill any cave or gap with subgrade. */
+    /**
+     * Pass 2: the face the ladder hangs on must be solid. Caves and gaps — or the whole face,
+     * for a ladder up to a point in mid-air — are built in the style's wall material, the
+     * same as the dressed walls.
+     */
     private Block backLadder(DeckLayout.Work cell) {
         int[] face = ladderFace(cell);
         if (face == null) return null;
-        int h = walkway(cell);
         for (int y = lowestRung(cell); y <= deck.deckAt(face[0], face[1]); y++) {
             Block block = world.getBlockAt(face[0], y, face[1]);
             if (block.getType().isSolid()) continue;
             if (decide(block) == RoadClearing.Action.NEVER) return block;
-            if (fill(block, cell, h)) filled++;
+            put(block, wallBlock(face[0], y, face[1]), cell);
+            walls++;
         }
         return null;
+    }
+
+    private BlockData wallBlock(int x, int y, int z) {
+        return data(new DeckLayout.Block(style.bridge().deck().pick(x, y, z, 9), null, false, java.util.Set.of()));
     }
 
     /** Pass 3: the rungs, from the foot's walkway up to the top block's walkway, across the ladder's span. */

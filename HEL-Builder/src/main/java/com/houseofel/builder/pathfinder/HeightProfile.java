@@ -67,6 +67,12 @@ public final class HeightProfile {
     /** Longest one-block bump or dip that {@link #clip} flattens. */
     static final int CLIP_RUN = 6;
     static final double LADDER_PER_BLOCK = 0.5;
+    /**
+     * Extra for a ladder that needs a built wall (no ground behind it, or its foot on a deck
+     * over a drop): only worth it when nothing else reaches the height — an air point above
+     * the last one — never to save a bridge a little height.
+     */
+    static final double BUILT_LADDER_COST = 40.0;
 
     private HeightProfile() {}
 
@@ -178,7 +184,8 @@ public final class HeightProfile {
                             // On a curve a ladder pays the curve's charge per block too, so it never
                             // beats stairs just because stairs on a bend are discouraged.
                             double bend = curve != null && (curve[i] || curve[i - 1]) ? TURN_CHANGE_COST * Math.abs(delta) : 0;
-                            double c = prev[landing * range + pr] + LADDER_COST + LADDER_PER_BLOCK * Math.abs(delta) + bend;
+                            double built = onGround(groundY, i, yMin + pr, yMin + r, limit) ? 0 : BUILT_LADDER_COST;
+                            double c = prev[landing * range + pr] + LADDER_COST + LADDER_PER_BLOCK * Math.abs(delta) + bend + built;
                             if (c < best) {
                                 best = c;
                                 fromDelta = delta;
@@ -238,10 +245,29 @@ public final class HeightProfile {
      * spans a drop (the lower one stands within the fill limit of its ground).
      */
     static boolean ladderFits(int[] groundY, int[] waterTop, int i, int yPrev, int y, int limit) {
-        if (waterTop[i] != TerrainColumn.NO_WATER || waterTop[i - 1] != TerrainColumn.NO_WATER) return false;
+        // Not in water. Anywhere else the job backs the ladder: real ground where there is
+        // some, otherwise a wall it builds in the style's material — so Direct can climb to a
+        // point in mid-air too (Kyle, 2026-10-11: "Direct should be able to, because of ladders").
+        return waterTop[i] == TerrainColumn.NO_WATER && waterTop[i - 1] == TerrainColumn.NO_WATER;
+    }
+
+    /** A ladder with real ground behind it and its foot on the ground (no wall to build). */
+    static boolean onGround(int[] groundY, int i, int yPrev, int y, int limit) {
         int upper = y > yPrev ? i : i - 1;
         int lower = y > yPrev ? i - 1 : i;
         return groundY[upper] >= Math.max(y, yPrev) && Math.min(y, yPrev) - groundY[lower] <= limit;
+    }
+
+    /**
+     * The most the walkway can climb (or drop) over {@code steps} route blocks: one a block,
+     * or with ladders (Direct) a ladder of up to {@link Rules#ladderMax()} then the landing
+     * between flights. A quick check for a point being marked; the planner has the final say.
+     */
+    public static int maxClimb(int steps, Rules rules) {
+        if (steps <= 0) return 0;
+        if (rules.ladderMax() <= 1) return steps;
+        int ladders = (steps + rules.landing()) / (rules.landing() + 1);
+        return ladders * rules.ladderMax() + (steps - ladders);
     }
 
     private static double pinnedCost(int[] groundY, int[] waterTop, int[] pinned, int i, int y, int limit) {
