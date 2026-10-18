@@ -1,0 +1,16 @@
+name: HEL-Blueprint
+version: 0.1.0
+main: com.houseofel.blueprint.HELBlueprint
+api-version: '1.13'
+author: Kyle
+description: House of EL - Syncmatica share -> Bedrock HoloPrint blueprint bridge
+softdepend: [floodgate, SyncmaticaPaper]
+commands:
+  blueprint:
+    description: Blueprint tile bridge (status, clear, reload)
+    usage: /blueprint <status|clear|reload>
+    permission: hel.blueprint.admin
+permissions:
+  hel.blueprint.admin:
+    description: Use /blueprint and receive blueprint warnings in chat
+    default: false

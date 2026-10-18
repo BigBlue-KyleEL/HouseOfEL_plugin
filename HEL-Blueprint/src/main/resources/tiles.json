@@ -1,0 +1,18 @@
+{
+  "tiles": {
+    "SnowyIsland_A2_T01": {
+      "origin": [745, 40, -5325],
+      "size": [64, 71, 64],
+      "dimension": "minecraft:overworld",
+      "pack": "SnowyIsland_A2_T01.blueprint.mcpack",
+      "packUuid": "d5f0cdf6-a3e2-4a37-93db-09ba3a85586f"
+    },
+    "SnowyIsland_A2_T02": {
+      "origin": [809, 40, -5325],
+      "size": [64, 71, 64],
+      "dimension": "minecraft:overworld",
+      "pack": "SnowyIsland_A2_T02.blueprint.mcpack",
+      "packUuid": "94383191-31e0-4252-888b-7e063a5935a3"
+    }
+  }
+}
