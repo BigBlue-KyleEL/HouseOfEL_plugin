@@ -1,0 +1,17 @@
+# HEL-Blueprint settings. Changes apply after /blueprint reload.
+
+# HoloPrint-style item controls for Bedrock players (Java players are never affected).
+# Near the active blueprint, swing/tap or use (long-press) while holding:
+#   layer-item    -> next layer up (sneak: down)
+#   opacity-item  -> more solid (sneak: more see-through)
+#   toggle-item   -> hide/show the hologram
+# Only changes what that player sees; needs hel.blueprint.view like /blueprint.
+item-controls:
+  enabled: true
+  # Blocks from the edge of the tile (inside the tile always counts). Further away the items behave normally.
+  radius: 96
+  # When a tap on a block triggers a control, stop it from also breaking or using that block.
+  cancel-interaction: true
+  layer-item: leather
+  opacity-item: amethyst_shard
+  toggle-item: brick

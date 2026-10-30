@@ -37,6 +37,7 @@ import java.util.logging.Level;
  * Bedrock builders control their own view of the hologram (layer, opacity, on/off) with /blueprint
  * (a tap menu) or its subcommands. Views go into plugins/HEL-Blueprint/views.json; the extension sends
  * each player's view to their own copy of the hologram. Java players use Litematica instead.
+ * Near the hologram they can also use HoloPrint-style items (see {@link ItemControls}).
  */
 public final class HELBlueprint extends JavaPlugin implements Listener {
 
@@ -52,6 +53,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     private Path viewsFile;
     private ViewStore views = new ViewStore();
     private BlueprintForm form;
+    private ItemControls itemControls;
 
     private TileCatalog catalog = TileCatalog.EMPTY;
     private final BlueprintSelector selector = new BlueprintSelector();
@@ -79,6 +81,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         if (!Files.exists(tilesFile)) {
             saveResource("tiles.json", false);
         }
+        saveDefaultConfig();
         carrier = new BlueprintCarrier(this);
         floodgate = Bukkit.getPluginManager().getPlugin("floodgate") != null;
         if (!floodgate) {
@@ -98,6 +101,10 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         command.setExecutor(this);
         command.setTabCompleter(this);
         Bukkit.getPluginManager().registerEvents(this, this);
+        if (floodgate) {
+            itemControls = new ItemControls(this, itemSettings());
+            Bukkit.getPluginManager().registerEvents(itemControls, this);
+        }
 
         Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollAsync, 20L, POLL_TICKS);
         Bukkit.getScheduler().runTaskTimer(this, this::reconcile, 60L, POLL_TICKS);
@@ -286,7 +293,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         return null;
     }
 
-    private boolean isBedrock(Player player) {
+    boolean isBedrock(Player player) {
         return floodgate && FloodgateCheck.isBedrock(player.getUniqueId());
     }
 
@@ -471,8 +478,26 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         return view.describe(height(tile), originY(tile));
     }
 
-    /** Main thread. Saves the player's new view (the extension picks it up within a moment) and optionally says so. */
-    void changeView(Player player, UnaryOperator<BlueprintView> op, boolean tell) {
+    boolean canView(Player player) {
+        return player.hasPermission(VIEW_PERMISSION) || player.hasPermission(PERMISSION);
+    }
+
+    /** The world the hologram carrier is in, or null when none is spawned. */
+    World carrierWorld() {
+        TextDisplay e = carrier.entity();
+        return e != null && e.isValid() ? e.getWorld() : null;
+    }
+
+    private ItemControls.Settings itemSettings() {
+        return ItemControls.Settings.from(getConfig().getConfigurationSection("item-controls"),
+                problem -> getLogger().warning("config.yml: " + problem));
+    }
+
+    /**
+     * Main thread. Saves the player's new view (the extension picks it up within a moment) and optionally says so.
+     * Returns the new view, or null when it couldn't be saved.
+     */
+    BlueprintView changeView(Player player, UnaryOperator<BlueprintView> op, boolean tell) {
         BlueprintView next = op.apply(viewOf(player));
         views.put(player.getUniqueId(), next);
         try {
@@ -480,11 +505,12 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         } catch (IOException e) {
             getLogger().log(Level.SEVERE, "Could not write " + viewsFile, e);
             line(player, "Couldn't save that change (see the server log).");
-            return;
+            return null;
         }
         if (tell) {
             line(player, "Showing " + describe(next) + (state.tile() == null ? " (no blueprint is shared right now)" : ""));
         }
+        return next;
     }
 
     private boolean isBedrockSender(CommandSender sender) {
@@ -534,6 +560,10 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
 
     private void reload(CommandSender s) {
         boolean tilesOk = loadTiles();
+        reloadConfig();
+        if (itemControls != null) {
+            itemControls.settings(itemSettings());
+        }
         selector.clearDismissed();
         try {
             if (!Files.exists(placementsFile)) {
@@ -552,7 +582,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             lastSize = size;
             lastRead = Instant.now();
             apply(result.placements());
-            line(s, "Reloaded " + catalog.size() + " tiles" + (tilesOk ? "" : " (tiles.json had errors, see console)")
+            line(s, "Reloaded config.yml, " + catalog.size() + " tiles" + (tilesOk ? "" : " (tiles.json had errors, see console)")
                     + " and " + result.placements().size() + " placements. Active: "
                     + (selector.activeTileId() == null ? "none" : selector.activeTileId()));
         } catch (IOException e) {
