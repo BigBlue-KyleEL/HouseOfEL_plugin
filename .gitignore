@@ -31,3 +31,7 @@ secrets.yml
 
 # Stray Loom class extracted from a jar (2026-09); not source
 /net/
+
+# Python
+__pycache__/
+*.pyc
