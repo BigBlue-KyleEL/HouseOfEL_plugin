@@ -40,3 +40,15 @@ configure(subprojects.filter { it.name.startsWith("HEL-") }) {
         "compileOnly"("io.papermc.paper:paper-api:26.1.2.build.+")
     }
 }
+
+// Golden-file tests for tools/holoprint/flatten-pack.py (the HoloPrint pack rewrite for HEL-Blueprint).
+// Needs `python` on PATH; fails the build rather than skipping when it isn't.
+val checkPackTools = tasks.register<Exec>("checkPackTools") {
+    group = "verification"
+    description = "Runs the flatten-pack.py golden-file tests"
+    inputs.dir("tools/holoprint")
+    outputs.upToDateWhen { false }
+    commandLine("python", "-E", "-P", "-B", "-m", "unittest", "discover", "-s", "tools/holoprint/test", "-v")
+}
+tasks.register("check") { dependsOn(checkPackTools) }
+tasks.register("build") { dependsOn("check") }

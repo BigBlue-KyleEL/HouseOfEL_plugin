@@ -1,6 +1,7 @@
 // HEL-BlueprintExt: Geyser extension half of the blueprint bridge (HEL-Blueprint is the Paper half).
-// Compiles directly against the LIVE Geyser jar (2.11.3-b1247) so every API used is the one that
-// actually runs there. Override with -PgeyserJar=<path> if the jar moves.
+// Compiles directly against the LIVE Geyser jar (2.12.1-b1276 since 2026-10-29; same jar on dev) so every
+// API used is the one that actually runs there. Override with -PgeyserJar=<path> if the jar moves.
+// (analysis/holoprint/live-geyser/ still holds b1247: that copy is the pack converter's mapping table.)
 // Gson is not in the Geyser jar; at runtime it comes from the Paper server.
 
 plugins {
@@ -15,7 +16,7 @@ repositories {
 }
 
 val geyserJar = (findProperty("geyserJar") as String?)
-    ?: "D:/Projects/House of EL/Live Backups/analysis/holoprint/live-geyser/Geyser-Spigot.jar"
+    ?: "D:/Projects/House of EL/Live Backups/deploy-bundle/geyser-2026-10-29/new/Geyser-Spigot.jar"
 
 java {
     toolchain {

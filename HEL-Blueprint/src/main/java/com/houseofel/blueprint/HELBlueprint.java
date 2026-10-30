@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 
 /**
@@ -32,15 +33,25 @@ import java.util.logging.Level;
  * The active tile goes into plugins/HEL-Blueprint/active.json, which the HEL-BlueprintExt Geyser
  * extension reads to (a) send the tile's pack to joining Bedrock players and (b) show the carrier
  * text_display as houseofel:blueprint. No classes are shared between the two.
+ *
+ * Bedrock builders control their own view of the hologram (layer, opacity, on/off) with /blueprint
+ * (a tap menu) or its subcommands. Views go into plugins/HEL-Blueprint/views.json; the extension sends
+ * each player's view to their own copy of the hologram. Java players use Litematica instead.
  */
 public final class HELBlueprint extends JavaPlugin implements Listener {
 
     private static final String PERMISSION = "hel.blueprint.admin";
+    private static final String VIEW_PERMISSION = "hel.blueprint.view";
     private static final long POLL_TICKS = 40L;
+    /** Layer range when no tile is active (a full world height); clamped to the real tile once one is. */
+    private static final int NO_TILE_HEIGHT = 384;
 
     private Path placementsFile;
     private Path tilesFile;
     private Path activeFile;
+    private Path viewsFile;
+    private ViewStore views = new ViewStore();
+    private BlueprintForm form;
 
     private TileCatalog catalog = TileCatalog.EMPTY;
     private final BlueprintSelector selector = new BlueprintSelector();
@@ -63,6 +74,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         Path data = getDataFolder().toPath();
         tilesFile = data.resolve("tiles.json");
         activeFile = data.resolve("active.json");
+        viewsFile = data.resolve("views.json");
         placementsFile = getDataFolder().getParentFile().toPath().resolve("SyncmaticaPaper").resolve("placements.json");
         if (!Files.exists(tilesFile)) {
             saveResource("tiles.json", false);
@@ -71,9 +83,16 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         floodgate = Bukkit.getPluginManager().getPlugin("floodgate") != null;
         if (!floodgate) {
             getLogger().warning("Floodgate not found: no player counts as Bedrock, so nobody will see the blueprint.");
+        } else {
+            form = new BlueprintForm(this);
         }
         loadTiles();
         restoreState();
+        try {
+            views = ViewStore.read(viewsFile);
+        } catch (IOException | RuntimeException e) {
+            getLogger().warning("Could not read " + viewsFile + " (" + e.getMessage() + "); everyone starts on the default view");
+        }
 
         PluginCommand command = Objects.requireNonNull(getCommand("blueprint"));
         command.setExecutor(this);
@@ -317,24 +336,159 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
 
     // ------------------------------------------------------------------ /blueprint
 
+    private static final List<String> VIEW_SUBS = List.of("menu", "layer", "mode", "opacity", "toggle", "status");
+    private static final List<String> ADMIN_SUBS = List.of("clear", "reload");
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        String sub = args.length == 0 ? "status" : args[0].toLowerCase();
-        switch (sub) {
-            case "status" -> status(sender);
-            case "clear" -> clear(sender);
-            case "reload" -> reload(sender);
-            default -> sender.sendMessage(Component.text("Usage: /blueprint <status|clear|reload>", NamedTextColor.RED));
+        String sub = args.length == 0 ? (isBedrockSender(sender) ? "menu" : "status") : args[0].toLowerCase();
+        if (ADMIN_SUBS.contains(sub)) {
+            if (!sender.hasPermission(PERMISSION)) {
+                line(sender, "You don't have permission to do that.");
+                return true;
+            }
+            if (sub.equals("clear")) {
+                clear(sender);
+            } else {
+                reload(sender);
+            }
+            return true;
+        }
+        if (!sender.hasPermission(VIEW_PERMISSION) && !sender.hasPermission(PERMISSION)) {
+            line(sender, "You don't have permission to do that.");
+            return true;
+        }
+        if (sub.equals("status")) {
+            if (sender.hasPermission(PERMISSION)) {
+                status(sender);
+            }
+            if (sender instanceof Player p && isBedrock(p)) {
+                line(sender, "Your view: " + describe(viewOf(p)));
+            } else if (!sender.hasPermission(PERMISSION)) {
+                line(sender, "Active tile: " + (state.tile() == null ? "none" : state.tile()));
+            }
+            return true;
+        }
+        if (!VIEW_SUBS.contains(sub)) {
+            usage(sender);
+            return true;
+        }
+        if (!(sender instanceof Player player) || !isBedrock(player)) {
+            line(sender, "These hologram controls are for Bedrock players. On Java, use Litematica's own layer controls.");
+            return true;
+        }
+        int h = height(activeTile());
+        UnaryOperator<BlueprintView> op = switch (sub) {
+            case "menu" -> null;
+            case "layer" -> layerOp(args, h);
+            case "mode" -> arg(args, 1).equals("single") ? v -> v.mode(BlueprintView.Mode.SINGLE)
+                    : arg(args, 1).equals("upto") || arg(args, 1).equals("up_to") ? v -> v.mode(BlueprintView.Mode.UP_TO)
+                    : arg(args, 1).equals("all") ? BlueprintView::showAll : null;
+            case "opacity" -> arg(args, 1).equals("up") ? BlueprintView::opacityUp
+                    : arg(args, 1).equals("down") ? BlueprintView::opacityDown : null;
+            case "toggle" -> BlueprintView::toggle;
+            default -> null;
+        };
+        if (sub.equals("menu")) {
+            form.open(player);
+        } else if (op == null) {
+            usage(sender);
+        } else {
+            changeView(player, op, true);
         }
         return true;
     }
 
+    private static UnaryOperator<BlueprintView> layerOp(String[] args, int height) {
+        return switch (arg(args, 1)) {
+            case "up" -> v -> v.layerUp(height);
+            case "down" -> v -> v.layerDown(height);
+            case "all" -> BlueprintView::showAll;
+            case "set" -> {
+                try {
+                    int n = Integer.parseInt(arg(args, 2));
+                    yield v -> v.setLayer(n, height);
+                } catch (NumberFormatException e) {
+                    yield null;
+                }
+            }
+            default -> null;
+        };
+    }
+
+    private static String arg(String[] args, int i) {
+        return args.length > i ? args[i].toLowerCase() : "";
+    }
+
+    private void usage(CommandSender s) {
+        line(s, "/blueprint - open the hologram menu (Bedrock)");
+        line(s, "/blueprint layer up|down|all|set <n>  (n from the bottom of the tile)");
+        line(s, "/blueprint mode single|upto  - one layer, or that layer and everything below");
+        line(s, "/blueprint opacity up|down, /blueprint toggle, /blueprint status");
+        if (s.hasPermission(PERMISSION)) {
+            line(s, "/blueprint clear|reload  (admin)");
+        }
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length != 1) {
-            return List.of();
+        if (args.length == 1) {
+            List<String> subs = new java.util.ArrayList<>(VIEW_SUBS);
+            if (sender.hasPermission(PERMISSION)) {
+                subs.addAll(ADMIN_SUBS);
+            }
+            return subs.stream().filter(s -> s.startsWith(args[0].toLowerCase())).toList();
         }
-        return List.of("status", "clear", "reload").stream().filter(s -> s.startsWith(args[0].toLowerCase())).toList();
+        List<String> options = switch (args.length == 2 ? args[0].toLowerCase() : "") {
+            case "layer" -> List.of("up", "down", "all", "set");
+            case "mode" -> List.of("single", "upto", "all");
+            case "opacity" -> List.of("up", "down");
+            default -> List.of();
+        };
+        return options.stream().filter(s -> s.startsWith(args[1].toLowerCase())).toList();
+    }
+
+    // ------------------------------------------------------------------ per-player views (Bedrock)
+
+    Tile activeTile() {
+        return catalog.get(state.tile());
+    }
+
+    static int height(Tile tile) {
+        return tile == null ? NO_TILE_HEIGHT : Math.max(1, tile.sy());
+    }
+
+    static int originY(Tile tile) {
+        return tile == null ? 0 : tile.oy();
+    }
+
+    BlueprintView viewOf(Player player) {
+        return views.get(player.getUniqueId());
+    }
+
+    private String describe(BlueprintView view) {
+        Tile tile = activeTile();
+        return view.describe(height(tile), originY(tile));
+    }
+
+    /** Main thread. Saves the player's new view (the extension picks it up within a moment) and optionally says so. */
+    void changeView(Player player, UnaryOperator<BlueprintView> op, boolean tell) {
+        BlueprintView next = op.apply(viewOf(player));
+        views.put(player.getUniqueId(), next);
+        try {
+            views.write(viewsFile);
+        } catch (IOException e) {
+            getLogger().log(Level.SEVERE, "Could not write " + viewsFile, e);
+            line(player, "Couldn't save that change (see the server log).");
+            return;
+        }
+        if (tell) {
+            line(player, "Showing " + describe(next) + (state.tile() == null ? " (no blueprint is shared right now)" : ""));
+        }
+    }
+
+    private boolean isBedrockSender(CommandSender sender) {
+        return sender instanceof Player p && isBedrock(p);
     }
 
     private void status(CommandSender s) {

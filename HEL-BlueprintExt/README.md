@@ -1,11 +1,11 @@
 # HEL-BlueprintExt
 
 Geyser extension half of the blueprint bridge. The Paper half is `../HEL-Blueprint`.
-The two share no code; `plugins/HEL-Blueprint/active.json` is the whole contract.
+The two share no code; `plugins/HEL-Blueprint/active.json` and `views.json` are the whole contract.
 
 Build (from the repo root): `.\gradlew.bat -p HEL-BlueprintExt build`
 → `HEL-BlueprintExt/build/libs/HEL-BlueprintExt-0.1.0-SNAPSHOT.jar`.
-It compiles against the live Geyser jar (2.11.3-b1247); pass `-PgeyserJar=<path>` if that moves.
+It compiles against the live Geyser jar (2.12.1-b1276 since 2026-10-29); pass `-PgeyserJar=<path>` if that moves.
 
 ## Install layout on a server
 
@@ -31,3 +31,16 @@ Optional `extensions/helblueprint/config.properties` with `active-file=<absolute
 3. On rejoin, `SessionLoadResourcePacksEvent` adds the tile's pack; `ServerSpawnEntityEvent`
    turns the carrier into `houseofel:blueprint`. The pack's hologram is coordinate-locked to the tile origin.
 4. Unshare → carrier removed, `active.json` nulls, Bedrock players told it was taken down.
+
+## Hologram controls (Bedrock, per player)
+
+The pack's HoloPrint script is rewritten by `tools/holoprint/flatten-pack.py` (default `--controls server`) to
+read four entity properties this extension registers on `houseofel:blueprint`:
+`houseofel:layer` (0..383, from the tile's bottom), `houseofel:layer_mode` (0 all, 1 only this layer,
+2 this layer and below), `houseofel:opacity` (0..6 = 40%..100%) and `houseofel:visible`.
+
+HEL-Blueprint writes each Bedrock player's choice (from `/blueprint` or its tap menu) to
+`plugins/HEL-Blueprint/views.json`; this extension polls it every 250 ms and updates only that player's own
+copy of the carrier, so every builder has their own view. A copy that (re)spawns gets the player's view straight away.
+Packs built with `--controls holoprint` keep HoloPrint's own (hit-the-entity) controls, which never fire on our hitbox-less carrier.
+

@@ -7,10 +7,12 @@ description: House of EL - Syncmatica share -> Bedrock HoloPrint blueprint bridg
 softdepend: [floodgate, SyncmaticaPaper]
 commands:
   blueprint:
-    description: Blueprint tile bridge (status, clear, reload)
-    usage: /blueprint <status|clear|reload>
-    permission: hel.blueprint.admin
+    description: Blueprint hologram controls (Bedrock) and tile bridge admin
+    usage: /blueprint [menu|layer|mode|opacity|toggle|status|clear|reload]
 permissions:
+  hel.blueprint.view:
+    description: Control your own view of the blueprint hologram (layer, opacity, on/off). Only changes what you see.
+    default: true
   hel.blueprint.admin:
-    description: Use /blueprint and receive blueprint warnings in chat
+    description: /blueprint clear and reload, full status, and blueprint warnings in chat
     default: false
