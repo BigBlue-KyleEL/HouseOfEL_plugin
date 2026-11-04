@@ -1,0 +1,240 @@
+# Port: miriyoku's normal attack + the weapon engine (2026-11-04)
+
+**Branch `dev`, code commit `2b76c89`.** Dev server and Kyle's dev client profile only. Nothing on `main` or the live
+server, and no merge.
+
+## Status: BUILT, DEPLOYED ON DEV, NOT YET SEEN IN-GAME
+
+| | Built | Tests | Loaded on dev (log-checked) | Seen in-game |
+|---|---|---|---|---|
+| HEL-Weapons plugin (engine + Reaping Arc) | ✅ | ✅ 18 | ✅ "2-hit Reaping Arc" | ❓ |
+| `/hel weapon` via HEL-Core | ✅ | — | ✅ console usage/errors answered over RCON | ❓ give/form not run (nobody online) |
+| HEL-WeaponsExt (Bedrock drawing) | ✅ | ✅ 3 | ✅ 12 entities registered, hooked to HEL-Weapons | ❓ |
+| Bedrock pack HEL-Weapons.mcpack 1.0.0 | ✅ | ✅ port validation | ✅ Geyser 26 → 28 custom items | ❓ |
+| Java pack HEL-Weapons-Java.zip | ✅ | ✅ port validation | ✅ served on :8767 (HTTP 200, sha1 matches) | ❓ |
+| House of EL client mod 0.2.0 (merged) | ✅ | build only | ✅ in `Voxyris (1)` | ❓ never launched |
+| `.mrpack` | ✅ | — | — | ❓ not imported |
+
+Full build is green: 422 tests passed (HEL-Weapons 18, HEL-WeaponsExt 3, Builder 318, Blueprint 56, Core 12,
+BlueprintExt 12) plus the 9 holoprint pack-tool tests. No ERROR lines in the dev server boot log.
+
+## What was built
+
+### 1. Weapon engine: `HEL-Weapons` (new root module)
+- **Registries:** `WeaponRegistry` holds id, owner, forms and skills. `SkillRegistry` holds skills tagged with `SkillTag` DAMAGE / UTILITY / SUPPORT / CONTROL / TANK. Reaping Arc is skill `reaping_arc` [DAMAGE].
+- **Weapon items** (`WeaponItems`):
+  - Identified only by PDC keys `hel_weapons:weapon_id` and `hel_weapons:form`, never by name or lore.
+  - The base item is a netherite hoe with item_model `hel_weapons:miriyoku_scythe_normal` or `_eclipse`.
+  - Hover text "Eclipse Scythe" and a placeholder tagline, both set in config. The item is unbreakable and its attributes are hidden.
+- **Command:** `/hel weapon give <player> <weapon_id>` (console or admin). `/hel weapon form <normal|eclipse> [player]` is TEST ONLY. `/hel weapon info [player]`.
+  - Permission: `houseofel.weapons.admin` (default false), on top of `houseofel.hel.use` for players.
+  - `/hel` stays HEL-Core's command. The new `HELCore#registerSubcommand` lets HEL-Weapons own the `weapon` sub-command, with tab completion.
+- **Per-player state** (`PlayerWeaponState`), all held in Java; Denizen stores no weapon state:
+  - the swing queue and combo step (`SwingClock`);
+  - click debounce;
+  - skill cooldowns (`Cooldowns`, ready for the next skill);
+  - Umbra (`UmbraMeter`). Umbra shows on the action bar once a second while the weapon is held, and is saved in the player's data (`hel_weapons:umbra`).
+- **Shared target filter** (`Sweep` + `TargetKind`):
+  - Hits hostile mobs (Bukkit `Enemy`) and the neutral mobs listed in config.
+  - Never hits players, tamed pets (anyone's), villagers, wandering traders, armor stands, Citizens NPCs (`hasMetadata("NPC")`, which covers Helper NPCs), or anything tagged `hel_weapons_protected`.
+  - Passive mobs are off by default.
+  - Damage goes through `LivingEntity#damage`, so WorldGuard and region rules still apply.
+- **Timing, input and limits:**
+  - Hit timing is set separately for Java and Bedrock attackers (`HitTiming`).
+  - Bedrock double-tap debounce, plus "a swing right after a right-click or long-press is not an attack" (`ClickDebouncer`).
+  - Effect cap per player and server-wide (`EffectCap`).
+- **Modpack check** (`ModpackCheck`):
+  - 8 s after a non-Floodgate player joins, if their client has not registered `houseofel:weapon`, they get a gold chat message saying where to get the pack.
+  - It never kicks.
+  - The old spike mod (`hel:tp`) alone does not count as having the pack.
+- **Java weapon pack** (`JavaPackService`): sent on join to Java players only, stacked on top of the server pack (`Player#addResourcePack`). It is served from `java-pack.url`, or by a built-in mini web server (dev: `http://192.168.1.52:8767/HEL-Weapons-Java.zip`).
+
+### 2. The normal attack: Reaping Arc (`ReapingArc`)
+- **Input and combo:**
+  - Java left click or Bedrock tap swings, with or without a target (arm-swing event).
+  - Hit 1 is the right horizontal slash, hit 2 the left. The combo resets to hit 1 after 1.5 s idle, measured from the end of the last swing.
+  - A click during a swing queues one more swing. Further clicks are dropped. A swing lasts 1.5 s on Java and 0.69 s on Bedrock.
+- **Damage:**
+  - 7 for hit 1, 9 for hit 2, flat; not scaled by attack charge, unlike the spike.
+  - Hits everything valid within 3.5 blocks in a 180° arc in front.
+  - Vanilla hoe melee and sweep damage are cancelled, and so are tilling and block breaking.
+- **Hit 2:** the wind gust. Knockback of 0.52 / 0.35 velocity, about 4 blocks (a simulation in the tests checks this), plus the wind-burst sound and a vanilla gust puff.
+- **Umbra:** +4 per swing that hits at least one target, capped at 100.
+- **Eclipse form:** uses the bigger Eclipse slash art. Damage and reach are the same as Normal by default (both in config).
+- **`/hel weapon form eclipse|normal`:** swaps the held item's form and plays the approved transform:
+  - Bedrock gets the `tf_*` particles. Java gets the client mod's pull-in, burst and ring.
+  - At the release (tick 41), four big Eclipse slashes fire at 90° steps on both platforms, plus a **360° AOE at 5 damage within 9.2 blocks**, using the same filter.
+- **Third-person animation state machine** (`ThirdPerson`), same behaviour as the spike:
+  - unsheathe → ready → swing → (6 s calm) → sheathe → relaxed → off.
+  - Bedrock viewers get Kyle's clips; Java viewers get the clip name over `houseofel:weapon`.
+
+### 3. Visuals (new identifiers; every spike file untouched)
+- **Packs** come from `tools/weapons/port_spike_packs.py`:
+  - It reads the approved spike packs (Bedrock 1.0.77 `a25054c5…`, Java `1d5218d2…`; both hashes checked).
+  - It copies only the files the approved scythes, slashes, smear, clips and transform particles actually reference, and renames every identifier.
+  - It fails if any spike identifier or a dangling geometry, animation, render-controller or texture reference is left.
+  - The art is byte-identical to the spike's.
+- **Hit sparks (new, crisp style).** The spike's soft dots are not ported.
+  - Bedrock: `hel_weapons:hit_spark` (Normal: white-hot → crimson → near-black) and `hit_spark_e` (violet-white → deep crimson-violet → near-black). Both are built on the approved transform-burst pixel: hard pixels that shrink in 3 steps, fall, and are gone in about 0.3 s.
+  - Java: the client mod draws the same ramps.
+- **Slash directions per viewer platform:**
+  - Java viewers see Better Combat's `two_handed_slash_horizontal_right` (its own description: "right to left") then `_left` ("left to right"). They get slash pose 1 (forehand) then pose 2 (backhand).
+  - Bedrock viewers see Kyle's clips. **Only one third-person swing clip exists** (`Miriyoku-ThirdPerson-Swing.bbmodel`: idle_relaxed, unsheathe, idle_ready, swing, sheathe; there is no left/right pair and no 3-direction set). Both hits therefore play `swing`, which goes right → left, and both use the forehand slash so the slash matches the swing.
+  - The first-person `Eclipse-FirstPerson-Swing.bbmodel` does have forehand and backhand, but it is first-person only and custom first-person is off. It is not used.
+- **Java ribbon/smear placement:** ported as-is (`SlashFx`):
+  - item_display at the player's feet, client-interpolated turn-in, one texture stage per tick;
+  - 1.3× reach scale, pose table from the spike.
+- **Bedrock** (`HEL-WeaponsExt`): a hidden text_display carrier is swapped for `hel_weapons:slash_N[e]` / `smear_N[e]`. Kyle's clips are sent with AnimateEntityPacket and pack particles with SpawnParticleEffectPacket.
+  - Both packets go through the internal `GeyserSession#sendUpstreamPacket`, checked with `javap` against **Geyser-Spigot 2.12.1-b1276**. The dev and live servers run the identical jar (sha1 `4cea2e92f5ef302160c90ef09a7633c607e2f1d4`), and the extension compiles against it.
+  - The spawn swap uses the parent-class methods `definition` / `preSpawnConsumer`, as HEL-BlueprintExt does.
+  - Contract with HEL-Weapons: the in-process Bukkit `WeaponFxEvent`. The extension looks the class up by name and reads only a `Map` of plain JDK values. No shared code, and it reacts in the same tick.
+- **Java client mod.** The spike's hel_tp 0.3.2 was **merged into the existing `fabric/` House of EL mod** (mod id `houseofel-gui`, now named "House of EL", version 0.2.0), so the family installs one House of EL mod. It keeps:
+  - the PAL / Better Combat mapping (the server now picks right or left per combo step);
+  - the per-frame hand-to-hand grip, with Kyle's tuned values as the defaults (`config/houseofel_grip.json`);
+  - back carry when relaxed;
+  - the Eclipse aura and the transform drawing;
+  - plus the new hit sparks.
+
+  It still understands the spike's `hel:tp` and the `hel_miriyoku:*` models, so the old `/spike` scythes keep animating on the dev server. The client command is now `/hoel` (style, grip).
+  - **Cost of merging:** the House of EL mod now *requires* Player Animation Library. Nobody can run it alone any more; they need the modpack. That's fine because the pack is mandatory for Java players anyway.
+
+### 4. Java modpack file
+- **File:** `build/modpack/House-of-EL-0.2.0.mrpack` (sha1 `c6860c1df81a1ed139e0c2cc9efdb3a5f0e96bda`). It is built only and has not been sent to anyone. It is under `build/`, so it is not committed; rebuild it with `python tools/weapons/build_mrpack.py`.
+- **Pinned in `tools/weapons/modpack.lock.json`:**
+  - Minecraft 26.1.2, Fabric loader 0.19.3.
+  - Every mod below is a Modrinth CDN download with its sha1 and sha512. Hashes were checked against the Modrinth API on 2026-11-04 and match Kyle's dev profile files exactly.
+  - Fabric API 0.154.0+26.1.2.
+  - Player Animation Library 1.2.8+mc.26.1.
+  - Entity Player Compat 2.2.3. It **requires EMF**, so EMF 3.2.4 and ETF 7.1 are in the pack too.
+  - Better Combat 3.2.2+26.1.2. It is a **download reference only, never included**. It requires Cloth Config, so Cloth Config 26.1.154 is in the pack too.
+- The House of EL mod itself is in `overrides/mods/HoEL-Client-0.2.0.jar`.
+- Fresh Animations and FA+Player are Kyle's own resource packs and are not part of the modpack.
+
+## Identifiers
+- **Items:** `hel_weapons:miriyoku_scythe_normal` and `hel_weapons:miriyoku_scythe_eclipse`. The same id is used for the Java item_model, the Bedrock item, the attachable and the icon `hel_weapons.miriyoku_scythe_*`.
+- **PDC:** `hel_weapons:weapon_id`, `hel_weapons:form`, `hel_weapons:umbra`.
+- **Bedrock:**
+  - entities `hel_weapons:slash_{1,2,3}{,e}` and `hel_weapons:smear_{1,2,3}{,e}`;
+  - geometry `geometry.hel_weapons.{miriyoku.*,slash_*,smear_*}`;
+  - animations `animation.hel_weapons.{tp.*,miriyoku.*,slash_*,smear_*}`;
+  - render controllers `controller.render.hel_weapons.{eclipse.scythe,eclipse.aura,slash,smear}`;
+  - particles `hel_weapons:{tf_implode,tf_streaks,tf_burst,tf_ring,tf_fade,hit_spark,hit_spark_e}`.
+  - Pack uuid `3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10` / `…6f11`.
+- **Java:** `hel_weapons:fx/{slash,smear}_{arc,wide}_{n,e}_<stage>`; models under `hel_weapons:item/{miriyoku,fx}/…`.
+- **Channel:** `houseofel:weapon` (op 1 = animation clip, op 2 = spark). PAL layer `houseofel:weapon`. House clips `houseofel:<clip>`.
+
+## Files
+- `HEL-Core/.../HELCore.java`: the sub-command registry.
+- `HEL-Weapons/`:
+  - `engine/`: pure logic, unit-tested;
+  - Bukkit side: `HELWeapons`, `WeaponItems`, `WeaponCommand`, `ReapingArc`, `Sweep`, `ThirdPerson`, `EclipseTransform`, `CombatListener`, `ModpackCheck`, `JavaPackService`, `PlatformService`;
+  - `fx/`: `SlashFx`, `BedrockFx`, `ClientChannel`, `WeaponFxEvent`;
+  - `config.yml`, `plugin.yml`.
+- `HEL-WeaponsExt/`: `HelWeaponsExtension`, `FxMessage`. It is a separate build: `gradlew -p HEL-WeaponsExt build`.
+- `fabric/`:
+  - `weapons/` (`WeaponClient`, `Grip`, `EclipseAura`, `Aura`, `EclipseTransform`, `WeaponModels`);
+  - `mixin/` (`ItemInHandLayerMixin`, `AvatarRendererMixin`);
+  - `houseofel.mixins.json`, `assets/houseofel/…`;
+  - `libs/README.md`: PAL compile jars are local only and not committed, because mochafloats has no stated license.
+- `tools/weapons/`: `port_spike_packs.py`, `build_mrpack.py`, `modpack.lock.json`.
+- `CLAUDE.md`: module list and build lines.
+
+## Config keys (`plugins/HEL-Weapons/config.yml`, defaults)
+- `weapons.miriyoku_scythe`: `owner` miriyoku, `display-name` "Eclipse Scythe", `tagline` "Darkness that shelters.", `base-item` NETHERITE_HOE.
+- `reaping-arc.hits`, one entry per hit:
+  - hit 1: `{damage 7, knockback false, java-clip swing_right, bedrock-clip swing, java-slash 1, bedrock-slash 1}`
+  - hit 2: `{damage 9, knockback true, java-clip swing_left, bedrock-clip swing, java-slash 2, bedrock-slash 1}`
+- Other `reaping-arc` keys:
+
+  | Key | Default |
+  |---|---|
+  | `combo-reset-ms` | 1500 |
+  | `reach.normal` / `reach.eclipse` | 3.5 / 3.5 |
+  | `arc-degrees` | 180 |
+  | `height-below-eye` | 2.6 |
+  | `height-above-eye` | 1.8 |
+  | `hug-distance` | 0.8 |
+  | `eclipse-damage-multiplier` | 1.0 |
+  | `knockback.horizontal` | 0.52 |
+  | `knockback.vertical` | 0.35 |
+
+- `umbra`: `per-landed-swing` 4, `max` 100, `action-bar` true.
+- `targets`:
+  - `include-passive` false;
+  - `neutral-types` BEE, WOLF, LLAMA, TRADER_LLAMA, PANDA, POLAR_BEAR, DOLPHIN, GOAT, ENDERMAN, ZOMBIFIED_PIGLIN, PIGLIN, SPIDER, CAVE_SPIDER;
+  - `protected-tag` hel_weapons_protected.
+- `swing-length-ms`: java 1500, bedrock 690.
+- `input`: `swing-dedupe-ms.java` 150, `swing-dedupe-ms.bedrock` 250, `ignore-swing-after-use-ms` 250.
+- `timing`, in ms after the swing starts:
+
+  | Attacker | damage | sound | Java viewers' slash | Bedrock viewers' slash |
+  |---|---|---|---|---|
+  | `java-attacker` | 500 | 500 | 500 | 300 |
+  | `bedrock-attacker` | 400 | 300 | 0 | 300 |
+
+- `effects`: `max-per-player` 3, `max-server` 24, `view-range` 48, `java-slash-reach-scale` 1.3, `ribbon-after-smear-ticks` 1, `hit-sparks` true.
+- `eclipse-transform`: `aoe-damage` 5, `aoe-radius` 9.2, `release-ticks` 41.
+- `third-person`: `draw-ms` 900, `sheathe-ms` 900, `calm-ms` 6000, `resend-ms` 2000.
+- `modpack-check`: `enabled` true, `delay-seconds` 8, `download-url` "" (empty means the message says "ask Kyle for it"), `message`.
+- `java-pack`: `enabled` true, `file` packs/HEL-Weapons-Java.zip, `url` "", `self-host.enabled` true, `self-host.port` 8767, `self-host.public-host` "" (**dev copy: 192.168.1.52**), `prompt` "", `required` false.
+
+## Dev server changes (backups: `Local Dev Server 26.1.2/plugin-backups/weapons-port-20261104/`)
+
+| File | Change |
+|---|---|
+| `plugins/HEL-Core-0.1.0-SNAPSHOT.jar` | replaced (sub-command registry). sha1 `361c203b…` → `953b725e…`; the old jar is backed up |
+| `plugins/HEL-Weapons-0.1.0-SNAPSHOT.jar` | new, `d059a640…` |
+| `plugins/HEL-Weapons/config.yml` | new (shipped config with `public-host: "192.168.1.52"`) |
+| `plugins/HEL-Weapons/packs/HEL-Weapons-Java.zip` | new, `5dcc1fce0a40b02951e78d3ad1bccf6ec42037f8` |
+| `plugins/Geyser-Spigot/packs/HEL-Weapons.mcpack` | new, 1.0.0, `20c4d843e56fb4298f7ce3b33afdf30b561109bc` |
+| `plugins/Geyser-Spigot/custom_mappings/hel_weapons.json` | new, `c9699428…` |
+| `plugins/Geyser-Spigot/extensions/HEL-WeaponsExt-0.1.0-SNAPSHOT.jar` | new, `1e6bce02…` |
+| LuckPerms (H2) | `houseofel.weapons.admin` and `houseofel.hel.use` set true on BigBlue0527 and on .KyleEL9084 (by UUID `00000000-0000-0000-0009-01f8b543efcf`) |
+
+- **Restart:** the server restarted at 22:10 while RCON showed 0 players (both accounts had left by 21:11). Boot was clean: no ERROR lines.
+- **Spike untouched:** the spike extension, bm-bridge, Denizen scripts and HEL-Spike.mcpack load as before.
+- **Bedrock download size:** Bedrock players on dev now download both packs (HEL-Spike 29 MB and HEL-Weapons 21 MB).
+
+**Client, `D:\ModrinthData\profiles\Voxyris (1)\mods`:**
+- Removed `hel_tp-0.3.2.jar` (`a2bb16e9…`). The brief expected 0.3.1, but the profile already had 0.3.2, installed at 21:57.
+- Removed `HoEL-GUI-0.1.0-SNAPSHOT.jar` (`78e850b4…`).
+- Added `HoEL-Client-0.2.0.jar`.
+- Both removed jars are backed up in `…/weapons-port-20261104/client-Voxyris(1)/`.
+- There are no duplicate mod ids in the profile.
+- The main `Voxyris` profile was not touched. It was running at the time and still has the old HoEL-GUI plus hel_tp 0.3.2.
+
+**Rollback (server must be empty, or with Kyle's OK):**
+1. Server files:
+   - Copy the backed-up `HEL-Core-0.1.0-SNAPSHOT.jar` back into `plugins/`.
+   - Delete `plugins/HEL-Weapons-0.1.0-SNAPSHOT.jar` and `plugins/HEL-Weapons/`.
+   - Delete `Geyser-Spigot/packs/HEL-Weapons.mcpack`, `custom_mappings/hel_weapons.json` and `extensions/HEL-WeaponsExt-0.1.0-SNAPSHOT.jar`.
+2. Restart with `start-headless.ps1`.
+3. Optional: `lp user <name|uuid> permission unset houseofel.weapons.admin`.
+4. Client: delete `HoEL-Client-0.2.0.jar` and copy the two backed-up jars back into `Voxyris (1)/mods`.
+
+## Versions
+- Paper 26.1.2-74; Geyser-Spigot 2.12.1-b1276 (dev = live, same jar); Floodgate 2.2.5 b140; Citizens 2.0.43 b4231; Denizen 1.3.3-b7299; LuckPerms 5.5.65; JDK 25.0.4.
+- Client: Fabric loader 0.19.3, Fabric API 0.154.0, plus the mods in the modpack list above.
+- Builds: Loom 1.17-SNAPSHOT (`fabric/`); Gradle offline.
+
+## Open issues / decisions to check with Kyle
+1. **Bedrock hit 2 has no left-swing clip.** Bedrock viewers see the same right → left `swing` twice, with the forehand slash both times so the slash matches the swing. The spike drew a backhand ribbon on Bedrock hit 2; the rule "slash matches what that platform's viewers see" made me change it.
+   - To restore the spike look, set `bedrock-slash: 2` on hit 2.
+   - Better: Kyle makes a left-horizontal clip in Blockbench. Then set `bedrock-clip` and `bedrock-slash: 2`.
+2. **What "Bedrock instant" means.** I kept the spike's approved Bedrock timing so the feel is unchanged: Bedrock viewers' slash and sound at 0.3 s, damage at 0.4 s (the blade cut of Kyle's 0.69 s clip). Java viewers see a Bedrock attacker's slash at once.
+   - For truly instant, set `timing.bedrock-attacker.damage-ms` (and `sound-ms`) to 0.
+3. **The cross-platform timing gap is still open** (as the brief says): Java attackers hit at 0.5 s, and Bedrock viewers see a Java attacker's swing clip end before the damage lands. It is configurable.
+4. **Nothing has been seen in-game.**
+   - The client mod has never been launched. Its mixins are the same code and targets as hel_tp 0.3.2, which ran in-game, but this jar was built by Loom instead of plain javac.
+   - The hit sparks are new art.
+5. **Damage is flat 7 / 9.** The spike scaled damage by attack charge.
+6. **Eclipse reach is 3.5** (spike: 9.2), so the bigger Eclipse slash art reaches further than it hits. Real Eclipse Form rules come later.
+7. **Excluded from the neutral list:** iron golems, snow golems and passive animals, as "friendly". The list is in config.
+8. **`modpack-check.download-url` is empty.** Kyle decides where the .mrpack lives; the message says "ask Kyle for it" until then.
+9. **Live server:** the self-hosted Java pack on port 8767 will likely need `java-pack.url` (an external host) on UltraServers.
+10. **Not done, carried over from the spike:**
+    - first-person aura and motes;
+    - the Bedrock smear is not attached to the blade;
+    - the Normal form has no aura;
+    - the claw slash style was not ported (only the approved default, "single").
+11. **Internal Geyser API.** `GeyserSession#sendUpstreamPacket` is internal. Re-check it with `javap` after any Geyser update.
