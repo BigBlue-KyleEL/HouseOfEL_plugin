@@ -35,3 +35,6 @@ secrets.yml
 # Python
 __pycache__/
 *.pyc
+
+# fabric/ compile-only third-party jars (see fabric/libs/README.md)
+/fabric/libs/*.jar

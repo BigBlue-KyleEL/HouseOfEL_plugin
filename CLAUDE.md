@@ -12,9 +12,16 @@ Gradle multi-module project, 5 plugin modules:
 - `HEL-Encounters` — combat/encounter systems (MythicMobs bridging)
 - `HEL-LLM` — Gemini API bridge for lore/quest NPC dialogue
 - `HEL-Blueprint` — Syncmatica share → Bedrock HoloPrint blueprint bridge (self-contained, removable)
+- `HEL-Weapons` — weapon engine + personal weapons (miriyoku's Eclipse Scythe / Reaping Arc); owns `/hel weapon`
+  through HEL-Core's sub-command registry (`HELCore#registerSubcommand`)
 
 `HEL-BlueprintExt/` is a **separate** Gradle build (a Geyser extension, compiled against the live
 Geyser jar), not part of the root build: `.\gradlew.bat -p HEL-BlueprintExt build`.
+`HEL-WeaponsExt/` is the same kind of separate Geyser-extension build (Bedrock drawing for HEL-Weapons; its only
+contract with HEL-Weapons is the in-process `WeaponFxEvent`): `.\gradlew.bat -p HEL-WeaponsExt build`.
+Weapon packs (Bedrock + Java + Geyser mapping) come from `python tools/weapons/port_spike_packs.py`; the Java client
+modpack from `python tools/weapons/build_mrpack.py` (after `:fabric:build`). `fabric/` needs the local PAL jars in
+`fabric/libs/` (see its README; not committed).
 
 All shared build config (repositories, Paper API dependency, Java toolchain) lives in the **root** `build.gradle.kts` via a `subprojects { }` block. Each module's own `build.gradle.kts` is intentionally near-empty — don't add per-module repository/dependency config unless a module genuinely needs something the others don't.
 

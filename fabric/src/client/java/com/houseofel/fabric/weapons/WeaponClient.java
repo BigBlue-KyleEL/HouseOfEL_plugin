@@ -1,0 +1,225 @@
+package com.houseofel.fabric.weapons;
+
+import com.zigythebird.playeranim.animation.PlayerAnimResources;
+import com.zigythebird.playeranim.animation.PlayerAnimationController;
+import com.zigythebird.playeranim.animation.PlayerRawAnimationBuilder;
+import com.zigythebird.playeranim.api.PlayerAnimationAccess;
+import com.zigythebird.playeranim.api.PlayerAnimationFactory;
+import com.zigythebird.playeranimcore.animation.layered.modifier.AbstractFadeModifier;
+import com.zigythebird.playeranimcore.animation.layered.modifier.AdjustmentModifier;
+import com.zigythebird.playeranimcore.easing.EasingType;
+import com.zigythebird.playeranimcore.enums.PlayState;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Avatar;
+import net.minecraft.world.entity.Entity;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * House of EL weapons on Java (ported from the weapon-visuals spike's hel_tp 0.3.2, approved 2026-11-04).
+ * <ul>
+ *   <li>Body animations through Player Animation Library. Better Combat installed (the modpack has it): its two-handed
+ *       scythe pose and its horizontal slashes, played from Better Combat's own jar (All Rights Reserved - never
+ *       copied). Otherwise Kyle's Blockbench clips (assets/houseofel/player_animations/scythe.json).</li>
+ *   <li>Per-frame two-handed grip, back carry when relaxed ({@link Grip}, the mixins), Eclipse aura
+ *       ({@link EclipseAura}), Normal/Eclipse transform and hit sparks ({@link EclipseTransform}).</li>
+ * </ul>
+ * Server -> client: houseofel:weapon (HEL-Weapons ClientChannel: op 1 = entity id + clip, op 2 = spark). The old spike
+ * channel hel:tp (entity id + clip) is still understood so the dev server's /spike scythes keep animating.
+ * Registering houseofel:weapon is also how the server knows this mod is installed.
+ */
+public final class WeaponClient {
+
+    /** houseofel:weapon. op 1: anim (VarInt entity id, String clip); op 2: spark (float x, y, z, byte form). */
+    public record WeaponPayload(byte op, int entityId, String clip, float x, float y, float z, boolean eclipse)
+            implements CustomPacketPayload {
+        public static final Type<WeaponPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("houseofel", "weapon"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, WeaponPayload> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeByte(p.op);
+                    if (p.op == 1) {
+                        buf.writeVarInt(p.entityId);
+                        buf.writeUtf(p.clip);
+                    } else {
+                        buf.writeFloat(p.x);
+                        buf.writeFloat(p.y);
+                        buf.writeFloat(p.z);
+                        buf.writeByte(p.eclipse ? 1 : 0);
+                    }
+                },
+                buf -> {
+                    byte op = buf.readByte();
+                    if (op == 1) return new WeaponPayload(op, buf.readVarInt(), buf.readUtf(), 0, 0, 0, false);
+                    if (op == 2) return new WeaponPayload(op, 0, "", buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readByte() != 0);
+                    buf.skipBytes(buf.readableBytes());   // a newer server's op: ignore it
+                    return new WeaponPayload(op, 0, "", 0, 0, 0, false);
+                });
+
+        @Override
+        public Type<WeaponPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** The spike's hel:tp (entity id + clip), dev server only. */
+    public record SpikeTpPayload(int entityId, String clip) implements CustomPacketPayload {
+        public static final Type<SpikeTpPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("hel", "tp"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SpikeTpPayload> CODEC = StreamCodec.of(
+                (buf, p) -> { buf.writeVarInt(p.entityId); buf.writeUtf(p.clip); },
+                buf -> new SpikeTpPayload(buf.readVarInt(), buf.readUtf()));
+
+        @Override
+        public Type<SpikeTpPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** our layer on every player; 1500+ = important gameplay animation (PAL docs) */
+    private static final Identifier LAYER = Identifier.fromNamespaceAndPath("houseofel", "weapon");
+    private static final Set<String> LOOPS = Set.of("idle_ready", "idle_relaxed");
+    private static final int FADE_TICKS = 3;     // Bedrock's runtime blend is 0.15 s
+    private static final Map<Integer, String> CURRENT = new HashMap<>();
+
+    private static final boolean BC_LOADED = FabricLoader.getInstance().isModLoaded("bettercombat");
+    private static boolean betterCombat = BC_LOADED;
+    private static final Identifier BC_POSE = Identifier.fromNamespaceAndPath("bettercombat", "pose_two_handed_scythe");
+    /** 0 = two_handed_slash_horizontal_right (right -> left), 1 = _left (left -> right) */
+    private static final Identifier[] BC_SLASH = {
+            Identifier.fromNamespaceAndPath("bettercombat", "two_handed_slash_horizontal_right"),
+            Identifier.fromNamespaceAndPath("bettercombat", "two_handed_slash_horizontal_left")};
+    /** spike channel only: it sends a plain "swing", so the side alternates here */
+    private static final Map<Integer, Integer> SPIKE_SIDE = new HashMap<>();
+
+    private WeaponClient() {
+    }
+
+    public static void init() {
+        PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER, 1500, avatar -> {
+            PlayerAnimationController c = new PlayerAnimationController(avatar, (controller, state, setter) -> PlayState.STOP);
+            AdjustmentModifier grip = new AdjustmentModifier(name -> betterCombat && name.equals("right_item")
+                    ? Grip.modifier() : Optional.empty());
+            grip.fadeIn = false;                             // BC slashes have a 9-tick beginTick: keep the grip fixed
+            grip.fadeOut = false;
+            c.addModifierBefore(grip);
+            return c;
+        });
+        Grip.load();
+        PayloadTypeRegistry.clientboundPlay().register(WeaponPayload.TYPE, WeaponPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SpikeTpPayload.TYPE, SpikeTpPayload.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(WeaponPayload.TYPE, (p, ctx) -> {
+            if (p.op() == 1) play(p.entityId(), p.clip());
+            else if (p.op() == 2) EclipseTransform.spark(p.x(), p.y(), p.z(), p.eclipse());
+        });
+        ClientPlayNetworking.registerGlobalReceiver(SpikeTpPayload.TYPE, (p, ctx) -> {
+            String clip = p.clip();
+            if (clip.equals("swing")) clip = SPIKE_SIDE.merge(p.entityId(), 1, (a, b) -> 1 - a) == 0 ? "swing_right" : "swing_left";
+            play(p.entityId(), clip);
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            CURRENT.clear();
+            SPIKE_SIDE.clear();
+        });
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) -> dispatcher.register(
+                ClientCommands.literal("hoel").then(ClientCommands.literal("style")
+                                .then(ClientCommands.literal("house").executes(s -> style(s.getSource(), false)))
+                                .then(ClientCommands.literal("bettercombat").executes(s -> style(s.getSource(), true))))
+                        .then(Grip.command())));
+        EclipseTransform.init();
+    }
+
+    private static int style(FabricClientCommandSource source, boolean bc) {
+        if (bc && !BC_LOADED) {
+            source.sendError(Component.literal("Better Combat is not installed in this game."));
+            return 0;
+        }
+        betterCombat = bc;
+        CURRENT.clear();
+        source.sendFeedback(Component.literal("Weapon animations: " + (bc ? "Better Combat" : "House of EL (Kyle's clips)")
+                + " - takes effect on the next draw/swing."));
+        return 1;
+    }
+
+    /** Better Combat mode and one of its animations is on this player (the weapon is out) */
+    static boolean betterCombatPosing(int entityId) {
+        return betterCombat && "pose".equals(CURRENT.get(entityId));
+    }
+
+    /** Better Combat mode, weapon held but calm (sheathed/relaxed: BC has no animation): worn on the back, hand free */
+    public static boolean onBack(int entityId) {
+        return betterCombat && "none".equals(CURRENT.get(entityId));
+    }
+
+    /** which Better Combat animation is on this player: 0 = first slash, 1 = second (mirrored) slash, 2 = held pose */
+    static int bcPhase(int entityId) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !(level.getEntity(entityId) instanceof Avatar avatar)) return 2;
+        if (!(PlayerAnimationAccess.getPlayerAnimationLayer(avatar, LAYER) instanceof PlayerAnimationController c)) return 2;
+        var current = c.getCurrentAnimationInstance();
+        if (current == null) return 2;
+        if (current == PlayerAnimResources.getAnimationOptional(BC_SLASH[1]).orElse(null)) return 1;
+        if (current == PlayerAnimResources.getAnimationOptional(BC_SLASH[0]).orElse(null)) return 0;
+        return 2;
+    }
+
+    private static void play(int entityId, String clip) {
+        var level = Minecraft.getInstance().level;
+        Entity e = level == null ? null : level.getEntity(entityId);
+        if (!(e instanceof Avatar avatar)) return;          // not loaded here; held idles are re-sent every 2 s
+        if (!(PlayerAnimationAccess.getPlayerAnimationLayer(avatar, LAYER) instanceof PlayerAnimationController c)) return;
+        String was = CURRENT.get(entityId);
+        boolean running = was != null && c.isActive();
+        if (clip.equals("off")) {
+            CURRENT.remove(entityId);
+            if (running) c.stop();                           // the weapon has left the hand: no blend needed
+            return;
+        }
+        if (betterCombat) {
+            playBetterCombat(entityId, clip, c, was, running);
+            return;
+        }
+        String house = clip.startsWith("swing") ? "swing" : clip;   // Kyle's set has one swing clip
+        if (running && house.equals(was) && LOOPS.contains(house)) return;   // re-sent held idle: keep it steady
+        Identifier id = Identifier.fromNamespaceAndPath("houseofel", house);
+        // Kyle's clips chain (each starts where the previous ends), so switch directly; blend only out of vanilla.
+        boolean ok = running ? c.triggerAnimation(id)
+                : c.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(FADE_TICKS, EasingType.EASE_IN_OUT_SINE), id, true);
+        if (ok) CURRENT.put(entityId, house);
+    }
+
+    /** BC has a held pose and slashes only: draw -> pose, swing -> that slash then pose, sheathe -> back to vanilla. */
+    private static void playBetterCombat(int entityId, String clip, PlayerAnimationController c, String was, boolean running) {
+        AbstractFadeModifier fade = AbstractFadeModifier.standardFadeIn(FADE_TICKS, EasingType.EASE_IN_OUT_SINE);
+        switch (clip) {
+            case "unsheathe", "idle_ready" -> {
+                if (running && "pose".equals(was)) return;   // already posed, or a slash that ends in the pose
+                c.replaceAnimationWithFade(fade, PlayerRawAnimationBuilder.begin().thenLoop(BC_POSE).build(), true);
+                CURRENT.put(entityId, "pose");
+            }
+            case "swing_right", "swing_left" -> {
+                // the server picks the side from the combo step (hit 1 right -> left, hit 2 left -> right)
+                Identifier slash = BC_SLASH[clip.equals("swing_left") ? 1 : 0];
+                c.replaceAnimationWithFade(fade, PlayerRawAnimationBuilder.begin().thenPlay(slash).thenLoop(BC_POSE).build(), true);
+                CURRENT.put(entityId, "pose");               // the server's idle_ready after the swing is a no-op
+            }
+            default -> {                                     // sheathe / idle_relaxed: BC has none, back to vanilla
+                if (running) c.stop();                       // PAL ignores a fade to null
+                CURRENT.put(entityId, "none");
+            }
+        }
+    }
+}

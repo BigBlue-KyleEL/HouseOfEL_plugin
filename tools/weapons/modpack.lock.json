@@ -1,0 +1,78 @@
+{
+ "name": "House of EL",
+ "minecraft": "26.1.2",
+ "fabric-loader": "0.19.3",
+ "note": "Pinned to the versions on Kyle's dev profile (spike report, status 2026-11-04). Hashes checked against the Modrinth API 2026-11-04.",
+ "mods": [
+  {
+   "file": "fabric-api-0.154.0+26.1.2.jar",
+   "version": "0.154.0+26.1.2",
+   "project_id": "P7dR8mSH",
+   "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/1F9Sl2ke/fabric-api-0.154.0%2B26.1.2.jar",
+   "sha1": "6ece84e474f695024879b240b3f507d2790395d4",
+   "sha512": "0f5885ca80716dee547e8e8ec6c2eda137b5591d40d8fb424d9d1d99a3e5c7a6d861ef11590903f9fa18838806de8876e51285c5d830cfa50f518c0217139e78",
+   "size": 2514453,
+   "why": "Fabric API (networking, commands, rendering)"
+  },
+  {
+   "file": "PlayerAnimationLibMerged-1.2.8+mc.26.1.jar",
+   "version": "1.2.8",
+   "project_id": "ha1mEyJS",
+   "url": "https://cdn.modrinth.com/data/ha1mEyJS/versions/QmAdOGjK/PlayerAnimationLibMerged-1.2.8%2Bmc.26.1.jar",
+   "sha1": "8ee9d476ac0c688c54495b53534b13eab460a211",
+   "sha512": "5e259e531dd667ec58eca115d52b828411309112db5d1aa9331a8ead905a613a3f80cb3eec6d0fddabf2e59eadcef3f0dd6aab45012866af8388456feefc4e8c",
+   "size": 420035,
+   "why": "Player Animation Library: plays the weapon animations"
+  },
+  {
+   "file": "EPC-2.2.3-26.1.2-fabric.jar",
+   "version": "2.2.3",
+   "project_id": "G65BPCre",
+   "url": "https://cdn.modrinth.com/data/G65BPCre/versions/nwqyepxD/EPC-2.2.3-26.1.2-fabric.jar",
+   "sha1": "0eea0470e9a3c2b84220cb044f33a68f349e6379",
+   "sha512": "99f8e1dd067a4bcb0bf17b5b1e45265c888e910c140b0fb6cf0e9a709adf14b82955e3a3c3c13e4651b08c2021cca5ff8bc34cb061e6ea2c3e25aec8abb90c81",
+   "size": 84704,
+   "why": "Entity Player Compat: lets PAL work with EMF / Fresh Animations"
+  },
+  {
+   "file": "bettercombat-fabric-3.2.2+26.1.2.jar",
+   "version": "3.2.2+26.1.2-fabric",
+   "project_id": "5sy6g3kz",
+   "url": "https://cdn.modrinth.com/data/5sy6g3kz/versions/1UMcSrDb/bettercombat-fabric-3.2.2%2B26.1.2.jar",
+   "sha1": "17bd91141c0329fea28bfc09d4a91592dd75375a",
+   "sha512": "985b7f1604972ac9bc91717e40d0e8b6e2d03354ed6a56b1c5a879b00f49c9b057d207b3e6513b8314716d83b09b07d441bc2415ea8e9dbfdac8d060b9e8820c",
+   "size": 930425,
+   "why": "Better Combat: its scythe animations are played (All Rights Reserved: Modrinth download only, never bundled)"
+  },
+  {
+   "file": "cloth-config-26.1.154.jar",
+   "version": "26.1.154+fabric",
+   "project_id": "9s6osm5g",
+   "url": "https://cdn.modrinth.com/data/9s6osm5g/versions/GFM8zh9J/cloth-config-26.1.154.jar",
+   "sha1": "832f9047bc4af13587709c74f7c37e1c8579d1eb",
+   "sha512": "8bfb75f2cac0a9910316c6a368a228c0f8f1261ac6f03dec5fba594e1619ac04334a3df4fb29778d61d0b8290d55949371a523d722b35501bf9a2902956d3b17",
+   "size": 1135373,
+   "why": "required by Better Combat"
+  },
+  {
+   "file": "entity_model_features-3.2.4-26.1-fabric.jar",
+   "version": "3.2.4-fabric-26.1",
+   "project_id": "4I1XuqiY",
+   "url": "https://cdn.modrinth.com/data/4I1XuqiY/versions/3AWXQABp/entity_model_features-3.2.4-26.1-fabric.jar",
+   "sha1": "7a43e5c92b87e360bfa0156870f2097549e3732d",
+   "sha512": "b4b27472517832751200532f0542ada0a8d700039eac1222f9944a42fc965ba361d5119d53593a733cd4807ab4337f2143959762f8a0ea01bc5eb1d98ff3dc6e",
+   "size": 577617,
+   "why": "required by Entity Player Compat"
+  },
+  {
+   "file": "entity_texture_features_26.1-fabric-7.1.jar",
+   "version": "7.1-fabric-26.1",
+   "project_id": "BVzZfTc1",
+   "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/pzW03Rc5/entity_texture_features_26.1-fabric-7.1.jar",
+   "sha1": "ff6284b53ad23e06bc082d1e05e8828e47455126",
+   "sha512": "9d740d901f691a5b9fb1eaa4acec488c9ceba2fa90742a8ca66f60a303b28c388cd2da8a6d2aac1aef3b0783bfeea5843657938bd6a5810e468ef7be12bd2b8b",
+   "size": 740706,
+   "why": "required by Entity Model Features"
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+package com.houseofel.weapons;
+
+import com.houseofel.weapons.engine.WeaponDefinition;
+import com.houseofel.weapons.engine.WeaponForm;
+import com.houseofel.weapons.engine.WeaponRegistry;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Real weapon items. A weapon is recognised ONLY by its PersistentDataContainer keys (namespace hel_weapons), never by
+ * its name, lore or model: hel_weapons:weapon_id and hel_weapons:form.
+ */
+public final class WeaponItems {
+    public static final String NAMESPACE = "hel_weapons";
+    public static final NamespacedKey WEAPON_ID = new NamespacedKey(NAMESPACE, "weapon_id");
+    public static final NamespacedKey FORM = new NamespacedKey(NAMESPACE, "form");
+
+    /** A held weapon: its definition, current form and the stack itself. */
+    public record Held(WeaponDefinition weapon, WeaponForm form, ItemStack stack) {
+        public boolean isForm(String id) {
+            return form.id().equals(id);
+        }
+    }
+
+    private final WeaponRegistry registry;
+
+    public WeaponItems(WeaponRegistry registry) {
+        this.registry = registry;
+    }
+
+    public ItemStack create(WeaponDefinition weapon, WeaponForm form) {
+        Material base = Material.matchMaterial(weapon.baseItem());
+        ItemStack stack = new ItemStack(base == null ? Material.NETHERITE_HOE : base);
+        ItemMeta meta = stack.getItemMeta();
+        meta.customName(Component.text(weapon.displayName(), TextColor.color(0xC9A0DC))
+                .decoration(TextDecoration.ITALIC, false));
+        meta.lore(List.of(Component.text(weapon.tagline(), NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, true)));
+        meta.setUnbreakable(true);
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_UNBREAKABLE);
+        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        pdc.set(WEAPON_ID, PersistentDataType.STRING, weapon.id());
+        applyForm(meta, form);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    private static void applyForm(ItemMeta meta, WeaponForm form) {
+        meta.getPersistentDataContainer().set(FORM, PersistentDataType.STRING, form.id());
+        meta.setItemModel(NamespacedKey.fromString(form.itemModel()));
+    }
+
+    /** Switch an existing weapon item to another form in place (keeps everything else on the item). */
+    public void setForm(ItemStack stack, WeaponForm form) {
+        ItemMeta meta = stack.getItemMeta();
+        applyForm(meta, form);
+        stack.setItemMeta(meta);
+    }
+
+    public Optional<Held> read(ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || !stack.hasItemMeta()) return Optional.empty();
+        PersistentDataContainer pdc = stack.getItemMeta().getPersistentDataContainer();
+        String id = pdc.get(WEAPON_ID, PersistentDataType.STRING);
+        if (id == null) return Optional.empty();
+        Optional<WeaponDefinition> weapon = registry.get(id);
+        if (weapon.isEmpty()) return Optional.empty();
+        String formId = pdc.get(FORM, PersistentDataType.STRING);
+        WeaponForm form = weapon.get().form(formId == null ? "" : formId).orElse(weapon.get().defaultForm());
+        return Optional.of(new Held(weapon.get(), form, stack));
+    }
+
+    public Optional<Held> held(Player p) {
+        return read(p.getInventory().getItemInMainHand());
+    }
+}

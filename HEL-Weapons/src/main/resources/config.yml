@@ -1,0 +1,104 @@
+# HEL-Weapons - every number of the weapon engine and miriyoku's normal attack.
+# Restart the server after editing (no live reload).
+
+weapons:
+  miriyoku_scythe:
+    owner: miriyoku
+    display-name: "Eclipse Scythe"          # working name
+    tagline: "Darkness that shelters."      # placeholder
+    base-item: NETHERITE_HOE                # vanilla item underneath (its own damage is cancelled)
+
+# Reaping Arc: 2-hit combo of alternating horizontal slashes.
+#   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
+#   bedrock-clip  = Kyle's Blockbench clip animation.hel_weapons.tp.<clip> for Bedrock viewers. Only ONE third-person
+#                   swing clip exists so far ("swing", right->left), so both hits use it.
+#   java-slash / bedrock-slash = slash pose drawn for that platform's viewers: 1 = forehand (right->left),
+#                   2 = backhand (left->right). Each must match the swing that platform's viewers see, so Bedrock
+#                   hit 2 uses pose 1 until a left-swing clip exists (then set bedrock-clip and bedrock-slash: 2).
+reaping-arc:
+  hits:
+    - {damage: 7, knockback: false, java-clip: swing_right, bedrock-clip: swing, java-slash: 1, bedrock-slash: 1}
+    - {damage: 9, knockback: true,  java-clip: swing_left,  bedrock-clip: swing, java-slash: 2, bedrock-slash: 1}
+  combo-reset-ms: 1500        # idle time after a swing ends before the combo goes back to hit 1
+  reach:
+    normal: 3.5               # blocks, to the near side of the target
+    eclipse: 3.5
+  arc-degrees: 180            # everything in front
+  height-below-eye: 2.6
+  height-above-eye: 1.8
+  hug-distance: 0.8           # anything this close counts even if just outside the arc
+  eclipse-damage-multiplier: 1.0
+  knockback:                  # hit 2's wind gust: about 4 blocks
+    horizontal: 0.52
+    vertical: 0.35
+
+umbra:
+  per-landed-swing: 4         # once per swing that hits at least one target
+  max: 100
+  action-bar: true            # show "Umbra x / 100" while holding the weapon
+
+targets:                      # shared filter: hostile + neutral mobs only
+  include-passive: false      # cows, sheep, ... (off)
+  neutral-types: [BEE, WOLF, LLAMA, TRADER_LLAMA, PANDA, POLAR_BEAR, DOLPHIN, GOAT, ENDERMAN, ZOMBIFIED_PIGLIN, PIGLIN, SPIDER, CAVE_SPIDER]
+  protected-tag: hel_weapons_protected   # scoreboard tag: never hit this entity
+  # Always excluded: players, tamed pets, villagers, wandering traders, armor stands, Citizens NPCs (Helper NPCs).
+
+swing-length-ms:              # how long one swing lasts (a click during it queues ONE more)
+  java: 1500                  # Better Combat's scythe slash
+  bedrock: 690                # Kyle's swing clip
+
+input:
+  swing-dedupe-ms:            # two swing reports closer than this are one click (Bedrock taps can double-fire)
+    java: 150
+    bedrock: 250
+  ignore-swing-after-use-ms: 250   # the arm swing of a right click / long-press is not an attack
+
+# When each part lands, in ms after the swing starts, per ATTACKER platform.
+# Each viewer platform's slash waits for the swing that platform's viewers see.
+timing:
+  java-attacker:              # Kyle 2026-11-04: Java hits land 0.5 s after the click (Better Combat's slash)
+    damage-ms: 500
+    sound-ms: 500
+    java-viewer-slash-ms: 500
+    bedrock-viewer-slash-ms: 300   # cut of Kyle's Bedrock swing clip
+  bedrock-attacker:           # the spike's Bedrock timing (blade cut of Kyle's 0.69 s clip); 0 = truly instant
+    damage-ms: 400
+    sound-ms: 300
+    java-viewer-slash-ms: 0
+    bedrock-viewer-slash-ms: 300
+
+effects:
+  max-per-player: 3           # swing effects alive at once; extra swings skip the effect (damage still lands)
+  max-server: 24
+  view-range: 48
+  java-slash-reach-scale: 1.3 # Java ribbons sit 30% further out ("the slashes feel too close", Kyle)
+  ribbon-after-smear-ticks: 1 # the blade smear leads, the blood slash draws in a tick behind it
+  hit-sparks: true
+
+eclipse-transform:            # /hel weapon form eclipse (TEST ONLY)
+  aoe-damage: 5               # 360-degree release, same target filter
+  aoe-radius: 9.2
+  release-ticks: 41
+
+third-person:                 # body animation states
+  draw-ms: 900
+  sheathe-ms: 900
+  calm-ms: 6000               # this long without attacking -> sheathe (Java: carried on the back)
+  resend-ms: 2000
+
+modpack-check:                # Java players without the House of EL client pack get a message (never a kick)
+  enabled: true
+  delay-seconds: 8
+  download-url: ""            # where to get the pack; empty = "ask Kyle for it"
+  message: "Hi {player}! House of EL needs its Java client pack to show weapons and their animations. Get it: {url} (open it in the Modrinth App, then play from that profile)."
+
+java-pack:                    # the weapons resource pack for Java players, stacked on the server pack
+  enabled: true
+  file: packs/HEL-Weapons-Java.zip   # inside plugins/HEL-Weapons/
+  url: ""                     # empty = serve it from this plugin (below)
+  self-host:
+    enabled: true
+    port: 8767
+    public-host: ""           # the address players use to reach this machine, e.g. 192.168.1.52
+  prompt: ""
+  required: false

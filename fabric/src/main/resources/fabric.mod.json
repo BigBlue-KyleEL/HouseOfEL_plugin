@@ -2,18 +2,32 @@
     "schemaVersion": 1,
     "id": "houseofel-gui",
     "version": "${version}",
-    "name": "House of EL GUI",
-    "description": "Custom GUI renderer for the House of EL server",
-    "authors": ["KyleEL"],
+    "name": "House of EL",
+    "description": "House of EL client mod: custom GUI, plus personal-weapon animations and effects (needs Player Animation Library; plays Better Combat's animations when it is installed)",
+    "authors": [
+        "KyleEL"
+    ],
     "contact": {},
     "license": "All Rights Reserved",
     "environment": "client",
     "entrypoints": {
-        "client": ["com.houseofel.fabric.HouseOfElClient"]
+        "client": [
+            "com.houseofel.fabric.HouseOfElClient"
+        ]
     },
     "depends": {
         "fabricloader": ">=0.19.3",
         "fabric-api": ">=0.147.0",
-        "minecraft": ">=26.1.2"
+        "minecraft": ">=26.1.2",
+        "player_animation_library": ">=1.2.8"
+    },
+    "mixins": [
+        {
+            "config": "houseofel.mixins.json",
+            "environment": "client"
+        }
+    ],
+    "recommends": {
+        "bettercombat": ">=3.2.2"
     }
 }

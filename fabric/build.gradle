@@ -6,6 +6,9 @@ base {
 	archivesName = "HEL-GUI"
 }
 
+// 0.2.0: + weapon animations/effects (merged from the weapon-visuals spike's hel_tp 0.3.2)
+version = "0.2.0"
+
 repositories {
 	maven { url "https://maven.fabricmc.net/" }
 }
@@ -36,4 +39,8 @@ dependencies {
 
 	implementation project(":common")
 	include project(":common")
+
+	// Weapons: Player Animation Library (compile-only; the modpack installs it). See libs/README.md.
+	compileOnly fileTree(dir: "libs", include: "*.jar")
+	clientCompileOnly fileTree(dir: "libs", include: "*.jar")
 }

@@ -1,0 +1,140 @@
+package com.houseofel.weapons;
+
+import com.houseofel.core.HELCore;
+import com.houseofel.weapons.engine.PlayerWeaponState;
+import com.houseofel.weapons.engine.SkillRegistry;
+import com.houseofel.weapons.engine.WeaponDefinition;
+import com.houseofel.weapons.engine.WeaponForm;
+import com.houseofel.weapons.engine.WeaponRegistry;
+import com.houseofel.weapons.engine.WeaponSettings;
+import com.houseofel.weapons.fx.ClientChannel;
+import com.houseofel.weapons.fx.SlashFx;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * HEL-Weapons: the weapon engine (registries, items, per-player state, shared target filter, timing, caps) and
+ * miriyoku's Eclipse Scythe with its normal attack, Reaping Arc. All weapon logic lives here, in Java.
+ */
+public final class HELWeapons extends JavaPlugin implements Listener {
+    public static final String MIRIYOKU_SCYTHE = "miriyoku_scythe";
+    private static final NamespacedKey UMBRA_KEY = new NamespacedKey(WeaponItems.NAMESPACE, "umbra");
+
+    private final Map<UUID, PlayerWeaponState> states = new ConcurrentHashMap<>();
+    private WeaponSettings settings;
+    private WeaponItems items;
+    private ThirdPerson thirdPerson;
+    private ClientChannel channel;
+    private JavaPackService pack;
+    private HELCore core;
+    private long ticks;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        FileConfiguration cfg = getConfig();
+        settings = new WeaponSettings(path -> {
+            Object v = cfg.get(path);
+            // Bukkit hands back sections for maps; the engine only needs plain values and lists
+            return v instanceof org.bukkit.configuration.ConfigurationSection s ? s.getValues(false) : v;
+        });
+
+        SkillRegistry skills = new SkillRegistry();
+        skills.register(ReapingArc.DEFINITION);
+        WeaponRegistry weapons = new WeaponRegistry();
+        String w = "weapons." + MIRIYOKU_SCYTHE + ".";
+        weapons.register(new WeaponDefinition(MIRIYOKU_SCYTHE, cfg.getString(w + "owner", "miriyoku"),
+                cfg.getString(w + "display-name", "Eclipse Scythe"),
+                cfg.getString(w + "tagline", "Darkness that shelters."), cfg.getString(w + "base-item", "NETHERITE_HOE"),
+                List.of(new WeaponForm("normal", "hel_weapons:miriyoku_scythe_normal"),
+                        new WeaponForm("eclipse", "hel_weapons:miriyoku_scythe_eclipse")),
+                List.of(ReapingArc.DEFINITION.id())));
+
+        PlatformService platforms = new PlatformService();
+        items = new WeaponItems(weapons);
+        channel = new ClientChannel(this);
+        channel.register();
+        thirdPerson = new ThirdPerson(settings, channel, this::state, getLogger());
+        Sweep sweep = new Sweep(settings);
+        SlashFx slashes = new SlashFx(this, platforms, settings);
+        ReapingArc reapingArc = new ReapingArc(this, settings, platforms, sweep, slashes, channel, thirdPerson, this::state);
+        EclipseTransform transform = new EclipseTransform(this, settings, sweep, slashes, reapingArc);
+
+        var pm = getServer().getPluginManager();
+        pm.registerEvents(this, this);
+        pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state), this);
+        pm.registerEvents(new ModpackCheck(this, settings, platforms), this);
+        pack = new JavaPackService(this, platforms, cfg.getConfigurationSection("java-pack"));
+        pm.registerEvents(pack, this);
+
+        core = (HELCore) pm.getPlugin("HEL-Core");
+        core.registerSubcommand("weapon", new WeaponCommand(weapons, items, transform, settings, this::state));
+
+        getServer().getOnlinePlayers().forEach(this::load);
+        getServer().getScheduler().runTaskTimer(this, this::tick, 2L, 2L);
+        getLogger().info("HEL-Weapons enabled: " + weapons.all().size() + " weapon(s), " + skills.all().size()
+                + " skill(s), " + settings.hits.size() + "-hit Reaping Arc.");
+    }
+
+    @Override
+    public void onDisable() {
+        if (core != null) core.unregisterSubcommand("weapon");
+        getServer().getOnlinePlayers().forEach(this::save);
+        if (pack != null) pack.stop();
+        if (channel != null) channel.unregister();
+    }
+
+    public PlayerWeaponState state(Player p) {
+        return states.computeIfAbsent(p.getUniqueId(), k -> new PlayerWeaponState(0));
+    }
+
+    private void load(Player p) {
+        Integer umbra = p.getPersistentDataContainer().get(UMBRA_KEY, PersistentDataType.INTEGER);
+        states.put(p.getUniqueId(), new PlayerWeaponState(umbra == null ? 0 : Math.min(umbra, settings.umbraMax)));
+    }
+
+    private void save(Player p) {
+        PlayerWeaponState s = states.get(p.getUniqueId());
+        if (s != null) p.getPersistentDataContainer().set(UMBRA_KEY, PersistentDataType.INTEGER, s.umbra.value());
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        load(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        save(event.getPlayer());
+        states.remove(event.getPlayer().getUniqueId());
+        thirdPerson.forget(event.getPlayer().getUniqueId());
+    }
+
+    /** Every 2 ticks: third-person animation states; once a second: the Umbra action bar for weapon holders. */
+    private void tick() {
+        ticks += 2;
+        long now = System.currentTimeMillis();
+        for (Player p : getServer().getOnlinePlayers()) {
+            boolean holds = items.held(p).isPresent();
+            thirdPerson.tick(p, holds, now);
+            if (holds && settings.umbraActionBar && ticks % 20 == 0) {
+                p.sendActionBar(Component.text("Umbra " + state(p).umbra.value() + " / " + settings.umbraMax,
+                        TextColor.color(0xB07CC6)));
+            }
+        }
+    }
+}

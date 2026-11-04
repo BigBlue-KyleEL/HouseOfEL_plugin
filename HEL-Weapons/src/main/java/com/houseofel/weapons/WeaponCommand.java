@@ -1,0 +1,141 @@
+package com.houseofel.weapons;
+
+import com.houseofel.weapons.engine.PlayerWeaponState;
+import com.houseofel.weapons.engine.WeaponDefinition;
+import com.houseofel.weapons.engine.WeaponForm;
+import com.houseofel.weapons.engine.WeaponRegistry;
+import com.houseofel.weapons.engine.WeaponSettings;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.function.Function;
+
+/**
+ * /hel weapon give &lt;player&gt; &lt;weapon_id&gt;   (console/admin; the one contract Denizen may use)
+ * /hel weapon form &lt;normal|eclipse&gt; [player]  (TEST ONLY: plays the transform visuals; real Eclipse Form later)
+ * /hel weapon info [player]
+ */
+public final class WeaponCommand implements TabExecutor {
+    static final String ADMIN = "houseofel.weapons.admin";
+
+    private final WeaponRegistry weapons;
+    private final WeaponItems items;
+    private final EclipseTransform transform;
+    private final WeaponSettings settings;
+    private final Function<Player, PlayerWeaponState> states;
+
+    public WeaponCommand(WeaponRegistry weapons, WeaponItems items, EclipseTransform transform, WeaponSettings settings,
+                         Function<Player, PlayerWeaponState> states) {
+        this.weapons = weapons;
+        this.items = items;
+        this.transform = transform;
+        this.settings = settings;
+        this.states = states;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (sender instanceof Player && !sender.hasPermission(ADMIN)) {
+            sender.sendMessage("You don't have permission to use weapon commands.");
+            return true;
+        }
+        String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "give" -> give(sender, args);
+            case "form" -> form(sender, args);
+            case "info" -> info(sender, args);
+            default -> sender.sendMessage("Usage: /hel weapon give <player> <weapon_id> | form <normal|eclipse> [player] | info [player]");
+        }
+        return true;
+    }
+
+    private void give(CommandSender sender, String[] args) {
+        if (args.length < 3) {
+            sender.sendMessage("Usage: /hel weapon give <player> <weapon_id>");
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) {
+            sender.sendMessage("Player " + args[1] + " is not online.");
+            return;
+        }
+        Optional<WeaponDefinition> weapon = weapons.get(args[2].toLowerCase(Locale.ROOT));
+        if (weapon.isEmpty()) {
+            sender.sendMessage("Unknown weapon " + args[2] + ". Known: " + weapons.all().stream().map(WeaponDefinition::id).toList());
+            return;
+        }
+        var leftover = target.getInventory().addItem(items.create(weapon.get(), weapon.get().defaultForm()));
+        leftover.values().forEach(s -> target.getWorld().dropItemNaturally(target.getLocation(), s));
+        sender.sendMessage("Gave " + weapon.get().displayName() + " (" + weapon.get().id() + ") to " + target.getName() + ".");
+    }
+
+    private Player targetOf(CommandSender sender, String[] args, int index) {
+        if (args.length > index) return Bukkit.getPlayerExact(args[index]);
+        return sender instanceof Player p ? p : null;
+    }
+
+    private void form(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage("Usage: /hel weapon form <normal|eclipse> [player]  (test only)");
+            return;
+        }
+        Player p = targetOf(sender, args, 2);
+        if (p == null) {
+            sender.sendMessage("Name an online player.");
+            return;
+        }
+        var held = items.held(p);
+        if (held.isEmpty()) {
+            sender.sendMessage(p.getName() + " is not holding a House of EL weapon.");
+            return;
+        }
+        Optional<WeaponForm> form = held.get().weapon().form(args[1].toLowerCase(Locale.ROOT));
+        if (form.isEmpty()) {
+            sender.sendMessage("This weapon has no form " + args[1] + ".");
+            return;
+        }
+        if (held.get().isForm(form.get().id())) {
+            sender.sendMessage("Already in " + form.get().id() + " form.");
+            return;
+        }
+        var stack = p.getInventory().getItemInMainHand();
+        items.setForm(stack, form.get());
+        p.getInventory().setItemInMainHand(stack);
+        if (form.get().id().equals("eclipse")) transform.toEclipse(p);
+        else transform.toNormal(p);
+        sender.sendMessage(p.getName() + "'s weapon -> " + form.get().id() + " (test command).");
+    }
+
+    private void info(CommandSender sender, String[] args) {
+        Player p = targetOf(sender, args, 1);
+        if (p == null) {
+            sender.sendMessage("Name an online player.");
+            return;
+        }
+        var held = items.held(p);
+        sender.sendMessage(p.getName() + ": " + held.map(h -> h.weapon().id() + " / " + h.form().id()).orElse("no weapon in hand")
+                + ", Umbra " + states.apply(p).umbra.value() + "/" + settings.umbraMax);
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (sender instanceof Player && !sender.hasPermission(ADMIN)) return List.of();
+        List<String> out = new ArrayList<>();
+        if (args.length <= 1) out.addAll(List.of("give", "form", "info"));
+        else if (args[0].equalsIgnoreCase("give") && args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+        else if (args[0].equalsIgnoreCase("give") && args.length == 3) weapons.all().forEach(w -> out.add(w.id()));
+        else if (args[0].equalsIgnoreCase("form") && args.length == 2) out.addAll(List.of("normal", "eclipse"));
+        else if (args.length == 3 || (args[0].equalsIgnoreCase("info") && args.length == 2)) {
+            Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+        }
+        String last = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
+        return out.stream().filter(s -> s.toLowerCase(Locale.ROOT).startsWith(last)).toList();
+    }
+}

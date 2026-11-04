@@ -95,6 +95,10 @@ public class HouseOfElClient implements ClientModInitializer {
                     modVersion, GuiConstants.SCHEMA_VERSION);
         });
 
+        // Weapons: animations, grip, Eclipse aura/transform, hit sparks (houseofel:weapon). Registering that channel is
+        // also how HEL-Weapons' join check knows this mod is installed.
+        com.houseofel.fabric.weapons.WeaponClient.init();
+
         LOGGER.info("[HouseOfEL] Client mod initialized (v{})", modVersion);
     }
 }

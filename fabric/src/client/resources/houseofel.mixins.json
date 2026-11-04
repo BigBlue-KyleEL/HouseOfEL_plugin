@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.houseofel.fabric.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["ItemInHandLayerMixin", "AvatarRendererMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

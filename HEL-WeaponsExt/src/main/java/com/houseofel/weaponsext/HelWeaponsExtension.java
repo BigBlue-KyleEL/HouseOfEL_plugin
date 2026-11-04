@@ -1,0 +1,183 @@
+package com.houseofel.weaponsext;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.server.PluginEnableEvent;
+import org.bukkit.plugin.Plugin;
+import org.cloudburstmc.math.vector.Vector3f;
+import org.cloudburstmc.protocol.bedrock.packet.AnimateEntityPacket;
+import org.cloudburstmc.protocol.bedrock.packet.SpawnParticleEffectPacket;
+import org.geysermc.event.subscribe.Subscribe;
+import org.geysermc.geyser.api.GeyserApi;
+import org.geysermc.geyser.api.connection.GeyserConnection;
+import org.geysermc.geyser.api.entity.custom.CustomEntityDefinition;
+import org.geysermc.geyser.api.entity.data.GeyserEntityDataTypes;
+import org.geysermc.geyser.api.entity.type.GeyserEntity;
+import org.geysermc.geyser.api.event.java.ServerSpawnEntityEvent;
+import org.geysermc.geyser.api.event.lifecycle.GeyserDefineEntitiesEvent;
+import org.geysermc.geyser.api.event.lifecycle.GeyserPostInitializeEvent;
+import org.geysermc.geyser.api.extension.Extension;
+import org.geysermc.geyser.api.util.Identifier;
+import org.geysermc.geyser.session.GeyserSession;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+
+/**
+ * HEL-WeaponsExt: draws HEL-Weapons' effects for Bedrock viewers. Holds NO weapon logic: HEL-Weapons fires a
+ * WeaponFxEvent for every Bedrock-side effect and this extension only renders it:
+ * <ul>
+ *   <li>carrier: a hidden text_display that must become a pack custom entity (slash / smear) on Bedrock;</li>
+ *   <li>animate: Kyle's third-person clip on a player (AnimateEntityPacket, the packet behind /playanimation);</li>
+ *   <li>particle: a pack particle (hit sparks, transform implode / streaks / burst / ring / fade).</li>
+ * </ul>
+ * The two packets go through GeyserSession#sendUpstreamPacket, a Geyser internal (not public API) verified against
+ * Geyser-Spigot 2.12.1-b1276, the jar both the dev and live servers run.
+ */
+public class HelWeaponsExtension implements Extension {
+    private static final String WEAPONS_PLUGIN = "HEL-Weapons";
+    private static final String EVENT_CLASS = "com.houseofel.weapons.fx.WeaponFxEvent";
+
+    private final Map<String, CustomEntityDefinition> defs = new ConcurrentHashMap<>();
+    /** Carrier UUID -> what Bedrock should draw. Filled on the main thread BEFORE the carrier is shown to anyone. */
+    private final Map<UUID, CustomEntityDefinition> carriers = new ConcurrentHashMap<>();
+    private Plugin host;
+    private Listener hook;
+    private long animations, particles, swapped;
+
+    @Subscribe
+    public void onDefineEntities(GeyserDefineEntitiesEvent event) {
+        for (String id : FxMessage.ENTITIES) {
+            CustomEntityDefinition def = CustomEntityDefinition.of(Identifier.of(id));
+            event.register(def);
+            defs.put(id, def);
+        }
+        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*)");
+    }
+
+    @Subscribe
+    public void onPostInit(GeyserPostInitializeEvent event) {
+        host = Bukkit.getPluginManager().getPlugin("Geyser-Spigot");
+        if (host == null) {
+            logger().error("Geyser-Spigot plugin not found; HEL-Weapons effects are off for Bedrock");
+            return;
+        }
+        // next tick: every plugin (HEL-Weapons included) has finished enabling by then
+        Bukkit.getScheduler().runTask(host, () -> {
+            Bukkit.getPluginManager().registerEvents(new Listener() {
+                @EventHandler
+                public void onEnable(PluginEnableEvent e) {
+                    if (e.getPlugin().getName().equals(WEAPONS_PLUGIN)) hookWeapons(e.getPlugin());
+                }
+            }, host);
+            Plugin weapons = Bukkit.getPluginManager().getPlugin(WEAPONS_PLUGIN);
+            if (weapons != null && weapons.isEnabled()) hookWeapons(weapons);
+            else logger().warning(WEAPONS_PLUGIN + " is not enabled; waiting for it");
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private void hookWeapons(Plugin weapons) {
+        try {
+            Class<? extends Event> type = Class.forName(EVENT_CLASS, true, weapons.getClass().getClassLoader())
+                    .asSubclass(Event.class);
+            if (hook != null) org.bukkit.event.HandlerList.unregisterAll(hook);
+            hook = new Listener() { };
+            Bukkit.getPluginManager().registerEvent(type, hook, EventPriority.MONITOR, (l, e) -> {
+                if (type.isInstance(e)) handle(FxMessage.parse(((Supplier<Map<String, Object>>) e).get()));
+            }, host);
+            logger().info("Listening to " + WEAPONS_PLUGIN + " effects");
+        } catch (ReflectiveOperationException | ClassCastException e) {
+            logger().error("Could not hook " + WEAPONS_PLUGIN + " (" + e + "); Bedrock weapon effects are off");
+        }
+    }
+
+    /** Main thread (Bukkit event). */
+    private void handle(FxMessage msg) {
+        if (msg == null) return;
+        try {
+            switch (msg) {
+                case FxMessage.Carrier c -> carriers.put(c.uuid(), defs.get(c.entity()));
+                case FxMessage.CarrierEnd c -> carriers.remove(c.uuid());
+                case FxMessage.Animate a -> animate(a);
+                case FxMessage.Particle p -> particle(p);
+            }
+        } catch (RuntimeException e) {   // a broken effect must never break the swing that fired it
+            logger().error("Bedrock effect failed: " + msg + ": " + e);
+        }
+    }
+
+    private void animate(FxMessage.Animate a) {
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            // javaUuid() is null while a Bedrock player is still logging in
+            GeyserEntity entity = a.target().equals(conn.javaUuid()) ? conn.playerEntity() : conn.entities().byUuid(a.target());
+            if (entity == null) continue;
+            AnimateEntityPacket packet = new AnimateEntityPacket();
+            packet.setAnimation(a.animation());
+            packet.setNextState("default");
+            packet.setStopExpression(a.stop());
+            packet.setStopExpressionVersion(0);
+            packet.setController(a.controller());
+            packet.setBlendOutTime(a.blend());
+            packet.getRuntimeEntityIds().add(entity.geyserId());
+            ((GeyserSession) conn).sendUpstreamPacket(packet);
+            if (++animations % 200 == 1) logger().info("sent " + a.animation() + " (#" + animations + ") to " + conn.bedrockUsername());
+        }
+    }
+
+    private void particle(FxMessage.Particle p) {
+        World world = Bukkit.getWorld(p.world());
+        if (world == null) return;
+        int dim = switch (world.getEnvironment()) {
+            case NETHER -> 1;
+            case THE_END -> 2;
+            default -> 0;
+        };
+        Vector3f pos = Vector3f.from(p.x(), p.y(), p.z());
+        double r2 = p.range() * p.range();
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            if (conn.javaUuid() == null) continue;
+            Player viewer = Bukkit.getPlayer(conn.javaUuid());
+            if (viewer == null || viewer.getWorld() != world) continue;
+            Location v = viewer.getLocation();
+            double dx = v.getX() - p.x(), dy = v.getY() - p.y(), dz = v.getZ() - p.z();
+            if (dx * dx + dy * dy + dz * dz > r2) continue;
+            SpawnParticleEffectPacket packet = new SpawnParticleEffectPacket();
+            packet.setDimensionId(dim);
+            packet.setUniqueEntityId(-1);
+            packet.setPosition(pos);
+            packet.setIdentifier(p.id());
+            packet.setMolangVariablesJson(Optional.empty());
+            ((GeyserSession) conn).sendUpstreamPacket(packet);
+            if (++particles % 200 == 1) logger().info("sent " + p.id() + " (#" + particles + ") to " + conn.bedrockUsername());
+        }
+    }
+
+    /**
+     * Netty thread, once per Bedrock viewer. Only reads the map (no Bukkit calls here). A text_display has no default
+     * Bedrock definition, so the event arrives already cancelled; ignoreCancelled = true is needed to see it.
+     */
+    @Subscribe(ignoreCancelled = true)
+    public void onSpawn(ServerSpawnEntityEvent event) {
+        CustomEntityDefinition def = carriers.get(event.uuid());
+        if (def == null) return;
+        event.definition(def);
+        event.preSpawnConsumer(entity -> {
+            // Geyser shows text_display as a scale-0 armor stand: undo that, and keep the hitbox tiny so the slash
+            // never catches attack clicks (the geometry's visible_bounds keep it from being culled)
+            entity.override(GeyserEntityDataTypes.SCALE, 1.0f);
+            entity.override(GeyserEntityDataTypes.WIDTH, 0.1f);
+            entity.override(GeyserEntityDataTypes.HEIGHT, 0.1f);
+        });
+        if (++swapped % 100 == 1) logger().info("drew " + def.identifier() + " (#" + swapped + ") for " + event.connection().bedrockUsername());
+    }
+}

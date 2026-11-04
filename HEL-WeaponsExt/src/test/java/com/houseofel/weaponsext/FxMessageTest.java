@@ -1,0 +1,43 @@
+package com.houseofel.weaponsext;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The map shapes HEL-Weapons' WeaponFxEvent sends (see its javadoc) parse into drawing orders. */
+class FxMessageTest {
+    private final UUID id = UUID.randomUUID();
+
+    @Test
+    void carrier() {
+        assertEquals(new FxMessage.Carrier(id, "hel_weapons:slash_1e"),
+                FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:slash_1e")));
+        assertNull(FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel:slash_one_1")),
+                "only entities this extension registered");
+        assertEquals(new FxMessage.CarrierEnd(id), FxMessage.parse(Map.of("type", "carrier_end", "uuid", id)));
+    }
+
+    @Test
+    void animateAndParticle() {
+        var a = (FxMessage.Animate) FxMessage.parse(Map.of("type", "animate", "target", id,
+                "animation", "animation.hel_weapons.tp.swing", "controller", "__runtime_controller", "stop", "0", "blend", 0.15f));
+        assertEquals("animation.hel_weapons.tp.swing", a.animation());
+        assertEquals(0.15f, a.blend());
+        var p = (FxMessage.Particle) FxMessage.parse(Map.of("type", "particle", "world", id, "x", 1.0, "y", 2.0, "z", 3.0,
+                "id", "hel_weapons:hit_spark", "range", 48.0));
+        assertEquals(2.0, p.y());
+        assertEquals("hel_weapons:hit_spark", p.id());
+    }
+
+    @Test
+    void junkIsIgnored() {
+        assertNull(FxMessage.parse(null));
+        assertNull(FxMessage.parse(Map.of()));
+        assertNull(FxMessage.parse(Map.of("type", "explode")));
+        assertNull(FxMessage.parse(Map.of("type", "particle", "world", id)));
+        assertNull(FxMessage.parse(Map.of("type", "animate", "target", "not-a-uuid")));
+    }
+}

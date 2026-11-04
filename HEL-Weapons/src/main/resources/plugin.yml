@@ -1,0 +1,12 @@
+name: HEL-Weapons
+version: 0.1.0
+main: com.houseofel.weapons.HELWeapons
+api-version: '1.13'
+author: Kyle
+description: House of EL - weapon engine and personal weapons (miriyoku's Eclipse Scythe)
+depend: [HEL-Core]
+softdepend: [floodgate, Geyser-Spigot, Citizens]
+permissions:
+  houseofel.weapons.admin:
+    description: /hel weapon give|form|info (admin and testing)
+    default: false

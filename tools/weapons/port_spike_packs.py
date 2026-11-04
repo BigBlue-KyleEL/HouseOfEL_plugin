@@ -1,0 +1,381 @@
+"""Port the APPROVED weapon-visuals spike assets into the real House of EL weapon packs (new identifiers).
+
+Reads (never writes) the spike's approved, installed packs:
+  * Bedrock: spikes/weapon-visuals/build/tf-streaks/HEL-Spike.mcpack  (1.0.77, sha1 a25054c5...)
+  * Java:    spikes/weapon-visuals/build/HoEL-Dev-Spike.zip            (sha1 1d5218d2..., slimmed v3 scythe models)
+and writes, under build/weapons-packs/ (or --out):
+  * HEL-Weapons.mcpack        Bedrock: miriyoku scythes (+ Eclipse 3D aura), slash/smear entities, Kyle's third-person
+                              clips, transform particles, NEW crisp hit sparks
+  * HEL-Weapons-Java.zip      Java: slim scythe models, slash ribbons, smear
+  * hel_weapons.json          Geyser custom item mapping (item_model -> Bedrock item)
+  * port-validation.json      what was copied, renamed and checked
+
+Only the closure of files the approved items/entities actually reference is copied; every spike identifier
+(hel_miriyoku, hel_slash, hel_eclipse_fx, hel:, animation.hel.) is renamed and the result is checked for leftovers
+and dangling references. The art itself is byte-identical. Run:  python tools/weapons/port_spike_packs.py
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
+APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
+            "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
+FIXED_TIME = (2026, 11, 4, 0, 0, 0)
+BEDROCK_VERSION = [1, 0, 0]
+BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
+BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
+
+# Identifier / path renames, applied in order to every copied text file and every copied path.
+RENAMES = [
+    # miriyoku scythes
+    ("hel_miriyoku:normal_scythe", "hel_weapons:miriyoku_scythe_normal"),
+    ("hel_miriyoku:eclipse_scythe", "hel_weapons:miriyoku_scythe_eclipse"),
+    ("geometry.hel_miriyoku.", "geometry.hel_weapons.miriyoku."),
+    ("animation.hel_miriyoku.", "animation.hel_weapons.miriyoku."),
+    ("controller.render.hel_eclipse_fx.", "controller.render.hel_weapons.eclipse."),
+    ("render_controllers/hel_eclipse_fx.", "render_controllers/hel_weapons_eclipse."),
+    ("textures/entity/hel_miriyoku/", "textures/entity/hel_weapons/miriyoku/"),
+    ("textures/items/hel_miriyoku/", "textures/items/hel_weapons/miriyoku/"),
+    ("models/entity/hel_miriyoku/", "models/entity/hel_weapons/miriyoku/"),
+    ("attachables/hel_miriyoku/", "attachables/hel_weapons/miriyoku/"),
+    ("animations/hel_miriyoku/", "animations/hel_weapons/miriyoku/"),
+    # slash ribbon ("single" style) + smear
+    ("hel:slash_one_", "hel_weapons:slash_"),
+    ("hel:slash_smear_", "hel_weapons:smear_"),
+    ("geometry.hel_slash.one_", "geometry.hel_weapons.slash_"),
+    ("geometry.hel_slash.smear_", "geometry.hel_weapons.smear_"),
+    ("animation.hel_slash.one_", "animation.hel_weapons.slash_"),
+    ("animation.hel_slash.smear_", "animation.hel_weapons.smear_"),
+    ("controller.render.hel_slash.single", "controller.render.hel_weapons.slash"),
+    ("controller.render.hel_slash.smear", "controller.render.hel_weapons.smear"),
+    ("render_controllers/hel_slash_single.", "render_controllers/hel_weapons_slash."),
+    ("render_controllers/hel_slash_smear.", "render_controllers/hel_weapons_smear."),
+    ("textures/entity/hel_slash/one_", "textures/entity/hel_weapons/slash/slash_"),
+    ("textures/entity/hel_slash/smr_", "textures/entity/hel_weapons/slash/smear_"),
+    ("models/entity/hel_slash/one_", "models/entity/hel_weapons/slash/slash_"),
+    ("models/entity/hel_slash/smear_", "models/entity/hel_weapons/slash/smear_"),
+    ("entity/hel_slash_one_", "entity/hel_weapons/slash_"),
+    ("entity/hel_slash_smear_", "entity/hel_weapons/smear_"),
+    ("animations/hel_slash.animation.json", "animations/hel_weapons_slash.animation.json"),
+    # Kyle's third-person clips
+    ("animation.hel.tp.", "animation.hel_weapons.tp."),
+    ("animations/hel_tp_scythe.animation.json", "animations/hel_weapons_tp.animation.json"),
+    # transform particles
+    ("hel_eclipse_fx:srv_tf_", "hel_weapons:tf_"),
+    ("particles/hel_eclipse_fx/srv_tf_", "particles/hel_weapons/tf_"),
+    ("textures/particle/hel_eclipse_fx_", "textures/particle/hel_weapons_"),
+]
+LEFTOVER = re.compile(r"hel_miriyoku|hel_slash|hel_eclipse_fx|hel_spike|hel:|animation\.hel\.|srv_")
+
+BEDROCK_ROOTS = (["attachables/hel_miriyoku/normal_scythe.json", "attachables/hel_miriyoku/eclipse_scythe.json",
+                  "animations/hel_tp_scythe.animation.json"]
+                 + [f"entity/hel_slash_{k}_{h}{e}.entity.json" for k in ("one", "smear") for h in (1, 2, 3) for e in ("", "e")]
+                 + [f"particles/hel_eclipse_fx/srv_tf_{n}.particle.json" for n in ("implode", "streaks", "burst", "ring", "fade")])
+
+JAVA_ITEMS = {"assets/hel_miriyoku/items/normal_scythe.json": "assets/hel_weapons/items/miriyoku_scythe_normal.json",
+              "assets/hel_miriyoku/items/eclipse_scythe.json": "assets/hel_weapons/items/miriyoku_scythe_eclipse.json"}
+JAVA_RENAMES = [("hel_miriyoku:item/", "hel_weapons:item/miriyoku/"),
+                ("hel_slash:item/one_", "hel_weapons:item/fx/slash_"),
+                ("hel_slash:item/smr_", "hel_weapons:item/fx/smear_"),
+                ("assets/hel_miriyoku/models/item/", "assets/hel_weapons/models/item/miriyoku/"),
+                ("assets/hel_miriyoku/textures/item/", "assets/hel_weapons/textures/item/miriyoku/"),
+                ("assets/hel_slash/items/one_", "assets/hel_weapons/items/fx/slash_"),
+                ("assets/hel_slash/items/smr_", "assets/hel_weapons/items/fx/smear_"),
+                ("assets/hel_slash/models/item/one_", "assets/hel_weapons/models/item/fx/slash_"),
+                ("assets/hel_slash/models/item/smr_", "assets/hel_weapons/models/item/fx/smear_"),
+                ("assets/hel_slash/textures/item/one_", "assets/hel_weapons/textures/item/fx/slash_"),
+                ("assets/hel_slash/textures/item/smr_", "assets/hel_weapons/textures/item/fx/smear_")]
+
+# New crisp hit sparks (Style Guide: hard-edged pixels, white-hot -> saturated body -> near-black, gone in ~0.3 s,
+# chunky step shrink, nothing soft). Normal = blood crimson; Eclipse = near-black crimson with violet flecks.
+SPARK_RAMPS = {
+    "hit_spark": {"0.0": [1, 0.93, 0.9, 1], "0.25": [0.86, 0.1, 0.16, 1], "0.6": [0.5, 0.02, 0.08, 1], "1.0": [0.16, 0.0, 0.03, 1]},
+    "hit_spark_e": {"0.0": [0.93, 0.85, 1, 1], "0.25": [0.55, 0.06, 0.22, 1], "0.6": [0.32, 0.05, 0.36, 1], "1.0": [0.07, 0.0, 0.07, 1]},
+}
+
+
+def sha1(b: bytes) -> str:
+    return hashlib.sha1(b).hexdigest()
+
+
+def rename(s: str, table=RENAMES) -> str:
+    for a, b in table:
+        s = s.replace(a, b)
+    return s
+
+
+def strip_comments(t: str) -> str:
+    return re.sub(r"^\s*//.*$", "", t, flags=re.M)
+
+
+def load_json(b: bytes):
+    return json.loads(strip_comments(b.decode("utf-8")))
+
+
+def dumps(d) -> bytes:
+    return json.dumps(d, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def write_zip(path: Path, files: dict[str, bytes]):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in sorted(files):
+            info = zipfile.ZipInfo(name, FIXED_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, files[name])
+    path.write_bytes(buf.getvalue())
+    return sha1(buf.getvalue())
+
+
+# ------------------------------------------------------------------ Bedrock
+
+def index_bedrock(z: zipfile.ZipFile):
+    """identifier -> (file, kind) for geometries, animations and render controllers."""
+    geo, anim, rc = {}, {}, {}
+    for n in z.namelist():
+        if not n.endswith(".json"):
+            continue
+        if n.startswith("models/"):
+            for g in load_json(z.read(n)).get("minecraft:geometry", []):
+                geo[g["description"]["identifier"]] = n
+        elif n.startswith("animations/"):
+            for k in load_json(z.read(n)).get("animations", {}):
+                anim[k] = n
+        elif n.startswith("render_controllers/"):
+            for k in load_json(z.read(n)).get("render_controllers", {}):
+                rc[k] = n
+    return geo, anim, rc
+
+
+def port_bedrock(src: Path):
+    z = zipfile.ZipFile(src)
+    names = set(z.namelist())
+    geo, anim, rc = index_bedrock(z)
+    want_geo, want_anim, want_rc, want_tex = set(), set(), set(), set()
+    files: dict[str, bytes] = {}
+
+    def scan(text: str):
+        want_geo.update(i for i in re.findall(r'"(geometry\.[\w.]+)"', text) if i in geo)
+        want_anim.update(i for i in re.findall(r'"(animation\.[\w.]+)"', text) if i in anim)
+        want_rc.update(i for i in re.findall(r'"(controller\.render\.[\w.]+)"', text) if i in rc)
+        want_tex.update(re.findall(r'"(textures/[\w/.-]+)"', text))
+
+    for root in BEDROCK_ROOTS:
+        if root not in names:
+            raise SystemExit(f"approved file missing from the spike pack: {root}")
+        t = z.read(root).decode("utf-8")
+        scan(t)
+        if not root.startswith("animations/"):
+            files[root] = t.encode("utf-8")
+    # whole tp clip file is a root (all clips are used); geometry / render controllers pulled in by reference
+    for gid in sorted(want_geo):
+        d = load_json(z.read(geo[gid]))
+        d["minecraft:geometry"] = [g for g in d["minecraft:geometry"] if g["description"]["identifier"] in want_geo]
+        files[geo[gid]] = dumps(d)
+    for rid in sorted(want_rc):
+        d = load_json(z.read(rc[rid]))
+        d["render_controllers"] = {k: v for k, v in d["render_controllers"].items() if k in want_rc}
+        scan(json.dumps(d))
+        files[rc[rid]] = dumps(d)
+    by_file: dict[str, set] = {}
+    for aid in want_anim:
+        by_file.setdefault(anim[aid], set()).add(aid)
+    for f, ids in by_file.items():
+        d = load_json(z.read(f))
+        d["animations"] = {k: v for k, v in d["animations"].items() if k in ids}
+        files[f] = dumps(d)
+    textures = {}
+    for t in sorted(want_tex):
+        for ext in (".png", ".tga"):
+            if t + ext in names:
+                textures[t + ext] = z.read(t + ext)
+                break
+        else:
+            if not t.startswith("textures/misc/"):   # vanilla textures (enchant glint) live in the game
+                raise SystemExit(f"texture not found in the spike pack: {t}")
+    # inventory icons
+    for form in ("normal", "eclipse"):
+        p = f"textures/items/hel_miriyoku/{form}_scythe.png"
+        textures[p] = z.read(p)
+
+    out: dict[str, bytes] = {}
+    for p, b in files.items():
+        out[rename(p)] = rename(b.decode("utf-8")).encode("utf-8")
+    for p, b in textures.items():
+        out[rename(p)] = b
+    out["textures/item_texture.json"] = dumps({"resource_pack_name": "hel_weapons", "texture_name": "atlas.items",
+        "texture_data": {f"hel_weapons.miriyoku_scythe_{f}": {"textures": f"textures/items/hel_weapons/miriyoku/{f}_scythe"}
+                         for f in ("normal", "eclipse")}})
+    # new crisp hit sparks, built on the approved transform burst (same pixel texture, same crisp step shrink)
+    burst = load_json(z.read("particles/hel_eclipse_fx/srv_tf_burst.particle.json"))
+    for sid, ramp in SPARK_RAMPS.items():
+        d = json.loads(json.dumps(burst))
+        pe = d["particle_effect"]
+        pe["description"]["identifier"] = f"hel_weapons:{sid}"
+        pe["description"]["basic_render_parameters"]["texture"] = "textures/particle/hel_weapons_pix"
+        c = pe["components"]
+        c["minecraft:emitter_rate_instant"] = {"num_particles": 16 if sid == "hit_spark" else 20}
+        c["minecraft:emitter_shape_sphere"] = {"radius": 0.15, "surface_only": True, "direction": "outwards"}
+        c["minecraft:particle_lifetime_expression"] = {"max_lifetime": "math.random(0.18,0.32)"}
+        c["minecraft:particle_initial_speed"] = "math.random(3.5,6.5)"
+        c["minecraft:particle_motion_dynamic"] = {"linear_acceleration": [0, -6, 0], "linear_drag_coefficient": 6}
+        size = "0.09*(1-math.floor(v.particle_age/v.particle_lifetime*3)/3)"
+        c["minecraft:particle_appearance_billboard"]["size"] = [size, size]
+        c["minecraft:particle_appearance_tinting"]["color"]["gradient"] = ramp
+        out[f"particles/hel_weapons/{sid}.particle.json"] = dumps(d)
+    out["manifest.json"] = dumps({"format_version": 2, "header": {
+        "name": "House of EL - Weapons", "description": "House of EL personal weapons (miriyoku's Eclipse Scythe)",
+        "uuid": BEDROCK_HEADER_UUID, "version": BEDROCK_VERSION, "min_engine_version": [1, 21, 0]},
+        "modules": [{"type": "resources", "uuid": BEDROCK_MODULE_UUID, "version": BEDROCK_VERSION}]})
+    if "pack_icon.png" in names:
+        out["pack_icon.png"] = z.read("pack_icon.png")
+    return out
+
+
+def validate_bedrock(out: dict[str, bytes]):
+    problems = []
+    defined = {"geometry": set(), "animation": set(), "controller.render": set()}
+    texts = {p: b.decode("utf-8") for p, b in out.items() if p.endswith(".json")}
+    for p, t in texts.items():
+        d = json.loads(t)
+        for g in d.get("minecraft:geometry", []):
+            defined["geometry"].add(g["description"]["identifier"])
+        defined["animation"].update(d.get("animations", {}).keys())
+        defined["controller.render"].update(d.get("render_controllers", {}).keys())
+        m = LEFTOVER.search(t)
+        if m:
+            problems.append(f"{p}: spike identifier left: {m.group(0)}")
+        if LEFTOVER.search(p):
+            problems.append(f"path still spike-named: {p}")
+    for p, t in texts.items():
+        for g in re.findall(r'"(geometry\.[\w.]+)"', t):
+            if g not in defined["geometry"]:
+                problems.append(f"{p}: missing geometry {g}")
+        for a in re.findall(r'"(animation\.[\w.]+)"', t):
+            if a not in defined["animation"]:
+                problems.append(f"{p}: missing animation {a}")
+        for r in re.findall(r'"(controller\.render\.[\w.]+)"', t):
+            if r not in defined["controller.render"] and not r.startswith("controller.render.item_default"):
+                problems.append(f"{p}: missing render controller {r}")
+        for tex in re.findall(r'"(textures/[\w/.-]+)"', t):
+            if tex.startswith("textures/misc/") or tex == "textures/item_texture":
+                continue
+            if tex + ".png" not in out and tex + ".tga" not in out:
+                problems.append(f"{p}: missing texture {tex}")
+    return problems, {k: sorted(v) for k, v in defined.items()}
+
+
+# ------------------------------------------------------------------ Java
+
+def port_java(src: Path):
+    z = zipfile.ZipFile(src)
+    names = set(z.namelist())
+    out: dict[str, bytes] = {}
+
+    def add_model(model_id: str):
+        ns, path = model_id.split(":", 1)
+        mp = f"assets/{ns}/models/{path}.json"
+        d = load_json(z.read(mp))
+        out[rename(mp, JAVA_RENAMES)] = rename(z.read(mp).decode("utf-8"), JAVA_RENAMES).encode("utf-8")
+        for tex in set(d.get("textures", {}).values()):
+            tns, tpath = tex.split(":", 1)
+            tp = f"assets/{tns}/textures/{tpath}.png"
+            out[rename(tp, JAVA_RENAMES)] = z.read(tp)
+            if tp + ".mcmeta" in names:
+                out[rename(tp + ".mcmeta", JAVA_RENAMES)] = z.read(tp + ".mcmeta")
+
+    for src_item, dst_item in JAVA_ITEMS.items():
+        t = z.read(src_item).decode("utf-8")
+        out[dst_item] = rename(t, JAVA_RENAMES).encode("utf-8")
+        add_model(json.loads(t)["model"]["model"])
+    for n in sorted(names):
+        if n.startswith("assets/hel_slash/items/") and (n.split("/")[-1].startswith(("one_", "smr_"))):
+            t = z.read(n).decode("utf-8")
+            out[rename(n, JAVA_RENAMES)] = rename(t, JAVA_RENAMES).encode("utf-8")
+            add_model(json.loads(t)["model"]["model"])
+    meta = load_json(z.read("pack.mcmeta"))
+    meta["pack"]["description"] = "House of EL - Weapons"
+    meta.pop("overlays", None)
+    out["pack.mcmeta"] = dumps(meta)
+    if "pack.png" in names:
+        out["pack.png"] = z.read("pack.png")
+    return out
+
+
+def validate_java(out: dict[str, bytes]):
+    problems = []
+    for p, b in out.items():
+        if not p.endswith(".json") and not p.endswith(".mcmeta"):
+            continue
+        t = b.decode("utf-8")
+        if re.search(r"hel_miriyoku|hel_slash|hel_spike", t + p):
+            problems.append(f"spike identifier left in {p}")
+        for ref in re.findall(r'"(hel_weapons:[\w/]+)"', t):
+            ns, path = ref.split(":", 1)
+            if p.startswith("assets/hel_weapons/items/"):
+                if f"assets/{ns}/models/{path}.json" not in out:
+                    problems.append(f"{p}: missing model {ref}")
+            elif p.startswith("assets/hel_weapons/models/"):
+                if f"assets/{ns}/textures/{path}.png" not in out:
+                    problems.append(f"{p}: missing texture {ref}")
+    return problems
+
+
+def geyser_mapping(display_name: str):
+    return {"format_version": 2, "items": {"minecraft:netherite_hoe": [
+        {"type": "definition", "model": f"hel_weapons:miriyoku_scythe_{f}",
+         "bedrock_identifier": f"hel_weapons:miriyoku_scythe_{f}", "display_name": display_name,
+         "bedrock_options": {"icon": f"hel_weapons.miriyoku_scythe_{f}", "display_handheld": True, "allow_offhand": False,
+                             "tags": ["minecraft:is_hoe", "minecraft:is_tool", "minecraft:netherite_tier"]}}
+        for f in ("normal", "eclipse")]}}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--bedrock-src", type=Path, default=SPIKE / "tf-streaks" / "HEL-Spike.mcpack")
+    ap.add_argument("--java-src", type=Path, default=SPIKE / "HoEL-Dev-Spike.zip")
+    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "build" / "weapons-packs")
+    ap.add_argument("--display-name", default="Eclipse Scythe")
+    a = ap.parse_args(argv)
+
+    report = {"sources": {}}
+    for p in (a.bedrock_src, a.java_src):
+        h = sha1(p.read_bytes())
+        report["sources"][str(p)] = {"sha1": h, "approved": APPROVED.get(p.name) == h}
+        if APPROVED.get(p.name) != h:
+            print(f"WARNING: {p.name} is not the approved spike build ({h})", file=sys.stderr)
+
+    bedrock = port_bedrock(a.bedrock_src)
+    b_problems, defined = validate_bedrock(bedrock)
+    java = port_java(a.java_src)
+    j_problems = validate_java(java)
+    problems = b_problems + j_problems
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        raise SystemExit(f"{len(problems)} problem(s); nothing written")
+
+    a.out.mkdir(parents=True, exist_ok=True)
+    report["bedrock"] = {"file": "HEL-Weapons.mcpack", "sha1": write_zip(a.out / "HEL-Weapons.mcpack", bedrock),
+                         "version": BEDROCK_VERSION, "files": len(bedrock), "defined": defined,
+                         "entities": sorted(json.loads(b)["minecraft:client_entity"]["description"]["identifier"]
+                                            for p, b in bedrock.items() if p.startswith("entity/")),
+                         "particles": sorted(p for p in bedrock if p.startswith("particles/"))}
+    report["java"] = {"file": "HEL-Weapons-Java.zip", "sha1": write_zip(a.out / "HEL-Weapons-Java.zip", java),
+                      "files": len(java), "items": sorted(p for p in java if p.startswith("assets/hel_weapons/items/"))}
+    (a.out / "hel_weapons.json").write_text(json.dumps(geyser_mapping(a.display_name), indent=1), encoding="utf-8")
+    (a.out / "port-validation.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    print(f"Bedrock {report['bedrock']['sha1']} ({len(bedrock)} files), Java {report['java']['sha1']} ({len(java)} files) -> {a.out}")
+
+
+if __name__ == "__main__":
+    main()

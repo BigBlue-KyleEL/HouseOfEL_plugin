@@ -1,0 +1,92 @@
+package com.houseofel.weapons;
+
+import com.houseofel.weapons.engine.Platform;
+import com.houseofel.weapons.engine.PlayerWeaponState;
+import com.houseofel.weapons.engine.WeaponSettings;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerAnimationType;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+
+import java.util.function.Function;
+
+/** Weapon input: arm swings become (debounced) attacks; vanilla hoe damage, tilling and block breaking are off. */
+public final class CombatListener implements Listener {
+    private final WeaponItems items;
+    private final PlatformService platforms;
+    private final WeaponSettings settings;
+    private final Sweep sweep;
+    private final ReapingArc reapingArc;
+    private final Function<Player, PlayerWeaponState> states;
+
+    public CombatListener(WeaponItems items, PlatformService platforms, WeaponSettings settings, Sweep sweep,
+                          ReapingArc reapingArc, Function<Player, PlayerWeaponState> states) {
+        this.items = items;
+        this.platforms = platforms;
+        this.settings = settings;
+        this.sweep = sweep;
+        this.reapingArc = reapingArc;
+        this.states = states;
+    }
+
+    @EventHandler
+    public void onSwing(PlayerAnimationEvent event) {
+        if (event.getAnimationType() != PlayerAnimationType.ARM_SWING) return;
+        Player p = event.getPlayer();
+        var held = items.held(p);
+        if (held.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        Platform pf = platforms.of(p);
+        if (!states.apply(p).input.acceptSwing(now, settings.dedupeMs(pf), settings.ignoreAfterUseMs)) return;
+        reapingArc.click(p, held.get(), now);
+    }
+
+    /** Right click / Bedrock long-press: remember it (its arm swing is not an attack) and stop the hoe from tilling. */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onInteract(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) return;
+        Action a = event.getAction();
+        if (a != Action.RIGHT_CLICK_AIR && a != Action.RIGHT_CLICK_BLOCK) return;
+        if (items.held(event.getPlayer()).isEmpty()) return;
+        states.apply(event.getPlayer()).input.noteUse(System.currentTimeMillis());
+        event.setUseItemInHand(Event.Result.DENY);
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onInteractEntity(PlayerInteractEntityEvent event) {
+        if (event.getHand() == EquipmentSlot.HAND && items.held(event.getPlayer()).isPresent()) {
+            states.apply(event.getPlayer()).input.noteUse(System.currentTimeMillis());
+        }
+    }
+
+    /** Only the weapon's own damage counts: the vanilla (hoe) melee hit is cancelled. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onMelee(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Player p) || sweep.dealing()) return;
+        EntityDamageEvent.DamageCause cause = event.getCause();
+        if (cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK && cause != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) return;
+        if (items.held(p).isPresent()) event.setCancelled(true);
+    }
+
+    /** Weapons, not tools: no breaking blocks while holding one. */
+    @EventHandler(ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        if (items.held(event.getPlayer()).isPresent()) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onDamageBlock(BlockDamageEvent event) {
+        if (items.held(event.getPlayer()).isPresent()) event.setCancelled(true);
+    }
+}

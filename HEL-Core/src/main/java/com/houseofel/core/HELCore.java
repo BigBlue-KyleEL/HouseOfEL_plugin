@@ -7,8 +7,16 @@ import com.houseofel.core.gui.GuiCapabilityService;
 import com.houseofel.core.gui.ScreenService;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class HELCore extends JavaPlugin {
 
@@ -17,6 +25,8 @@ public final class HELCore extends JavaPlugin {
     private GuiCapabilityService capabilityService;
     private ScreenService screenService;
     private RectBorderService rectBorderService;
+    /** /hel sub-commands owned by other modules (e.g. HEL-Weapons' "weapon"). */
+    private final Map<String, TabExecutor> subcommands = new ConcurrentHashMap<>();
 
     @Override
     public void onEnable() {
@@ -94,9 +104,46 @@ public final class HELCore extends JavaPlugin {
         return rectBorderService;
     }
 
+    /**
+     * Lets another module own "/hel &lt;name&gt; ...". The executor gets the arguments after the name and does its
+     * own permission checks (players still need houseofel.hel.use first; console/RCON always passes through).
+     */
+    public void registerSubcommand(String name, TabExecutor executor) {
+        subcommands.put(name.toLowerCase(Locale.ROOT), executor);
+    }
+
+    public void unregisterSubcommand(String name) {
+        subcommands.remove(name.toLowerCase(Locale.ROOT));
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!command.getName().equalsIgnoreCase("hel")) return List.of();
+        if (sender instanceof Player && !sender.hasPermission(HEL_PERMISSION)) return List.of();
+        if (args.length <= 1) {
+            String prefix = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+            List<String> out = new ArrayList<>();
+            if ("border".startsWith(prefix)) out.add("border");
+            for (String name : subcommands.keySet()) if (name.startsWith(prefix)) out.add(name);
+            return out;
+        }
+        TabExecutor sub = subcommands.get(args[0].toLowerCase(Locale.ROOT));
+        if (sub == null) return List.of();
+        List<String> r = sub.onTabComplete(sender, command, alias, Arrays.copyOfRange(args, 1, args.length));
+        return r == null ? List.of() : r;
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (command.getName().equalsIgnoreCase("hel")) {
+            TabExecutor sub = args.length > 0 ? subcommands.get(args[0].toLowerCase(Locale.ROOT)) : null;
+            if (sub != null) {
+                if (sender instanceof Player && !sender.hasPermission(HEL_PERMISSION)) {
+                    sender.sendMessage("You don't have permission to use this command.");
+                    return true;
+                }
+                return sub.onCommand(sender, command, label, Arrays.copyOfRange(args, 1, args.length));
+            }
             boolean borderStatus = args.length > 0 && args[0].equalsIgnoreCase("border");
             // Console/RCON can't hold a LuckPerms node, so it may read the (read-only) border
             // status; players still need the node.

@@ -1,0 +1,53 @@
+package com.houseofel.weaponsext;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * One drawing order from HEL-Weapons, read from its WeaponFxEvent (a map of plain JDK values; the two jars share no
+ * classes). Unknown or malformed orders parse to null and are ignored.
+ */
+sealed interface FxMessage {
+    record Carrier(UUID uuid, String entity) implements FxMessage {}
+
+    record CarrierEnd(UUID uuid) implements FxMessage {}
+
+    record Animate(UUID target, String animation, String controller, String stop, float blend) implements FxMessage {}
+
+    record Particle(UUID world, double x, double y, double z, String id, double range) implements FxMessage {}
+
+    /** Custom entities the pack defines (Bedrock pack HEL-Weapons.mcpack, tools/weapons/port_spike_packs.py). */
+    List<String> ENTITIES = List.of(
+            "hel_weapons:slash_1", "hel_weapons:slash_1e", "hel_weapons:slash_2", "hel_weapons:slash_2e",
+            "hel_weapons:slash_3", "hel_weapons:slash_3e", "hel_weapons:smear_1", "hel_weapons:smear_1e",
+            "hel_weapons:smear_2", "hel_weapons:smear_2e", "hel_weapons:smear_3", "hel_weapons:smear_3e");
+
+    static FxMessage parse(Map<String, Object> m) {
+        if (m == null || !(m.get("type") instanceof String type)) return null;
+        try {
+            return switch (type) {
+                case "carrier" -> ENTITIES.contains(str(m, "entity"))
+                        ? new Carrier((UUID) m.get("uuid"), str(m, "entity")) : null;
+                case "carrier_end" -> new CarrierEnd((UUID) m.get("uuid"));
+                case "animate" -> new Animate((UUID) m.get("target"), str(m, "animation"), str(m, "controller"),
+                        str(m, "stop"), ((Number) m.getOrDefault("blend", 0.15f)).floatValue());
+                case "particle" -> new Particle((UUID) m.get("world"), num(m, "x"), num(m, "y"), num(m, "z"),
+                        str(m, "id"), num(m, "range"));
+                default -> null;
+            };
+        } catch (ClassCastException | NullPointerException e) {
+            return null;
+        }
+    }
+
+    private static String str(Map<String, Object> m, String k) {
+        Object v = m.get(k);
+        if (!(v instanceof String s)) throw new NullPointerException(k);
+        return s;
+    }
+
+    private static double num(Map<String, Object> m, String k) {
+        return ((Number) m.get(k)).doubleValue();
+    }
+}
