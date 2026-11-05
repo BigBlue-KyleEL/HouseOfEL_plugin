@@ -238,3 +238,33 @@ BlueprintExt 12) plus the 9 holoprint pack-tool tests. No ERROR lines in the dev
     - the Normal form has no aura;
     - the claw slash style was not ported (only the approved default, "single").
 11. **Internal Geyser API.** `GeyserSession#sendUpstreamPacket` is internal. Re-check it with `javap` after any Geyser update.
+
+## Test round 1 (2026-11-05, Kyle on the dev server)
+
+**Kyle's results:**
+- **Passed:**
+  - Test 3: Bedrock taps.
+  - Test 5: the Eclipse transform and back.
+  - Test 8: the old spike commands.
+- **Not run yet:** tests 2 (the full Java combo) and 6 (cross-view).
+- **Skipped:** test 7 (joining without the mod).
+
+**Three problems found and fixed, commit `1414d3b`:**
+1. **The Java scythe showed as the magenta/black missing texture.** The weapons pack did load on join. Kyle then ran `/spike pack`, which uses `setResourcePack` and replaces every server pack, so the weapons pack was dropped.
+   - Fix: when the client reports the weapons pack as DISCARDED, HEL-Weapons sends it again 2 s later.
+2. **Helper NPCs took damage when aimed at directly.** The swings and the AOE already skipped them.
+   - The Helpers wear BetterModel models: a click lands on the model's hitbox, and BetterModel forwards the hurt to the NPC.
+   - Fix: any damage traced to a weapon holder, either as the direct attacker or as the damage source's causing entity, is cancelled for everything the filter protects.
+   - **Confirmed by Kyle:** no Helper gets hit. The log shows 5 hits on Helper NPCs (VILLAGER / NPC), all CANCELLED.
+3. **Mobs one block down in a hole could not be hit.** The sweep used a fixed band around the eye and measured to the mob's centre.
+   - Fix: any part of the mob's body counts, and the band stretches with the player's pitch (+ sin(pitch) × reach below when looking down, above when looking up). The transform AOE stays level.
+   - **Confirmed by Kyle:** mobs below now get hit.
+
+**Also seen in the logs:**
+- The scythe's own damage lands on zombies, endermen and creepers: 6.9 for hit 1 and 8.9 for hit 2 on a zombie (its armour takes a little off).
+- Every plain vanilla click hit was cancelled.
+- The modpack check reported HAS_MOD for BigBlue0527.
+
+**Temporary:** the `[hit-debug]` log lines are still in. Remove them after the test round.
+
+**Dev server:** HEL-Weapons was replaced twice, with the server empty both times. The previous jars are in `plugin-backups/weapons-port-20261104/` (`.v1` = the original port, `.v2` = with the pack re-send only).
