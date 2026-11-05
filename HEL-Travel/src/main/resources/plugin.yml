@@ -1,0 +1,12 @@
+name: HEL-Travel
+version: 0.1.0
+main: com.houseofel.travel.HELTravel
+api-version: '1.13'
+author: Kyle
+description: House of EL - Waystone Travel Cinematic (sky swoop on every pkWaystones teleport)
+depend: [HEL-Core]
+softdepend: [Geyser-Spigot, floodgate, pkWaystonesCompanion, pkWaystonesFix]
+permissions:
+  houseofel.admin:
+    description: /hel travel test|status|reload (admin and testing)
+    default: false

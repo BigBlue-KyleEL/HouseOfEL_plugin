@@ -8,5 +8,5 @@ pluginManagement {
 
 rootProject.name = "HouseOfEL"
 
-include("HEL-Core", "HEL-Builder", "HEL-Encounters", "HEL-LLM", "HEL-Blueprint", "HEL-Weapons")
+include("HEL-Core", "HEL-Builder", "HEL-Encounters", "HEL-LLM", "HEL-Blueprint", "HEL-Weapons", "HEL-Travel")
 include("common", "fabric")

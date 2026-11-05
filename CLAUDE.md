@@ -14,6 +14,9 @@ Gradle multi-module project, 5 plugin modules:
 - `HEL-Blueprint` — Syncmatica share → Bedrock HoloPrint blueprint bridge (self-contained, removable)
 - `HEL-Weapons` — weapon engine + personal weapons (miriyoku's Eclipse Scythe / Reaping Arc); owns `/hel weapon`
   through HEL-Core's sub-command registry (`HELCore#registerSubcommand`)
+- `HEL-Travel` — Waystone Travel Cinematic (sky swoop on every pkWaystones teleport); owns `/hel travel`. Compiles
+  against the Geyser API classes copied out of the live Geyser jar (`-PgeyserJar=<path>` to override, same default
+  path as `HEL-BlueprintExt`), so the root build needs that jar present
 
 `HEL-BlueprintExt/` is a **separate** Gradle build (a Geyser extension, compiled against the live
 Geyser jar), not part of the root build: `.\gradlew.bat -p HEL-BlueprintExt build`.
