@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 2]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method)
+BEDROCK_VERSION = [1, 0, 3]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -264,17 +264,22 @@ def umbra_hud(out: dict[str, bytes]):
     def char(i):   # i-th character (0-based) of #code: first i+1 chars minus first i chars
         return f"(('%.{i + 1}s' * #code) - ('%.{i}s' * #code))"
 
+    # Each shard = five fixed pictures, only the matching one visible. (1.0.2 built the texture path in a binding;
+    # Bedrock drew the missing-texture checkerboard for every shard, so the pictures are static now, like Geyser's.)
+    pictures = [("fn", "f", "n"), ("hn", "h", "n"), ("fe", "f", "e"), ("he", "h", "e"), ("en", "e", None)]
     controls = [{"hel_data@hel_umbra.data_control": {}}]
     for k in range(10):
-        controls.append({f"shard_{k}": {
-            "type": "image", "size": [9, 9], "layer": 30, "anchor_from": "top_right", "anchor_to": "top_right",
-            "offset": [-(k * 8), 0], "texture": "textures/ui/hel_weapons/umbra_en",
-            "bindings": [
-                {"binding_type": "view", "source_control_name": "hel_data", "resolve_sibling_scope": True,
-                 "source_property_name": f"(#preserved_text - '{update}')", "target_property_name": "#code"},
-                {"binding_type": "view", "source_property_name": "(('%.1s' * #code) = 'v')", "target_property_name": "#visible"},
-                {"binding_type": "view", "target_property_name": "#texture",
-                 "source_property_name": f"('textures/ui/hel_weapons/umbra_' + {char(1 + k)} + {char(11)})"}]}})
+        for name, fill, form in pictures:
+            cond = f"(('%.1s' * #code) = 'v') and ({char(1 + k)} = '{fill}')"
+            if form:
+                cond += f" and ({char(11)} = '{form}')"
+            controls.append({f"shard_{k}_{name}": {
+                "type": "image", "size": [9, 9], "layer": 30, "anchor_from": "top_right", "anchor_to": "top_right",
+                "offset": [-(k * 8), 0], "texture": f"textures/ui/hel_weapons/umbra_{name}",
+                "bindings": [
+                    {"binding_type": "view", "source_control_name": "hel_data", "resolve_sibling_scope": True,
+                     "source_property_name": f"(#preserved_text - '{update}')", "target_property_name": "#code"},
+                    {"binding_type": "view", "source_property_name": f"({cond})", "target_property_name": "#visible"}]}})
     ui = {"namespace": "hel_umbra",
           "data_control": data,
           "bar": {"type": "panel", "size": [81, 9], "layer": 30, "anchor_from": "bottom_left", "anchor_to": "top_right",
