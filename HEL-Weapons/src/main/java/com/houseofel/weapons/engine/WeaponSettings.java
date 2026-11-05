@@ -23,6 +23,7 @@ public final class WeaponSettings {
     /** Umbra per swing that hits anything + per mob it hits, for each form (Kyle 2026-11-05: Eclipse refills 0.5 per mob). */
     public final double umbraNormalPerSwing, umbraNormalPerMob, umbraEclipsePerSwing, umbraEclipsePerMob;
     public final boolean umbraActionBar, bedrockUmbraHud;
+    public final long bedrockHudHiddenResendMs;
     public final boolean eclipseAuto;
     public final double eclipseDrainPerSecond;
     public final boolean includePassive;
@@ -82,6 +83,7 @@ public final class WeaponSettings {
         umbraEclipsePerMob = c.getDouble("umbra.eclipse.per-mob", 0.5);
         umbraActionBar = c.getBoolean("umbra.action-bar", true);
         bedrockUmbraHud = c.getBoolean("umbra.bedrock-hud", true);
+        bedrockHudHiddenResendMs = c.getLong("umbra.bedrock-hud-hidden-resend-seconds", 30) * 1000;
         eclipseAuto = c.getBoolean("eclipse-form.auto-at-max", true);
         eclipseDrainPerSecond = c.getDouble("eclipse-form.drain-per-second", 2);
         includePassive = c.getBoolean("targets.include-passive", false);

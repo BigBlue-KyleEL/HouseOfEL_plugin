@@ -128,11 +128,14 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         save(event.getPlayer());
         states.remove(event.getPlayer().getUniqueId());
         umbraSent.remove(event.getPlayer().getUniqueId());
+        bedrockHiddenAt.remove(event.getPlayer().getUniqueId());
         thirdPerson.forget(event.getPlayer().getUniqueId());
     }
 
     /** Last Umbra bar state sent to each modded client ("value|form"), so changes go out at once and nothing else does. */
     private final Map<UUID, String> umbraSent = new ConcurrentHashMap<>();
+    /** When each Bedrock player's bar was last hidden (weapon put away), for the hidden-state resends. */
+    private final Map<UUID, Long> bedrockHiddenAt = new ConcurrentHashMap<>();
 
     /**
      * Every 2 ticks: third-person animation states and the Umbra display. Once a second: the Eclipse drain.
@@ -166,7 +169,14 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 String code = holds ? com.houseofel.weapons.engine.UmbraCode.encode(state(p).umbra.value(),
                         settings.umbraMax, eclipse) : com.houseofel.weapons.engine.UmbraCode.HIDDEN;
                 String before = umbraSent.put(p.getUniqueId(), code);
-                if (!code.equals(before) && (holds || before != null)) {
+                if (!holds && before != null && !before.equals(code)) bedrockHiddenAt.put(p.getUniqueId(), now);
+                // Bedrock brings back OLDER tips once the latest one times out (Kyle 2026-11-05: the bar "increased"
+                // after switching items), so the current state is re-sent every second - the hidden state too, for a
+                // while after the weapon is put away - and a stale tip is overwritten at once.
+                Long hiddenAt = bedrockHiddenAt.get(p.getUniqueId());
+                boolean heartbeat = ticks % 20 == 0
+                        && (holds || (hiddenAt != null && now - hiddenAt < settings.bedrockHudHiddenResendMs));
+                if ((!code.equals(before) && (holds || before != null)) || heartbeat) {
                     com.houseofel.weapons.fx.BedrockFx.hudText(p, com.houseofel.weapons.engine.UmbraCode.TIP_PREFIX + code);
                 }
             } else if (holds && settings.umbraActionBar && ticks % 20 == 0) {

@@ -43,6 +43,7 @@ umbra:
     per-mob: 0.5              # Eclipse Form refills 0.5 per mob hit (Kyle 2026-11-05), fighting crowds sustains it
   action-bar: true            # Java players without the client mod see "Umbra x / 100" text
   bedrock-hud: true           # Bedrock: the void-shard bar (needs the HEL-Weapons Bedrock pack); false = the text instead
+  bedrock-hud-hidden-resend-seconds: 30  # keep re-sending "hidden" this long after the scythe is put away (stale-bar fix)
 
 eclipse-form:                 # Kyle 2026-11-05: "Auto at 100"
   auto-at-max: true           # full Umbra turns the held Normal scythe into Eclipse Form (with the transform)
