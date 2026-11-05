@@ -19,6 +19,7 @@ import java.util.function.Supplier;
  *   <li>{@code type=carrier_end}: uuid</li>
  *   <li>{@code type=animate}: target (UUID), animation, controller, stop (String), blend (Float)</li>
  *   <li>{@code type=particle}: world (UUID), x, y, z (Double), id (String), range (Double)</li>
+ *   <li>{@code type=hud}: target (UUID), text (String) - a hidden tip message to that Bedrock player (HUD data)</li>
  * </ul>
  */
 public final class WeaponFxEvent extends Event implements Supplier<Map<String, Object>> {

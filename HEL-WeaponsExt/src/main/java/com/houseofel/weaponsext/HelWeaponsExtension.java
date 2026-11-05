@@ -13,6 +13,7 @@ import org.bukkit.plugin.Plugin;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.protocol.bedrock.packet.AnimateEntityPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SpawnParticleEffectPacket;
+import org.cloudburstmc.protocol.bedrock.packet.TextPacket;
 import org.geysermc.event.subscribe.Subscribe;
 import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.geyser.api.connection.GeyserConnection;
@@ -38,7 +39,10 @@ import java.util.function.Supplier;
  * <ul>
  *   <li>carrier: a hidden text_display that must become a pack custom entity (slash / smear) on Bedrock;</li>
  *   <li>animate: Kyle's third-person clip on a player (AnimateEntityPacket, the packet behind /playanimation);</li>
- *   <li>particle: a pack particle (hit sparks, transform implode / streaks / burst / ring / fade).</li>
+ *   <li>particle: a pack particle (hit sparks, transform implode / streaks / burst / ring / fade);</li>
+ *   <li>hud: hidden HUD data for one player (the Umbra bar), as a "tip" text message - the same channel Geyser's own
+ *       attack-cooldown indicator uses (GeyserSession#sendJsonUIData); Geyser's integrated pack keeps tips off the
+ *       screen and the HEL-Weapons pack's HUD reads it.</li>
  * </ul>
  * The two packets go through GeyserSession#sendUpstreamPacket, a Geyser internal (not public API) verified against
  * Geyser-Spigot 2.12.1-b1276, the jar both the dev and live servers run.
@@ -110,6 +114,7 @@ public class HelWeaponsExtension implements Extension {
                 case FxMessage.CarrierEnd c -> carriers.remove(c.uuid());
                 case FxMessage.Animate a -> animate(a);
                 case FxMessage.Particle p -> particle(p);
+                case FxMessage.Hud h -> hud(h);
             }
         } catch (RuntimeException e) {   // a broken effect must never break the swing that fired it
             logger().error("Bedrock effect failed: " + msg + ": " + e);
@@ -131,6 +136,20 @@ public class HelWeaponsExtension implements Extension {
             packet.getRuntimeEntityIds().add(entity.geyserId());
             ((GeyserSession) conn).sendUpstreamPacket(packet);
             if (++animations % 200 == 1) logger().info("sent " + a.animation() + " (#" + animations + ") to " + conn.bedrockUsername());
+        }
+    }
+
+    private void hud(FxMessage.Hud h) {
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            if (!h.target().equals(conn.javaUuid())) continue;
+            TextPacket packet = new TextPacket();   // same fields as GeyserSession#sendJsonUIData
+            packet.setPlatformChatId("");
+            packet.setSourceName("");
+            packet.setXuid("");
+            packet.setType(TextPacket.Type.TIP);
+            packet.setNeedsTranslation(false);
+            packet.setMessage(h.text());
+            ((GeyserSession) conn).sendUpstreamPacket(packet);
         }
     }
 

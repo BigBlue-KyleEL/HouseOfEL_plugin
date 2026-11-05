@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 1]   # 1.0.1: + Umbra HUD bar (ui/hud_screen.json)
+BEDROCK_VERSION = [1, 0, 2]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -247,34 +247,44 @@ UMBRA_ICONS = Path(__file__).resolve().parents[2] / "fabric/src/client/resources
 
 def umbra_hud(out: dict[str, bytes]):
     """Bedrock Umbra bar (Kyle 2026-11-05): ten void shards one row above the hunger bar (the air-bubble row, level with
-    the armor bar), in both the desktop and touch HUD layouts. Bedrock's HUD can only read the title text, so
-    HEL-Weapons sends a hidden title "umbra:" + 10 shard chars (f/h/e, shard 0 = rightmost) + form (n/e) (UmbraCode);
-    this hides that title and picks each shard's texture from it. Same icons as the Java bar."""
-    t = "#hud_title_text_string"
+    the armor bar), in both the desktop and touch HUD layouts. Same icons as the Java bar.
 
-    def char(i):   # the i-th character (0-based) of the title: first i+1 chars minus first i chars
-        return f"(('%.{i + 1}s' * {t}) - ('%.{i}s' * {t}))"
+    Data path = Geyser's own attack-cooldown indicator (its integrated pack, ui/attack_indicator/ui.json): HEL-WeaponsExt
+    sends the player a "tip" text "helumbra:" + code (UmbraCode: v/x, 10 shard chars f/h/e with shard 0 rightmost, form
+    n/e). Geyser's integrated pack hides every tip pop-up; our data control keeps the last "helumbra:" tip
+    (#preserved_text, updated when its visibility flips) and each shard reads its character from it.
+    (A first try read #hud_title_text_string: Bedrock showed the code as a title and the HUD never saw it.)"""
+    update = "helumbra:"
+    data = {"type": "panel", "size": [0, 0], "bindings": [
+        {"binding_name": "#tip_text", "binding_condition": "always"},
+        {"binding_name": "#tip_text", "binding_name_override": "#preserved_text", "binding_condition": "visibility_changed"},
+        {"binding_type": "view", "target_property_name": "#visible",
+         "source_property_name": f"(not (#tip_text = #preserved_text) and not ((#tip_text - '{update}') = #tip_text))"}]}
 
-    is_umbra = f"(('%.6s' * {t}) = 'umbra:')"
-    source = {"binding_name": t, "binding_type": "global"}
-    shards = []
+    def char(i):   # i-th character (0-based) of #code: first i+1 chars minus first i chars
+        return f"(('%.{i + 1}s' * #code) - ('%.{i}s' * #code))"
+
+    controls = [{"hel_data@hel_umbra.data_control": {}}]
     for k in range(10):
-        shards.append({f"shard_{k}": {
+        controls.append({f"shard_{k}": {
             "type": "image", "size": [9, 9], "layer": 30, "anchor_from": "top_right", "anchor_to": "top_right",
             "offset": [-(k * 8), 0], "texture": "textures/ui/hel_weapons/umbra_en",
-            "bindings": [source, {"binding_type": "view", "target_property_name": "#texture",
-                                  "source_property_name": f"('textures/ui/hel_weapons/umbra_' + {char(6 + k)} + {char(16)})"}]}})
-    bar = {"type": "panel", "size": [81, 9], "layer": 30, "anchor_from": "bottom_left", "anchor_to": "top_right",
-           "controls": shards,
-           "bindings": [source, {"binding_type": "view", "source_property_name": is_umbra, "target_property_name": "#visible"}]}
-    hud = {"namespace": "hud",
-           "hel_umbra_bar": bar,
-           # hide our code title; every other title shows as normal
-           "hud_title_text": {"bindings": [source, {"binding_type": "view", "source_property_name": f"(not {is_umbra})",
-                                                    "target_property_name": "#visible"}]}}
+            "bindings": [
+                {"binding_type": "view", "source_control_name": "hel_data", "resolve_sibling_scope": True,
+                 "source_property_name": f"(#preserved_text - '{update}')", "target_property_name": "#code"},
+                {"binding_type": "view", "source_property_name": "(('%.1s' * #code) = 'v')", "target_property_name": "#visible"},
+                {"binding_type": "view", "target_property_name": "#texture",
+                 "source_property_name": f"('textures/ui/hel_weapons/umbra_' + {char(1 + k)} + {char(11)})"}]}})
+    ui = {"namespace": "hel_umbra",
+          "data_control": data,
+          "bar": {"type": "panel", "size": [81, 9], "layer": 30, "anchor_from": "bottom_left", "anchor_to": "top_right",
+                  "controls": controls}}
+    out["ui/hel_weapons/umbra.json"] = dumps(ui)
+    out["ui/_ui_defs.json"] = dumps({"ui_defs": ["ui/hel_weapons/umbra.json"]})
+    hud = {"namespace": "hud"}
     for panel, width in (("centered_gui_elements_at_bottom_middle", 180), ("centered_gui_elements_at_bottom_middle_touch", 200)):
         hud[panel] = {"modifications": [{"array_name": "controls", "operation": "insert_back",
-                                         "value": [{"hel_umbra@hud.hel_umbra_bar": {"offset": [width, -50]}}]}]}
+                                         "value": [{"hel_umbra@hel_umbra.bar": {"offset": [width, -50]}}]}]}
     out["ui/hud_screen.json"] = dumps(hud)
     for form, suffix in (("n", ""), ("e", "_e")):
         out[f"textures/ui/hel_weapons/umbra_f{form}.png"] = (UMBRA_ICONS / f"full{suffix}.png").read_bytes()

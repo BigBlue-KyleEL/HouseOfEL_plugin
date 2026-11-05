@@ -33,6 +33,13 @@ class FxMessageTest {
     }
 
     @Test
+    void hud() {
+        assertEquals(new FxMessage.Hud(id, "helumbra:vffffheeeeen"),
+                FxMessage.parse(Map.of("type", "hud", "target", id, "text", "helumbra:vffffheeeeen")));
+        assertNull(FxMessage.parse(Map.of("type", "hud", "target", id)), "no text: ignored");
+    }
+
+    @Test
     void junkIsIgnored() {
         assertNull(FxMessage.parse(null));
         assertNull(FxMessage.parse(Map.of()));

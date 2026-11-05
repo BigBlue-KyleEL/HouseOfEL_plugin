@@ -21,6 +21,11 @@ public final class BedrockFx {
                 "stop", off ? "query.any_animation_finished" : "0", "blend", 0.15f));
     }
 
+    /** A hidden tip message the Bedrock pack's HUD reads (Geyser's integrated pack keeps tips off the screen). */
+    public static void hudText(Player target, String text) {
+        WeaponFxEvent.fire(Map.of("type", "hud", "target", target.getUniqueId(), "text", text));
+    }
+
     public static void particle(Location at, String id, double range) {
         WeaponFxEvent.fire(Map.of("type", "particle", "world", at.getWorld().getUID(),
                 "x", at.getX(), "y", at.getY(), "z", at.getZ(), "id", id, "range", range));

@@ -134,16 +134,13 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     /** Last Umbra bar state sent to each modded client ("value|form"), so changes go out at once and nothing else does. */
     private final Map<UUID, String> umbraSent = new ConcurrentHashMap<>();
 
-    private static final net.kyori.adventure.title.Title.Times BEDROCK_HUD_TIMES = net.kyori.adventure.title.Title.Times.times(
-            java.time.Duration.ZERO, java.time.Duration.ofSeconds(10), java.time.Duration.ZERO);
-
     /**
      * Every 2 ticks: third-person animation states and the Umbra display. Once a second: the Eclipse drain.
      * Umbra display (Kyle 2026-11-05: a bar of void shards above the hunger bar):
      * <ul>
      *   <li>Java with the client mod: houseofel:weapon op 3, drawn by the mod;</li>
-     *   <li>Bedrock: a hidden title code (UmbraCode) that the HEL-Weapons Bedrock pack's HUD draws as the bar; resent
-     *       every 5 s so it never times out, cleared when the weapon is put away;</li>
+     *   <li>Bedrock: a hidden tip message with the bar's code (UmbraCode), sent by HEL-WeaponsExt and drawn by the
+     *       HEL-Weapons Bedrock pack's HUD; sent when it changes ("x" hides it when the weapon is put away);</li>
      *   <li>anyone else (Java without the mod, or Bedrock with umbra.bedrock-hud off): "Umbra x / 100" text.</li>
      * </ul>
      */
@@ -167,12 +164,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
             } else if (settings.bedrockUmbraHud && platforms.isBedrock(p)) {
                 boolean eclipse = holds && held.get().isForm("eclipse");
                 String code = holds ? com.houseofel.weapons.engine.UmbraCode.encode(state(p).umbra.value(),
-                        settings.umbraMax, eclipse) : "hidden";
+                        settings.umbraMax, eclipse) : com.houseofel.weapons.engine.UmbraCode.HIDDEN;
                 String before = umbraSent.put(p.getUniqueId(), code);
-                if (holds && (!code.equals(before) || ticks % 100 == 0)) {
-                    p.showTitle(net.kyori.adventure.title.Title.title(Component.text(code), Component.empty(), BEDROCK_HUD_TIMES));
-                } else if (!holds && before != null && !before.equals("hidden")) {
-                    p.clearTitle();
+                if (!code.equals(before) && (holds || before != null)) {
+                    com.houseofel.weapons.fx.BedrockFx.hudText(p, com.houseofel.weapons.engine.UmbraCode.TIP_PREFIX + code);
                 }
             } else if (holds && settings.umbraActionBar && ticks % 20 == 0) {
                 p.sendActionBar(Component.text("Umbra " + state(p).umbra.shown() + " / " + settings.umbraMax,
