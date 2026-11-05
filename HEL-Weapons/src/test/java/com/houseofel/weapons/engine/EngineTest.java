@@ -151,6 +151,27 @@ class EngineTest {
     }
 
     @Test
+    void mobsBelowAndLookingDown() {
+        // Kyle 2026-11-05: a zombie in a hole one block down, 2 blocks ahead (eye 1.62 above the player's feet)
+        double feet = -1 - 1.62, head = feet + 1.95;
+        assertTrue(ArcMath.inSweep(0, feet, head, 2, 0, 1, 3.5, 180, 0.3, 2.6, 1.8, 0.8), "one block down in a hole");
+        // three blocks down: out of the level band, in once the player looks down at it
+        double deep = -3 - 1.62;
+        assertFalse(ArcMath.inSweep(0, deep, deep + 1.95, 2, 0, 1, 3.5, 180, 0.3, 2.6, 1.8, 0.8));
+        double[] down = ArcMath.verticalBand(45, 3.5, 2.6, 1.8);
+        assertEquals(2.6 + Math.sin(Math.toRadians(45)) * 3.5, down[0], 1e-9);
+        assertEquals(1.8, down[1], 1e-9);
+        assertTrue(ArcMath.inSweep(0, deep, deep + 1.95, 2, 0, 1, 3.5, 180, 0.3, down[0], down[1], 0.8), "looking down at it");
+        double[] up = ArcMath.verticalBand(-60, 3.5, 2.6, 1.8);
+        assertEquals(2.6, up[0], 1e-9);
+        assertTrue(up[1] > 4.8, "looking up reaches up");
+        double[] level = ArcMath.verticalBand(0, 3.5, 2.6, 1.8);
+        assertArrayEquals(new double[]{2.6, 1.8}, level, 1e-9);
+        // something far above the player's head is still out when looking level
+        assertFalse(ArcMath.inSweep(0, 2.5, 4.5, 2, 0, 1, 3.5, 180, 0.3, 2.6, 1.8, 0.8));
+    }
+
+    @Test
     void transformAoeHitsAllAround() {
         assertTrue(ArcMath.inSweep(0, -0.6, -8, 0, 1, 9.2, 360, 0.3, 2.6, 1.8, 0.8), "behind, inside 9.2");
         assertTrue(ArcMath.inSweep(-6, -0.6, 6, 0, 1, 9.2, 360, 0.3, 2.6, 1.8, 0.8));

@@ -91,6 +91,22 @@ public final class JavaPackService implements Listener {
         send(event.getPlayer());
     }
 
+    /**
+     * Another plugin replacing the player's packs (e.g. the spike's /spike pack, which uses setResourcePack) makes the
+     * client drop ours: it reports DISCARDED for our pack. Put it back on top a moment later (Kyle 2026-11-05: the
+     * scythe showed as the magenta/black missing texture after /spike pack).
+     */
+    @EventHandler
+    public void onPackStatus(org.bukkit.event.player.PlayerResourcePackStatusEvent event) {
+        if (!PACK_ID.equals(event.getID())
+                || event.getStatus() != org.bukkit.event.player.PlayerResourcePackStatusEvent.Status.DISCARDED) return;
+        Player p = event.getPlayer();
+        plugin.getLogger().info("[pack] " + p.getName() + "'s client dropped the weapon pack (another pack replaced it); re-sending");
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline()) send(p);
+        }, 40L);
+    }
+
     public void send(Player p) {
         if (!enabled || sha1 == null || url.isBlank() || platforms.isBedrock(p)) return;
         p.addResourcePack(PACK_ID, url, sha1, prompt.isBlank() ? null : prompt, required);

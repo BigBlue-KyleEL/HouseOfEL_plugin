@@ -13,13 +13,32 @@ public final class ArcMath {
      */
     public static boolean inSweep(double dx, double dy, double dz, double fx, double fz, double reach, double arcDegrees,
                                   double halfWidth, double below, double above, double hug) {
+        return inSweep(dx, dy, dy, dz, fx, fz, reach, arcDegrees, halfWidth, below, above, hug);
+    }
+
+    /**
+     * Same, with the target's vertical extent: {@code bottomDy}/{@code topDy} = its feet / head minus the attacker's eye.
+     * It counts when ANY part of its body is inside the band from {@code below} under the eye to {@code above} over it
+     * (Kyle 2026-11-05: a mob one block down in a hole must still be hit).
+     */
+    public static boolean inSweep(double dx, double bottomDy, double topDy, double dz, double fx, double fz, double reach,
+                                  double arcDegrees, double halfWidth, double below, double above, double hug) {
         double len = Math.sqrt(dx * dx + dz * dz);
         double flat = len - halfWidth;
-        if (flat > reach || dy < -below || dy > above) return false;
+        if (flat > reach || topDy < -below || bottomDy > above) return false;
         if (arcDegrees >= 360) return true;
         double cos = len < 1e-6 ? 1 : (dx * fx + dz * fz) / len;
         double ang = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cos))));
         return ang <= arcDegrees / 2 || flat <= hug;
+    }
+
+    /**
+     * How far the vertical band stretches when the attacker looks up or down: the swing follows the view, so looking
+     * down at pitch p adds sin(p) * reach below the eye (looking up adds it above). Returns {below, above}.
+     */
+    public static double[] verticalBand(double pitchDegrees, double reach, double below, double above) {
+        double s = Math.sin(Math.toRadians(Math.max(-90, Math.min(90, pitchDegrees))));   // Minecraft: + = looking down
+        return new double[]{below + Math.max(0, s) * reach, above + Math.max(0, -s) * reach};
     }
 
     /** Velocity pushing the target away from the attacker horizontally (falls back to the attacker's facing). */

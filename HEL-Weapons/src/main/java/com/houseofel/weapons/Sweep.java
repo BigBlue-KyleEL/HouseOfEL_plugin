@@ -53,14 +53,18 @@ public final class Sweep {
         Location eye = attacker.getEyeLocation();
         double yaw = Math.toRadians(eye.getYaw());
         double fx = -Math.sin(yaw), fz = Math.cos(yaw);
+        // the band follows where the attacker looks (an AOE all around stays level)
+        double[] band = arcDegrees >= 360 ? new double[]{settings.below, settings.above}
+                : ArcMath.verticalBand(eye.getPitch(), reach, settings.below, settings.above);
         List<LivingEntity> out = new ArrayList<>();
         double box = reach + 1;
-        for (Entity e : attacker.getNearbyEntities(box, Math.max(3, settings.above + 1), box)) {
+        for (Entity e : attacker.getNearbyEntities(box, Math.max(band[0], band[1]) + 1, box)) {
             if (!hittable(e)) continue;
             LivingEntity target = (LivingEntity) e;
-            Location c = target.getLocation().add(0, target.getHeight() * 0.5, 0);
-            if (ArcMath.inSweep(c.getX() - eye.getX(), c.getY() - eye.getY(), c.getZ() - eye.getZ(), fx, fz, reach,
-                    arcDegrees, target.getWidth() / 2, settings.below, settings.above, settings.hug)) {
+            Location feet = target.getLocation();
+            double bottom = feet.getY() - eye.getY();
+            if (ArcMath.inSweep(feet.getX() - eye.getX(), bottom, bottom + target.getHeight(), feet.getZ() - eye.getZ(),
+                    fx, fz, reach, arcDegrees, target.getWidth() / 2, band[0], band[1], settings.hug)) {
                 out.add(target);
             }
         }
