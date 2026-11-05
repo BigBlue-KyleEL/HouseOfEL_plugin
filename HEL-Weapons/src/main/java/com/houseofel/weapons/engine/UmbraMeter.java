@@ -1,25 +1,30 @@
 package com.houseofel.weapons.engine;
 
-/** miriyoku's Umbra (0..max). Gained per swing that lands at least one hit. */
+/** miriyoku's Umbra (0..max). A decimal, so small per-mob gains (0.5) and drains add up exactly. */
 public final class UmbraMeter {
-    private int value;
+    private double value;
 
-    public UmbraMeter(int value) {
+    public UmbraMeter(double value) {
         this.value = Math.max(0, value);
     }
 
-    public int value() {
+    public double value() {
         return value;
     }
 
-    /** @return how much was actually added (0 at the cap). */
-    public int gain(int amount, int max) {
-        int before = value;
+    /** What the HUD shows (whole Umbra, rounded down). */
+    public int shown() {
+        return (int) Math.floor(value + 1e-9);
+    }
+
+    /** @return how much was actually added (0 at the cap; negative amounts drain). */
+    public double gain(double amount, double max) {
+        double before = value;
         value = Math.max(0, Math.min(max, value + amount));
         return value - before;
     }
 
-    public void set(int v, int max) {
+    public void set(double v, double max) {
         value = Math.max(0, Math.min(max, v));
     }
 }

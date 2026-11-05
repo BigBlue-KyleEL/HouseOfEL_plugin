@@ -43,7 +43,7 @@ public final class FormService {
         if (formId.equals("eclipse")) transform.toEclipse(p);
         else transform.toNormal(p);
         plugin.getLogger().info("[eclipse] " + p.getName() + " -> " + formId + " (" + why + "), Umbra "
-                + states.apply(p).umbra.value());
+                + states.apply(p).umbra.shown());
         return true;
     }
 

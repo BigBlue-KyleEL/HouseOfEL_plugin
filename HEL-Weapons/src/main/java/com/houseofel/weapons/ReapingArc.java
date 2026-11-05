@@ -143,8 +143,7 @@ public final class ReapingArc {
         }
         if (landed > 0) {
             PlayerWeaponState st = states.apply(p);
-            st.umbra.gain(com.houseofel.weapons.engine.EclipseRules.swingGain(settings.umbraPerLandedSwing, eclipse,
-                    settings.umbraGainInEclipse), settings.umbraMax);
+            st.umbra.gain(settings.umbraGain(landed, eclipse), settings.umbraMax);
             if (afterUmbraChange != null) afterUmbraChange.accept(p);   // full Umbra -> Eclipse Form
         }
     }

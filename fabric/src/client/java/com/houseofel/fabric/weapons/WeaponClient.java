@@ -45,7 +45,10 @@ import java.util.Set;
  */
 public final class WeaponClient {
 
-    /** houseofel:weapon. op 1: anim (VarInt entity id, String clip); op 2: spark (float x, y, z, byte form). */
+    /**
+     * houseofel:weapon. op 1: anim (VarInt entity id, String clip); op 2: spark (float x, y, z, byte form);
+     * op 3: own Umbra bar (float value = x, float max = y, byte form; max 0 hides it).
+     */
     public record WeaponPayload(byte op, int entityId, String clip, float x, float y, float z, boolean eclipse)
             implements CustomPacketPayload {
         public static final Type<WeaponPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("houseofel", "weapon"));
@@ -55,6 +58,10 @@ public final class WeaponClient {
                     if (p.op == 1) {
                         buf.writeVarInt(p.entityId);
                         buf.writeUtf(p.clip);
+                    } else if (p.op == 3) {
+                        buf.writeFloat(p.x);
+                        buf.writeFloat(p.y);
+                        buf.writeByte(p.eclipse ? 1 : 0);
                     } else {
                         buf.writeFloat(p.x);
                         buf.writeFloat(p.y);
@@ -66,6 +73,7 @@ public final class WeaponClient {
                     byte op = buf.readByte();
                     if (op == 1) return new WeaponPayload(op, buf.readVarInt(), buf.readUtf(), 0, 0, 0, false);
                     if (op == 2) return new WeaponPayload(op, 0, "", buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readByte() != 0);
+                    if (op == 3) return new WeaponPayload(op, 0, "", buf.readFloat(), buf.readFloat(), 0, buf.readByte() != 0);
                     buf.skipBytes(buf.readableBytes());   // a newer server's op: ignore it
                     return new WeaponPayload(op, 0, "", 0, 0, 0, false);
                 });
@@ -124,6 +132,7 @@ public final class WeaponClient {
         ClientPlayNetworking.registerGlobalReceiver(WeaponPayload.TYPE, (p, ctx) -> {
             if (p.op() == 1) play(p.entityId(), p.clip());
             else if (p.op() == 2) EclipseTransform.spark(p.x(), p.y(), p.z(), p.eclipse());
+            else if (p.op() == 3) UmbraHud.update(p.x(), p.y(), p.eclipse());
         });
         ClientPlayNetworking.registerGlobalReceiver(SpikeTpPayload.TYPE, (p, ctx) -> {
             String clip = p.clip();
@@ -133,6 +142,7 @@ public final class WeaponClient {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             CURRENT.clear();
             SPIKE_SIDE.clear();
+            UmbraHud.clear();
         });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) -> dispatcher.register(
                 ClientCommands.literal("hoel").then(ClientCommands.literal("style")
@@ -140,6 +150,7 @@ public final class WeaponClient {
                                 .then(ClientCommands.literal("bettercombat").executes(s -> style(s.getSource(), true))))
                         .then(Grip.command())));
         EclipseTransform.init();
+        UmbraHud.init();
     }
 
     private static int style(FabricClientCommandSource source, boolean bc) {

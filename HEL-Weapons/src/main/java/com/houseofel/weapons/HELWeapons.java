@@ -106,13 +106,15 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     }
 
     private void load(Player p) {
-        Integer umbra = p.getPersistentDataContainer().get(UMBRA_KEY, PersistentDataType.INTEGER);
+        var pdc = p.getPersistentDataContainer();
+        Double umbra = pdc.has(UMBRA_KEY, PersistentDataType.DOUBLE) ? pdc.get(UMBRA_KEY, PersistentDataType.DOUBLE)
+                : pdc.has(UMBRA_KEY, PersistentDataType.INTEGER) ? (double) pdc.get(UMBRA_KEY, PersistentDataType.INTEGER) : null;
         states.put(p.getUniqueId(), new PlayerWeaponState(umbra == null ? 0 : Math.min(umbra, settings.umbraMax)));
     }
 
     private void save(Player p) {
         PlayerWeaponState s = states.get(p.getUniqueId());
-        if (s != null) p.getPersistentDataContainer().set(UMBRA_KEY, PersistentDataType.INTEGER, s.umbra.value());
+        if (s != null) p.getPersistentDataContainer().set(UMBRA_KEY, PersistentDataType.DOUBLE, s.umbra.value());
     }
 
     @EventHandler
@@ -124,19 +126,37 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         save(event.getPlayer());
         states.remove(event.getPlayer().getUniqueId());
+        umbraSent.remove(event.getPlayer().getUniqueId());
         thirdPerson.forget(event.getPlayer().getUniqueId());
     }
 
-    /** Every 2 ticks: third-person animation states; once a second: the Umbra action bar for weapon holders. */
+    /** Last Umbra bar state sent to each modded client ("value|form"), so changes go out at once and nothing else does. */
+    private final Map<UUID, String> umbraSent = new ConcurrentHashMap<>();
+
+    /**
+     * Every 2 ticks: third-person animation states and the Umbra display. Once a second: the Eclipse drain.
+     * Umbra display: the client mod draws a void bar above the hunger bar (Kyle 2026-11-05); players without the mod
+     * (and Bedrock, until its HUD bar exists) get the "Umbra x / 100" action bar text once a second.
+     */
     private void tick() {
         ticks += 2;
         long now = System.currentTimeMillis();
         for (Player p : getServer().getOnlinePlayers()) {
-            boolean holds = items.held(p).isPresent();
+            var held = items.held(p);
+            boolean holds = held.isPresent();
             thirdPerson.tick(p, holds, now);
             if (holds && ticks % 20 == 0) forms.drain(p);   // Eclipse Form drains Umbra once a second
-            if (holds && settings.umbraActionBar && ticks % 20 == 0) {
-                p.sendActionBar(Component.text("Umbra " + state(p).umbra.value() + " / " + settings.umbraMax,
+            held = items.held(p);                            // the drain may have switched the form
+            holds = held.isPresent();
+            if (ClientChannel.hasMod(p)) {
+                boolean eclipse = holds && held.get().isForm("eclipse");
+                double value = state(p).umbra.value();
+                String key = holds ? value + "|" + eclipse : "hidden";
+                if (!key.equals(umbraSent.put(p.getUniqueId(), key)) || (holds && ticks % 20 == 0)) {
+                    channel.umbra(p, value, holds ? settings.umbraMax : 0, eclipse);
+                }
+            } else if (holds && settings.umbraActionBar && ticks % 20 == 0) {
+                p.sendActionBar(Component.text("Umbra " + state(p).umbra.shown() + " / " + settings.umbraMax,
                         TextColor.color(0xB07CC6)));
             }
         }

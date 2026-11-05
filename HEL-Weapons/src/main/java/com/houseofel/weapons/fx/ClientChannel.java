@@ -15,12 +15,13 @@ import java.nio.charset.StandardCharsets;
  *       swing_left, sheathe, idle_relaxed, off. The mod plays them through Player Animation Library (Better Combat's
  *       animations when Better Combat is installed).</li>
  *   <li>2 SPARK: float x, y, z, byte form (0 normal, 1 eclipse) - crisp hit sparks drawn by the mod.</li>
+ *   <li>3 UMBRA: float value, float max, byte form - the player's own Umbra bar above the hunger bar; max 0 hides it.</li>
  * </ul>
  * A client that registers this channel has the mod (the join check uses exactly that).
  */
 public final class ClientChannel {
     public static final String CHANNEL = "houseofel:weapon";
-    public static final byte OP_ANIM = 1, OP_SPARK = 2;
+    public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3;
 
     private final Plugin plugin;
 
@@ -59,6 +60,15 @@ public final class ClientChannel {
         for (Player viewer : at.getWorld().getPlayers()) {
             if (hasMod(viewer) && viewer.getLocation().distanceSquared(at) <= r2) viewer.sendPluginMessage(plugin, CHANNEL, data);
         }
+    }
+
+    /** The player's own Umbra bar (max 0 = hide). */
+    public void umbra(Player p, double value, double max, boolean eclipse) {
+        p.sendPluginMessage(plugin, CHANNEL, umbraBytes((float) value, (float) max, eclipse));
+    }
+
+    public static byte[] umbraBytes(float value, float max, boolean eclipse) {
+        return ByteBuffer.allocate(10).put(OP_UMBRA).putFloat(value).putFloat(max).put((byte) (eclipse ? 1 : 0)).array();
     }
 
     public static byte[] animBytes(int entityId, String clip) {

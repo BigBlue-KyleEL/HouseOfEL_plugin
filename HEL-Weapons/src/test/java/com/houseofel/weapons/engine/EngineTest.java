@@ -214,13 +214,19 @@ class EngineTest {
     void umbraGainAndCap() {
         WeaponSettings s = shipped();
         UmbraMeter u = new UmbraMeter(0);
-        assertEquals(4, u.gain(s.umbraPerLandedSwing, s.umbraMax));
-        for (int i = 0; i < 30; i++) u.gain(s.umbraPerLandedSwing, s.umbraMax);
+        assertEquals(4, u.gain(s.umbraGain(1, false), s.umbraMax), "Normal: +4 for a swing that hits one mob");
+        assertEquals(4, s.umbraGain(5, false), "Normal: still +4 when one swing hits five mobs");
+        assertEquals(0, s.umbraGain(0, false), "a swing that hits nothing earns nothing");
+        for (int i = 0; i < 30; i++) u.gain(s.umbraGain(1, false), s.umbraMax);
         assertEquals(100, u.value(), "capped at 100");
         assertEquals(0, u.gain(4, 100));
         u.set(250, 100);
         assertEquals(100, u.value());
         assertEquals(0, new UmbraMeter(-5).value());
+        UmbraMeter d = new UmbraMeter(10);
+        d.gain(0.5, 100);
+        assertEquals(10.5, d.value(), 1e-9, "decimals add up exactly");
+        assertEquals(10, d.shown(), "the display rounds down");
     }
 
     @Test
@@ -228,16 +234,15 @@ class EngineTest {
         WeaponSettings s = shipped();
         assertTrue(s.eclipseAuto);
         assertEquals(2, s.eclipseDrainPerSecond);
-        assertFalse(s.umbraGainInEclipse);
+        assertEquals(0.5, s.umbraGain(1, true), "Eclipse: 0.5 per mob hit");
+        assertEquals(1.5, s.umbraGain(3, true), "Eclipse: a swing through three mobs refills 1.5");
         UmbraMeter u = new UmbraMeter(96);
-        u.gain(EclipseRules.swingGain(s.umbraPerLandedSwing, false, s.umbraGainInEclipse), s.umbraMax);
+        u.gain(s.umbraGain(1, false), s.umbraMax);
         assertEquals(EclipseRules.Change.ENTER_ECLIPSE, EclipseRules.afterUmbraChange(u.value(), s.umbraMax, false, true),
                 "the hit that fills Umbra transforms the Normal scythe");
         assertEquals(EclipseRules.Change.NONE, EclipseRules.afterUmbraChange(u.value(), s.umbraMax, false, false), "auto off");
         assertEquals(EclipseRules.Change.NONE, EclipseRules.afterUmbraChange(u.value(), s.umbraMax, true, true),
                 "already Eclipse: nothing");
-        assertEquals(0, EclipseRules.swingGain(4, true, false), "hits don't refill Umbra in Eclipse Form");
-        assertEquals(4, EclipseRules.swingGain(4, true, true));
         int seconds = 0;
         while (u.value() > 0) {
             u.gain(-s.eclipseDrainPerSecond, s.umbraMax);

@@ -33,10 +33,15 @@ reaping-arc:
     vertical: 0.35
 
 umbra:
-  per-landed-swing: 4         # once per swing that hits at least one target
   max: 100
-  action-bar: true            # show "Umbra x / 100" while holding the weapon
-  gain-in-eclipse: false      # scythe hits don't refill Umbra while in Eclipse Form
+  # Umbra a swing earns = per-swing (once, if it hit anything) + per-mob x mobs it hit. Decimals are fine.
+  normal:
+    per-swing: 4              # Normal form: a flat 4 per landed swing, however many mobs it hits
+    per-mob: 0
+  eclipse:
+    per-swing: 0
+    per-mob: 0.5              # Eclipse Form refills 0.5 per mob hit (Kyle 2026-11-05), fighting crowds sustains it
+  action-bar: true            # players without the client mod (and Bedrock for now) see "Umbra x / 100" text
 
 eclipse-form:                 # Kyle 2026-11-05: "Auto at 100"
   auto-at-max: true           # full Umbra turns the held Normal scythe into Eclipse Form (with the transform)

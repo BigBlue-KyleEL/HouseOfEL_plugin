@@ -19,10 +19,12 @@ public final class WeaponSettings {
     public final double reachNormal, reachEclipse, arcDegrees, below, above, hug;
     public final double eclipseDamageMultiplier;
     public final double knockbackHorizontal, knockbackVertical;
-    public final int umbraPerLandedSwing, umbraMax;
+    public final int umbraMax;
+    /** Umbra per swing that hits anything + per mob it hits, for each form (Kyle 2026-11-05: Eclipse refills 0.5 per mob). */
+    public final double umbraNormalPerSwing, umbraNormalPerMob, umbraEclipsePerSwing, umbraEclipsePerMob;
     public final boolean umbraActionBar;
-    public final boolean eclipseAuto, umbraGainInEclipse;
-    public final int eclipseDrainPerSecond;
+    public final boolean eclipseAuto;
+    public final double eclipseDrainPerSecond;
     public final boolean includePassive;
     public final Set<String> neutralTypes;
     public final String protectedTag;
@@ -73,12 +75,14 @@ public final class WeaponSettings {
         eclipseDamageMultiplier = c.getDouble("reaping-arc.eclipse-damage-multiplier", 1.0);
         knockbackHorizontal = c.getDouble("reaping-arc.knockback.horizontal", 0.52);
         knockbackVertical = c.getDouble("reaping-arc.knockback.vertical", 0.35);
-        umbraPerLandedSwing = c.getInt("umbra.per-landed-swing", 4);
         umbraMax = c.getInt("umbra.max", 100);
+        umbraNormalPerSwing = c.getDouble("umbra.normal.per-swing", 4);
+        umbraNormalPerMob = c.getDouble("umbra.normal.per-mob", 0);
+        umbraEclipsePerSwing = c.getDouble("umbra.eclipse.per-swing", 0);
+        umbraEclipsePerMob = c.getDouble("umbra.eclipse.per-mob", 0.5);
         umbraActionBar = c.getBoolean("umbra.action-bar", true);
-        umbraGainInEclipse = c.getBoolean("umbra.gain-in-eclipse", false);
         eclipseAuto = c.getBoolean("eclipse-form.auto-at-max", true);
-        eclipseDrainPerSecond = c.getInt("eclipse-form.drain-per-second", 2);
+        eclipseDrainPerSecond = c.getDouble("eclipse-form.drain-per-second", 2);
         includePassive = c.getBoolean("targets.include-passive", false);
         neutralTypes = Set.copyOf(c.getStringList("targets.neutral-types", List.of(
                 "BEE", "WOLF", "LLAMA", "TRADER_LLAMA", "PANDA", "POLAR_BEAR", "DOLPHIN", "GOAT", "ENDERMAN",
@@ -141,6 +145,12 @@ public final class WeaponSettings {
 
     public double damage(int step, boolean eclipse) {
         return hit(step).damage() * (eclipse ? eclipseDamageMultiplier : 1.0);
+    }
+
+    /** Umbra a swing that hit {@code mobsHit} mobs earns in this form. */
+    public double umbraGain(int mobsHit, boolean eclipse) {
+        return EclipseRules.swingGain(mobsHit, eclipse ? umbraEclipsePerSwing : umbraNormalPerSwing,
+                eclipse ? umbraEclipsePerMob : umbraNormalPerMob);
     }
 
     public double reach(boolean eclipse) {

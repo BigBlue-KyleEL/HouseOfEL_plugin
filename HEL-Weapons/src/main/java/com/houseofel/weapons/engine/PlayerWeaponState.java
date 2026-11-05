@@ -7,7 +7,7 @@ public final class PlayerWeaponState {
     public final Cooldowns cooldowns = new Cooldowns();
     public final UmbraMeter umbra;
 
-    public PlayerWeaponState(int umbra) {
+    public PlayerWeaponState(double umbra) {
         this.umbra = new UmbraMeter(umbra);
     }
 }

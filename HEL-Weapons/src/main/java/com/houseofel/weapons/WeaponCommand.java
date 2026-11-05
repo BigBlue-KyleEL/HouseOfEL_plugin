@@ -119,7 +119,7 @@ public final class WeaponCommand implements TabExecutor {
         }
         var held = items.held(p);
         sender.sendMessage(p.getName() + ": " + held.map(h -> h.weapon().id() + " / " + h.form().id()).orElse("no weapon in hand")
-                + ", Umbra " + states.apply(p).umbra.value() + "/" + settings.umbraMax);
+                + ", Umbra " + states.apply(p).umbra.shown() + "/" + settings.umbraMax);
     }
 
     @Override

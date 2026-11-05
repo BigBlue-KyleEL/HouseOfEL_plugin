@@ -33,6 +33,15 @@ class ClientChannelTest {
     }
 
     @Test
+    void umbraPayload() {
+        ByteBuffer buf = ByteBuffer.wrap(ClientChannel.umbraBytes(47.5f, 100f, true));
+        assertEquals(3, buf.get());
+        assertEquals(47.5f, buf.getFloat());
+        assertEquals(100f, buf.getFloat());
+        assertEquals(1, buf.get());
+    }
+
+    @Test
     void entityIds() {
         assertEquals("hel_weapons:slash_2e", SlashFx.bedrockEntity(2, true, SlashFx.Kind.SLASH));
         assertEquals("hel_weapons:smear_1", SlashFx.bedrockEntity(1, false, SlashFx.Kind.SMEAR));
