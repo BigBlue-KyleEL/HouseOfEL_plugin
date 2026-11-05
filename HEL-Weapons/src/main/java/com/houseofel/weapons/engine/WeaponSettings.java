@@ -19,6 +19,10 @@ public final class WeaponSettings {
     public final double reachNormal, reachEclipse, arcDegrees, below, above, hug;
     public final double eclipseDamageMultiplier;
     public final double knockbackHorizontal, knockbackVertical;
+    /** Hit 2's wind-gust look and sound (Kyle 2026-11-05: "lessen the explosion effect"). */
+    public final String gustParticle;
+    public final int gustCount;
+    public final double gustVolume;
     public final int umbraMax;
     /** Umbra per swing that hits anything + per mob it hits, for each form (Kyle 2026-11-05: Eclipse refills 0.5 per mob). */
     public final double umbraNormalPerSwing, umbraNormalPerMob, umbraEclipsePerSwing, umbraEclipsePerMob;
@@ -76,9 +80,12 @@ public final class WeaponSettings {
         eclipseDamageMultiplier = c.getDouble("reaping-arc.eclipse-damage-multiplier", 1.0);
         knockbackHorizontal = c.getDouble("reaping-arc.knockback.horizontal", 0.52);
         knockbackVertical = c.getDouble("reaping-arc.knockback.vertical", 0.35);
+        gustParticle = c.getString("reaping-arc.gust.particle", "SMALL_GUST");
+        gustCount = c.getInt("reaping-arc.gust.count", 1);
+        gustVolume = c.getDouble("reaping-arc.gust.volume", 0.4);
         umbraMax = c.getInt("umbra.max", 100);
-        umbraNormalPerSwing = c.getDouble("umbra.normal.per-swing", 4);
-        umbraNormalPerMob = c.getDouble("umbra.normal.per-mob", 0);
+        umbraNormalPerSwing = c.getDouble("umbra.normal.per-swing", 0);
+        umbraNormalPerMob = c.getDouble("umbra.normal.per-mob", 4);
         umbraEclipsePerSwing = c.getDouble("umbra.eclipse.per-swing", 0);
         umbraEclipsePerMob = c.getDouble("umbra.eclipse.per-mob", 0.5);
         umbraActionBar = c.getBoolean("umbra.action-bar", true);

@@ -31,13 +31,17 @@ reaping-arc:
   knockback:                  # hit 2's wind gust: about 4 blocks
     horizontal: 0.52
     vertical: 0.35
+  gust:                       # hit 2's wind-gust look (Kyle 2026-11-05: the full gust looked like an explosion)
+    particle: SMALL_GUST      # SMALL_GUST, GUST (the old, big one) or NONE
+    count: 1
+    volume: 0.4               # breeze wind-burst sound (was 0.9)
 
 umbra:
   max: 100
   # Umbra a swing earns = per-swing (once, if it hit anything) + per-mob x mobs it hit. Decimals are fine.
   normal:
-    per-swing: 4              # Normal form: a flat 4 per landed swing, however many mobs it hits
-    per-mob: 0
+    per-swing: 0
+    per-mob: 4                # Normal form: 4 per mob hit (Kyle 2026-11-05), so hitting a group fills it faster
   eclipse:
     per-swing: 0
     per-mob: 0.5              # Eclipse Form refills 0.5 per mob hit (Kyle 2026-11-05), fighting crowds sustains it

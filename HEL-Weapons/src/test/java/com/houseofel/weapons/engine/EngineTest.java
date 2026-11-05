@@ -215,7 +215,7 @@ class EngineTest {
         WeaponSettings s = shipped();
         UmbraMeter u = new UmbraMeter(0);
         assertEquals(4, u.gain(s.umbraGain(1, false), s.umbraMax), "Normal: +4 for a swing that hits one mob");
-        assertEquals(4, s.umbraGain(5, false), "Normal: still +4 when one swing hits five mobs");
+        assertEquals(20, s.umbraGain(5, false), "Normal: +4 per mob, so a swing through five mobs earns 20");
         assertEquals(0, s.umbraGain(0, false), "a swing that hits nothing earns nothing");
         for (int i = 0; i < 30; i++) u.gain(s.umbraGain(1, false), s.umbraMax);
         assertEquals(100, u.value(), "capped at 100");

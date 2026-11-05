@@ -137,9 +137,17 @@ public final class ReapingArc {
             }
         }
         if (hit.knockback()) {
-            p.getWorld().playSound(eye, "entity.breeze.wind_burst", 0.9f, 1.1f);
+            p.getWorld().playSound(eye, "entity.breeze.wind_burst", (float) settings.gustVolume, 1.1f);
             Location front = eye.clone().add(fx * 1.5, -0.4, fz * 1.5);
-            p.getWorld().spawnParticle(Particle.GUST, front, 1);
+            // Kyle 2026-11-05: the full gust read as an explosion; smaller by default, NONE turns it off
+            if (!settings.gustParticle.equalsIgnoreCase("NONE") && settings.gustCount > 0) {
+                try {
+                    p.getWorld().spawnParticle(Particle.valueOf(settings.gustParticle.toUpperCase(java.util.Locale.ROOT)),
+                            front, settings.gustCount);
+                } catch (IllegalArgumentException e) {   // a typo in config must not cost the hit its Umbra
+                    plugin.getLogger().warning("[reaping_arc] unknown reaping-arc.gust.particle: " + settings.gustParticle);
+                }
+            }
         }
         if (landed > 0) {
             PlayerWeaponState st = states.apply(p);
