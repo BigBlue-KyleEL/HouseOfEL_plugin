@@ -41,6 +41,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private ClientChannel channel;
     private JavaPackService pack;
     private FormService forms;
+    private PlatformService platforms;
     private HELCore core;
     private long ticks;
 
@@ -65,7 +66,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                         new WeaponForm("eclipse", "hel_weapons:miriyoku_scythe_eclipse")),
                 List.of(ReapingArc.DEFINITION.id())));
 
-        PlatformService platforms = new PlatformService();
+        platforms = new PlatformService();
         items = new WeaponItems(weapons);
         channel = new ClientChannel(this);
         channel.register();
@@ -133,10 +134,18 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     /** Last Umbra bar state sent to each modded client ("value|form"), so changes go out at once and nothing else does. */
     private final Map<UUID, String> umbraSent = new ConcurrentHashMap<>();
 
+    private static final net.kyori.adventure.title.Title.Times BEDROCK_HUD_TIMES = net.kyori.adventure.title.Title.Times.times(
+            java.time.Duration.ZERO, java.time.Duration.ofSeconds(10), java.time.Duration.ZERO);
+
     /**
      * Every 2 ticks: third-person animation states and the Umbra display. Once a second: the Eclipse drain.
-     * Umbra display: the client mod draws a void bar above the hunger bar (Kyle 2026-11-05); players without the mod
-     * (and Bedrock, until its HUD bar exists) get the "Umbra x / 100" action bar text once a second.
+     * Umbra display (Kyle 2026-11-05: a bar of void shards above the hunger bar):
+     * <ul>
+     *   <li>Java with the client mod: houseofel:weapon op 3, drawn by the mod;</li>
+     *   <li>Bedrock: a hidden title code (UmbraCode) that the HEL-Weapons Bedrock pack's HUD draws as the bar; resent
+     *       every 5 s so it never times out, cleared when the weapon is put away;</li>
+     *   <li>anyone else (Java without the mod, or Bedrock with umbra.bedrock-hud off): "Umbra x / 100" text.</li>
+     * </ul>
      */
     private void tick() {
         ticks += 2;
@@ -154,6 +163,16 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 String key = holds ? value + "|" + eclipse : "hidden";
                 if (!key.equals(umbraSent.put(p.getUniqueId(), key)) || (holds && ticks % 20 == 0)) {
                     channel.umbra(p, value, holds ? settings.umbraMax : 0, eclipse);
+                }
+            } else if (settings.bedrockUmbraHud && platforms.isBedrock(p)) {
+                boolean eclipse = holds && held.get().isForm("eclipse");
+                String code = holds ? com.houseofel.weapons.engine.UmbraCode.encode(state(p).umbra.value(),
+                        settings.umbraMax, eclipse) : "hidden";
+                String before = umbraSent.put(p.getUniqueId(), code);
+                if (holds && (!code.equals(before) || ticks % 100 == 0)) {
+                    p.showTitle(net.kyori.adventure.title.Title.title(Component.text(code), Component.empty(), BEDROCK_HUD_TIMES));
+                } else if (!holds && before != null && !before.equals("hidden")) {
+                    p.clearTitle();
                 }
             } else if (holds && settings.umbraActionBar && ticks % 20 == 0) {
                 p.sendActionBar(Component.text("Umbra " + state(p).umbra.shown() + " / " + settings.umbraMax,

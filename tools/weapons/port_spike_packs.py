@@ -5,7 +5,7 @@ Reads (never writes) the spike's approved, installed packs:
   * Java:    spikes/weapon-visuals/build/HoEL-Dev-Spike.zip            (sha1 1d5218d2..., slimmed v3 scythe models)
 and writes, under build/weapons-packs/ (or --out):
   * HEL-Weapons.mcpack        Bedrock: miriyoku scythes (+ Eclipse 3D aura), slash/smear entities, Kyle's third-person
-                              clips, transform particles, NEW crisp hit sparks
+                              clips, transform particles, NEW crisp hit sparks, NEW Umbra HUD bar
   * HEL-Weapons-Java.zip      Java: slim scythe models, slash ribbons, smear
   * hel_weapons.json          Geyser custom item mapping (item_model -> Bedrock item)
   * port-validation.json      what was copied, renamed and checked
@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 0]
+BEDROCK_VERSION = [1, 0, 1]   # 1.0.1: + Umbra HUD bar (ui/hud_screen.json)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -242,6 +242,46 @@ def port_bedrock(src: Path):
     return out
 
 
+UMBRA_ICONS = Path(__file__).resolve().parents[2] / "fabric/src/client/resources/assets/houseofel/textures/gui/umbra"
+
+
+def umbra_hud(out: dict[str, bytes]):
+    """Bedrock Umbra bar (Kyle 2026-11-05): ten void shards one row above the hunger bar (the air-bubble row, level with
+    the armor bar), in both the desktop and touch HUD layouts. Bedrock's HUD can only read the title text, so
+    HEL-Weapons sends a hidden title "umbra:" + 10 shard chars (f/h/e, shard 0 = rightmost) + form (n/e) (UmbraCode);
+    this hides that title and picks each shard's texture from it. Same icons as the Java bar."""
+    t = "#hud_title_text_string"
+
+    def char(i):   # the i-th character (0-based) of the title: first i+1 chars minus first i chars
+        return f"(('%.{i + 1}s' * {t}) - ('%.{i}s' * {t}))"
+
+    is_umbra = f"(('%.6s' * {t}) = 'umbra:')"
+    source = {"binding_name": t, "binding_type": "global"}
+    shards = []
+    for k in range(10):
+        shards.append({f"shard_{k}": {
+            "type": "image", "size": [9, 9], "layer": 30, "anchor_from": "top_right", "anchor_to": "top_right",
+            "offset": [-(k * 8), 0], "texture": "textures/ui/hel_weapons/umbra_en",
+            "bindings": [source, {"binding_type": "view", "target_property_name": "#texture",
+                                  "source_property_name": f"('textures/ui/hel_weapons/umbra_' + {char(6 + k)} + {char(16)})"}]}})
+    bar = {"type": "panel", "size": [81, 9], "layer": 30, "anchor_from": "bottom_left", "anchor_to": "top_right",
+           "controls": shards,
+           "bindings": [source, {"binding_type": "view", "source_property_name": is_umbra, "target_property_name": "#visible"}]}
+    hud = {"namespace": "hud",
+           "hel_umbra_bar": bar,
+           # hide our code title; every other title shows as normal
+           "hud_title_text": {"bindings": [source, {"binding_type": "view", "source_property_name": f"(not {is_umbra})",
+                                                    "target_property_name": "#visible"}]}}
+    for panel, width in (("centered_gui_elements_at_bottom_middle", 180), ("centered_gui_elements_at_bottom_middle_touch", 200)):
+        hud[panel] = {"modifications": [{"array_name": "controls", "operation": "insert_back",
+                                         "value": [{"hel_umbra@hud.hel_umbra_bar": {"offset": [width, -50]}}]}]}
+    out["ui/hud_screen.json"] = dumps(hud)
+    for form, suffix in (("n", ""), ("e", "_e")):
+        out[f"textures/ui/hel_weapons/umbra_f{form}.png"] = (UMBRA_ICONS / f"full{suffix}.png").read_bytes()
+        out[f"textures/ui/hel_weapons/umbra_h{form}.png"] = (UMBRA_ICONS / f"half{suffix}.png").read_bytes()
+        out[f"textures/ui/hel_weapons/umbra_e{form}.png"] = (UMBRA_ICONS / "empty.png").read_bytes()
+
+
 def validate_bedrock(out: dict[str, bytes]):
     problems = []
     defined = {"geometry": set(), "animation": set(), "controller.render": set()}
@@ -356,6 +396,7 @@ def main(argv=None):
             print(f"WARNING: {p.name} is not the approved spike build ({h})", file=sys.stderr)
 
     bedrock = port_bedrock(a.bedrock_src)
+    umbra_hud(bedrock)
     b_problems, defined = validate_bedrock(bedrock)
     java = port_java(a.java_src)
     j_problems = validate_java(java)
