@@ -51,7 +51,8 @@ public final class WeaponCommand implements TabExecutor {
             case "give" -> give(sender, args);
             case "form" -> form(sender, args);
             case "info" -> info(sender, args);
-            default -> sender.sendMessage("Usage: /hel weapon give <player> <weapon_id> | form <normal|eclipse> [player] | info [player]");
+            case "fxtest" -> fxtest(sender, args);
+            default -> sender.sendMessage("Usage: /hel weapon give <player> <weapon_id> | form <normal|eclipse> [player] | info [player] | fxtest [player]");
         }
         return true;
     }
@@ -111,6 +112,39 @@ public final class WeaponCommand implements TabExecutor {
         sender.sendMessage(p.getName() + "'s weapon -> " + form.get().id() + " (test command).");
     }
 
+    /**
+     * Diagnostic (2026-11-05, Kyle: no particle effects on Bedrock, not even hit sparks): plays three particles 2 blocks
+     * in front of a Bedrock player, 3 s apart, each announced in chat - a vanilla one, the old spike pack's transform
+     * burst and HEL-Weapons' own. Which ones show tells whether sending, our pack, or both are the problem.
+     */
+    private void fxtest(CommandSender sender, String[] args) {
+        Player p = targetOf(sender, args, 1);
+        if (p == null) {
+            sender.sendMessage("Name an online player.");
+            return;
+        }
+        String[][] tests = {
+                {"1/3 vanilla flame (minecraft:basic_flame_particle)", "minecraft:basic_flame_particle"},
+                {"2/3 old spike burst (hel_eclipse_fx:srv_tf_burst)", "hel_eclipse_fx:srv_tf_burst"},
+                {"3/3 HEL-Weapons burst (hel_weapons:tf_burst)", "hel_weapons:tf_burst"}};
+        var plugin = Bukkit.getPluginManager().getPlugin("HEL-Weapons");
+        for (int i = 0; i < tests.length; i++) {
+            String[] test = tests[i];
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!p.isOnline()) return;
+                var eye = p.getEyeLocation();
+                var at = eye.clone().add(eye.getDirection().setY(0).normalize().multiply(2));
+                p.sendMessage("[fxtest] " + test[0]);
+                for (int k = 0; k < 5; k++) {   // a few sends so a brief effect is hard to miss
+                    Bukkit.getScheduler().runTaskLater(plugin,
+                            () -> com.houseofel.weapons.fx.BedrockFx.particle(at, test[1], 48), k * 4L);
+                }
+                plugin.getLogger().info("[fxtest] " + p.getName() + ": " + test[1] + " at " + at.toVector());
+            }, i * 60L);
+        }
+        sender.sendMessage("Particle test running for " + p.getName() + " (about 9 s).");
+    }
+
     private void info(CommandSender sender, String[] args) {
         Player p = targetOf(sender, args, 1);
         if (p == null) {
@@ -126,7 +160,7 @@ public final class WeaponCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (sender instanceof Player && !sender.hasPermission(ADMIN)) return List.of();
         List<String> out = new ArrayList<>();
-        if (args.length <= 1) out.addAll(List.of("give", "form", "info"));
+        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest"));
         else if (args[0].equalsIgnoreCase("give") && args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         else if (args[0].equalsIgnoreCase("give") && args.length == 3) weapons.all().forEach(w -> out.add(w.id()));
         else if (args[0].equalsIgnoreCase("form") && args.length == 2) out.addAll(List.of("normal", "eclipse"));
