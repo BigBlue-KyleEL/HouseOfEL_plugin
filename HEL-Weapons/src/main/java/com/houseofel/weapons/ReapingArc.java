@@ -41,6 +41,12 @@ public final class ReapingArc {
     private final ThirdPerson thirdPerson;
     private final Function<Player, PlayerWeaponState> states;
     private final EffectCap cap = new EffectCap();
+    /** Set after construction (FormService needs this class's sparks): reacts to Umbra changes. */
+    private java.util.function.Consumer<Player> afterUmbraChange;
+
+    public void onUmbraChange(java.util.function.Consumer<Player> listener) {
+        this.afterUmbraChange = listener;
+    }
     private long swings, capped;
 
     public ReapingArc(Plugin plugin, WeaponSettings settings, PlatformService platforms, Sweep sweep, SlashFx slashes,
@@ -61,7 +67,10 @@ public final class ReapingArc {
         PlayerWeaponState st = states.apply(p);
         long swingMs = settings.swingMs(pf);
         SwingClock.Swing swing = st.swings.click(now, swingMs, settings.comboResetMs, settings.hits.size());
-        if (swing == null) return;   // one swing already queued
+        if (swing == null) {   // one swing already queued
+            plugin.getLogger().info("[swing-debug] " + p.getName() + " click DROPPED (a swing is already queued)");
+            return;
+        }
         boolean eclipse = held.isForm("eclipse");
         WeaponSettings.ComboHit hit = settings.hit(swing.step());
         HitTiming t = settings.timing(pf);
@@ -78,6 +87,11 @@ public final class ReapingArc {
         }
         later(start + t.soundTicks(), () -> sound(p, eclipse));
         later(start + t.damageTicks(), () -> resolve(p, swing.step(), eclipse));
+        // temporary (2026-11-05, Kyle: "the Java slash is way too late"): exactly when this click's parts land
+        plugin.getLogger().info("[swing-debug] " + p.getName() + " (" + pf + ") click -> hit " + swing.step()
+                + (start > 0 ? " QUEUED behind the running swing, starts in " + start * 50 + " ms" : " starts now")
+                + "; Java slash at +" + (start + t.slashTicks(Platform.JAVA)) * 50 + " ms, Bedrock slash at +"
+                + (start + t.slashTicks(Platform.BEDROCK)) * 50 + " ms, damage at +" + (start + t.damageTicks()) * 50 + " ms");
         if (++swings % 25 == 1) {
             plugin.getLogger().info("[reaping_arc] " + p.getName() + " (" + pf + ") hit " + swing.step()
                     + (eclipse ? " Eclipse" : "") + " start +" + start + "t, damage +" + t.damageTicks() + "t; " + swings + " swings");
@@ -129,7 +143,9 @@ public final class ReapingArc {
         }
         if (landed > 0) {
             PlayerWeaponState st = states.apply(p);
-            st.umbra.gain(settings.umbraPerLandedSwing, settings.umbraMax);
+            st.umbra.gain(com.houseofel.weapons.engine.EclipseRules.swingGain(settings.umbraPerLandedSwing, eclipse,
+                    settings.umbraGainInEclipse), settings.umbraMax);
+            if (afterUmbraChange != null) afterUmbraChange.accept(p);   // full Umbra -> Eclipse Form
         }
     }
 

@@ -40,6 +40,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private ThirdPerson thirdPerson;
     private ClientChannel channel;
     private JavaPackService pack;
+    private FormService forms;
     private HELCore core;
     private long ticks;
 
@@ -73,6 +74,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         SlashFx slashes = new SlashFx(this, platforms, settings);
         ReapingArc reapingArc = new ReapingArc(this, settings, platforms, sweep, slashes, channel, thirdPerson, this::state);
         EclipseTransform transform = new EclipseTransform(this, settings, sweep, slashes, reapingArc);
+        forms = new FormService(this, items, transform, settings, this::state);
+        reapingArc.onUmbraChange(forms::afterUmbraChange);
 
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
@@ -82,7 +85,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(pack, this);
 
         core = (HELCore) pm.getPlugin("HEL-Core");
-        core.registerSubcommand("weapon", new WeaponCommand(weapons, items, transform, settings, this::state));
+        core.registerSubcommand("weapon", new WeaponCommand(weapons, items, forms, settings, this::state));
 
         getServer().getOnlinePlayers().forEach(this::load);
         getServer().getScheduler().runTaskTimer(this, this::tick, 2L, 2L);
@@ -131,6 +134,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         for (Player p : getServer().getOnlinePlayers()) {
             boolean holds = items.held(p).isPresent();
             thirdPerson.tick(p, holds, now);
+            if (holds && ticks % 20 == 0) forms.drain(p);   // Eclipse Form drains Umbra once a second
             if (holds && settings.umbraActionBar && ticks % 20 == 0) {
                 p.sendActionBar(Component.text("Umbra " + state(p).umbra.value() + " / " + settings.umbraMax,
                         TextColor.color(0xB07CC6)));

@@ -48,7 +48,11 @@ public final class CombatListener implements Listener {
         if (held.isEmpty()) return;
         long now = System.currentTimeMillis();
         Platform pf = platforms.of(p);
-        if (!states.apply(p).input.acceptSwing(now, settings.dedupeMs(pf), settings.ignoreAfterUseMs)) return;
+        if (!states.apply(p).input.acceptSwing(now, settings.dedupeMs(pf), settings.ignoreAfterUseMs)) {
+            org.bukkit.Bukkit.getPluginManager().getPlugin("HEL-Weapons").getLogger()
+                    .info("[swing-debug] " + p.getName() + " click IGNORED (double report or right-click swing)");
+            return;
+        }
         reapingArc.click(p, held.get(), now);
     }
 

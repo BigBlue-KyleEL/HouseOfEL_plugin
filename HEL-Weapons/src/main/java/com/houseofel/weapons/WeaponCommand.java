@@ -27,15 +27,15 @@ public final class WeaponCommand implements TabExecutor {
 
     private final WeaponRegistry weapons;
     private final WeaponItems items;
-    private final EclipseTransform transform;
+    private final FormService forms;
     private final WeaponSettings settings;
     private final Function<Player, PlayerWeaponState> states;
 
-    public WeaponCommand(WeaponRegistry weapons, WeaponItems items, EclipseTransform transform, WeaponSettings settings,
+    public WeaponCommand(WeaponRegistry weapons, WeaponItems items, FormService forms, WeaponSettings settings,
                          Function<Player, PlayerWeaponState> states) {
         this.weapons = weapons;
         this.items = items;
-        this.transform = transform;
+        this.forms = forms;
         this.settings = settings;
         this.states = states;
     }
@@ -105,11 +105,9 @@ public final class WeaponCommand implements TabExecutor {
             sender.sendMessage("Already in " + form.get().id() + " form.");
             return;
         }
-        var stack = p.getInventory().getItemInMainHand();
-        items.setForm(stack, form.get());
-        p.getInventory().setItemInMainHand(stack);
-        if (form.get().id().equals("eclipse")) transform.toEclipse(p);
-        else transform.toNormal(p);
+        // test shortcut: forcing Eclipse fills Umbra so the form lasts (it drains, and empty Umbra ends it)
+        if (form.get().id().equals("eclipse")) states.apply(p).umbra.set(settings.umbraMax, settings.umbraMax);
+        forms.switchHeld(p, form.get().id(), "test command by " + sender.getName());
         sender.sendMessage(p.getName() + "'s weapon -> " + form.get().id() + " (test command).");
     }
 

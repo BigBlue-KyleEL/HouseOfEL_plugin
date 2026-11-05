@@ -223,6 +223,34 @@ class EngineTest {
         assertEquals(0, new UmbraMeter(-5).value());
     }
 
+    @Test
+    void eclipseFormAtFullUmbraAndDrain() {
+        WeaponSettings s = shipped();
+        assertTrue(s.eclipseAuto);
+        assertEquals(2, s.eclipseDrainPerSecond);
+        assertFalse(s.umbraGainInEclipse);
+        UmbraMeter u = new UmbraMeter(96);
+        u.gain(EclipseRules.swingGain(s.umbraPerLandedSwing, false, s.umbraGainInEclipse), s.umbraMax);
+        assertEquals(EclipseRules.Change.ENTER_ECLIPSE, EclipseRules.afterUmbraChange(u.value(), s.umbraMax, false, true),
+                "the hit that fills Umbra transforms the Normal scythe");
+        assertEquals(EclipseRules.Change.NONE, EclipseRules.afterUmbraChange(u.value(), s.umbraMax, false, false), "auto off");
+        assertEquals(EclipseRules.Change.NONE, EclipseRules.afterUmbraChange(u.value(), s.umbraMax, true, true),
+                "already Eclipse: nothing");
+        assertEquals(0, EclipseRules.swingGain(4, true, false), "hits don't refill Umbra in Eclipse Form");
+        assertEquals(4, EclipseRules.swingGain(4, true, true));
+        int seconds = 0;
+        while (u.value() > 0) {
+            u.gain(-s.eclipseDrainPerSecond, s.umbraMax);
+            seconds++;
+            if (u.value() > 0) {
+                assertEquals(EclipseRules.Change.NONE, EclipseRules.afterUmbraChange(u.value(), s.umbraMax, true, true));
+            }
+        }
+        assertEquals(50, seconds, "100 Umbra lasts 50 s at the default drain");
+        assertEquals(EclipseRules.Change.EXIT_ECLIPSE, EclipseRules.afterUmbraChange(0, s.umbraMax, true, true));
+        assertEquals(EclipseRules.Change.NONE, EclipseRules.afterUmbraChange(0, s.umbraMax, false, true), "Normal at 0: nothing");
+    }
+
     // ------------------------------------------------------------------ mod check
 
     @Test

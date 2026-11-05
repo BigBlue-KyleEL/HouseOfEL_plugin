@@ -36,6 +36,11 @@ umbra:
   per-landed-swing: 4         # once per swing that hits at least one target
   max: 100
   action-bar: true            # show "Umbra x / 100" while holding the weapon
+  gain-in-eclipse: false      # scythe hits don't refill Umbra while in Eclipse Form
+
+eclipse-form:                 # Kyle 2026-11-05: "Auto at 100"
+  auto-at-max: true           # full Umbra turns the held Normal scythe into Eclipse Form (with the transform)
+  drain-per-second: 2         # Umbra drains in Eclipse Form (placeholder rate: 100 -> 0 in 50 s); at 0 it turns back to Normal
 
 targets:                      # shared filter: hostile + neutral mobs only
   include-passive: false      # cows, sheep, ... (off)

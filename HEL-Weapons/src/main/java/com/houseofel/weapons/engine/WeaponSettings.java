@@ -21,6 +21,8 @@ public final class WeaponSettings {
     public final double knockbackHorizontal, knockbackVertical;
     public final int umbraPerLandedSwing, umbraMax;
     public final boolean umbraActionBar;
+    public final boolean eclipseAuto, umbraGainInEclipse;
+    public final int eclipseDrainPerSecond;
     public final boolean includePassive;
     public final Set<String> neutralTypes;
     public final String protectedTag;
@@ -74,6 +76,9 @@ public final class WeaponSettings {
         umbraPerLandedSwing = c.getInt("umbra.per-landed-swing", 4);
         umbraMax = c.getInt("umbra.max", 100);
         umbraActionBar = c.getBoolean("umbra.action-bar", true);
+        umbraGainInEclipse = c.getBoolean("umbra.gain-in-eclipse", false);
+        eclipseAuto = c.getBoolean("eclipse-form.auto-at-max", true);
+        eclipseDrainPerSecond = c.getInt("eclipse-form.drain-per-second", 2);
         includePassive = c.getBoolean("targets.include-passive", false);
         neutralTypes = Set.copyOf(c.getStringList("targets.neutral-types", List.of(
                 "BEE", "WOLF", "LLAMA", "TRADER_LLAMA", "PANDA", "POLAR_BEAR", "DOLPHIN", "GOAT", "ENDERMAN",
