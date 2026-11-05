@@ -258,12 +258,12 @@ class EngineTest {
 
     @Test
     void bedrockUmbraCode() {
-        assertEquals("veeeeeeeeeen", UmbraCode.encode(0, 100, false));
-        assertEquals("vffffffffffn", UmbraCode.encode(100, 100, false));
-        assertEquals("vffffheeeeee", UmbraCode.encode(45, 100, true), "45: four full, a half, then empty; Eclipse");
-        assertEquals("vfffffffffhe", UmbraCode.encode(97.5, 100, true), "97.5: nine full and a half");
-        assertEquals("vfeeeeeeeeen", UmbraCode.encode(14.9, 100, false), "14.9: one full, not quite a half");
-        assertEquals(12, UmbraCode.encode(50, 100, false).length(), "visible flag + 10 shards + form");
+        assertEquals("veeeeeeeezeen", UmbraCode.encode(0, 100, false));
+        assertEquals("vffffffffzffn", UmbraCode.encode(100, 100, false));
+        assertEquals("vffffheeezeee", UmbraCode.encode(45, 100, true), "45: four full, a half, then empty; Eclipse");
+        assertEquals("vffffffffzfhe", UmbraCode.encode(97.5, 100, true), "97.5: nine full and a half");
+        assertEquals("vfeeeeeeezeen", UmbraCode.encode(14.9, 100, false), "14.9: one full, not quite a half");
+        assertEquals(13, UmbraCode.encode(50, 100, false).length(), "visible flag + 8 shards + marker + 2 shards + form");
         assertEquals("helumbra:", UmbraCode.TIP_PREFIX);
     }
 

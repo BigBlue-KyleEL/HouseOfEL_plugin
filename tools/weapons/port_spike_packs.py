@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 3]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures
+BEDROCK_VERSION = [1, 0, 4]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -261,8 +261,21 @@ def umbra_hud(out: dict[str, bytes]):
         {"binding_type": "view", "target_property_name": "#visible",
          "source_property_name": f"(not (#tip_text = #preserved_text) and not ((#tip_text - '{update}') = #tip_text))"}]}
 
-    def char(i):   # i-th character (0-based) of #code: first i+1 chars minus first i chars
-        return f"(('%.{i + 1}s' * #code) - ('%.{i}s' * #code))"
+    def char(i):
+        """i-th character (0-based) of #code = (first i+1) minus (first i). Bedrock only slices with single-digit
+        lengths and its subtraction removes EVERY copy of the piece, so the piece must start with a unique character:
+        'v' (index 0) for indexes 1..8; past that the first 9 are cut off and the rest starts with the unique 'z'
+        marker (UmbraCode). 1.0.3 used '%.11s' / '%.12s' and only the empty shards showed."""
+        if i < 9:
+            return "('%.1s' * #code)" if i == 0 else f"(('%.{i + 1}s' * #code) - ('%.{i}s' * #code))"
+        rest = "(#code - ('%.9s' * #code))"     # "z" + shard 8 + shard 9 + form
+        j = i - 9
+        return f"('%.1s' * {rest})" if j == 0 else f"(('%.{j + 1}s' * {rest}) - ('%.{j}s' * {rest}))"
+
+    def shard_char(k):
+        return char(1 + k) if k < 8 else char(2 + k)   # skip the 'z' at index 9
+
+    form_char = char(12)
 
     # Each shard = five fixed pictures, only the matching one visible. (1.0.2 built the texture path in a binding;
     # Bedrock drew the missing-texture checkerboard for every shard, so the pictures are static now, like Geyser's.)
@@ -270,9 +283,9 @@ def umbra_hud(out: dict[str, bytes]):
     controls = [{"hel_data@hel_umbra.data_control": {}}]
     for k in range(10):
         for name, fill, form in pictures:
-            cond = f"(('%.1s' * #code) = 'v') and ({char(1 + k)} = '{fill}')"
+            cond = f"(('%.1s' * #code) = 'v') and ({shard_char(k)} = '{fill}')"
             if form:
-                cond += f" and ({char(11)} = '{form}')"
+                cond += f" and ({form_char} = '{form}')"
             controls.append({f"shard_{k}_{name}": {
                 "type": "image", "size": [9, 9], "layer": 30, "anchor_from": "top_right", "anchor_to": "top_right",
                 "offset": [-(k * 8), 0], "texture": f"textures/ui/hel_weapons/umbra_{name}",
