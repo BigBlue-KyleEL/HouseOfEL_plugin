@@ -20,6 +20,9 @@ sealed interface FxMessage {
     /** A hidden "tip" text to one player, read by the pack's HUD (the Umbra bar). */
     record Hud(UUID target, String text) implements FxMessage {}
 
+    /** The hurt flash on a player, for every Bedrock client that sees them. */
+    record Hurt(UUID target) implements FxMessage {}
+
     /** Custom entities the pack defines (Bedrock pack HEL-Weapons.mcpack, tools/weapons/port_spike_packs.py). */
     List<String> ENTITIES = List.of(
             "hel_weapons:slash_1", "hel_weapons:slash_1e", "hel_weapons:slash_2", "hel_weapons:slash_2e",
@@ -39,6 +42,7 @@ sealed interface FxMessage {
                 case "carrier_end" -> new CarrierEnd((UUID) m.get("uuid"));
                 case "animate" -> new Animate((UUID) m.get("target"), str(m, "animation"), str(m, "controller"),
                         str(m, "stop"), ((Number) m.getOrDefault("blend", 0.15f)).floatValue());
+                case "hurt" -> m.get("target") instanceof UUID t ? new Hurt(t) : null;
                 case "hud" -> new Hud((UUID) m.get("target"), str(m, "text"));
                 case "particle" -> new Particle((UUID) m.get("world"), num(m, "x"), num(m, "y"), num(m, "z"),
                         str(m, "id"), num(m, "range"));

@@ -26,6 +26,15 @@ public final class BedrockFx {
         WeaponFxEvent.fire(Map.of("type", "hud", "target", target.getUniqueId(), "text", text));
     }
 
+    /**
+     * The hurt flash on {@code target} for every Bedrock client that sees them (their own screen included). Paper's
+     * playHurtAnimation sends a Java-only packet that Geyser does not translate, so Pact's direct health loss needs this
+     * (Kyle 2026-11-06, test 3: the scythe holder lost health without the hurt effect).
+     */
+    public static void hurt(Player target) {
+        WeaponFxEvent.fire(Map.of("type", "hurt", "target", target.getUniqueId()));
+    }
+
     public static void particle(Location at, String id, double range) {
         WeaponFxEvent.fire(Map.of("type", "particle", "world", at.getWorld().getUID(),
                 "x", at.getX(), "y", at.getY(), "z", at.getZ(), "id", id, "range", range));

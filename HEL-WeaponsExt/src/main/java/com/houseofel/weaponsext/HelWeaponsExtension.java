@@ -11,7 +11,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.server.PluginEnableEvent;
 import org.bukkit.plugin.Plugin;
 import org.cloudburstmc.math.vector.Vector3f;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityDamageCause;
+import org.cloudburstmc.protocol.bedrock.data.entity.EntityEventType;
 import org.cloudburstmc.protocol.bedrock.packet.AnimateEntityPacket;
+import org.cloudburstmc.protocol.bedrock.packet.EntityEventPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SpawnParticleEffectPacket;
 import org.cloudburstmc.protocol.bedrock.packet.TextPacket;
 import org.geysermc.event.subscribe.Subscribe;
@@ -116,6 +119,7 @@ public class HelWeaponsExtension implements Extension {
                 case FxMessage.Animate a -> animate(a);
                 case FxMessage.Particle p -> particle(p);
                 case FxMessage.Hud h -> hud(h);
+                case FxMessage.Hurt h -> hurt(h);
             }
         } catch (RuntimeException e) {   // a broken effect must never break the swing that fired it
             logger().error("Bedrock effect failed: " + msg + ": " + e);
@@ -137,6 +141,19 @@ public class HelWeaponsExtension implements Extension {
             packet.getRuntimeEntityIds().add(entity.geyserId());
             ((GeyserSession) conn).sendUpstreamPacket(packet);
             if (++animations % 200 == 1) logger().info("sent " + a.animation() + " (#" + animations + ") to " + conn.bedrockUsername());
+        }
+    }
+
+    /** Same packet Geyser sends for a real hit (JavaDamageEventTranslator): EntityEventPacket HURT. */
+    private void hurt(FxMessage.Hurt h) {
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            GeyserEntity entity = h.target().equals(conn.javaUuid()) ? conn.playerEntity() : conn.entities().byUuid(h.target());
+            if (entity == null) continue;
+            EntityEventPacket packet = new EntityEventPacket();
+            packet.setRuntimeEntityId(entity.geyserId());
+            packet.setType(EntityEventType.HURT);
+            packet.setData(EntityDamageCause.OVERRIDE.ordinal());
+            ((GeyserSession) conn).sendUpstreamPacket(packet);
         }
     }
 

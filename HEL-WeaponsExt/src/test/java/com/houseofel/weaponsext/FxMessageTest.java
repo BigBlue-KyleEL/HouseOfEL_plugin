@@ -50,6 +50,8 @@ class FxMessageTest {
         assertEquals(new FxMessage.Hud(id, "helumbra:vffffheeeeen"),
                 FxMessage.parse(Map.of("type", "hud", "target", id, "text", "helumbra:vffffheeeeen")));
         assertNull(FxMessage.parse(Map.of("type", "hud", "target", id)), "no text: ignored");
+        assertEquals(new FxMessage.Hurt(id), FxMessage.parse(Map.of("type", "hurt", "target", id)));
+        assertNull(FxMessage.parse(Map.of("type", "hurt", "target", "nobody")), "not a UUID: ignored");
     }
 
     @Test

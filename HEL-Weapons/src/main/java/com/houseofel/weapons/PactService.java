@@ -166,7 +166,8 @@ public final class PactService implements Listener {
             PactRules.HolderHit hit = PactRules.hitHolder(takes, holder.getHealth(), holder.getAbsorptionAmount());
             holder.setAbsorptionAmount(hit.newAbsorption());
             holder.setHealth(Math.max(Math.min(settings.pactMinHealth, holder.getHealth()), hit.newHealth()));
-            holder.playHurtAnimation(0);
+            holder.playHurtAnimation(0);                        // Java viewers (Geyser ignores this packet)
+            com.houseofel.weapons.fx.BedrockFx.hurt(holder);   // Bedrock viewers, her own screen included
             holder.getWorld().playSound(holder.getLocation(), "entity.player.hurt", 0.8f, 1.0f);
         }
         // Umbra from the FULL spared amount; reaching max while holding Normal transforms as usual

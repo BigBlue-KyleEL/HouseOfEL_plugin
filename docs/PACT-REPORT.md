@@ -221,3 +221,30 @@ Backups are in `Local Dev Server 26.1.2/plugin-backups/pact-20261106/`.
 5. **Several scythe holders:** if two players each had a scythe and both covered the same person, only one Pact applies
    per hit (the first found).
 6. **Java first person:** you don't see your own cubes in first person; others still see them on you.
+
+## Test round 1 (2026-11-06, Kyle on the dev server; Bedrock = miriyoku, Java = ally)
+
+**Passed in-game:** tests 1, 2, 4, 5, 6, 7, 8, 9 and 10. That covers the menu, the bind messages, the cubes from both
+views, armour, the 2-heart floor, range and dimension, the scythe kept in the inventory, relog, removal, and Eclipse
+Form with the no-cap / +2 Umbra change.
+**Not run yet:** test 11 (tablet). Kyle will check it on the live server.
+
+**Problem found in test 3:** the ally lost less health, but the scythe holder lost health with no hurt effect.
+- **Cause:** Pact takes her share straight from her health, so there's no real hit, and it showed the flash with Paper's
+  `playHurtAnimation`. That sends a Java-only packet. The Geyser jar has no translator for it, so Bedrock players never
+  saw it. Geyser shows a real hit's flash with a Bedrock `EntityEventPacket` (HURT), in `JavaDamageEventTranslator`.
+- **Fix:**
+  - HEL-Weapons fires a new `WeaponFxEvent` type `hurt` (target UUID) for her.
+  - HEL-WeaponsExt sends that same HURT packet to every Bedrock client that sees her, her own screen included.
+  - Java viewers keep `playHurtAnimation`, and the hurt sound is unchanged.
+  - Still no real damage, armour pass, knockback or death.
+- **Checks:** builds green (HEL-Weapons 53 tests, HEL-WeaponsExt 5, with a new parse check for `hurt`). Deployed with
+  0 players; the boot at 19:43 has 0 ERROR lines. **Not yet seen in-game.**
+
+| File | Before | After |
+|---|---|---|
+| `plugins/HEL-Weapons-0.1.0-SNAPSHOT.jar` | `a700ef28...` (backup `.v1`) | `35c5fd4c...` |
+| `plugins/Geyser-Spigot/extensions/HEL-WeaponsExt-0.1.0-SNAPSHOT.jar` | `c1a16544...` (backup `.v1`) | `e2c32d1a...` |
+
+There is no pack or client change, so pack 1.0.9 and client 0.2.2 stay. To roll back only this fix, put the two `.v1`
+jars back. The full rollback above is unchanged.
