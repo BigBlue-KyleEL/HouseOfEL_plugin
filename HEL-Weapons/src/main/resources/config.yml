@@ -10,15 +10,15 @@ weapons:
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
-#   bedrock-clip  = Kyle's Blockbench clip animation.hel_weapons.tp.<clip> for Bedrock viewers. Only ONE third-person
-#                   swing clip exists so far ("swing", right->left), so both hits use it.
+#   bedrock-clip  = Blockbench clip animation.hel_weapons.tp.<clip> for Bedrock viewers: "swing" is Kyle's right->left,
+#                   "swing_left" is the DRAFT mirror of it, left->right (Miriyoku-ThirdPerson-Swing-LEFT-DRAFT.bbmodel).
 #   java-slash / bedrock-slash = slash pose drawn for that platform's viewers: 1 = forehand (right->left),
-#                   2 = backhand (left->right). Each must match the swing that platform's viewers see, so Bedrock
-#                   hit 2 uses pose 1 until a left-swing clip exists (then set bedrock-clip and bedrock-slash: 2).
+#                   2 = backhand (left->right). Each should match the swing that platform's viewers see.
 reaping-arc:
   hits:
     - {damage: 7, knockback: false, java-clip: swing_right, bedrock-clip: swing, java-slash: 1, bedrock-slash: 1}
-    - {damage: 9, knockback: true,  java-clip: swing_left,  bedrock-clip: swing, java-slash: 2, bedrock-slash: 2}   # Kyle 2026-11-06: backhand slash on Bedrock too
+    - {damage: 9, knockback: true,  java-clip: swing_left,  bedrock-clip: swing_left, java-slash: 2, bedrock-slash: 2}
+  bedrock-left-swing: true    # false = Bedrock hit 2 goes back to the old single right->left clip
   combo-reset-ms: 1500        # idle time after a swing ends before the combo goes back to hit 1
   reach:
     normal: 3.5               # blocks, to the near side of the target
@@ -45,6 +45,7 @@ umbra:
   eclipse:
     per-swing: 0
     per-mob: 0.5              # Eclipse Form refills 0.5 per mob hit (Kyle 2026-11-05), fighting crowds sustains it
+  max-mobs-per-swing: 3       # both forms: at most this many mobs count per swing, so a crowd can't fill the bar at once; 0 = no cap
   action-bar: true            # Java players without the client mod see "Umbra x / 100" text
   bedrock-hud: true           # Bedrock: the void-shard bar (needs the HEL-Weapons Bedrock pack); false = the text instead
   bedrock-hud-hidden-resend-seconds: 30  # keep re-sending "hidden" this long after the scythe is put away (stale-bar fix)
@@ -90,6 +91,7 @@ effects:
   java-slash-reach-scale: 1.3 # Java ribbons sit 30% further out ("the slashes feel too close", Kyle)
   ribbon-after-smear-ticks: 1 # the blade smear leads, the blood slash draws in a tick behind it
   hit-sparks: true
+  bedrock-hit-spark-size: large   # Bedrock only: small (the first version), medium or large. Java is drawn by the client mod
 
 eclipse-transform:            # /hel weapon form eclipse (TEST ONLY)
   aoe-damage: 5               # 360-degree release, same target filter

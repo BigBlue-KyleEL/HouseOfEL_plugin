@@ -21,8 +21,13 @@ public final class EclipseRules {
         return Change.NONE;
     }
 
-    /** Umbra one swing earns: a flat amount if it hit anything, plus an amount per mob hit (per form, in config). */
-    public static double swingGain(int mobsHit, double perSwing, double perMob) {
-        return mobsHit <= 0 ? 0 : perSwing + perMob * mobsHit;
+    /**
+     * Umbra one swing earns: a flat amount if it hit anything, plus an amount per mob hit (per form, in config). At most
+     * {@code maxMobs} mobs count per swing (Kyle 2026-11-06: a big crowd could fill the bar in one swing); 0 or less = no cap.
+     */
+    public static double swingGain(int mobsHit, int maxMobs, double perSwing, double perMob) {
+        if (mobsHit <= 0) return 0;
+        int counted = maxMobs > 0 ? Math.min(mobsHit, maxMobs) : mobsHit;
+        return perSwing + perMob * counted;
     }
 }

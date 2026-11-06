@@ -24,7 +24,9 @@ Gradle multi-module project, 5 plugin modules:
 Geyser jar), not part of the root build: `.\gradlew.bat -p HEL-BlueprintExt build`.
 `HEL-WeaponsExt/` is the same kind of separate Geyser-extension build (Bedrock drawing for HEL-Weapons; its only
 contract with HEL-Weapons is the in-process `WeaponFxEvent`): `.\gradlew.bat -p HEL-WeaponsExt build`.
-Weapon packs (Bedrock + Java + Geyser mapping) come from `python tools/weapons/port_spike_packs.py`; the Java client
+Weapon packs (Bedrock + Java + Geyser mapping) come from `python tools/weapons/port_spike_packs.py`, which also bakes
+Bedrock's `swing_left` clip from `spikes/weapon-visuals/scythe-textured-v5/Miriyoku-ThirdPerson-Swing-LEFT-DRAFT.bbmodel`
+(first made by `tools/weapons/make_swing_left.py`; hand tweaks live in that file); the Java client
 modpack from `python tools/weapons/build_mrpack.py` (after `:fabric:build`). `fabric/` needs the local PAL jars in
 `fabric/libs/` (see its README; not committed).
 

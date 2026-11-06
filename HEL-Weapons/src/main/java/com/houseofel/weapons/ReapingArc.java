@@ -152,7 +152,7 @@ public final class ReapingArc {
     public void spark(LivingEntity target, boolean eclipse) {
         if (!settings.hitSparks) return;
         Location c = target.getLocation().add(0, target.getHeight() * 0.55, 0);
-        BedrockFx.particle(c, eclipse ? "hel_weapons:hit_spark_e" : "hel_weapons:hit_spark", settings.viewRange);
+        BedrockFx.particle(c, settings.bedrockSparkId(eclipse), settings.viewRange);
         channel.spark(c, eclipse, settings.viewRange);
         c.getWorld().playSound(c, "entity.player.attack.crit", 0.8f, 0.6f);
     }

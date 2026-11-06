@@ -215,7 +215,11 @@ class EngineTest {
         WeaponSettings s = shipped();
         UmbraMeter u = new UmbraMeter(0);
         assertEquals(4, u.gain(s.umbraGain(1, false), s.umbraMax), "Normal: +4 for a swing that hits one mob");
-        assertEquals(20, s.umbraGain(5, false), "Normal: +4 per mob, so a swing through five mobs earns 20");
+        assertEquals(8, s.umbraGain(2, false), "Normal: +4 per mob");
+        assertEquals(12, s.umbraGain(5, false), "a swing through a crowd counts 3 mobs at most");
+        assertEquals(12, s.umbraGain(40, false), "however big the crowd");
+        assertEquals(1.5, s.umbraGain(40, true), "same cap for Eclipse's +0.5");
+        assertEquals(20, EclipseRules.swingGain(5, 0, 0, 4), "cap 0 = no cap");
         assertEquals(0, s.umbraGain(0, false), "a swing that hits nothing earns nothing");
         for (int i = 0; i < 30; i++) u.gain(s.umbraGain(1, false), s.umbraMax);
         assertEquals(100, u.value(), "capped at 100");
@@ -296,6 +300,35 @@ class EngineTest {
         assertTrue(cap.tryAcquire(b, 2, 3));
         cap.release(UUID.randomUUID());   // unknown player: no effect
         assertEquals(3, cap.activeServer());
+    }
+
+    @Test
+    void bedrockHit2UsesTheLeftSwingAndCanFallBack() {
+        WeaponSettings s = shipped();
+        assertEquals("swing", s.hit(1).bedrockClip());
+        assertEquals("swing_left", s.hit(2).bedrockClip());
+        assertEquals("swing_left", s.hit(2).javaClip());
+        WeaponSettings off = withOverride("reaping-arc.bedrock-left-swing", false);
+        assertEquals("swing", off.hit(2).bedrockClip(), "the switch goes back to the old single clip");
+        assertEquals("swing_left", off.hit(2).javaClip(), "Java is not affected");
+    }
+
+    @Test
+    void bedrockSparkSizePicksAPackParticle() {
+        assertEquals("hel_weapons:hit_spark_l", shipped().bedrockSparkId(false));
+        assertEquals("hel_weapons:hit_spark_e_l", shipped().bedrockSparkId(true));
+        assertEquals("hel_weapons:hit_spark", withOverride("effects.bedrock-hit-spark-size", "small").bedrockSparkId(false));
+        assertEquals("hel_weapons:hit_spark_e_m", withOverride("effects.bedrock-hit-spark-size", "MEDIUM").bedrockSparkId(true));
+    }
+
+    private static WeaponSettings withOverride(String key, Object value) {
+        var in = EngineTest.class.getResourceAsStream("/config.yml");
+        YamlConfiguration cfg = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+        cfg.set(key, value);
+        return new WeaponSettings(path -> {
+            Object v = cfg.get(path);
+            return v instanceof ConfigurationSection s ? s.getValues(false) : v;
+        });
     }
 
     @Test

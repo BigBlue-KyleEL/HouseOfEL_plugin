@@ -15,6 +15,8 @@ public final class WeaponSettings {
 
     // Reaping Arc
     public final List<ComboHit> hits;
+    /** False = Bedrock hit 2 goes back to Kyle's single right->left clip instead of the mirrored swing_left draft. */
+    public final boolean bedrockLeftSwing;
     public final long comboResetMs;
     public final double reachNormal, reachEclipse, arcDegrees, below, above, hug;
     public final double eclipseDamageMultiplier;
@@ -26,6 +28,8 @@ public final class WeaponSettings {
     public final int umbraMax;
     /** Umbra per swing that hits anything + per mob it hits, for each form (Kyle 2026-11-05: Eclipse refills 0.5 per mob). */
     public final double umbraNormalPerSwing, umbraNormalPerMob, umbraEclipsePerSwing, umbraEclipsePerMob;
+    /** At most this many mobs count toward Umbra per swing, in both forms; 0 or less = no cap. */
+    public final int umbraMaxMobsPerSwing;
     public final boolean umbraActionBar, bedrockUmbraHud;
     public final long bedrockHudHiddenResendMs;
     public final boolean eclipseAuto;
@@ -44,6 +48,8 @@ public final class WeaponSettings {
     public final double viewRange, javaArcReach;
     public final long ribbonAfterSmearTicks;
     public final boolean hitSparks;
+    /** Bedrock hit spark size: small (the first version), medium or large. Picks a particle from the Bedrock pack. */
+    public final String bedrockSparkSize;
 
     // Eclipse transform (test command)
     public final double transformAoeDamage, transformAoeRadius;
@@ -58,16 +64,17 @@ public final class WeaponSettings {
     public final String modCheckMessage, modCheckUrl;
 
     public WeaponSettings(ConfigSource c) {
+        bedrockLeftSwing = c.getBoolean("reaping-arc.bedrock-left-swing", true);
         List<ComboHit> h = new ArrayList<>();
         for (Map<String, Object> m : c.getMapList("reaping-arc.hits")) {
             ConfigSource e = ConfigSource.of(m);
             h.add(new ComboHit(e.getDouble("damage", 7), e.getBoolean("knockback", false),
-                    e.getString("java-clip", "swing_right"), e.getString("bedrock-clip", "swing"),
+                    e.getString("java-clip", "swing_right"), bedrockClip(e.getString("bedrock-clip", "swing")),
                     e.getInt("java-slash", 1), e.getInt("bedrock-slash", 1)));
         }
         if (h.isEmpty()) {
             h.add(new ComboHit(7, false, "swing_right", "swing", 1, 1));
-            h.add(new ComboHit(9, true, "swing_left", "swing", 2, 2));
+            h.add(new ComboHit(9, true, "swing_left", bedrockClip("swing_left"), 2, 2));
         }
         hits = List.copyOf(h);
         comboResetMs = c.getLong("reaping-arc.combo-reset-ms", 1500);
@@ -88,6 +95,7 @@ public final class WeaponSettings {
         umbraNormalPerMob = c.getDouble("umbra.normal.per-mob", 4);
         umbraEclipsePerSwing = c.getDouble("umbra.eclipse.per-swing", 0);
         umbraEclipsePerMob = c.getDouble("umbra.eclipse.per-mob", 0.5);
+        umbraMaxMobsPerSwing = c.getInt("umbra.max-mobs-per-swing", 3);
         umbraActionBar = c.getBoolean("umbra.action-bar", true);
         bedrockUmbraHud = c.getBoolean("umbra.bedrock-hud", true);
         bedrockHudHiddenResendMs = c.getLong("umbra.bedrock-hud-hidden-resend-seconds", 30) * 1000;
@@ -113,6 +121,7 @@ public final class WeaponSettings {
         javaArcReach = c.getDouble("effects.java-slash-reach-scale", 1.3);
         ribbonAfterSmearTicks = c.getLong("effects.ribbon-after-smear-ticks", 1);
         hitSparks = c.getBoolean("effects.hit-sparks", true);
+        bedrockSparkSize = c.getString("effects.bedrock-hit-spark-size", "large");
 
         transformAoeDamage = c.getDouble("eclipse-transform.aoe-damage", 5);
         transformAoeRadius = c.getDouble("eclipse-transform.aoe-radius", 9.2);
@@ -129,6 +138,20 @@ public final class WeaponSettings {
                 "Hi {player}! House of EL needs its Java client pack to show weapons and their animations. "
                         + "Get it here: {url} (open it in the Modrinth App, then play from that profile).");
         modCheckUrl = c.getString("modpack-check.download-url", "");
+    }
+
+    private String bedrockClip(String clip) {
+        return !bedrockLeftSwing && clip.equals("swing_left") ? "swing" : clip;
+    }
+
+    /** The Bedrock pack particle for a hit spark at the configured size. */
+    public String bedrockSparkId(boolean eclipse) {
+        String suffix = switch (bedrockSparkSize.toLowerCase(java.util.Locale.ROOT)) {
+            case "small" -> "";
+            case "medium" -> "_m";
+            default -> "_l";
+        };
+        return (eclipse ? "hel_weapons:hit_spark_e" : "hel_weapons:hit_spark") + suffix;
     }
 
     private static HitTiming timing(ConfigSource c, String base, long dmg, long sound, long javaSlash, long bedrockSlash) {
@@ -159,7 +182,7 @@ public final class WeaponSettings {
 
     /** Umbra a swing that hit {@code mobsHit} mobs earns in this form. */
     public double umbraGain(int mobsHit, boolean eclipse) {
-        return EclipseRules.swingGain(mobsHit, eclipse ? umbraEclipsePerSwing : umbraNormalPerSwing,
+        return EclipseRules.swingGain(mobsHit, umbraMaxMobsPerSwing, eclipse ? umbraEclipsePerSwing : umbraNormalPerSwing,
                 eclipse ? umbraEclipsePerMob : umbraNormalPerMob);
     }
 

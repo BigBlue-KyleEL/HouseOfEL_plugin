@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 7]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures
+BEDROCK_VERSION = [1, 0, 8]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -100,6 +100,13 @@ SPARK_RAMPS = {
     "hit_spark": {"0.0": [1, 0.93, 0.9, 1], "0.25": [0.86, 0.1, 0.16, 1], "0.6": [0.5, 0.02, 0.08, 1], "1.0": [0.16, 0.0, 0.03, 1]},
     "hit_spark_e": {"0.0": [0.93, 0.85, 1, 1], "0.25": [0.55, 0.06, 0.22, 1], "0.6": [0.32, 0.05, 0.36, 1], "1.0": [0.07, 0.0, 0.07, 1]},
 }
+# Spark sizes the server's effects.bedrock-hit-spark-size picks from (Kyle 2026-11-06: Bedrock sparks went unnoticed).
+# id suffix: pixel size, shortest + longest life in seconds, pixels for Normal + Eclipse. "" is the original spark.
+SPARK_SIZES = {"": (0.09, 0.18, 0.32, 16, 20), "_m": (0.13, 0.22, 0.36, 18, 22), "_l": (0.17, 0.24, 0.40, 20, 24)}
+
+# Kyle's Blockbench swing mirrored for hit 2 (tools/weapons/make_swing_left.py); Kyle may tweak this file by hand.
+SWING_LEFT_BB = SPIKE.parent / "scythe-textured-v5" / "Miriyoku-ThirdPerson-Swing-LEFT-DRAFT.bbmodel"
+SWING_LEFT_CLIP = "animation.miriyoku.tp.swing_left"
 
 
 def sha1(b: bytes) -> str:
@@ -218,21 +225,23 @@ def port_bedrock(src: Path):
                          for f in ("normal", "eclipse")}})
     # new crisp hit sparks, built on the approved transform burst (same pixel texture, same crisp step shrink)
     burst = load_json(z.read("particles/hel_eclipse_fx/srv_tf_burst.particle.json"))
-    for sid, ramp in SPARK_RAMPS.items():
-        d = json.loads(json.dumps(burst))
-        pe = d["particle_effect"]
-        pe["description"]["identifier"] = f"hel_weapons:{sid}"
-        pe["description"]["basic_render_parameters"]["texture"] = "textures/particle/hel_weapons_pix"
-        c = pe["components"]
-        c["minecraft:emitter_rate_instant"] = {"num_particles": 16 if sid == "hit_spark" else 20}
-        c["minecraft:emitter_shape_sphere"] = {"radius": 0.15, "surface_only": True, "direction": "outwards"}
-        c["minecraft:particle_lifetime_expression"] = {"max_lifetime": "math.random(0.18,0.32)"}
-        c["minecraft:particle_initial_speed"] = "math.random(3.5,6.5)"
-        c["minecraft:particle_motion_dynamic"] = {"linear_acceleration": [0, -6, 0], "linear_drag_coefficient": 6}
-        size = "0.09*(1-math.floor(v.particle_age/v.particle_lifetime*3)/3)"
-        c["minecraft:particle_appearance_billboard"]["size"] = [size, size]
-        c["minecraft:particle_appearance_tinting"]["color"]["gradient"] = ramp
-        out[f"particles/hel_weapons/{sid}.particle.json"] = dumps(d)
+    for base, ramp in SPARK_RAMPS.items():
+        for suffix, (pixel, life_min, life_max, normal_count, eclipse_count) in SPARK_SIZES.items():
+            sid = base + suffix
+            d = json.loads(json.dumps(burst))
+            pe = d["particle_effect"]
+            pe["description"]["identifier"] = f"hel_weapons:{sid}"
+            pe["description"]["basic_render_parameters"]["texture"] = "textures/particle/hel_weapons_pix"
+            c = pe["components"]
+            c["minecraft:emitter_rate_instant"] = {"num_particles": normal_count if base == "hit_spark" else eclipse_count}
+            c["minecraft:emitter_shape_sphere"] = {"radius": 0.15, "surface_only": True, "direction": "outwards"}
+            c["minecraft:particle_lifetime_expression"] = {"max_lifetime": f"math.random({life_min},{life_max})"}
+            c["minecraft:particle_initial_speed"] = "math.random(3.5,6.5)"
+            c["minecraft:particle_motion_dynamic"] = {"linear_acceleration": [0, -6, 0], "linear_drag_coefficient": 6}
+            size = f"{pixel}*(1-math.floor(v.particle_age/v.particle_lifetime*3)/3)"
+            c["minecraft:particle_appearance_billboard"]["size"] = [size, size]
+            c["minecraft:particle_appearance_tinting"]["color"]["gradient"] = ramp
+            out[f"particles/hel_weapons/{sid}.particle.json"] = dumps(d)
     out["manifest.json"] = dumps({"format_version": 2, "header": {
         "name": "House of EL - Weapons", "description": "House of EL personal weapons (miriyoku's Eclipse Scythe)",
         "uuid": BEDROCK_HEADER_UUID, "version": BEDROCK_VERSION, "min_engine_version": [1, 21, 0]},
@@ -240,6 +249,36 @@ def port_bedrock(src: Path):
     if "pack_icon.png" in names:
         out["pack_icon.png"] = z.read("pack_icon.png")
     return out
+
+
+def add_swing_left(out: dict[str, bytes], path: Path = SWING_LEFT_BB):
+    """Bake Kyle's left-swing clip from its .bbmodel the same way the spike baked the approved clips (arm x item =
+    body x scythe, sampled every 0.05 s, first person off), so a Blockbench tweak only needs this tool run again."""
+    if not path.is_file():
+        raise SystemExit(f"{path} is missing: run python tools/weapons/make_swing_left.py first")
+    sys.path.insert(0, str(SPIKE.parent / "tools"))
+    import bb_swing_tp as bb
+    import tp_pose as tp
+    model, bones = tp.load(path)
+    clip = next((a for a in model["animations"] if a["name"] == SWING_LEFT_CLIP), None)
+    if clip is None:
+        raise SystemExit(f"{path.name} has no clip named {SWING_LEFT_CLIP}")
+    length = float(clip["length"])
+    channels = {an["name"]: {c: bb._keys(an, c) for c in ("rotation", "position")}
+                for an in clip["animators"].values() if an.get("keyframes")}
+    bone_data = {}
+    for bone, chans in bb.bake(bones, length, channels).items():
+        entry = {}
+        for channel, keys in chans.items():
+            if any(max(abs(float(x)) for x in v) >= 1e-3 for _, v in keys):
+                entry[channel] = {f"{t:.2f}": [bb._expr(x) for x in v] for t, v in keys}
+        if entry:
+            bone_data[bone] = entry
+    file = "animations/hel_weapons_tp.animation.json"
+    d = json.loads(out[file])
+    d["animations"]["animation.hel_weapons.tp.swing_left"] = {"loop": "hold_on_last_frame", "animation_length": length,
+                                                              "bones": bone_data}
+    out[file] = dumps(d)
 
 
 UMBRA_DEBUG = False  # debug text above the Bedrock bar (pack 1.0.5); set False and rebuild to remove
@@ -448,6 +487,7 @@ def main(argv=None):
 
     bedrock = port_bedrock(a.bedrock_src)
     umbra_hud(bedrock)
+    add_swing_left(bedrock)
     b_problems, defined = validate_bedrock(bedrock)
     java = port_java(a.java_src)
     j_problems = validate_java(java)
