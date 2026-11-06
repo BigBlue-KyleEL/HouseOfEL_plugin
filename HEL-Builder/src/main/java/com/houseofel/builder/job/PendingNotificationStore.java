@@ -26,7 +26,7 @@ final class PendingNotificationStore {
     }
 
     void add(UUID playerId, String message) {
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = read();
         List<String> messages = new ArrayList<>(yaml.getStringList(playerId.toString()));
         messages.add(message);
         yaml.set(playerId.toString(), messages);
@@ -35,7 +35,7 @@ final class PendingNotificationStore {
 
     /** Returns and clears whatever was queued for this player. */
     List<String> takeAll(UUID playerId) {
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = read();
         List<String> messages = yaml.getStringList(playerId.toString());
         if (!messages.isEmpty()) {
             yaml.set(playerId.toString(), null);
@@ -44,10 +44,19 @@ final class PendingNotificationStore {
         return messages;
     }
 
+    private YamlConfiguration read() {
+        if (!file.exists() && !new File(file.getPath() + SafeFiles.BACKUP).exists()) return new YamlConfiguration();
+        YamlConfiguration yaml = SafeFiles.load(file.toPath(), text -> {
+            YamlConfiguration parsed = new YamlConfiguration();
+            parsed.loadFromString(text);
+            return parsed;
+        }, logger, "Offline message queue");
+        return yaml != null ? yaml : new YamlConfiguration();
+    }
+
     private void save(YamlConfiguration yaml) {
-        file.getParentFile().mkdirs();
         try {
-            yaml.save(file);
+            SafeFiles.write(file.toPath(), yaml.saveToString());
         } catch (IOException e) {
             logger.warning("Couldn't save pending notifications: " + e.getMessage());
         }

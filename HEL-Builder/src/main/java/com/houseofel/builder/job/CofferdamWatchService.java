@@ -24,8 +24,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.Map;
@@ -45,13 +44,44 @@ final class CofferdamWatchService implements Listener {
     private int ticks;
     private int nextWatch;
 
-    private static final class Watch {
+    static final class Watch {
         JobState state;
         long expires;
         long cursor;
         int pendingCredit;
         boolean shortage;
+        /** What the last periodic save wrote, without the scan cursor. */
+        String lastSaved;
         Watch(JobState state,long expires) { this.state=state; this.expires=expires; }
+
+        String encode() {
+            YamlConfiguration yaml=new YamlConfiguration();
+            yaml.set("job",JobStateStore.encode(state).saveToString());
+            yaml.set("expires",expires);
+            yaml.set("cursor",cursor);
+            yaml.set("pendingCredit",pendingCredit);
+            yaml.set("shortage",shortage);
+            return yaml.saveToString();
+        }
+
+        /** Everything but the scan cursor: losing the cursor only means re-scanning, so it alone isn't worth a disk write. */
+        String importantPart() {
+            return JobStateStore.encode(state).saveToString()+"|"+expires+"|"+pendingCredit+"|"+shortage;
+        }
+
+        static Watch decode(String text) throws Exception {
+            YamlConfiguration yaml=new YamlConfiguration();
+            yaml.loadFromString(text);
+            YamlConfiguration job=new YamlConfiguration();
+            job.loadFromString(yaml.getString("job"));
+            JobState state=JobStateStore.decode(job);
+            if (state.cofferdamId==null) throw new IllegalArgumentException("no cofferdam id");
+            Watch watch=new Watch(state,yaml.getLong("expires"));
+            watch.cursor=yaml.getLong("cursor");
+            watch.pendingCredit=yaml.getInt("pendingCredit");
+            watch.shortage=yaml.getBoolean("shortage");
+            return watch;
+        }
     }
 
     CofferdamWatchService(Plugin plugin, JobManager manager, HelperLevelService levels,
@@ -70,21 +100,9 @@ final class CofferdamWatchService implements Listener {
     }
 
     void loadSaved() {
-        File[] files=folder.listFiles((dir,name)->name.endsWith(".yml"));
-        if (files!=null) for (File file:files) {
-            try {
-                YamlConfiguration yaml=YamlConfiguration.loadConfiguration(file);
-                YamlConfiguration job=new YamlConfiguration();
-                job.loadFromString(yaml.getString("job"));
-                JobState state=JobStateStore.decode(job);
-                Watch watch=new Watch(state,yaml.getLong("expires"));
-                watch.cursor=yaml.getLong("cursor");
-                watch.pendingCredit=yaml.getInt("pendingCredit");
-                watch.shortage=yaml.getBoolean("shortage");
-                watches.put(state.cofferdamId,watch);
-            } catch (Exception e) {
-                plugin.getLogger().severe("Cannot load Cofferdam watch " + file.getName()+": "+e.getMessage());
-            }
+        for (Path file:SafeFiles.saves(folder.toPath(),".yml")) {
+            Watch watch=SafeFiles.load(file,Watch::decode,plugin.getLogger(),"Cofferdam watch");
+            if (watch!=null) watches.put(watch.state.cofferdamId,watch);
         }
     }
 
@@ -108,23 +126,22 @@ final class CofferdamWatchService implements Listener {
 
     private void save(Watch watch) {
         try {
-            Files.createDirectories(folder.toPath());
-            YamlConfiguration yaml=new YamlConfiguration();
-            yaml.set("job",JobStateStore.encode(watch.state).saveToString());
-            yaml.set("expires",watch.expires);
-            yaml.set("cursor",watch.cursor);
-            yaml.set("pendingCredit",watch.pendingCredit);
-            yaml.set("shortage",watch.shortage);
-            var target=new File(folder,watch.state.cofferdamId+".yml").toPath();
-            var temp=target.resolveSibling(target.getFileName()+".tmp");
-            Files.writeString(temp,yaml.saveToString());
-            try { Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE); }
-            catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING);
-            }
+            SafeFiles.write(fileFor(watch.state.cofferdamId),watch.encode());
+            watch.lastSaved=watch.importantPart();
         } catch (IOException e) {
             throw new IllegalStateException("Cannot persist Cofferdam watch",e);
         }
+    }
+
+    /** Each save now waits for the disk, so the 10 s pass only writes watches where something that matters changed. */
+    private void saveChanged() {
+        for (Watch watch:watches.values()) {
+            if (!watch.importantPart().equals(watch.lastSaved)) save(watch);
+        }
+    }
+
+    private Path fileFor(String id) {
+        return new File(folder,id+".yml").toPath();
     }
 
     private void tick() {
@@ -134,7 +151,7 @@ final class CofferdamWatchService implements Listener {
         Watch watch=list.get(nextWatch++ % list.size());
         if (nextWatch==Integer.MAX_VALUE) nextWatch=0;
         tick(watch);
-        if (++ticks>=200) { ticks=0; saveAll(); }
+        if (++ticks>=200) { ticks=0; saveChanged(); }
     }
 
     private void tick(Watch watch) {
@@ -187,7 +204,7 @@ final class CofferdamWatchService implements Listener {
         if (world.getFullTime()>=watch.expires && watch.pendingCredit==0) {
             // Flush partial ticket credit before deleting its durable delivery record.
             levels.flushProgress();
-            try { Files.deleteIfExists(new File(folder,s.cofferdamId+".yml").toPath()); }
+            try { SafeFiles.delete(fileFor(s.cofferdamId)); }
             catch (IOException e) { throw new IllegalStateException(e); }
             watches.remove(s.cofferdamId);
             notifyOwner(s,"The Cofferdam's seven-day watch has ended. The dam stays; repairs and drainage have stopped.");

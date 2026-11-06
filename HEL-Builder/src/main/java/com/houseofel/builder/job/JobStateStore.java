@@ -5,6 +5,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -22,9 +23,8 @@ final class JobStateStore {
     }
 
     void save(JobState state) {
-        jobsFolder.mkdirs();
         try {
-            encode(state).save(fileFor(state.npcId));
+            SafeFiles.write(fileFor(state.npcId).toPath(), encode(state).saveToString());
         } catch (IOException e) {
             logger.warning("Couldn't save job state for NPC #" + state.npcId + ": " + e.getMessage());
         }
@@ -135,17 +135,17 @@ final class JobStateStore {
     }
 
     void delete(int npcId) {
-        fileFor(npcId).delete();
+        try {
+            SafeFiles.delete(fileFor(npcId).toPath());
+        } catch (IOException e) {
+            logger.warning("Couldn't delete job state for NPC #" + npcId + ": " + e.getMessage());
+        }
     }
 
     List<JobState> loadAll() {
-        File[] files = jobsFolder.listFiles((dir, name) -> name.endsWith(".yml"));
         List<JobState> states = new ArrayList<>();
-        if (files == null) {
-            return states;
-        }
-        for (File file : files) {
-            JobState state = load(file);
+        for (Path file : SafeFiles.saves(jobsFolder.toPath(), ".yml")) {
+            JobState state = SafeFiles.load(file, JobStateStore::parse, logger, "Job save");
             if (state != null) {
                 states.add(state);
             }
@@ -153,14 +153,10 @@ final class JobStateStore {
         return states;
     }
 
-    private JobState load(File file) {
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
-        try {
-            return decode(yaml);
-        } catch (RuntimeException e) {
-            logger.warning("Couldn't parse job state file " + file.getName() + ": " + e.getMessage());
-            return null;
-        }
+    private static JobState parse(String text) throws Exception {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.loadFromString(text);
+        return decode(yaml);
     }
 
     static JobState decode(YamlConfiguration yaml) {
