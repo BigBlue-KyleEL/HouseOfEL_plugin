@@ -1,5 +1,6 @@
 // HEL-Travel: the Waystone Travel Cinematic (GTA-style sky swoop on every pkWaystones teleport).
-// Needs HEL-Core (owns /hel) at compile time. The Geyser camera API is compiled against the API classes of the
+// No compile-time dependency on HEL-Core: /hel travel is registered by reflection when the installed HEL-Core has
+// the sub-command registry (live runs an older HEL-Core without it), and /heltravel always works. The Geyser camera API is compiled against the API classes of the
 // LIVE Geyser jar (2.12.1-b1276, same jar as HEL-BlueprintExt uses), so every camera call is one that exists on the
 // server. Only the API packages are copied out of the 52 MB jar; nothing from it is bundled into HEL-Travel.
 // Override the jar with -PgeyserJar=<path> if it moves. Geyser itself is a soft dependency at runtime.
@@ -19,7 +20,6 @@ val geyserApiJar = tasks.register<Jar>("geyserApiJar") {
 }
 
 dependencies {
-    compileOnly(project(":HEL-Core"))
     compileOnly(files(geyserApiJar))
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))

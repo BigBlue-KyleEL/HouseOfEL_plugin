@@ -4,9 +4,14 @@ main: com.houseofel.travel.HELTravel
 api-version: '1.13'
 author: Kyle
 description: House of EL - Waystone Travel Cinematic (sky swoop on every pkWaystones teleport)
-depend: [HEL-Core]
-softdepend: [Geyser-Spigot, floodgate, pkWaystonesCompanion, pkWaystonesFix]
+# HEL-Core is only for load order (so /hel travel can be added when its registry exists); not required.
+softdepend: [HEL-Core, Geyser-Spigot, floodgate, pkWaystonesCompanion, pkWaystonesFix]
+commands:
+  heltravel:
+    description: Waystone travel cinematic - test, status, reload
+    usage: /heltravel test <x> <y> <z> [world] | status | reload
+    permission: houseofel.admin
 permissions:
   houseofel.admin:
-    description: /hel travel test|status|reload (admin and testing)
+    description: /heltravel (and /hel travel) test|status|reload (admin and testing)
     default: false

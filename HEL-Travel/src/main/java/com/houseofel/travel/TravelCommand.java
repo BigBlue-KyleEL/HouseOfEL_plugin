@@ -13,8 +13,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * /hel travel test &lt;x&gt; &lt;y&gt; &lt;z&gt; [world] — plays the swoop to a spot without a waystone (~ works).
- * /hel travel status | reload. All need houseofel.admin.
+ * /heltravel (or /hel travel on a HEL-Core with the sub-command registry):
+ * test &lt;x&gt; &lt;y&gt; &lt;z&gt; [world] — plays the swoop to a spot without a waystone (~ works); status; reload.
+ * All need houseofel.admin.
  */
 final class TravelCommand implements TabExecutor {
     static final String PERMISSION = "houseofel.admin";
@@ -32,9 +33,10 @@ final class TravelCommand implements TabExecutor {
             sender.sendMessage("You don't have permission to use this command.");
             return true;
         }
+        String base = label.equalsIgnoreCase("hel") ? "/hel travel" : "/" + label;
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
-            case "test" -> test(sender, args);
+            case "test" -> test(sender, args, base);
             case "status" -> {
                 sender.sendMessage("Waystone travel: " + (service.settings().enabled() ? "enabled" : "DISABLED")
                         + ", " + service.all().size() + " in flight.");
@@ -49,18 +51,18 @@ final class TravelCommand implements TabExecutor {
                 sender.sendMessage("HEL-Travel config reloaded (" + (service.settings().enabled() ? "enabled"
                         : "disabled") + ").");
             }
-            default -> sender.sendMessage("Usage: /hel travel test <x> <y> <z> [world] | status | reload");
+            default -> sender.sendMessage("Usage: " + base + " test <x> <y> <z> [world] | status | reload");
         }
         return true;
     }
 
-    private void test(CommandSender sender, String[] args) {
+    private void test(CommandSender sender, String[] args, String base) {
         if (!(sender instanceof Player p)) {
             sender.sendMessage("Only a player can preview the swoop.");
             return;
         }
         if (args.length < 4) {
-            sender.sendMessage("Usage: /hel travel test <x> <y> <z> [world]");
+            sender.sendMessage("Usage: " + base + " test <x> <y> <z> [world]");
             return;
         }
         World w = args.length >= 5 ? Bukkit.getWorld(args[4]) : p.getWorld();
