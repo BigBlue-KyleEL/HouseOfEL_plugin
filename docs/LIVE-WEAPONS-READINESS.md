@@ -4,7 +4,7 @@
 has passed Kyle's dev tests, including cross-view and joining without the mod.
 
 **Bundle:** `D:\Projects\House of EL\Live Backups\deploy-bundle\weapons-20261106\`. These jars were built from `dev`
-commit `1a9bf49`. If `dev` changes before go-live, rebuild the bundle.
+with Kyle's no-cap and +2 Eclipse refill change. If `dev` changes before go-live, rebuild the bundle.
 
 ## Decisions
 

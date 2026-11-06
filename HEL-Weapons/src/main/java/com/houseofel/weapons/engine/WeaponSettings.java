@@ -94,8 +94,8 @@ public final class WeaponSettings {
         umbraNormalPerSwing = c.getDouble("umbra.normal.per-swing", 0);
         umbraNormalPerMob = c.getDouble("umbra.normal.per-mob", 4);
         umbraEclipsePerSwing = c.getDouble("umbra.eclipse.per-swing", 0);
-        umbraEclipsePerMob = c.getDouble("umbra.eclipse.per-mob", 0.5);
-        umbraMaxMobsPerSwing = c.getInt("umbra.max-mobs-per-swing", 3);
+        umbraEclipsePerMob = c.getDouble("umbra.eclipse.per-mob", 2);
+        umbraMaxMobsPerSwing = c.getInt("umbra.max-mobs-per-swing", 0);
         umbraActionBar = c.getBoolean("umbra.action-bar", true);
         bedrockUmbraHud = c.getBoolean("umbra.bedrock-hud", true);
         bedrockHudHiddenResendMs = c.getLong("umbra.bedrock-hud-hidden-resend-seconds", 30) * 1000;

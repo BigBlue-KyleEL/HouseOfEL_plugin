@@ -216,10 +216,10 @@ class EngineTest {
         UmbraMeter u = new UmbraMeter(0);
         assertEquals(4, u.gain(s.umbraGain(1, false), s.umbraMax), "Normal: +4 for a swing that hits one mob");
         assertEquals(8, s.umbraGain(2, false), "Normal: +4 per mob");
-        assertEquals(12, s.umbraGain(5, false), "a swing through a crowd counts 3 mobs at most");
-        assertEquals(12, s.umbraGain(40, false), "however big the crowd");
-        assertEquals(1.5, s.umbraGain(40, true), "same cap for Eclipse's +0.5");
-        assertEquals(20, EclipseRules.swingGain(5, 0, 0, 4), "cap 0 = no cap");
+        assertEquals(20, s.umbraGain(5, false), "no cap by default: a swing through five mobs earns 20");
+        assertEquals(160, s.umbraGain(40, false), "however big the crowd (the meter itself stops at max)");
+        assertEquals(80, s.umbraGain(40, true), "Eclipse: no cap either");
+        assertEquals(12, EclipseRules.swingGain(5, 3, 0, 4), "the optional cap still works when set");
         assertEquals(0, s.umbraGain(0, false), "a swing that hits nothing earns nothing");
         for (int i = 0; i < 30; i++) u.gain(s.umbraGain(1, false), s.umbraMax);
         assertEquals(100, u.value(), "capped at 100");
@@ -238,8 +238,8 @@ class EngineTest {
         WeaponSettings s = shipped();
         assertTrue(s.eclipseAuto);
         assertEquals(2, s.eclipseDrainPerSecond);
-        assertEquals(0.5, s.umbraGain(1, true), "Eclipse: 0.5 per mob hit");
-        assertEquals(1.5, s.umbraGain(3, true), "Eclipse: a swing through three mobs refills 1.5");
+        assertEquals(2, s.umbraGain(1, true), "Eclipse: 2 per mob hit, half of Normal's 4");
+        assertEquals(6, s.umbraGain(3, true), "Eclipse: a swing through three mobs refills 6");
         UmbraMeter u = new UmbraMeter(96);
         u.gain(s.umbraGain(1, false), s.umbraMax);
         assertEquals(EclipseRules.Change.ENTER_ECLIPSE, EclipseRules.afterUmbraChange(u.value(), s.umbraMax, false, true),

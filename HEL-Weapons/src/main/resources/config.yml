@@ -44,8 +44,8 @@ umbra:
     per-mob: 4                # Normal form: 4 per mob hit (Kyle 2026-11-05), so hitting a group fills it faster
   eclipse:
     per-swing: 0
-    per-mob: 0.5              # Eclipse Form refills 0.5 per mob hit (Kyle 2026-11-05), fighting crowds sustains it
-  max-mobs-per-swing: 3       # both forms: at most this many mobs count per swing, so a crowd can't fill the bar at once; 0 = no cap
+    per-mob: 2                # Eclipse Form refills 2 per mob hit, half of Normal's gain (Kyle 2026-11-06)
+  max-mobs-per-swing: 0       # both forms: at most this many mobs count per swing; 0 = no cap (Kyle 2026-11-06)
   action-bar: true            # Java players without the client mod see "Umbra x / 100" text
   bedrock-hud: true           # Bedrock: the void-shard bar (needs the HEL-Weapons Bedrock pack); false = the text instead
   bedrock-hud-hidden-resend-seconds: 30  # keep re-sending "hidden" this long after the scythe is put away (stale-bar fix)

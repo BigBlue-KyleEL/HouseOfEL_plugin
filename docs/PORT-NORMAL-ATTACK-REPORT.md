@@ -317,8 +317,8 @@ unchanged.
   `port_spike_packs.py`), so changing them means a new pack version. Passing live numbers from config would need an
   untested packet feature, so I left it out.
 
-### 3. Umbra cap
-At most 3 mobs count per swing in both forms: Normal gains at most +12, Eclipse at most +1.5. The 2/s Eclipse drain is
+### 3. Umbra cap (removed after Kyle's test, see below)
+As first built: at most 3 mobs count per swing in both forms: Normal gains at most +12, Eclipse at most +1.5. The 2/s Eclipse drain is
 unchanged.
 
 ### 4. Cofferdam save files
@@ -365,7 +365,7 @@ See `docs/LIVE-WEAPONS-READINESS.md`; the files are in `Live Backups/deploy-bund
 | Key | Default | Meaning |
 |---|---|---|
 | `reaping-arc.bedrock-left-swing` | `true` | `false` puts Bedrock hit 2 back on the old single clip |
-| `umbra.max-mobs-per-swing` | `3` | Mobs counted per swing, both forms; `0` = no cap |
+| `umbra.max-mobs-per-swing` | `0` (first built as `3`) | Mobs counted per swing, both forms; `0` = no cap |
 | `effects.bedrock-hit-spark-size` | `large` | `small`, `medium` or `large` |
 
 Hit 2's `bedrock-clip` is now `swing_left`.
@@ -387,6 +387,17 @@ Hit 2's `bedrock-clip` is now `swing_left`.
 
 **Rollback (server empty):** copy the three backed-up files and the config back to their places, then restart with
 `start-headless.ps1`. The old HEL-Builder ignores the `quarantine` folder.
+
+### Kyle's test results and changes after them (2026-11-06 evening)
+- **Passed in-game:** the Bedrock left swing, the Bedrock hit sparks, and cross-view (each account watching the other).
+- **Skipped by Kyle:** joining without the mod.
+- **Umbra cap removed, this replaces section 3:** Kyle does not want a cap, so `umbra.max-mobs-per-swing` is now `0`. The
+  setting and its code stay in case a cap is wanted later.
+- **Eclipse refill raised:** `umbra.eclipse.per-mob` goes from 0.5 to 2, half of Normal's +4. The 2/s drain is unchanged.
+- **Effect to check:** in Eclipse, one mob per swing now refills about 2.9 Umbra/s on Bedrock (0.69 s swing) against the
+  2/s drain, so she stays in Eclipse while she keeps hitting anything. On Java (1.5 s swing), one mob gives about 1.3/s
+  and two mobs are enough to hold it. This replaces the 0.5 from 2026-11-05 and differs from the "1/3 refill" still on
+  the Weapon Development Checklist.
 
 ### Open issues
 1. **Watches that never end (new bug, not fixed).** The 11 watches were five weeks old, far past their 7 in-game days,
