@@ -3,7 +3,7 @@
 **Branch `dev`, code commit `b59fcbe`.** Dev server and the `Voxyris (1)` client profile only. Nothing on `main` or the
 live server. Nothing merged or pushed.
 
-## Status: BUILT AND DEPLOYED ON DEV. NOTHING SEEN IN-GAME YET
+## Status: DEPLOYED ON DEV. TESTS 1-10 PASSED IN-GAME (2026-11-06); TABLET CHECK (11) LEFT FOR LIVE
 
 Nothing here counts as working until Kyle plays it. "Checked" below means a test, the build or the boot log.
 
@@ -239,7 +239,8 @@ Form with the no-cap / +2 Umbra change.
   - Java viewers keep `playHurtAnimation`, and the hurt sound is unchanged.
   - Still no real damage, armour pass, knockback or death.
 - **Checks:** builds green (HEL-Weapons 53 tests, HEL-WeaponsExt 5, with a new parse check for `hurt`). Deployed with
-  0 players; the boot at 19:43 has 0 ERROR lines. **Not yet seen in-game.**
+  0 players; the boot at 19:43 has 0 ERROR lines.
+- **Passed in-game (Kyle, retest of test 3):** miriyoku now gets the hurt flash when Pact takes her health.
 
 | File | Before | After |
 |---|---|---|
