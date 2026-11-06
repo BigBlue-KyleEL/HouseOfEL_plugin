@@ -67,7 +67,7 @@ public final class WeaponSettings {
         }
         if (h.isEmpty()) {
             h.add(new ComboHit(7, false, "swing_right", "swing", 1, 1));
-            h.add(new ComboHit(9, true, "swing_left", "swing", 2, 1));
+            h.add(new ComboHit(9, true, "swing_left", "swing", 2, 2));
         }
         hits = List.copyOf(h);
         comboResetMs = c.getLong("reaping-arc.combo-reset-ms", 1500);

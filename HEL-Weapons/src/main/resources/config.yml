@@ -18,7 +18,7 @@ weapons:
 reaping-arc:
   hits:
     - {damage: 7, knockback: false, java-clip: swing_right, bedrock-clip: swing, java-slash: 1, bedrock-slash: 1}
-    - {damage: 9, knockback: true,  java-clip: swing_left,  bedrock-clip: swing, java-slash: 2, bedrock-slash: 1}
+    - {damage: 9, knockback: true,  java-clip: swing_left,  bedrock-clip: swing, java-slash: 2, bedrock-slash: 2}   # Kyle 2026-11-06: backhand slash on Bedrock too
   combo-reset-ms: 1500        # idle time after a swing ends before the combo goes back to hit 1
   reach:
     normal: 3.5               # blocks, to the near side of the target
