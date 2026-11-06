@@ -268,3 +268,131 @@ BlueprintExt 12) plus the 9 holoprint pack-tool tests. No ERROR lines in the dev
 **Temporary:** the `[hit-debug]` log lines are still in. Remove them after the test round.
 
 **Dev server:** HEL-Weapons was replaced twice, with the server empty both times. The previous jars are in `plugin-backups/weapons-port-20261104/` (`.v1` = the original port, `.v2` = with the pack re-send only).
+
+## Round 2 (open items, 2026-11-06)
+
+**Commits on `dev`:** `820e3c0` (left swing, sparks, Umbra cap), `1a9bf49` (crash-safe saves), plus the docs commit that
+adds this section. Not merged or pushed. `main` and the live server were not touched.
+
+### Seen in-game vs only built
+**Nothing in this round has been seen in-game yet.** The dev server has had 0 players since the deploy.
+
+| Change | Checked without playing | Seen in-game |
+|---|---|---|
+| Bedrock left swing | Tool comparison plus wireframe pictures. Through the cut (0.30 to 0.45 s) the blade is an exact mirror of Kyle's and moves left to right. The bake path reproduces the existing `swing` clip with a largest difference of 0.0 | ❓ |
+| Bigger Bedrock sparks | The particles are in the pack, and tests confirm the config picks the right ids | ❓ |
+| Umbra cap | Unit tests | ❓ |
+| Crash-safe saves | 15 new tests, plus the real dev boot: all 11 broken files were quarantined with a warning, and the server started with no ERROR lines | Boot log only |
+
+**Build:** root build green, 454 tests with 0 failures (Builder 333, Blueprint 56, Travel 29, Weapons 24, Core 12).
+`HEL-WeaponsExt` and `HEL-BlueprintExt` builds are up to date and green. Neither extension's code changed.
+
+### 1. Bedrock left swing (draft for Kyle's approval)
+- **New file:** `spikes/weapon-visuals/scythe-textured-v5/Miriyoku-ThirdPerson-Swing-LEFT-DRAFT.bbmodel`, clip
+  `animation.miriyoku.tp.swing_left`. Kyle's original file was not edited. The tool that made the draft is
+  `tools/weapons/make_swing_left.py`, and it refuses to overwrite the draft without `--force`.
+- **How it's mirrored:** body and arms are mirrored with left and right arm swapped. The scythe's flat plane is also
+  flipped, so the blade leads the swing instead of trailing it.
+- **Start and end:** the clip starts and ends on the real ready pose, so hit 1 and hit 2 chain without a jump. The moves
+  into and out of the cut are new, not mirrored: the scythe takes the shortest turn, so it lifts higher on the way into
+  the wind-up and on the way back than a strict mirror would. Check these two moments first.
+- **Timing:** unchanged, 0.69 s long with the same cut.
+- **To tweak it:** open the draft file in Blockbench, edit `swing_left`, and save. Then run
+  `python tools/weapons/port_spike_packs.py`, bump `BEDROCK_VERSION`, copy the pack to the dev server and restart. There
+  is no separate export; the tool bakes the clip from the file. Kyle can also just save and ask Claude to do the rest.
+
+### 2. Bedrock hit sparks
+The original spark stays in the pack as `small`, and the new default is `large`. Colours are unchanged, and Java is
+unchanged.
+
+| Setting | Pixel size | Life (s) | Pixels (Normal / Eclipse) |
+|---|---|---|---|
+| `small` | 0.09 | 0.18 to 0.32 | 16 / 20 |
+| `medium` | 0.13 | 0.22 to 0.36 | 18 / 22 |
+| `large` (default) | 0.17 | 0.24 to 0.40 | 20 / 24 |
+
+- **Style Guide:** `large` runs slightly past the guide's "about a third of a second", because Kyle asked for
+  slightly longer-lived sparks. They still crumble in hard steps. `medium` stays closer to the guide.
+- **Limit:** config picks one of these three sizes. The exact numbers are baked into the Bedrock pack (`SPARK_SIZES` in
+  `port_spike_packs.py`), so changing them means a new pack version. Passing live numbers from config would need an
+  untested packet feature, so I left it out.
+
+### 3. Umbra cap
+At most 3 mobs count per swing in both forms: Normal gains at most +12, Eclipse at most +1.5. The 2/s Eclipse drain is
+unchanged.
+
+### 4. Cofferdam save files
+- **Cause (confirmed):** Windows logged an unexpected shutdown (events 41 and 6008) right after the files were written
+  at 20:10:48 on 2026-11-05. The old code already swapped files safely, but never forced the data onto the disk first.
+  The 11 files kept their size and lost their content.
+- **Why all 11:** the old code rewrote every watch every 10 seconds.
+- **What was lost:** the watches for 11 test dams, built by Horace for BigBlue0527 on the dev server. The dams are still
+  in the world, and no in-progress job was lost (`jobs/` is empty). Only their automatic repair and draining stopped,
+  plus any Helper credit those watches hadn't paid out yet. **Nothing needs restarting.**
+- **How they were identified:** the logs show exactly 11 finished dams with a watch, and the largest file matches the
+  largest dam. The files themselves are unreadable, so this is a strong match rather than a direct read.
+
+| Finished | Blocks | Region |
+|---|---|---|
+| 09-30 15:46 | 131 | (8, 64, -225) to (3, 61, -221) |
+| 09-30 16:11 | 95 | (8, 63, -227) to (3, 59, -233) |
+| 10-01 10:23 | 242 | (14, 63, -253) to (7, 56, -242) |
+| 10-01 11:01 | 371 | (18, 62, -267) to (6, 55, -256) |
+| 10-01 11:34 | 137 | (15, 62, -274) to (9, 55, -271) |
+| 10-01 11:45 | 79 | (20, 61, -279) to (16, 56, -282) |
+| 10-01 11:48 | 77 | (26, 59, -274) to (29, 56, -278) |
+| 10-01 12:51 | 53 | (-1, 60, -218) to (-2, 58, -214) |
+| 10-01 13:03 | 151 | (-2, 59, -226) to (-9, 55, -221) |
+| 10-01 13:15 | 226 | (6, 61, -251) to (-4, 55, -237) |
+| 10-01 20:03 | 106 | (-24, 61, -238) to (-17, 56, -231) |
+
+- **The fix (`SafeFiles`):** write a temp file, force it to disk, keep the last good save as `.bak`, then swap. A damaged
+  file never replaces a good backup. On load, a damaged file falls back to the `.bak` with a clear warning. If there's no
+  usable backup, it moves to `quarantine/` and the other saves still load.
+- **Also covered:** job saves (`jobs/`) and the offline message queue. Helper levels and Toil are in SQLite and were not
+  changed.
+- **Less disk work:** the 10-second pass now only writes a watch when something other than its scan position changed.
+  Shutdown still saves everything.
+- **Broken files:** all 11 are kept in `plugins/HEL-Builder/cofferdam-watches/quarantine/`.
+
+### 5. Live prerequisites (prepared only)
+See `docs/LIVE-WEAPONS-READINESS.md`; the files are in `Live Backups/deploy-bundle/weapons-20261106/`.
+- **Java weapon pack:** a second pack on GitHub Releases, not merged into the main pack.
+- **Modpack:** a GitHub release, with `modpack-check.download-url` set in the bundle's config.
+- **Geyser `enable-integrated-pack`:** `true` in the live backup from 2026-10-29.
+
+### Config keys added (`plugins/HEL-Weapons/config.yml`)
+| Key | Default | Meaning |
+|---|---|---|
+| `reaping-arc.bedrock-left-swing` | `true` | `false` puts Bedrock hit 2 back on the old single clip |
+| `umbra.max-mobs-per-swing` | `3` | Mobs counted per swing, both forms; `0` = no cap |
+| `effects.bedrock-hit-spark-size` | `large` | `small`, `medium` or `large` |
+
+Hit 2's `bedrock-clip` is now `swing_left`.
+
+### Dev server changes
+**Backups:** `Local Dev Server 26.1.2/plugin-backups/weapons-round2-20261106/`
+
+| File | Change |
+|---|---|
+| `plugins/HEL-Weapons-0.1.0-SNAPSHOT.jar` | `ad63d623...` to `1c610942...` |
+| `plugins/HEL-Builder-0.1.0-SNAPSHOT.jar` | `79f35d87...` to `82dafa46...` |
+| `plugins/Geyser-Spigot/packs/HEL-Weapons.mcpack` | 1.0.7 `272014c5...` to 1.0.8 `1b44813f...` |
+| `plugins/HEL-Weapons/config.yml` | Hit 2 clip plus the three keys above; the old copy is `HEL-Weapons-config.yml` in the backups |
+| `plugins/HEL-Builder/cofferdam-watches/` | 11 broken files moved to `quarantine/` by the new code |
+
+- **Restart:** the server was already down, so nobody was disconnected. Its log stops at 11:57 with no clean stop, and
+  the PC did not reboot then, so the cause is unknown. It started at 16:07.
+- **Not changed:** no client mods, and the Java pack is the same file (`5dcc1fce...`). `Voxyris (1)` needs nothing new.
+
+**Rollback (server empty):** copy the three backed-up files and the config back to their places, then restart with
+`start-headless.ps1`. The old HEL-Builder ignores the `quarantine` folder.
+
+### Open issues
+1. **Watches that never end (new bug, not fixed).** The 11 watches were five weeks old, far past their 7 in-game days,
+   and the logs never show one ending. A watch can only end once its pending credit is paid out, and that needs its
+   Helper to exist and still be a Groundworker, so this is the likely cause. It's unproven because the files are gone.
+   Worth fixing before live relies on watches: a stuck watch keeps scanning forever.
+2. **Spark numbers need a new pack to change** (see section 2).
+3. **The new HEL-Core with live's older HEL-Builder is untested** (see the readiness doc).
+4. **Why the dev server was down at 11:57 is unknown.** There was no reboot and no clean stop.
