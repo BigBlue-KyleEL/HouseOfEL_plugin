@@ -67,10 +67,7 @@ public final class ReapingArc {
         PlayerWeaponState st = states.apply(p);
         long swingMs = settings.swingMs(pf);
         SwingClock.Swing swing = st.swings.click(now, swingMs, settings.comboResetMs, settings.hits.size());
-        if (swing == null) {   // one swing already queued
-            plugin.getLogger().info("[swing-debug] " + p.getName() + " click DROPPED (a swing is already queued)");
-            return;
-        }
+        if (swing == null) return;   // one swing already queued
         boolean eclipse = held.isForm("eclipse");
         WeaponSettings.ComboHit hit = settings.hit(swing.step());
         HitTiming t = settings.timing(pf);
@@ -87,11 +84,6 @@ public final class ReapingArc {
         }
         later(start + t.soundTicks(), () -> sound(p, eclipse));
         later(start + t.damageTicks(), () -> resolve(p, swing.step(), eclipse));
-        // temporary (2026-11-05, Kyle: "the Java slash is way too late"): exactly when this click's parts land
-        plugin.getLogger().info("[swing-debug] " + p.getName() + " (" + pf + ") click -> hit " + swing.step()
-                + (start > 0 ? " QUEUED behind the running swing, starts in " + start * 50 + " ms" : " starts now")
-                + "; Java slash at +" + (start + t.slashTicks(Platform.JAVA)) * 50 + " ms, Bedrock slash at +"
-                + (start + t.slashTicks(Platform.BEDROCK)) * 50 + " ms, damage at +" + (start + t.damageTicks()) * 50 + " ms");
         if (++swings % 25 == 1) {
             plugin.getLogger().info("[reaping_arc] " + p.getName() + " (" + pf + ") hit " + swing.step()
                     + (eclipse ? " Eclipse" : "") + " start +" + start + "t, damage +" + t.damageTicks() + "t; " + swings + " swings");

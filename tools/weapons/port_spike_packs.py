@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 6]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures
+BEDROCK_VERSION = [1, 0, 7]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -242,7 +242,7 @@ def port_bedrock(src: Path):
     return out
 
 
-UMBRA_DEBUG = True   # debug text above the Bedrock bar (pack 1.0.5); set False and rebuild to remove
+UMBRA_DEBUG = False  # debug text above the Bedrock bar (pack 1.0.5); set False and rebuild to remove
 UMBRA_ICONS = Path(__file__).resolve().parents[2] / "fabric/src/client/resources/assets/houseofel/textures/gui/umbra"
 
 

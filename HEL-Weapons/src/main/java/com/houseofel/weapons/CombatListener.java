@@ -48,11 +48,7 @@ public final class CombatListener implements Listener {
         if (held.isEmpty()) return;
         long now = System.currentTimeMillis();
         Platform pf = platforms.of(p);
-        if (!states.apply(p).input.acceptSwing(now, settings.dedupeMs(pf), settings.ignoreAfterUseMs)) {
-            org.bukkit.Bukkit.getPluginManager().getPlugin("HEL-Weapons").getLogger()
-                    .info("[swing-debug] " + p.getName() + " click IGNORED (double report or right-click swing)");
-            return;
-        }
+        if (!states.apply(p).input.acceptSwing(now, settings.dedupeMs(pf), settings.ignoreAfterUseMs)) return;
         reapingArc.click(p, held.get(), now);
     }
 
@@ -102,25 +98,6 @@ public final class CombatListener implements Listener {
         if (sweep.dealing() || sweep.hittable(event.getEntity())) return;
         Player p = attacker(event);
         if (p != null && items.held(p).isPresent()) event.setCancelled(true);
-    }
-
-    /**
-     * Diagnostic (2026-11-05, Kyle: Helper NPCs get damaged when the cursor is on them): logs the FINAL outcome of every
-     * damage event a weapon holder causes, plus any damage at all to a protected NPC, so the log shows what got through.
-     */
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onDamageOutcome(EntityDamageEvent event) {
-        Player p = attacker(event);
-        boolean weapon = p != null && items.held(p).isPresent();
-        var kind = sweep.classify(event.getEntity());
-        if (!weapon && kind != com.houseofel.weapons.engine.TargetKind.NPC) return;
-        if (!weapon && event.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;   // NPC fall damage etc.
-        var source = event.getDamageSource();
-        org.bukkit.Bukkit.getPluginManager().getPlugin("HEL-Weapons").getLogger().info("[hit-debug] "
-                + (p == null ? "?" : p.getName()) + " -> " + event.getEntityType() + " (" + kind + ") cause=" + event.getCause()
-                + " via=" + (source.getDirectEntity() == null ? "-" : source.getDirectEntity().getType())
-                + " dmg=" + String.format("%.1f", event.getFinalDamage())
-                + (sweep.dealing() ? " [weapon]" : " [vanilla]") + (event.isCancelled() ? " CANCELLED" : " APPLIED"));
     }
 
     /** Weapons, not tools: no breaking blocks while holding one. */
