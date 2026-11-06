@@ -45,7 +45,19 @@ def main():
     lengths = {int(n) for n in re.findall(r"%\.(\d+)s", json.dumps(ui))}
     if max(lengths) > 9:
         sys.exit(f"slice lengths above 9 used: {sorted(lengths)} (Bedrock only handles single digits)")
-    shards = [(list(c)[0], list(c.values())[0]) for c in ui["bar"]["controls"] if list(c)[0].startswith("shard_")]
+    def walk(controls):
+        for c in controls:
+            name, ctl = list(c.items())[0]
+            yield name, ctl
+            yield from walk(ctl.get("controls", []))
+    everything = list(walk(ui["bar"]["controls"]))
+    shards = [(n, c) for n, c in everything if n.startswith("shard_")]
+    panel = dict(everything)["shards"]
+    vis = panel["bindings"][0]["source_property_name"]
+    for kept, want in (("helumbra:x", False), ("", False), ("helumbra:" + encode(50, False), True)):
+        got = eval(vis.replace("#preserved_text", repr(kept)).replace(" = ", " == "))
+        if got != want:
+            sys.exit(f"shard panel visibility wrong for kept={kept!r}: {got}")
     bad = 0
     for value in [x / 2 for x in range(201)]:
         for ecl in (False, True):

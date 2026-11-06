@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 5]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures
+BEDROCK_VERSION = [1, 0, 6]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -305,10 +305,21 @@ def umbra_hud(out: dict[str, bytes]):
                 "type": "label", "text": "#text", "layer": 31, "color": [1, 1, 1], "shadow": True,
                 "font_scale_factor": 0.6, "anchor_from": "top_right", "anchor_to": "bottom_right",
                 "offset": [0, -1 - 7 * i], "bindings": bindings}})
+    # The whole set of shards sits in one panel that is hidden by a plain equality check on the kept text.
+    # (Kyle 2026-11-06, debug screenshots: with the hidden code "helumbra:x" kept, Bedrock still lit most shards -
+    # its per-shard slicing misbehaves on a one-letter code - so the shards no longer decide "hidden" themselves.)
+    shards = [c for c in controls if not list(c)[0].startswith("debug_")]
+    debug = [c for c in controls if list(c)[0].startswith("debug_")]
+    shown = f"(not (#preserved_text = '{update}x') and not (#preserved_text = ''))"
+    bar_controls = [{"hel_vis@hel_umbra.data_control": {}},
+                    {"shards": {"type": "panel", "size": [81, 9], "layer": 30, "controls": shards,
+                                "bindings": [{"binding_type": "view", "source_control_name": "hel_vis",
+                                              "resolve_sibling_scope": True, "source_property_name": shown,
+                                              "target_property_name": "#visible"}]}}] + debug
     ui = {"namespace": "hel_umbra",
           "data_control": data,
           "bar": {"type": "panel", "size": [81, 9], "layer": 30, "anchor_from": "bottom_left", "anchor_to": "top_right",
-                  "controls": controls}}
+                  "controls": bar_controls}}
     out["ui/hel_weapons/umbra.json"] = dumps(ui)
     out["ui/_ui_defs.json"] = dumps({"ui_defs": ["ui/hel_weapons/umbra.json"]})
     hud = {"namespace": "hud"}
