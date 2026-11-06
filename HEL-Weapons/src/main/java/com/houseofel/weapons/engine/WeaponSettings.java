@@ -76,6 +76,12 @@ public final class WeaponSettings {
     public final double pactPulseSpacing;
     public final int pactPulseMaxPoints;
 
+    // Bedrock skill bar (PREVIEW, Kyle 2026-11-06): a drawn button selects a reserved hotbar slot
+    public final boolean skillBarPreview;
+    public final int skillBarVeilStepSlot;
+    public final long skillBarDebounceMs;
+    public final String skillBarVeilStepMessage;
+
     // modpack check
     public final boolean modCheckEnabled;
     public final long modCheckDelayTicks;
@@ -176,6 +182,11 @@ public final class WeaponSettings {
         pactPulseTravelTicks = Math.max(1, c.getLong("effects.pact-pulse.travel-ticks", 4));
         pactPulseSpacing = Math.max(0.25, c.getDouble("effects.pact-pulse.spacing", 1.0));
         pactPulseMaxPoints = Math.max(2, c.getInt("effects.pact-pulse.max-points", 24));
+
+        skillBarPreview = c.getBoolean("skill-bar.preview", true);
+        skillBarVeilStepSlot = c.getInt("skill-bar.veil-step-slot", 8);
+        skillBarDebounceMs = c.getLong("skill-bar.press-debounce-ms", 250);
+        skillBarVeilStepMessage = c.getString("skill-bar.veil-step-message", "Veil Step button pressed");
 
         modCheckEnabled = c.getBoolean("modpack-check.enabled", true);
         modCheckDelayTicks = Math.round(c.getDouble("modpack-check.delay-seconds", 8) * 20);

@@ -5,6 +5,8 @@ public final class PlayerWeaponState {
     public final ClickDebouncer input = new ClickDebouncer();
     public final SwingClock swings = new SwingClock();
     public final Cooldowns cooldowns = new Cooldowns();
+    /** Bedrock skill-button presses (reserved hotbar slot, preview). */
+    public final SkillSlot.Debounce skillPress = new SkillSlot.Debounce();
     public final UmbraMeter umbra;
 
     public PlayerWeaponState(double umbra) {

@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 9]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse
+BEDROCK_VERSION = [1, 0, 10]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -449,6 +449,57 @@ def pact_fx(out: dict[str, bytes]):
                                                                     "gradient": ramp}}}}})
 
 
+# Veil Step skill button, PREVIEW (Kyle 2026-11-06). Its spot is baked into the pack (moving it = a new pack version):
+# a column SKILL_COLUMN_W wide (share of screen HEIGHT, so it scales with the touch controls, which follow screen
+# height) on the right edge; the button is centred in it, its bottom SKILL_LIFT of the screen height up, and it is
+# SKILL_SIZE of the screen height square (80 px on a 1180 x 820 tablet). The jump button is drawn by the game itself, so
+# "above jump" is this estimate, not attached to it. The button selects hotbar slot 8 (SKILL_SLOT_BUTTON).
+SKILL_SIZE, SKILL_COLUMN_W, SKILL_LIFT = "9.75%y", "22%y", "-26%"
+# vanilla hud_screen.json maps the keyboard's button.slot8 (key "8") to button.slot_8, which selects the 8th slot
+SKILL_SLOT_BUTTON = "button.slot_8"
+
+
+def skill_button(out: dict[str, bytes]):
+    """A Veil Step button on the Bedrock HUD that selects hotbar slot 8; HEL-Weapons cancels that switch while the
+    scythe is held and treats it as the skill press. Added to the HUD root panel by a modification (nothing replaced),
+    shown only while the Umbra bar is (scythe held), using the same hidden-tip data control."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import make_skill_button
+    for name, data in make_skill_button.build().items():
+        out[f"textures/ui/hel_weapons/{name}"] = data
+    shown = "(not (#preserved_text = 'helumbra:x') and not (#preserved_text = ''))"   # same rule as the Umbra bar
+    picture = lambda tex: {"type": "image", "texture": f"textures/ui/hel_weapons/{tex}", "size": ["100%", "100%"],
+                           "layer": 1}
+    ui = {"namespace": "hel_skill",
+          "veil_button": {
+              "type": "button", "size": [SKILL_SIZE, SKILL_SIZE], "anchor_from": "bottom_middle",
+              "anchor_to": "bottom_middle", "offset": [0, SKILL_LIFT], "layer": 40,
+              "default_control": "default", "hover_control": "default", "pressed_control": "pressed",
+              "focus_enabled": False, "prevent_touch_input": True,
+              "button_mappings": [
+                  {"from_button_id": "button.menu_select", "to_button_id": SKILL_SLOT_BUTTON, "mapping_type": "pressed"},
+                  {"from_button_id": "button.menu_ok", "to_button_id": SKILL_SLOT_BUTTON, "mapping_type": "focused"}],
+              "controls": [{"default": picture("skill_veil")}, {"pressed": picture("skill_veil_pressed")}]},
+          "skill_bar": {
+              "type": "panel", "size": [SKILL_COLUMN_W, "100%"], "anchor_from": "bottom_right",
+              "anchor_to": "bottom_right", "layer": 40,
+              "controls": [
+                  {"hel_vis@hel_umbra.data_control": {}},
+                  {"buttons": {"type": "panel", "size": ["100%", "100%"], "layer": 40,
+                               "controls": [{"veil@hel_skill.veil_button": {}}],
+                               "bindings": [{"binding_type": "view", "source_control_name": "hel_vis",
+                                             "resolve_sibling_scope": True, "source_property_name": shown,
+                                             "target_property_name": "#visible"}]}}]}}
+    out["ui/hel_weapons/skill_bar.json"] = dumps(ui)
+    defs = json.loads(out["ui/_ui_defs.json"])
+    defs["ui_defs"].append("ui/hel_weapons/skill_bar.json")
+    out["ui/_ui_defs.json"] = dumps(defs)
+    hud = json.loads(out["ui/hud_screen.json"])
+    hud["root_panel"] = {"modifications": [{"array_name": "controls", "operation": "insert_back",
+                                            "value": [{"hel_skill_bar@hel_skill.skill_bar": {}}]}]}
+    out["ui/hud_screen.json"] = dumps(hud)
+
+
 def validate_bedrock(out: dict[str, bytes]):
     problems = []
     defined = {"geometry": set(), "animation": set(), "controller.render": set()}
@@ -566,6 +617,7 @@ def main(argv=None):
     umbra_hud(bedrock)
     add_swing_left(bedrock)
     pact_fx(bedrock)
+    skill_button(bedrock)
     b_problems, defined = validate_bedrock(bedrock)
     java = port_java(a.java_src)
     j_problems = validate_java(java)

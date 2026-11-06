@@ -94,6 +94,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(this, this);
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu), this);
         pm.registerEvents(pact, this);
+        pm.registerEvents(new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE, this::state), this);
         pm.registerEvents(new ModpackCheck(this, settings, platforms), this);
         pack = new JavaPackService(this, platforms, cfg.getConfigurationSection("java-pack"));
         pm.registerEvents(pack, this);

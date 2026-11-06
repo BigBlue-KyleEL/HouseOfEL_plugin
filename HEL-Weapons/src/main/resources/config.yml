@@ -75,6 +75,15 @@ pact:
     holder-bound: "Pact bound to {ally}."
     holder-removed: "Pact removed."
 
+# Bedrock skill buttons, PREVIEW (Kyle 2026-11-06): the HEL-Weapons Bedrock pack draws a button above the jump button
+# that selects a reserved hotbar slot. With the scythe in hand, switching to that slot is cancelled (the scythe stays in
+# her hand) and counts as the skill's press. Tapping the real slot does the same. Only a message for now: no dash yet.
+skill-bar:
+  preview: true
+  veil-step-slot: 8           # as the player sees it (1-9); the pack's button selects slot 8, so change both together
+  press-debounce-ms: 250      # one tap counts once (a second switch report closer than this is the same tap)
+  veil-step-message: "Veil Step button pressed"
+
 targets:                      # shared filter: hostile + neutral mobs only
   include-passive: false      # cows, sheep, ... (off)
   neutral-types: [BEE, WOLF, LLAMA, TRADER_LLAMA, PANDA, POLAR_BEAR, DOLPHIN, GOAT, ENDERMAN, ZOMBIFIED_PIGLIN, PIGLIN, SPIDER, CAVE_SPIDER]
