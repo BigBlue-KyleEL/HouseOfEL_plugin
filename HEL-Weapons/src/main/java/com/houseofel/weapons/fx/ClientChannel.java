@@ -16,12 +16,17 @@ import java.nio.charset.StandardCharsets;
  *       animations when Better Combat is installed).</li>
  *   <li>2 SPARK: float x, y, z, byte form (0 normal, 1 eclipse) - crisp hit sparks drawn by the mod.</li>
  *   <li>3 UMBRA: float value, float max, byte form - the player's own Umbra bar above the hunger bar; max 0 hides it.</li>
+ *   <li>4 PACT_LINK: VarInt entity id, byte cubes (0 = remove), byte form - the void cubes orbiting a player covered by
+ *       Pact. Re-sent every second while it lasts; the mod drops a link that is not refreshed for a few seconds.</li>
+ *   <li>5 PACT_PULSE: VarInt from entity id (the ally), VarInt to entity id (the holder), byte form, byte travel ticks -
+ *       the absorb pulse, crisp pixels streaking from the ally to her.</li>
  * </ul>
+ * Older mods skip ops they do not know (their decoder skips the rest of the message), so new ops are safe to add.
  * A client that registers this channel has the mod (the join check uses exactly that).
  */
 public final class ClientChannel {
     public static final String CHANNEL = "houseofel:weapon";
-    public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3;
+    public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5;
 
     private final Plugin plugin;
 
@@ -65,6 +70,30 @@ public final class ClientChannel {
     /** The player's own Umbra bar (max 0 = hide). */
     public void umbra(Player p, double value, double max, boolean eclipse) {
         p.sendPluginMessage(plugin, CHANNEL, umbraBytes((float) value, (float) max, eclipse));
+    }
+
+    /** Sends raw bytes to one modded viewer. */
+    public void send(Player viewer, byte[] data) {
+        if (hasMod(viewer)) viewer.sendPluginMessage(plugin, CHANNEL, data);
+    }
+
+    public static byte[] pactLinkBytes(int entityId, int cubes, boolean eclipse) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(OP_PACT_LINK);
+        writeVarInt(out, entityId);
+        out.write(Math.max(0, Math.min(127, cubes)));
+        out.write(eclipse ? 1 : 0);
+        return out.toByteArray();
+    }
+
+    public static byte[] pactPulseBytes(int fromEntityId, int toEntityId, boolean eclipse, int travelTicks) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(OP_PACT_PULSE);
+        writeVarInt(out, fromEntityId);
+        writeVarInt(out, toEntityId);
+        out.write(eclipse ? 1 : 0);
+        out.write(Math.max(1, Math.min(127, travelTicks)));
+        return out.toByteArray();
     }
 
     public static byte[] umbraBytes(float value, float max, boolean eclipse) {

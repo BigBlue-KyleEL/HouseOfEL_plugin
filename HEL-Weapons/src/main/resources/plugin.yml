@@ -8,5 +8,5 @@ depend: [HEL-Core]
 softdepend: [floodgate, Geyser-Spigot, Citizens]
 permissions:
   houseofel.weapons.admin:
-    description: /hel weapon give|form|info (admin and testing)
+    description: /hel weapon give|form|info|pact (admin and testing)
     default: false

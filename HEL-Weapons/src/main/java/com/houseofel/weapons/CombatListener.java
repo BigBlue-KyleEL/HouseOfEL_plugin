@@ -29,9 +29,11 @@ public final class CombatListener implements Listener {
     private final Sweep sweep;
     private final ReapingArc reapingArc;
     private final Function<Player, PlayerWeaponState> states;
+    private final PactMenu pactMenu;
 
     public CombatListener(WeaponItems items, PlatformService platforms, WeaponSettings settings, Sweep sweep,
-                          ReapingArc reapingArc, Function<Player, PlayerWeaponState> states) {
+                          ReapingArc reapingArc, Function<Player, PlayerWeaponState> states, PactMenu pactMenu) {
+        this.pactMenu = pactMenu;
         this.items = items;
         this.platforms = platforms;
         this.settings = settings;
@@ -49,6 +51,11 @@ public final class CombatListener implements Listener {
         long now = System.currentTimeMillis();
         Platform pf = platforms.of(p);
         if (!states.apply(p).input.acceptSwing(now, settings.dedupeMs(pf), settings.ignoreAfterUseMs)) return;
+        // Bedrock: sneak + tap opens the Pact ally menu instead of swinging (Java's sneak + click is unchanged)
+        if (pf == Platform.BEDROCK && p.isSneaking() && held.get().weapon().skillIds().contains(PactService.DEFINITION.id())) {
+            pactMenu.tap(p, now);
+            return;
+        }
         reapingArc.click(p, held.get(), now);
     }
 

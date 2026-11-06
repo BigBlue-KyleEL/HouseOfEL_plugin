@@ -21,6 +21,19 @@ class FxMessageTest {
     }
 
     @Test
+    void pactLinkCarriers() {
+        for (int n = 1; n <= 6; n++) {
+            for (String form : new String[]{"", "e"}) {
+                String e = "hel_weapons:pact_link_" + n + form;
+                assertEquals(new FxMessage.Carrier(id, e), FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", e)), e);
+            }
+        }
+        assertNull(FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:pact_link_7")));
+        assertEquals(24, FxMessage.ENTITIES.size(), "12 slash/smear + 12 Pact link entities");
+        assertEquals(FxMessage.ENTITIES.size(), new java.util.HashSet<>(FxMessage.ENTITIES).size());
+    }
+
+    @Test
     void animateAndParticle() {
         var a = (FxMessage.Animate) FxMessage.parse(Map.of("type", "animate", "target", id,
                 "animation", "animation.hel_weapons.tp.swing", "controller", "__runtime_controller", "stop", "0", "blend", 0.15f));

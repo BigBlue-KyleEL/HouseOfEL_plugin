@@ -37,7 +37,8 @@ import java.util.function.Supplier;
  * HEL-WeaponsExt: draws HEL-Weapons' effects for Bedrock viewers. Holds NO weapon logic: HEL-Weapons fires a
  * WeaponFxEvent for every Bedrock-side effect and this extension only renders it:
  * <ul>
- *   <li>carrier: a hidden text_display that must become a pack custom entity (slash / smear) on Bedrock;</li>
+ *   <li>carrier: a hidden text_display that must become a pack custom entity (slash / smear, or Pact's link cubes,
+ *       whose carrier rides the covered player) on Bedrock;</li>
  *   <li>animate: Kyle's third-person clip on a player (AnimateEntityPacket, the packet behind /playanimation);</li>
  *   <li>particle: a pack particle (hit sparks, transform implode / streaks / burst / ring / fade);</li>
  *   <li>hud: hidden HUD data for one player (the Umbra bar), as a "tip" text message - the same channel Geyser's own
@@ -65,7 +66,7 @@ public class HelWeaponsExtension implements Extension {
             event.register(def);
             defs.put(id, def);
         }
-        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*)");
+        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*)");
     }
 
     @Subscribe

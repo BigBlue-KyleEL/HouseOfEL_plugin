@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 8]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes
+BEDROCK_VERSION = [1, 0, 9]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -372,6 +372,83 @@ def umbra_hud(out: dict[str, bytes]):
         out[f"textures/ui/hel_weapons/umbra_e{form}.png"] = (UMBRA_ICONS / "empty.png").read_bytes()
 
 
+PACT_TEXTURES = Path(__file__).resolve().parents[2] / "fabric/src/client/resources/assets/houseofel/textures/fx"
+# Pact link marker (Kyle 2026-11-06): chunky 3D void cubes orbiting a covered player (tablet-readable: 4 px = 1/4 block
+# cubes, not specks). Two counter-turning tilted rings; every cube also tumbles. One entry per cube: (angle deg, height px)
+PACT_CUBES = [(0, 2), (60, -3), (120, 4), (180, -2), (240, 1), (300, -4)]
+PACT_RADIUS, PACT_SIZE = 12, 4
+PACT_FACES = ("north", "south", "east", "west", "up", "down")
+# absorb pulse pixels: id -> (pixels, pixel size, shortest + longest life (s), colour ramp). White-hot head (Normal),
+# crimson trail crumbling to near-black; Eclipse = near-black crimson with violet, no white-hot.
+PACT_PULSE = {
+    "pact_head": (5, 0.15, 0.10, 0.16, {"0.0": [1, 0.93, 0.9, 1], "0.35": [0.86, 0.1, 0.16, 1], "0.7": [0.5, 0.02, 0.08, 1], "1.0": [0.16, 0.0, 0.03, 1]}),
+    "pact_trail": (4, 0.12, 0.10, 0.16, {"0.0": [0.8, 0.09, 0.2, 1], "0.5": [0.45, 0.02, 0.08, 1], "1.0": [0.1, 0.0, 0.03, 1]}),
+    "pact_head_e": (5, 0.15, 0.10, 0.16, {"0.0": [0.55, 0.24, 0.78, 1], "0.35": [0.45, 0.04, 0.2, 1], "0.7": [0.25, 0.02, 0.2, 1], "1.0": [0.07, 0.0, 0.07, 1]}),
+    "pact_trail_e": (4, 0.12, 0.10, 0.16, {"0.0": [0.4, 0.04, 0.16, 1], "0.5": [0.22, 0.03, 0.25, 1], "1.0": [0.06, 0.0, 0.05, 1]}),
+}
+
+
+def pact_fx(out: dict[str, bytes]):
+    """Pact effects for Bedrock: entities hel_weapons:pact_link_<1..6>[e] (drawn on a text_display that rides the covered
+    player; HEL-WeaponsExt swaps it) and the absorb-pulse particles hel_weapons:pact_head / pact_trail [_e]."""
+    import math
+    for suffix in ("", "_e"):
+        out[f"textures/entity/hel_weapons/pact/pact{suffix}.png"] = (PACT_TEXTURES / f"pact{suffix}.png").read_bytes()
+    for count in range(1, 7):
+        bones = [{"name": "root", "pivot": [0, 0, 0]},
+                 {"name": "ring_a", "parent": "root", "pivot": [0, 0, 0], "rotation": [10, 0, 0]},
+                 {"name": "ring_b", "parent": "root", "pivot": [0, 0, 0], "rotation": [-14, 0, 0]}]
+        for k, (angle, y) in enumerate(PACT_CUBES):
+            a = math.radians(angle)
+            cx, cz = round(PACT_RADIUS * math.cos(a), 3), round(PACT_RADIUS * math.sin(a), 3)
+            bone = {"name": f"c{k}", "parent": "ring_a" if k % 2 == 0 else "ring_b", "pivot": [cx, y, cz]}
+            if k < count:   # fewer cubes = the same rings with cubes left out (every bone stays for the animation)
+                h = PACT_SIZE / 2
+                bone["cubes"] = [{"origin": [cx - h, y - h, cz - h], "size": [PACT_SIZE] * 3,
+                                  "uv": {f: {"uv": [(k % 4) * 4, 0], "uv_size": [4, 4]} for f in PACT_FACES}}]
+            bones.append(bone)
+        out[f"models/entity/hel_weapons/pact/pact_link_{count}.geo.json"] = dumps({"format_version": "1.12.0",
+            "minecraft:geometry": [{"description": {"identifier": f"geometry.hel_weapons.pact_link_{count}",
+                                                    "texture_width": 16, "texture_height": 4, "visible_bounds_width": 3,
+                                                    "visible_bounds_height": 3, "visible_bounds_offset": [0, 0, 0]},
+                                    "bones": bones}]})
+        for suffix, tag in (("", ""), ("_e", "e")):
+            out[f"entity/hel_weapons/pact_link_{count}{tag}.entity.json"] = dumps({
+                "format_version": "1.10.0", "minecraft:client_entity": {"description": {
+                    "identifier": f"hel_weapons:pact_link_{count}{tag}", "materials": {"default": "entity_alphatest"},
+                    "textures": {"default": f"textures/entity/hel_weapons/pact/pact{suffix}"},
+                    "geometry": {"default": f"geometry.hel_weapons.pact_link_{count}"},
+                    "animations": {"spin": "animation.hel_weapons.pact_link"}, "scripts": {"animate": ["spin"]},
+                    "render_controllers": ["controller.render.hel_weapons.pact_link"]}}})
+    spin = {"ring_a": {"rotation": [0, "q.life_time * 95", 0]}, "ring_b": {"rotation": [0, "-q.life_time * 70", 0]}}
+    for k in range(6):
+        spin[f"c{k}"] = {"rotation": [f"q.life_time * 80 + {k * 40}", f"q.life_time * 120 + {k * 25}", 0],
+                         "position": [0, f"math.sin(q.life_time * 140 + {k * 60}) * 1.0", 0]}
+    out["animations/hel_weapons_pact.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
+        "animation.hel_weapons.pact_link": {"loop": True, "bones": spin}}})
+    out["render_controllers/hel_weapons_pact.render_controllers.json"] = dumps({"format_version": "1.8.0",
+        "render_controllers": {"controller.render.hel_weapons.pact_link": {
+            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"],
+            "ignore_lighting": True}}})
+    for pid, (n, size, life_min, life_max, ramp) in PACT_PULSE.items():
+        sz = f"{size}*(1-math.floor(v.particle_age/v.particle_lifetime*3)/3)"
+        out[f"particles/hel_weapons/{pid}.particle.json"] = dumps({"format_version": "1.10.0", "particle_effect": {
+            "description": {"identifier": f"hel_weapons:{pid}", "basic_render_parameters": {
+                "material": "particles_alpha", "texture": "textures/particle/hel_weapons_pix"}},
+            "components": {
+                "minecraft:emitter_local_space": {"position": False, "rotation": False},
+                "minecraft:emitter_rate_instant": {"num_particles": n},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+                "minecraft:emitter_shape_sphere": {"radius": 0.12, "surface_only": False, "direction": "outwards"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": f"math.random({life_min},{life_max})"},
+                "minecraft:particle_initial_speed": "math.random(0.3,0.9)",
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -2, 0], "linear_drag_coefficient": 4},
+                "minecraft:particle_appearance_billboard": {"size": [sz, sz], "facing_camera_mode": "rotate_xyz",
+                                                            "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
+                "minecraft:particle_appearance_tinting": {"color": {"interpolant": "v.particle_age/v.particle_lifetime",
+                                                                    "gradient": ramp}}}}})
+
+
 def validate_bedrock(out: dict[str, bytes]):
     problems = []
     defined = {"geometry": set(), "animation": set(), "controller.render": set()}
@@ -488,6 +565,7 @@ def main(argv=None):
     bedrock = port_bedrock(a.bedrock_src)
     umbra_hud(bedrock)
     add_swing_left(bedrock)
+    pact_fx(bedrock)
     b_problems, defined = validate_bedrock(bedrock)
     java = port_java(a.java_src)
     j_problems = validate_java(java)

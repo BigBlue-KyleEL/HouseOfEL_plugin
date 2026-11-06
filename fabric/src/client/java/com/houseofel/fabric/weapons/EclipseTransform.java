@@ -110,6 +110,18 @@ final class EclipseTransform {
         spawn(eclipse ? 20 : 16, x, y, z, 0.15, true, 3.5, 6.5, -6f, 6f, 0.18f, 0.32f, 0.09f, 3, eclipse ? SPARK_E : SPARK);
     }
 
+    // Pact absorb pulse (same ramps as the Bedrock pack's hel_weapons:pact_head / pact_trail [_e])
+    private static final float[][] PACT_HEAD = {{0, 1, .93f, .9f}, {.35f, .86f, .1f, .16f}, {.7f, .5f, .02f, .08f}, {1, .16f, 0, .03f}};
+    private static final float[][] PACT_TRAIL = {{0, .8f, .09f, .2f}, {.5f, .45f, .02f, .08f}, {1, .1f, 0, .03f}};
+    private static final float[][] PACT_HEAD_E = {{0, .55f, .24f, .78f}, {.35f, .45f, .04f, .2f}, {.7f, .25f, .02f, .2f}, {1, .07f, 0, .07f}};
+    private static final float[][] PACT_TRAIL_E = {{0, .4f, .04f, .16f}, {.5f, .22f, .03f, .25f}, {1, .06f, 0, .05f}};
+
+    /** A few crisp Pact pulse pixels at one point of the path (PactLinks drives the path); ~0.1-0.16 s, 3 hard steps. */
+    static void pactBurst(double x, double y, double z, boolean eclipse, boolean head) {
+        float[][] ramp = head ? (eclipse ? PACT_HEAD_E : PACT_HEAD) : (eclipse ? PACT_TRAIL_E : PACT_TRAIL);
+        spawn(head ? 5 : 4, x, y, z, 0.12, false, 0.3, 0.9, -2f, 4f, 0.10f, 0.16f, head ? 0.15f : 0.12f, 3, ramp);
+    }
+
     /** the orb's last drawn world position (EclipseAura), or a spot by the right shoulder if it was not drawn lately */
     private static double[] orb(Player p) {
         double[] o = EclipseAura.ORB.get(p.getId());

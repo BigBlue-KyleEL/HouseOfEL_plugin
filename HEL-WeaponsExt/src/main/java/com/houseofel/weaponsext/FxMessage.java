@@ -24,7 +24,11 @@ sealed interface FxMessage {
     List<String> ENTITIES = List.of(
             "hel_weapons:slash_1", "hel_weapons:slash_1e", "hel_weapons:slash_2", "hel_weapons:slash_2e",
             "hel_weapons:slash_3", "hel_weapons:slash_3e", "hel_weapons:smear_1", "hel_weapons:smear_1e",
-            "hel_weapons:smear_2", "hel_weapons:smear_2e", "hel_weapons:smear_3", "hel_weapons:smear_3e");
+            "hel_weapons:smear_2", "hel_weapons:smear_2e", "hel_weapons:smear_3", "hel_weapons:smear_3e",
+            // Pact link marker (pack 1.0.9): 1..6 orbiting void cubes, Normal and Eclipse
+            "hel_weapons:pact_link_1", "hel_weapons:pact_link_1e", "hel_weapons:pact_link_2", "hel_weapons:pact_link_2e",
+            "hel_weapons:pact_link_3", "hel_weapons:pact_link_3e", "hel_weapons:pact_link_4", "hel_weapons:pact_link_4e",
+            "hel_weapons:pact_link_5", "hel_weapons:pact_link_5e", "hel_weapons:pact_link_6", "hel_weapons:pact_link_6e");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;

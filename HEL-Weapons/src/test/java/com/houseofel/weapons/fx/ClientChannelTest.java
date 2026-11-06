@@ -42,6 +42,26 @@ class ClientChannelTest {
     }
 
     @Test
+    void pactLinkPayload() {
+        byte[] b = ClientChannel.pactLinkBytes(300, 6, true);
+        assertArrayEquals(new byte[]{4, (byte) 0xAC, 0x02, 6, 1}, b);
+        assertArrayEquals(new byte[]{4, 5, 0, 0}, ClientChannel.pactLinkBytes(5, 0, false), "0 cubes = remove");
+    }
+
+    @Test
+    void pactPulsePayload() {
+        assertArrayEquals(new byte[]{5, 7, (byte) 0xAC, 0x02, 0, 4}, ClientChannel.pactPulseBytes(7, 300, false, 4));
+    }
+
+    @Test
+    void pactEntityIds() {
+        assertEquals("hel_weapons:pact_link_6", PactFx.bedrockEntity(6, false));
+        assertEquals("hel_weapons:pact_link_3e", PactFx.bedrockEntity(3, true));
+        assertEquals("hel_weapons:pact_link_1", PactFx.bedrockEntity(0, false), "clamped to 1..6");
+        assertEquals("hel_weapons:pact_link_6e", PactFx.bedrockEntity(9, true));
+    }
+
+    @Test
     void entityIds() {
         assertEquals("hel_weapons:slash_2e", SlashFx.bedrockEntity(2, true, SlashFx.Kind.SLASH));
         assertEquals("hel_weapons:smear_1", SlashFx.bedrockEntity(1, false, SlashFx.Kind.SMEAR));

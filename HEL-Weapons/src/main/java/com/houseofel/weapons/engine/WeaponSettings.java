@@ -58,6 +58,24 @@ public final class WeaponSettings {
     // third-person animation state machine
     public final long tpDrawMs, tpSheatheMs, tpCalmMs, tpResendMs;
 
+    // Pact (Kyle 2026-11-06)
+    public final double pactSingleShare, pactEclipsePool, pactRange, pactDamageTakenShare, pactMinHealth;
+    public final double pactUmbraPerHp, pactEclipseRefillFraction;
+    public final boolean pactRequireHeld;
+    public final Set<String> pactExcludedCauses;
+    public final long pactMenuCooldownMs, pactPulseMinMs;
+    public final String pactAllyBoundMessage, pactAllyRemovedMessage, pactHolderBoundMessage, pactHolderRemovedMessage;
+    /** Link marker (void cubes orbiting each covered ally). */
+    public final boolean pactMarkerEnabled;
+    public final int pactMarkerCubes, pactMarkerMaxPlayers;
+    public final double pactMarkerHeight;
+    public final boolean pactMarkerShowToSelf;
+    /** Absorb pulse (pixels from the ally to her). */
+    public final boolean pactPulseEnabled;
+    public final long pactPulseTravelTicks;
+    public final double pactPulseSpacing;
+    public final int pactPulseMaxPoints;
+
     // modpack check
     public final boolean modCheckEnabled;
     public final long modCheckDelayTicks;
@@ -132,12 +150,67 @@ public final class WeaponSettings {
         tpCalmMs = c.getLong("third-person.calm-ms", 6000);
         tpResendMs = c.getLong("third-person.resend-ms", 2000);
 
+        pactSingleShare = c.getDouble("pact.single-share", 0.25);
+        pactEclipsePool = c.getDouble("pact.eclipse-pool", 0.50);
+        pactRange = c.getDouble("pact.range", 32);
+        pactDamageTakenShare = c.getDouble("pact.damage-taken-share", 0.5);
+        pactMinHealth = c.getDouble("pact.min-health", 4.0);
+        pactUmbraPerHp = c.getDouble("pact.umbra-per-hp", 4);
+        pactEclipseRefillFraction = fraction(c.get("pact.eclipse-refill-fraction"), 1.0 / 3);
+        pactRequireHeld = c.getBoolean("pact.require-held", false);
+        pactExcludedCauses = Set.copyOf(c.getStringList("pact.excluded-causes",
+                List.of("VOID", "KILL", "SUICIDE", "STARVATION", "WORLD_BORDER")).stream()
+                .map(s -> s.toUpperCase(java.util.Locale.ROOT)).toList());
+        pactMenuCooldownMs = c.getLong("pact.menu-cooldown-ms", 1000);
+        pactPulseMinMs = c.getLong("pact.pulse-min-ms", 250);
+        pactAllyBoundMessage = c.getString("pact.messages.ally-bound", "{holder}'s Pact shields you.");
+        pactAllyRemovedMessage = c.getString("pact.messages.ally-removed", "{holder}'s Pact no longer shields you.");
+        pactHolderBoundMessage = c.getString("pact.messages.holder-bound", "Pact bound to {ally}.");
+        pactHolderRemovedMessage = c.getString("pact.messages.holder-removed", "Pact removed.");
+        pactMarkerEnabled = c.getBoolean("effects.pact-marker.enabled", true);
+        pactMarkerCubes = Math.max(1, Math.min(6, c.getInt("effects.pact-marker.cubes", 6)));
+        pactMarkerMaxPlayers = c.getInt("effects.pact-marker.max-players", 6);
+        pactMarkerHeight = c.getDouble("effects.pact-marker.height", 1.0);
+        pactMarkerShowToSelf = c.getBoolean("effects.pact-marker.show-to-self", true);
+        pactPulseEnabled = c.getBoolean("effects.pact-pulse.enabled", true);
+        pactPulseTravelTicks = Math.max(1, c.getLong("effects.pact-pulse.travel-ticks", 4));
+        pactPulseSpacing = Math.max(0.25, c.getDouble("effects.pact-pulse.spacing", 1.0));
+        pactPulseMaxPoints = Math.max(2, c.getInt("effects.pact-pulse.max-points", 24));
+
         modCheckEnabled = c.getBoolean("modpack-check.enabled", true);
         modCheckDelayTicks = Math.round(c.getDouble("modpack-check.delay-seconds", 8) * 20);
         modCheckMessage = c.getString("modpack-check.message",
                 "Hi {player}! House of EL needs its Java client pack to show weapons and their animations. "
                         + "Get it here: {url} (open it in the Modrinth App, then play from that profile).");
         modCheckUrl = c.getString("modpack-check.download-url", "");
+    }
+
+    /** A number, or a fraction written as text ("1/3"). */
+    static double fraction(Object v, double def) {
+        if (v instanceof Number n) return n.doubleValue();
+        if (v instanceof String s) {
+            try {
+                String[] parts = s.trim().split("/");
+                if (parts.length == 2) return Double.parseDouble(parts[0].trim()) / Double.parseDouble(parts[1].trim());
+                return Double.parseDouble(s.trim());
+            } catch (NumberFormatException e) {
+                return def;
+            }
+        }
+        return def;
+    }
+
+    /** Pact share for one covered ally (Normal: the single share; Eclipse: the pool split evenly). */
+    public double pactShare(boolean eclipse, int covered) {
+        return PactRules.share(eclipse, covered, pactSingleShare, pactEclipsePool);
+    }
+
+    public PactRules.Split pactSplit(double finalDamage, double share, double holderHealth, double holderAbsorption) {
+        return PactRules.split(finalDamage, share, holderHealth, holderAbsorption, pactMinHealth, pactDamageTakenShare);
+    }
+
+    public double pactUmbra(double spared, boolean eclipse) {
+        return PactRules.umbraGain(spared, pactUmbraPerHp, eclipse, pactEclipseRefillFraction);
     }
 
     private String bedrockClip(String clip) {

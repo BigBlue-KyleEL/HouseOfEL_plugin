@@ -47,10 +47,17 @@ public final class WeaponClient {
 
     /**
      * houseofel:weapon. op 1: anim (VarInt entity id, String clip); op 2: spark (float x, y, z, byte form);
-     * op 3: own Umbra bar (float value = x, float max = y, byte form; max 0 hides it).
+     * op 3: own Umbra bar (float value = x, float max = y, byte form; max 0 hides it);
+     * op 4: Pact link (VarInt entity id, byte cubes = a (0 removes it), byte form);
+     * op 5: Pact pulse (VarInt from entity id, VarInt to entity id = a, byte form, byte travel ticks = b).
+     * Unknown ops (a newer server) are skipped whole.
      */
-    public record WeaponPayload(byte op, int entityId, String clip, float x, float y, float z, boolean eclipse)
+    public record WeaponPayload(byte op, int entityId, String clip, float x, float y, float z, boolean eclipse, int a, int b)
             implements CustomPacketPayload {
+        WeaponPayload(byte op, int entityId, String clip, float x, float y, float z, boolean eclipse) {
+            this(op, entityId, clip, x, y, z, eclipse, 0, 0);
+        }
+
         public static final Type<WeaponPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("houseofel", "weapon"));
         public static final StreamCodec<RegistryFriendlyByteBuf, WeaponPayload> CODEC = StreamCodec.of(
                 (buf, p) -> {
@@ -62,6 +69,15 @@ public final class WeaponClient {
                         buf.writeFloat(p.x);
                         buf.writeFloat(p.y);
                         buf.writeByte(p.eclipse ? 1 : 0);
+                    } else if (p.op == 4) {
+                        buf.writeVarInt(p.entityId);
+                        buf.writeByte(p.a);
+                        buf.writeByte(p.eclipse ? 1 : 0);
+                    } else if (p.op == 5) {
+                        buf.writeVarInt(p.entityId);
+                        buf.writeVarInt(p.a);
+                        buf.writeByte(p.eclipse ? 1 : 0);
+                        buf.writeByte(p.b);
                     } else {
                         buf.writeFloat(p.x);
                         buf.writeFloat(p.y);
@@ -74,6 +90,15 @@ public final class WeaponClient {
                     if (op == 1) return new WeaponPayload(op, buf.readVarInt(), buf.readUtf(), 0, 0, 0, false);
                     if (op == 2) return new WeaponPayload(op, 0, "", buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readByte() != 0);
                     if (op == 3) return new WeaponPayload(op, 0, "", buf.readFloat(), buf.readFloat(), 0, buf.readByte() != 0);
+                    if (op == 4) {
+                        int id = buf.readVarInt(), cubes = buf.readByte();
+                        return new WeaponPayload(op, id, "", 0, 0, 0, buf.readByte() != 0, cubes, 0);
+                    }
+                    if (op == 5) {
+                        int from = buf.readVarInt(), to = buf.readVarInt();
+                        boolean eclipse = buf.readByte() != 0;
+                        return new WeaponPayload(op, from, "", 0, 0, 0, eclipse, to, buf.readByte());
+                    }
                     buf.skipBytes(buf.readableBytes());   // a newer server's op: ignore it
                     return new WeaponPayload(op, 0, "", 0, 0, 0, false);
                 });
@@ -133,6 +158,8 @@ public final class WeaponClient {
             if (p.op() == 1) play(p.entityId(), p.clip());
             else if (p.op() == 2) EclipseTransform.spark(p.x(), p.y(), p.z(), p.eclipse());
             else if (p.op() == 3) UmbraHud.update(p.x(), p.y(), p.eclipse());
+            else if (p.op() == 4) PactLinks.link(p.entityId(), p.a(), p.eclipse());
+            else if (p.op() == 5) PactLinks.pulse(p.entityId(), p.a(), p.eclipse(), p.b());
         });
         ClientPlayNetworking.registerGlobalReceiver(SpikeTpPayload.TYPE, (p, ctx) -> {
             String clip = p.clip();
@@ -143,6 +170,7 @@ public final class WeaponClient {
             CURRENT.clear();
             SPIKE_SIDE.clear();
             UmbraHud.clear();
+            PactLinks.clear();
         });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) -> dispatcher.register(
                 ClientCommands.literal("hoel").then(ClientCommands.literal("style")
@@ -151,6 +179,7 @@ public final class WeaponClient {
                         .then(Grip.command())));
         EclipseTransform.init();
         UmbraHud.init();
+        PactLinks.init();
     }
 
     private static int style(FabricClientCommandSource source, boolean bc) {

@@ -8,6 +8,7 @@ import com.houseofel.weapons.engine.WeaponForm;
 import com.houseofel.weapons.engine.WeaponRegistry;
 import com.houseofel.weapons.engine.WeaponSettings;
 import com.houseofel.weapons.fx.ClientChannel;
+import com.houseofel.weapons.fx.PactFx;
 import com.houseofel.weapons.fx.SlashFx;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
@@ -41,6 +42,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private ClientChannel channel;
     private JavaPackService pack;
     private FormService forms;
+    private PactService pact;
+    private PactFx pactFx;
+    private PactMenu pactMenu;
+    /** Who held a weapon on the last tick (a full Umbra bar earned off-hand transforms once she takes it out). */
+    private final java.util.Set<UUID> heldLastTick = ConcurrentHashMap.newKeySet();
     private PlatformService platforms;
     private HELCore core;
     private long ticks;
@@ -57,6 +63,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
 
         SkillRegistry skills = new SkillRegistry();
         skills.register(ReapingArc.DEFINITION);
+        skills.register(PactService.DEFINITION);
         WeaponRegistry weapons = new WeaponRegistry();
         String w = "weapons." + MIRIYOKU_SCYTHE + ".";
         weapons.register(new WeaponDefinition(MIRIYOKU_SCYTHE, cfg.getString(w + "owner", "miriyoku"),
@@ -64,7 +71,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 cfg.getString(w + "tagline", "Darkness that shelters."), cfg.getString(w + "base-item", "NETHERITE_HOE"),
                 List.of(new WeaponForm("normal", "hel_weapons:miriyoku_scythe_normal"),
                         new WeaponForm("eclipse", "hel_weapons:miriyoku_scythe_eclipse")),
-                List.of(ReapingArc.DEFINITION.id())));
+                List.of(ReapingArc.DEFINITION.id(), PactService.DEFINITION.id())));
 
         platforms = new PlatformService();
         items = new WeaponItems(weapons);
@@ -73,30 +80,44 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         thirdPerson = new ThirdPerson(settings, channel, this::state, getLogger());
         Sweep sweep = new Sweep(settings);
         SlashFx slashes = new SlashFx(this, platforms, settings);
-        ReapingArc reapingArc = new ReapingArc(this, settings, platforms, sweep, slashes, channel, thirdPerson, this::state);
+        com.houseofel.weapons.engine.EffectCap effectCap = new com.houseofel.weapons.engine.EffectCap();   // swings + Pact pulses
+        ReapingArc reapingArc = new ReapingArc(this, settings, platforms, sweep, slashes, channel, thirdPerson, this::state, effectCap);
         EclipseTransform transform = new EclipseTransform(this, settings, sweep, slashes, reapingArc);
         forms = new FormService(this, items, transform, settings, this::state);
         reapingArc.onUmbraChange(forms::afterUmbraChange);
+        pactFx = new PactFx(this, platforms, settings, channel, effectCap);
+        pact = new PactService(this, settings, items, MIRIYOKU_SCYTHE, this::state, pactFx);
+        pact.onUmbraChange(forms::afterUmbraChange);
+        pactMenu = new PactMenu(this, settings, pact);
 
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
-        pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state), this);
+        pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu), this);
+        pm.registerEvents(pact, this);
         pm.registerEvents(new ModpackCheck(this, settings, platforms), this);
         pack = new JavaPackService(this, platforms, cfg.getConfigurationSection("java-pack"));
         pm.registerEvents(pack, this);
 
         core = (HELCore) pm.getPlugin("HEL-Core");
-        core.registerSubcommand("weapon", new WeaponCommand(weapons, items, forms, settings, this::state));
+        core.registerSubcommand("weapon", new WeaponCommand(weapons, items, forms, settings, this::state, pact));
 
         getServer().getOnlinePlayers().forEach(this::load);
         getServer().getScheduler().runTaskTimer(this, this::tick, 2L, 2L);
+        getServer().getScheduler().runTaskTimer(this, pactFx::follow, 1L, 1L);   // Bedrock Pact cubes follow their player
+        // stray Pact carriers from a crash (they are not saved, but a chunk could have kept one)
+        getServer().getWorlds().forEach(world -> world.getEntitiesByClass(org.bukkit.entity.TextDisplay.class).forEach(e -> {
+            if (e.getScoreboardTags().contains(PactFx.CARRIER_TAG)) e.remove();
+        }));
         getLogger().info("HEL-Weapons enabled: " + weapons.all().size() + " weapon(s), " + skills.all().size()
-                + " skill(s), " + settings.hits.size() + "-hit Reaping Arc.");
+                + " skill(s), " + settings.hits.size() + "-hit Reaping Arc, Pact " + Math.round(settings.pactSingleShare * 100)
+                + "% / Eclipse pool " + Math.round(settings.pactEclipsePool * 100) + "% within "
+                + (settings.pactRange > 0 ? (int) settings.pactRange + " blocks" : "any distance") + ".");
     }
 
     @Override
     public void onDisable() {
         if (core != null) core.unregisterSubcommand("weapon");
+        if (pactFx != null) pactFx.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();
@@ -130,6 +151,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         umbraSent.remove(event.getPlayer().getUniqueId());
         bedrockHiddenAt.remove(event.getPlayer().getUniqueId());
         thirdPerson.forget(event.getPlayer().getUniqueId());
+        heldLastTick.remove(event.getPlayer().getUniqueId());
+        pactMenu.forget(event.getPlayer().getUniqueId());
     }
 
     /** Last Umbra bar state sent to each modded client ("value|form"), so changes go out at once and nothing else does. */
@@ -150,10 +173,14 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private void tick() {
         ticks += 2;
         long now = System.currentTimeMillis();
+        if (ticks % 10 == 0) pact.tick();   // Pact link markers
         for (Player p : getServer().getOnlinePlayers()) {
             var held = items.held(p);
             boolean holds = held.isPresent();
             thirdPerson.tick(p, holds, now);
+            // Umbra earned while the scythe was put away (Pact) counts; the form change waits until she holds it
+            if (holds && heldLastTick.add(p.getUniqueId())) forms.afterUmbraChange(p);
+            else if (!holds) heldLastTick.remove(p.getUniqueId());
             if (holds && ticks % 20 == 0) forms.drain(p);   // Eclipse Form drains Umbra once a second
             held = items.held(p);                            // the drain may have switched the form
             holds = held.isPresent();

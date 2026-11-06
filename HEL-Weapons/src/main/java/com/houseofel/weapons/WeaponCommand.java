@@ -21,6 +21,7 @@ import java.util.function.Function;
  * /hel weapon give &lt;player&gt; &lt;weapon_id&gt;   (console/admin; the one contract Denizen may use)
  * /hel weapon form &lt;normal|eclipse&gt; [player]  (TEST ONLY: plays the transform visuals; real Eclipse Form later)
  * /hel weapon info [player]
+ * /hel weapon pact &lt;holder&gt; &lt;player|none&gt;  (TEST ONLY: sets the holder's Pact ally; Bedrock players use the menu)
  */
 public final class WeaponCommand implements TabExecutor {
     static final String ADMIN = "houseofel.weapons.admin";
@@ -30,9 +31,11 @@ public final class WeaponCommand implements TabExecutor {
     private final FormService forms;
     private final WeaponSettings settings;
     private final Function<Player, PlayerWeaponState> states;
+    private final PactService pact;
 
     public WeaponCommand(WeaponRegistry weapons, WeaponItems items, FormService forms, WeaponSettings settings,
-                         Function<Player, PlayerWeaponState> states) {
+                         Function<Player, PlayerWeaponState> states, PactService pact) {
+        this.pact = pact;
         this.weapons = weapons;
         this.items = items;
         this.forms = forms;
@@ -52,7 +55,8 @@ public final class WeaponCommand implements TabExecutor {
             case "form" -> form(sender, args);
             case "info" -> info(sender, args);
             case "fxtest" -> fxtest(sender, args);
-            default -> sender.sendMessage("Usage: /hel weapon give <player> <weapon_id> | form <normal|eclipse> [player] | info [player] | fxtest [player]");
+            case "pact" -> pact(sender, args);
+            default -> sender.sendMessage("Usage: /hel weapon give <player> <weapon_id> | form <normal|eclipse> [player] | info [player] | fxtest [player] | pact <holder> <player|none>");
         }
         return true;
     }
@@ -145,6 +149,38 @@ public final class WeaponCommand implements TabExecutor {
         sender.sendMessage("Particle test running for " + p.getName() + " (about 9 s).");
     }
 
+    /** TEST ONLY: /hel weapon pact &lt;holder&gt; &lt;player|none&gt;. The ally may be offline (the bind waits for them). */
+    private void pact(CommandSender sender, String[] args) {
+        if (args.length < 3) {
+            sender.sendMessage("Usage: /hel weapon pact <holder> <player|none>  (test only)");
+            return;
+        }
+        Player holder = Bukkit.getPlayerExact(args[1]);
+        if (holder == null) {
+            sender.sendMessage("Player " + args[1] + " is not online.");
+            return;
+        }
+        java.util.UUID ally = null;
+        if (!args[2].equalsIgnoreCase("none")) {
+            Player online = Bukkit.getPlayerExact(args[2]);
+            if (online != null) ally = online.getUniqueId();
+            else {
+                var off = Bukkit.getOfflinePlayerIfCached(args[2]);
+                if (off == null) {
+                    sender.sendMessage("Unknown player " + args[2] + " (never seen on this server).");
+                    return;
+                }
+                ally = off.getUniqueId();
+            }
+            if (ally.equals(holder.getUniqueId())) {
+                sender.sendMessage("A Pact can't bind its own holder.");
+                return;
+            }
+        }
+        boolean changed = pact.bind(holder, ally, "command by " + sender.getName());
+        sender.sendMessage((changed ? "" : "(unchanged) ") + holder.getName() + " - " + pact.describe(holder) + " (test command).");
+    }
+
     private void info(CommandSender sender, String[] args) {
         Player p = targetOf(sender, args, 1);
         if (p == null) {
@@ -153,14 +189,18 @@ public final class WeaponCommand implements TabExecutor {
         }
         var held = items.held(p);
         sender.sendMessage(p.getName() + ": " + held.map(h -> h.weapon().id() + " / " + h.form().id()).orElse("no weapon in hand")
-                + ", Umbra " + states.apply(p).umbra.shown() + "/" + settings.umbraMax);
+                + ", Umbra " + states.apply(p).umbra.shown() + "/" + settings.umbraMax + ", " + pact.describe(p));
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (sender instanceof Player && !sender.hasPermission(ADMIN)) return List.of();
         List<String> out = new ArrayList<>();
-        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest"));
+        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact"));
+        else if (args[0].equalsIgnoreCase("pact") && args.length == 3) {
+            out.add("none");
+            Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+        } else if (args[0].equalsIgnoreCase("pact") && args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         else if (args[0].equalsIgnoreCase("give") && args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         else if (args[0].equalsIgnoreCase("give") && args.length == 3) weapons.all().forEach(w -> out.add(w.id()));
         else if (args[0].equalsIgnoreCase("form") && args.length == 2) out.addAll(List.of("normal", "eclipse"));

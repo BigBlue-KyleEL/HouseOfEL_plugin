@@ -54,6 +54,27 @@ eclipse-form:                 # Kyle 2026-11-05: "Auto at 100"
   auto-at-max: true           # full Umbra turns the held Normal scythe into Eclipse Form (with the transform)
   drain-per-second: 2         # Umbra drains in Eclipse Form (placeholder rate: 100 -> 0 in 50 s); at 0 it turns back to Normal
 
+# Pact (skill "pact", SUPPORT; Kyle 2026-11-06): she takes part of an ally's damage, and that pain feeds Umbra.
+pact:
+  single-share: 0.25          # Normal form: the one bound ally takes 25% less (of their final damage, after armour)
+  eclipse-pool: 0.50          # while she HOLDS Eclipse Form: everyone else in range shares this, split evenly
+                              #   (1 covered = 50%, 2 = 25% each, 5 = 10% each, 10 = 5% each)
+  range: 32                   # blocks, same dimension only; 0 = no limit
+  damage-taken-share: 0.5     # she takes this much of what the ally is spared (10 spared = 5 to her; ally keeps all 10 off)
+  min-health: 4.0             # her health never drops below this from Pact (4 = 2 hearts); the ally takes the rest
+  umbra-per-hp: 4             # Umbra per point of damage spared (the full spared amount, not her half)
+  eclipse-refill-fraction: 1/3   # in Eclipse Form she gets this fraction of that Umbra (a number like 0.3333 works too)
+  require-held: false         # false = single-ally Pact works while the scythe is anywhere in her inventory
+                              #   (the Eclipse pool always needs the Eclipse form in her hand)
+  excluded-causes: [VOID, KILL, SUICIDE, STARVATION, WORLD_BORDER]   # never redirected
+  menu-cooldown-ms: 1000      # Bedrock: sneak + tap opens the ally menu at most this often
+  pulse-min-ms: 250           # absorb pulse at most this often per ally
+  messages:                   # {holder} / {ally} = player names
+    ally-bound: "{holder}'s Pact shields you."
+    ally-removed: "{holder}'s Pact no longer shields you."
+    holder-bound: "Pact bound to {ally}."
+    holder-removed: "Pact removed."
+
 targets:                      # shared filter: hostile + neutral mobs only
   include-passive: false      # cows, sheep, ... (off)
   neutral-types: [BEE, WOLF, LLAMA, TRADER_LLAMA, PANDA, POLAR_BEAR, DOLPHIN, GOAT, ENDERMAN, ZOMBIFIED_PIGLIN, PIGLIN, SPIDER, CAVE_SPIDER]
@@ -92,6 +113,17 @@ effects:
   ribbon-after-smear-ticks: 1 # the blade smear leads, the blood slash draws in a tick behind it
   hit-sparks: true
   bedrock-hit-spark-size: large   # Bedrock only: small (the first version), medium or large. Java is drawn by the client mod
+  pact-marker:                # small 3D void cubes orbiting each player her Pact covers (stays on while covered)
+    enabled: true
+    cubes: 6                  # cubes per covered player, 1..6
+    max-players: 6            # tablet-safe cap: at most this many covered players get cubes (nearest to her first)
+    height: 1.0               # Bedrock: orbit centre, blocks above the covered player's feet (Java: the mod uses chest height)
+    show-to-self: true        # the covered player sees their own cubes
+  pact-pulse:                 # crisp pixels streaking from the ally to her each time damage is redirected
+    enabled: true
+    travel-ticks: 4           # how long the head takes to reach her (4 ticks = 0.2 s; the pixels crumble ~0.15 s after)
+    spacing: 1.0              # Bedrock: blocks between pixel bursts along the path
+    max-points: 24            # Bedrock: at most this many bursts per pulse (long distances get wider gaps)
 
 eclipse-transform:            # /hel weapon form eclipse (TEST ONLY)
   aoe-damage: 5               # 360-degree release, same target filter

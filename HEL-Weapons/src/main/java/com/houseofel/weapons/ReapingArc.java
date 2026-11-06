@@ -40,7 +40,7 @@ public final class ReapingArc {
     private final ClientChannel channel;
     private final ThirdPerson thirdPerson;
     private final Function<Player, PlayerWeaponState> states;
-    private final EffectCap cap = new EffectCap();
+    private final EffectCap cap;
     /** Set after construction (FormService needs this class's sparks): reacts to Umbra changes. */
     private java.util.function.Consumer<Player> afterUmbraChange;
 
@@ -50,7 +50,8 @@ public final class ReapingArc {
     private long swings, capped;
 
     public ReapingArc(Plugin plugin, WeaponSettings settings, PlatformService platforms, Sweep sweep, SlashFx slashes,
-                      ClientChannel channel, ThirdPerson thirdPerson, Function<Player, PlayerWeaponState> states) {
+                      ClientChannel channel, ThirdPerson thirdPerson, Function<Player, PlayerWeaponState> states, EffectCap cap) {
+        this.cap = cap;
         this.plugin = plugin;
         this.settings = settings;
         this.platforms = platforms;
