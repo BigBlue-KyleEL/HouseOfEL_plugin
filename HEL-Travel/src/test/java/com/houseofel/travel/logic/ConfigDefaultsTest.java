@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,25 +32,27 @@ class ConfigDefaultsTest {
 
     @Test void shippedConfigEqualsCodeDefaults() throws Exception {
         assertEquals(TravelSettings.defaults(), read(shipped()));
+        assertEquals(new TravelSettings(true, GtpProtocol.ACK_TIMEOUT_TICKS, false), TravelSettings.defaults());
+    }
+
+    @Test void configHasExactlyTheThreeKeys() throws Exception {
+        assertEquals(Set.of("enabled", "ack-timeout-ticks", "debug-logging"), shipped().getKeys(true));
     }
 
     @Test void everyShippedKeyIsReadByTheCode() throws Exception {
-        YamlConfiguration cfg = shipped();
         TravelSettings defaults = TravelSettings.defaults();
-        for (String key : cfg.getKeys(true)) {
-            if (cfg.isConfigurationSection(key)) continue;
-            Object v = cfg.get(key);
+        for (String key : shipped().getKeys(true)) {
+            Object v = shipped().get(key);
             YamlConfiguration changed = shipped();
-            changed.set(key, v instanceof Boolean b ? !b : v instanceof Number n ? n.doubleValue() + 1.0 : "LINEAR");
+            changed.set(key, v instanceof Boolean b ? !b : v instanceof Number n ? n.intValue() + 1 : "x");
             assertFalse(defaults.equals(read(changed)), "config key not wired into TravelSettings: " + key);
         }
     }
 
-    @Test void wrongTypesFallBackToDefaults() {
-        TravelSettings s = TravelSettings.from(p -> "nonsense");
-        TravelSettings d = TravelSettings.defaults();
-        assertEquals(d.liftSeconds(), s.liftSeconds());
-        assertEquals(d.enabled(), s.enabled());
-        assertEquals("nonsense", s.waystoneTag()); // strings are taken as given
+    @Test void wrongTypesAndSillyTimeoutsFallBackToDefaults() {
+        assertEquals(TravelSettings.defaults(), TravelSettings.from(p -> "nonsense"));
+        assertEquals(GtpProtocol.ACK_TIMEOUT_TICKS, TravelSettings.from(p -> 0).ackTimeoutTicks());
+        assertEquals(GtpProtocol.ACK_TIMEOUT_TICKS, TravelSettings.from(p -> -5).ackTimeoutTicks());
+        assertEquals(40, TravelSettings.from(p -> p.equals("ack-timeout-ticks") ? 40 : null).ackTimeoutTicks());
     }
 }

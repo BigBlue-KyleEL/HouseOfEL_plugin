@@ -14,11 +14,11 @@ Gradle multi-module project, 5 plugin modules:
 - `HEL-Blueprint` — Syncmatica share → Bedrock HoloPrint blueprint bridge (self-contained, removable)
 - `HEL-Weapons` — weapon engine + personal weapons (miriyoku's Eclipse Scythe / Reaping Arc); owns `/hel weapon`
   through HEL-Core's sub-command registry (`HELCore#registerSubcommand`)
-- `HEL-Travel` — Waystone Travel Cinematic (sky swoop on every pkWaystones teleport); owns `/heltravel`, plus
-  `/hel travel` when the installed HEL-Core has the sub-command registry (reflection only, no compile/hard
-  dependency on HEL-Core: live runs an older HEL-Core without it). Compiles
-  against the Geyser API classes copied out of the live Geyser jar (`-PgeyserJar=<path>` to override, same default
-  path as `HEL-BlueprintExt`), so the root build needs that jar present
+- `HEL-Travel` — thin Paper-side bridge for the Grand Teleport (GTP) Fabric client mod: holds pkWaystones
+  teleports while a GTP client plays its swoop, teleports on the client's ack (or after the timeout); instant for
+  everyone else. Owns `/heltravel` (console always allowed), plus `/hel travel` when the installed HEL-Core has the
+  sub-command registry. HEL-Core and Floodgate/Geyser are reached by reflection only (no compile or hard
+  dependency: live runs an older HEL-Core without the registry)
 
 `HEL-BlueprintExt/` is a **separate** Gradle build (a Geyser extension, compiled against the live
 Geyser jar), not part of the root build: `.\gradlew.bat -p HEL-BlueprintExt build`.

@@ -6,59 +6,64 @@ import java.util.Set;
 
 import static com.houseofel.travel.logic.TeleportDetector.Decision.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TeleportDetectorTest {
-    private static final String TAG = "pk.current.player";
-    private static final Set<String> WAYSTONE = Set.of("some.other.tag", TAG);
+    private static final Set<String> WAYSTONE = Set.of("some.other.tag", TeleportDetector.WAYSTONE_TAG);
 
-    private static TeleportDetector.Decision d(boolean enabled, String cause, Set<String> tags, boolean known,
-                                               boolean travelling, boolean own, boolean vehicle, boolean same,
-                                               double dist, double min) {
-        return TeleportDetector.decide(enabled, cause, tags, TAG, known, travelling, own, vehicle, true, same, dist, min);
+    /** A waystone trip by a living Java player with GTP, alone, no bypass: the one case that is bridged. */
+    private static TeleportDetector.Decision base() {
+        return TeleportDetector.decide(true, false, "COMMAND", WAYSTONE, true, true, false, false, true, false);
     }
 
-    @Test void waystoneTpFromTheDatapackSwoops() {
-        assertEquals(SWOOP, d(true, "COMMAND", WAYSTONE, true, false, false, false, true, 300, 0));
-        assertEquals(SWOOP, d(true, "COMMAND", WAYSTONE, true, false, false, false, false, 0, 50)); // other dim
+    @Test void waystoneTripOfAGtpPlayerIsBridged() {
+        assertEquals(BRIDGE, base());
     }
 
     @Test void plainAdminTpWithoutTheTagIsLeftAlone() {
-        assertEquals(NO_WAYSTONE_TAG, d(true, "COMMAND", Set.of(), true, false, false, false, true, 300, 0));
-        assertEquals(NO_WAYSTONE_TAG, d(true, "COMMAND", null, true, false, false, false, true, 300, 0));
+        assertEquals(NO_WAYSTONE_TAG, TeleportDetector.decide(true, false, "COMMAND", Set.of(), true, true, false,
+                false, true, false));
+        assertEquals(NO_WAYSTONE_TAG, TeleportDetector.decide(true, false, "COMMAND", null, true, true, false,
+                false, true, false));
     }
 
     @Test void otherCausesAreNeverWaystones() {
         for (String c : new String[]{"PLUGIN", "NETHER_PORTAL", "ENDER_PEARL", "SPECTATE", "UNKNOWN", "EXIT_BED"}) {
-            assertEquals(NOT_COMMAND, d(true, c, WAYSTONE, true, false, false, false, true, 300, 0), c);
+            assertEquals(NOT_COMMAND, TeleportDetector.decide(true, false, c, WAYSTONE, true, true, false, false,
+                    true, false), c);
         }
     }
 
-    @Test void killSwitchWins() {
-        assertEquals(DISABLED, d(false, "COMMAND", WAYSTONE, true, false, false, false, true, 300, 0));
+    @Test void killSwitchAndOwnTeleport() {
+        assertEquals(DISABLED, TeleportDetector.decide(false, false, "COMMAND", WAYSTONE, true, true, false, false,
+                true, false));
+        // the re-entry guard wins over everything, even with the switch off
+        assertEquals(OWN_TELEPORT, TeleportDetector.decide(false, true, "COMMAND", WAYSTONE, true, true, false,
+                false, true, false));
     }
 
-    @Test void ourOwnTeleportsAreNeverIntercepted() {
-        assertEquals(OWN_TELEPORT, d(true, "COMMAND", WAYSTONE, true, false, true, false, true, 300, 0));
+    @Test void instantForBedrockNoGtpBypassGroupsAndTheDead() {
+        assertEquals(BEDROCK, TeleportDetector.decide(true, false, "COMMAND", WAYSTONE, true, true, false, true,
+                true, false));
+        assertEquals(NO_GTP, TeleportDetector.decide(true, false, "COMMAND", WAYSTONE, true, true, false, false,
+                false, false));
+        assertEquals(BYPASSED, TeleportDetector.decide(true, false, "COMMAND", WAYSTONE, true, true, true, false,
+                true, false));
+        assertEquals(GROUP, TeleportDetector.decide(true, false, "COMMAND", WAYSTONE, true, true, false, false,
+                true, true));
+        assertEquals(NOT_ALIVE, TeleportDetector.decide(true, false, "COMMAND", WAYSTONE, true, false, false,
+                false, true, false));
+        assertEquals(NO_DESTINATION, TeleportDetector.decide(true, false, "COMMAND", WAYSTONE, false, true, false,
+                false, true, false));
     }
 
-    @Test void midSwoopTeleportsAreCancelledAbortedOrAllowed() {
-        for (String c : new String[]{"SPECTATE", "NETHER_PORTAL", "END_PORTAL", "END_GATEWAY", "ENDER_PEARL",
-                "CHORUS_FRUIT"}) {
-            assertEquals(TeleportDetector.InFlight.CANCEL, TeleportDetector.inFlight(c), c);
+    @Test void setbacksNeitherDropATripNorUseUpABypass() {
+        assertFalse(TeleportDetector.dropsPendingTrip("UNKNOWN"));
+        assertFalse(TeleportDetector.consumesBypass("UNKNOWN"));
+        for (String c : new String[]{"COMMAND", "PLUGIN", "NETHER_PORTAL", "ENDER_PEARL", "END_GATEWAY"}) {
+            assertTrue(TeleportDetector.dropsPendingTrip(c), c);
+            assertTrue(TeleportDetector.consumesBypass(c), c);
         }
-        assertEquals(TeleportDetector.InFlight.ABORT, TeleportDetector.inFlight("COMMAND"));
-        assertEquals(TeleportDetector.InFlight.ABORT, TeleportDetector.inFlight("PLUGIN"));
-        // a refused Bedrock move is snapped back by Paper with cause UNKNOWN: must not end the swoop
-        assertEquals(TeleportDetector.InFlight.ALLOW, TeleportDetector.inFlight("UNKNOWN"));
-        assertEquals(TeleportDetector.InFlight.ALLOW, TeleportDetector.inFlight("DISMOUNT"));
-    }
-
-    @Test void edgeCases() {
-        assertEquals(ALREADY_TRAVELLING, d(true, "COMMAND", WAYSTONE, true, true, false, false, true, 300, 0));
-        assertEquals(IN_VEHICLE, d(true, "COMMAND", WAYSTONE, true, false, false, true, true, 300, 0));
-        assertEquals(NO_DESTINATION, d(true, "COMMAND", WAYSTONE, false, false, false, false, true, 300, 0));
-        assertEquals(TOO_SHORT, d(true, "COMMAND", WAYSTONE, true, false, false, false, true, 10, 32));
-        assertEquals(SWOOP, TeleportDetector.decide(true, "COMMAND", WAYSTONE, TAG, true, false, false, true,
-                false, true, 300, 0)); // vehicle skip turned off
     }
 }

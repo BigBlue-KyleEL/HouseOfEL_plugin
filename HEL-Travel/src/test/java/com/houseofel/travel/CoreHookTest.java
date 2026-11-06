@@ -60,8 +60,38 @@ class CoreHookTest {
             assertFalse(yml.lines().anyMatch(l -> l.startsWith("depend:")), "no hard depend");
             assertTrue(yml.contains("softdepend: [HEL-Core"));
             assertTrue(yml.contains("heltravel:"));
-            assertTrue(yml.contains("permission: houseofel.admin"));
+            assertTrue(yml.contains("houseofel.admin:"), "node still declared");
+            // a command-level permission makes Paper hide /heltravel from the console ("Unknown command")
+            assertFalse(yml.lines().anyMatch(l -> l.trim().startsWith("permission:")), "no command permission");
         }
+    }
+
+    @Test void consoleMayAlwaysUseTheCommandPlayersNeedTheNode() {
+        CommandSender console = sender(CommandSender.class, false);
+        assertTrue(TravelCommand.allowed(console), "console/RCON without any node");
+        assertFalse(TravelCommand.allowed(sender(org.bukkit.entity.Player.class, false)));
+        assertTrue(TravelCommand.allowed(sender(org.bukkit.entity.Player.class, true)));
+    }
+
+    @Test void noHelTravelClassLinksToGeyserOrFloodgate() throws Exception {
+        for (Path c : travelClasses()) {
+            for (String cls : ConstantPool.read(c).classRefs) {
+                assertFalse(cls.startsWith("org/geysermc/"), c.getFileName() + " references class " + cls);
+            }
+        }
+    }
+
+    /** A CommandSender (or Player) whose hasPermission answers {@code has}; nothing else is used. */
+    private static <T extends CommandSender> T sender(Class<T> type, boolean has) {
+        Object proxy = java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
+                (self, m, args) -> switch (m.getName()) {
+                    case "hasPermission" -> has;
+                    case "hashCode" -> System.identityHashCode(self);
+                    case "equals" -> self == args[0];
+                    case "toString" -> type.getSimpleName();
+                    default -> throw new UnsupportedOperationException(m.getName());
+                });
+        return type.cast(proxy);
     }
 
     // ------------------------------------------------------------ reflective behaviour

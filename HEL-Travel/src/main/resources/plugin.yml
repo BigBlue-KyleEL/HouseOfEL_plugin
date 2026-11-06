@@ -1,17 +1,19 @@
 name: HEL-Travel
-version: 0.1.0
+version: 0.2.0
 main: com.houseofel.travel.HELTravel
 api-version: '1.13'
 author: Kyle
-description: House of EL - Waystone Travel Cinematic (sky swoop on every pkWaystones teleport)
+description: House of EL - server-side bridge for the Grand Teleport (GTP) client mod on pkWaystones teleports
 # HEL-Core is only for load order (so /hel travel can be added when its registry exists); not required.
+# floodgate / Geyser-Spigot: optional, asked by reflection whether a player is on Bedrock.
 softdepend: [HEL-Core, Geyser-Spigot, floodgate, pkWaystonesCompanion, pkWaystonesFix]
 commands:
   heltravel:
-    description: Waystone travel cinematic - test, status, reload
-    usage: /heltravel test <x> <y> <z> [world] | status | reload
-    permission: houseofel.admin
+    description: GTP waystone bridge - status, reload
+    usage: /heltravel status | reload
+    # no "permission:" here on purpose: Paper would hide the command from the console (default-false node).
+    # TravelCommand checks houseofel.admin for players and always lets the console / RCON through.
 permissions:
   houseofel.admin:
-    description: /heltravel (and /hel travel) test|status|reload (admin and testing)
+    description: /heltravel (and /hel travel) status|reload for players
     default: false

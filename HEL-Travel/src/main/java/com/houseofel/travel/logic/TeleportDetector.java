@@ -3,7 +3,7 @@ package com.houseofel.travel.logic;
 import java.util.Set;
 
 /**
- * Decides whether a teleport is a pkWaystones waystone trip.
+ * Decides whether a teleport is a pkWaystones waystone trip that the GTP client should animate.
  *
  * <p>How a waystone teleport reaches the server (checked against pk_waystones V.3.5.1 and Paper 26.1.2-74):
  * the datapack's {@code blocks/waystone/use/gui/triggers/tp/group_tp} function runs
@@ -17,47 +17,56 @@ import java.util.Set;
 public final class TeleportDetector {
     private TeleportDetector() {}
 
+    public static final String WAYSTONE_TAG = "pk.current.player";
+
     public enum Decision {
-        SWOOP, DISABLED, NOT_COMMAND, NO_WAYSTONE_TAG, ALREADY_TRAVELLING, OWN_TELEPORT, IN_VEHICLE, TOO_SHORT,
-        NO_DESTINATION
-    }
-
-    /** What to do with a teleport of a traveller that we did not start ourselves. */
-    public enum InFlight {
-        /** Refuse it: spectator hops, portals, pearls and chorus fruit must not move someone mid-swoop. */
-        CANCEL,
-        /** A real move by an admin command or another plugin: end the swoop and let it win. */
-        ABORT,
-        /** Server-side setbacks (a refused move snaps back with cause UNKNOWN) and the like: harmless, allow. */
-        ALLOW
-    }
-
-    public static InFlight inFlight(String cause) {
-        return switch (cause) {
-            case "SPECTATE", "NETHER_PORTAL", "END_PORTAL", "END_GATEWAY", "ENDER_PEARL", "CHORUS_FRUIT",
-                 "CONSUMABLE_EFFECT" -> InFlight.CANCEL;
-            case "COMMAND", "PLUGIN" -> InFlight.ABORT;
-            default -> InFlight.ALLOW;
-        };
+        /** Hold the teleport and let the client's GTP swoop hand it over. */
+        BRIDGE,
+        DISABLED, OWN_TELEPORT, NOT_COMMAND, NO_WAYSTONE_TAG, NO_DESTINATION, NOT_ALIVE,
+        /** The client asked (bypass packet) not to wrap its next teleport. */
+        BYPASSED,
+        /** Floodgate/Bedrock player: GTP is a Java mod. */
+        BEDROCK,
+        /** Java client without GTP (it never registered the start channel). */
+        NO_GTP,
+        /**
+         * The waystone is moving a group (riding, or with a vehicle or leashed companion). The datapack teleports
+         * those entities instantly; holding only the player back would break the leash or leave them behind.
+         */
+        GROUP
     }
 
     /**
-     * @param cause             the teleport cause name ({@code PlayerTeleportEvent.TeleportCause#name()})
-     * @param tags              the player's scoreboard tags at event time
-     * @param horizontalDistance distance of the trip (ignored when {@code sameWorld} is false)
+     * @param bypassed  a bypass window was open for this player (already consumed by the caller)
+     * @param groupTrip the player is riding, or the datapack flagged a vehicle/companion for this trip
      */
-    public static Decision decide(boolean enabled, String cause, Set<String> tags, String waystoneTag,
-                                  boolean destinationKnown, boolean alreadyTravelling, boolean ownTeleport,
-                                  boolean inVehicle, boolean skipInVehicle, boolean sameWorld,
-                                  double horizontalDistance, double minDistance) {
-        if (!enabled) return Decision.DISABLED;
+    public static Decision decide(boolean enabled, boolean ownTeleport, String cause, Set<String> tags,
+                                  boolean destinationKnown, boolean alive, boolean bypassed, boolean bedrock,
+                                  boolean gtpListening, boolean groupTrip) {
         if (ownTeleport) return Decision.OWN_TELEPORT;
+        if (!enabled) return Decision.DISABLED;
         if (!"COMMAND".equals(cause)) return Decision.NOT_COMMAND;
-        if (tags == null || !tags.contains(waystoneTag)) return Decision.NO_WAYSTONE_TAG;
+        if (tags == null || !tags.contains(WAYSTONE_TAG)) return Decision.NO_WAYSTONE_TAG;
         if (!destinationKnown) return Decision.NO_DESTINATION;
-        if (alreadyTravelling) return Decision.ALREADY_TRAVELLING;
-        if (inVehicle && skipInVehicle) return Decision.IN_VEHICLE;
-        if (sameWorld && horizontalDistance < minDistance) return Decision.TOO_SHORT;
-        return Decision.SWOOP;
+        if (!alive) return Decision.NOT_ALIVE;
+        if (bypassed) return Decision.BYPASSED;
+        if (bedrock) return Decision.BEDROCK;
+        if (!gtpListening) return Decision.NO_GTP;
+        if (groupTrip) return Decision.GROUP;
+        return Decision.BRIDGE;
+    }
+
+    /**
+     * A teleport of a player whose waystone trip is still waiting for the ack, that we did not start. Paper's
+     * setbacks (a refused move snapped back) come in as UNKNOWN and leave the trip alone; any real move (another
+     * command, a plugin, a portal, a pearl) wins and drops the held trip.
+     */
+    public static boolean dropsPendingTrip(String cause) {
+        return !"UNKNOWN".equals(cause);
+    }
+
+    /** GTP consumes the bypass window on the next real teleport, whatever it is; setbacks do not count. */
+    public static boolean consumesBypass(String cause) {
+        return !"UNKNOWN".equals(cause);
     }
 }

@@ -1,78 +1,13 @@
-# ================================================================
-#  HEL-Travel - Waystone Travel Cinematic
-#  Every pkWaystones teleport plays a sky swoop for the traveller.
-#  /hel travel reload  re-reads this file.  /hel travel test <x> <y> <z> [world] previews it.
-# ================================================================
+# HEL-Travel: server-side bridge for the Grand Teleport (GTP) client mod.
+# Java players who have GTP installed get its GTA-style swoop on every pkWaystones teleport. Everyone else
+# (no GTP, Bedrock) teleports instantly, exactly as before. Reload with /heltravel reload.
 
-# Kill switch. false = waystones teleport instantly, exactly as before.
+# Kill switch. false = every waystone teleport is instant again.
 enabled: true
 
-detection:
-  # Scoreboard tag the pkWaystones datapack puts on the player during its /tp. Only teleports by players
-  # carrying it (cause COMMAND) are treated as waystone trips.
-  waystone-tag: pk.current.player
-  # Trips shorter than this (blocks, same world) teleport instantly. 0 = every trip swoops.
-  min-distance: 0
-  # Riding something (boat, horse...) when using the waystone: plain teleport, no swoop.
-  skip-when-in-vehicle: true
+# How long (in ticks, 20 = 1 second) a waystone teleport waits for the client's "swoop is ready" reply before it
+# happens anyway. 200 is GTP's own value.
+ack-timeout-ticks: 200
 
-heights:
-  # Cruise height: this many blocks above the highest block (trees included) near the start and the end.
-  lift-above-terrain: 40
-  # Radius (blocks) checked around each end for that highest block.
-  terrain-radius: 6
-  # Never cruise lower than this above the eyes.
-  min-rise-above-eyes: 12
-  # The lift pulls back this far behind the start (opposite the travel direction).
-  lift-back-blocks: 8
-  # The dive starts this far before the destination, so it arcs in instead of dropping straight down.
-  dive-back-blocks: 14
-  # Worlds with a roof (the Nether): hover only this far above the eyes, under the roof.
-  ceiling-world-lift: 10
-  # Camera pitch while cruising (degrees down).
-  cruise-pitch: 30
-
-durations:
-  lift-seconds: 1.75
-  dive-seconds: 1.75
-  # Glide time = distance / blocks-per-second, kept between min and max.
-  travel-min-seconds: 2.5
-  travel-max-seconds: 6.0
-  travel-blocks-per-second: 80
-  # The swoop waits for the destination chunks this long at most before it starts anyway.
-  preload-timeout-seconds: 4
-  # Chunks loaded (and held) around the destination, as a radius.
-  preload-radius-chunks: 3
-
-fade:
-  # Same-world trips longer than this (blocks) fade to black mid-flight instead of flying the whole way.
-  # Other dimensions always fade.
-  max-direct-distance: 600
-  glide-out-seconds: 1.5
-  glide-out-blocks: 40
-  approach-seconds: 2.0
-  approach-blocks: 50
-  fade-in-seconds: 0.5
-  hold-seconds: 0.75
-  cross-dimension-hold-seconds: 2.0
-  fade-out-seconds: 0.6
-
-java:
-  # Client interpolation of the camera between server ticks (1-3 is smooth; 0 = steppy).
-  camera-interpolation-ticks: 2
-  # Blindness ticks over the hand-back. 0 = none: the camera ends exactly on the player's eyes.
-  handback-blind-ticks: 0
-
-bedrock:
-  # Geyser CameraEaseType for each leg (LINEAR, EASE_IN_OUT_SINE, EASE_IN_OUT_CUBIC, ...).
-  ease-type: EASE_IN_OUT_SINE
-  # The hidden Bedrock body rides this far above the camera so chunks stream in around it.
-  body-offset-above-camera: 6
-  # Short black fade over the hand-back.
-  handback-fade: true
-
-arrival:
-  particles: true
-  sounds: true
-  # Title with the waystone's name (when it can be read).
-  title: true
+# Log every bridged / skipped waystone teleport to the console.
+debug-logging: false
