@@ -1,7 +1,7 @@
 # Live weapons readiness (prepared 2026-11-06, nothing deployed)
 
-**Status:** files are prepared, but nothing has been uploaded, published or merged. Don't start until miriyoku's weapon
-has passed Kyle's dev tests, including cross-view and joining without the mod.
+**Status:** files are prepared, but nothing has been uploaded, published or merged. Going live is Kyle's call. Kyle's dev
+tests passed on 2026-11-06, and he chose to skip the join-without-the-mod test, so it is not a requirement.
 
 **Bundle:** `D:\Projects\House of EL\Live Backups\deploy-bundle\weapons-20261106\`. These jars were built from `dev`
 with Kyle's no-cap and +2 Eclipse refill change. If `dev` changes before go-live, rebuild the bundle.

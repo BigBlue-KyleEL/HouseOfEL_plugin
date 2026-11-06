@@ -400,10 +400,11 @@ Hit 2's `bedrock-clip` is now `swing_left`.
   the Weapon Development Checklist.
 
 ### Open issues
-1. **Watches that never end (new bug, not fixed).** The 11 watches were five weeks old, far past their 7 in-game days,
-   and the logs never show one ending. A watch can only end once its pending credit is paid out, and that needs its
-   Helper to exist and still be a Groundworker, so this is the likely cause. It's unproven because the files are gone.
-   Worth fixing before live relies on watches: a stuck watch keeps scanning forever.
+1. **Watches that never end (low priority, Kyle 2026-11-06).** The 11 watches were five weeks old, far past their 7
+   in-game days, and the logs never show one ending. A watch can only end once its pending credit is paid out, and that
+   needs its Helper to exist and still be a Groundworker, so this is the likely cause. It's unproven because the files
+   are gone. Kyle's call: not an issue for now, since a dam that keeps staying dry does no harm. It may be worth a look
+   at some point for other players.
 2. **Spark numbers need a new pack to change** (see section 2).
 3. **The new HEL-Core with live's older HEL-Builder is untested** (see the readiness doc).
 4. **Why the dev server was down at 11:57 is unknown.** There was no reboot and no clean stop.
