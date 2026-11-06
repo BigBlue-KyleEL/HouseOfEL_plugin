@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 4]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures
+BEDROCK_VERSION = [1, 0, 5]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -242,6 +242,7 @@ def port_bedrock(src: Path):
     return out
 
 
+UMBRA_DEBUG = True   # debug text above the Bedrock bar (pack 1.0.5); set False and rebuild to remove
 UMBRA_ICONS = Path(__file__).resolve().parents[2] / "fabric/src/client/resources/assets/houseofel/textures/gui/umbra"
 
 
@@ -293,6 +294,17 @@ def umbra_hud(out: dict[str, bytes]):
                     {"binding_type": "view", "source_control_name": "hel_data", "resolve_sibling_scope": True,
                      "source_property_name": f"(#preserved_text - '{update}')", "target_property_name": "#code"},
                     {"binding_type": "view", "source_property_name": f"({cond})", "target_property_name": "#visible"}]}})
+    if UMBRA_DEBUG:   # temporary (2026-11-06): print what the bar reads, to chase the "fills up off-scythe" bug
+        for i, (label, binding) in enumerate((
+                ("kept", {"binding_type": "view", "source_control_name": "hel_data", "resolve_sibling_scope": True,
+                          "source_property_name": "('kept=' + #preserved_text)", "target_property_name": "#text"}),
+                ("tip", {"binding_type": "view", "source_property_name": "('tip=' + #tip_text)",
+                         "target_property_name": "#text"}))):
+            bindings = [binding] if label == "kept" else [{"binding_name": "#tip_text", "binding_condition": "always"}, binding]
+            controls.append({f"debug_{label}": {
+                "type": "label", "text": "#text", "layer": 31, "color": [1, 1, 1], "shadow": True,
+                "font_scale_factor": 0.6, "anchor_from": "top_right", "anchor_to": "bottom_right",
+                "offset": [0, -1 - 7 * i], "bindings": bindings}})
     ui = {"namespace": "hel_umbra",
           "data_control": data,
           "bar": {"type": "panel", "size": [81, 9], "layer": 30, "anchor_from": "bottom_left", "anchor_to": "top_right",
