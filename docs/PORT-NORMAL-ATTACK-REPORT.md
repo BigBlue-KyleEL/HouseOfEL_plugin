@@ -396,8 +396,8 @@ Hit 2's `bedrock-clip` is now `swing_left`.
 - **Eclipse refill raised:** `umbra.eclipse.per-mob` goes from 0.5 to 2, half of Normal's +4. The 2/s drain is unchanged.
 - **Effect to check:** in Eclipse, one mob per swing now refills about 2.9 Umbra/s on Bedrock (0.69 s swing) against the
   2/s drain, so she stays in Eclipse while she keeps hitting anything. On Java (1.5 s swing), one mob gives about 1.3/s
-  and two mobs are enough to hold it. This replaces the 0.5 from 2026-11-05 and differs from the "1/3 refill" still on
-  the Weapon Development Checklist.
+  and two mobs are enough to hold it. This replaces the 0.5 from 2026-11-05. It does not change the planned Pact refill (1/3 of
+  damage absorbed), which is a separate, unbuilt source of Umbra.
 
 ### Open issues
 1. **Watches that never end (low priority, Kyle 2026-11-06).** The 11 watches were five weeks old, far past their 7
