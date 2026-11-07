@@ -140,3 +140,18 @@ selects normally.
   - Nothing else changed: same spot, art, slot ID and server code.
 - **Backup:** the 1.0.10 pack is backed up as `plugin-backups/skill-button-20261106/HEL-Weapons.mcpack.v1-1.0.10`.
   The new pack is `f0d37c1f...`.
+
+## Round 2 (2026-11-07): the button shows; tap + hold mined blocks
+- **Kyle:** the Veil Step button appears. On touch with the scythe, though, tap + hold on a block broke the block while
+  the arm kept attacking. He wants no block breaking with the scythe; continuous attacking is fine.
+- **Fix (HEL-Weapons, `ScytheNoMining`):** while a Bedrock player holds the scythe in the main hand, a transient
+  `block_break_speed` x0 modifier sits on the player. Geyser works out Bedrock mining progress from that attribute
+  (`BlockUtils.getPlayerDestroySpeed` reads `SessionPlayerEntity.getBlockBreakSpeed`, checked in the Geyser jar), so the
+  block never cracks through. A cancelled `BlockBreakEvent` backs it up (creative breaks instantly). Attacks, Java
+  players and other items are untouched. The modifier follows slot changes, hand swaps and joins, plus a check every 5
+  ticks; it's removed on quit and plugin disable (transient, never saved).
+- **Config:** `bedrock.scythe-no-mining: true` (false = Bedrock can mine with the scythe again).
+- **Not changed:** the pack (still 1.0.11), the button, Pact, Reaping Arc, Umbra.
+- **Deploy:** jar `9c102704...` (backups of the previous jar `b614865c...` and config in
+  `plugin-backups/scythe-no-mining-20261107/`); the server config gets only the `bedrock:` block. Restarted at 13:29
+  with 0 players, 0 ERROR lines.

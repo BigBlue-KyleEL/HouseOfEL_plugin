@@ -84,6 +84,9 @@ skill-bar:
   press-debounce-ms: 250      # one tap counts once (a second switch report closer than this is the same tap)
   veil-step-message: "Veil Step button pressed"
 
+bedrock:
+  scythe-no-mining: true      # Bedrock players can't break blocks while holding the scythe (tap + hold still attacks)
+
 targets:                      # shared filter: hostile + neutral mobs only
   include-passive: false      # cows, sheep, ... (off)
   neutral-types: [BEE, WOLF, LLAMA, TRADER_LLAMA, PANDA, POLAR_BEAR, DOLPHIN, GOAT, ENDERMAN, ZOMBIFIED_PIGLIN, PIGLIN, SPIDER, CAVE_SPIDER]

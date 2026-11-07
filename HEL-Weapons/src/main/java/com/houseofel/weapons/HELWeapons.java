@@ -43,6 +43,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private JavaPackService pack;
     private FormService forms;
     private PactService pact;
+    private ScytheNoMining noMining;
     private PactFx pactFx;
     private PactMenu pactMenu;
     /** Who held a weapon on the last tick (a full Umbra bar earned off-hand transforms once she takes it out). */
@@ -95,6 +96,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu), this);
         pm.registerEvents(pact, this);
         pm.registerEvents(new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE, this::state), this);
+        noMining = new ScytheNoMining(this, settings, items, platforms, MIRIYOKU_SCYTHE);
+        pm.registerEvents(noMining, this);
         pm.registerEvents(new ModpackCheck(this, settings, platforms), this);
         pack = new JavaPackService(this, platforms, cfg.getConfigurationSection("java-pack"));
         pm.registerEvents(pack, this);
@@ -119,6 +122,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     public void onDisable() {
         if (core != null) core.unregisterSubcommand("weapon");
         if (pactFx != null) pactFx.clear();
+        if (noMining != null) noMining.clearAll();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();
