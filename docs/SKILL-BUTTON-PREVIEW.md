@@ -126,3 +126,17 @@ selects normally.
 - **Modpack:** nothing (Bedrock only).
 - **Live bundle:** this preview should not go live as-is. If kept, it needs the new HEL-Weapons jar, pack 1.0.10 and the
   `skill-bar` block.
+
+## Round 1 (2026-11-07): the button didn't appear
+- **Kyle:** no button showed. The server log has no Veil Step presses either, so the problem was drawing, not the
+  server.
+- **Cause:** in Bedrock's UI, `%y` means "a share of this control's OWN height". Vanilla only uses it in a width (e.g.
+  `["100%y", "100%"]`, `["177.78%y", "100%"]`). Pack 1.0.10 gave the button `["9.75%y", "9.75%y"]`, so its height
+  pointed at itself, and the button was almost certainly drawn 0 px tall.
+- **Fix, pack 1.0.11:**
+  - The button is now `["100%y", "9.75%"]`: height = 9.75% of the screen height, width = its own height. That's the
+    same 80x80 on Kyle's tablet.
+  - The button also gets its own `hover` picture instead of reusing `default`.
+  - Nothing else changed: same spot, art, slot ID and server code.
+- **Backup:** the 1.0.10 pack is backed up as `plugin-backups/skill-button-20261106/HEL-Weapons.mcpack.v1-1.0.10`.
+  The new pack is `f0d37c1f...`.

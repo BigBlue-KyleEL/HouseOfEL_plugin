@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 10]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview)
+BEDROCK_VERSION = [1, 0, 11]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -454,7 +454,9 @@ def pact_fx(out: dict[str, bytes]):
 # height) on the right edge; the button is centred in it, its bottom SKILL_LIFT of the screen height up, and it is
 # SKILL_SIZE of the screen height square (80 px on a 1180 x 820 tablet). The jump button is drawn by the game itself, so
 # "above jump" is this estimate, not attached to it. The button selects hotbar slot 8 (SKILL_SLOT_BUTTON).
-SKILL_SIZE, SKILL_COLUMN_W, SKILL_LIFT = "9.75%y", "22%y", "-26%"
+# "%y" means a share of the control's OWN height, so it only works in a width (vanilla: ["100%y", "100%"]). 1.0.10 used
+# "9.75%y" for the button's height too, which pointed at itself and drew the button 0 px tall (Kyle 2026-11-07).
+SKILL_SIZE, SKILL_COLUMN_W, SKILL_LIFT = "9.75%", "22%y", "-26%"
 # vanilla hud_screen.json maps the keyboard's button.slot8 (key "8") to button.slot_8, which selects the 8th slot
 SKILL_SLOT_BUTTON = "button.slot_8"
 
@@ -472,14 +474,15 @@ def skill_button(out: dict[str, bytes]):
                            "layer": 1}
     ui = {"namespace": "hel_skill",
           "veil_button": {
-              "type": "button", "size": [SKILL_SIZE, SKILL_SIZE], "anchor_from": "bottom_middle",
+              "type": "button", "size": ["100%y", SKILL_SIZE], "anchor_from": "bottom_middle",
               "anchor_to": "bottom_middle", "offset": [0, SKILL_LIFT], "layer": 40,
-              "default_control": "default", "hover_control": "default", "pressed_control": "pressed",
+              "default_control": "default", "hover_control": "hover", "pressed_control": "pressed",
               "focus_enabled": False, "prevent_touch_input": True,
               "button_mappings": [
                   {"from_button_id": "button.menu_select", "to_button_id": SKILL_SLOT_BUTTON, "mapping_type": "pressed"},
                   {"from_button_id": "button.menu_ok", "to_button_id": SKILL_SLOT_BUTTON, "mapping_type": "focused"}],
-              "controls": [{"default": picture("skill_veil")}, {"pressed": picture("skill_veil_pressed")}]},
+              "controls": [{"default": picture("skill_veil")}, {"hover": picture("skill_veil")},
+                           {"pressed": picture("skill_veil_pressed")}]},
           "skill_bar": {
               "type": "panel", "size": [SKILL_COLUMN_W, "100%"], "anchor_from": "bottom_right",
               "anchor_to": "bottom_right", "layer": 40,
