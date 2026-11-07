@@ -155,3 +155,16 @@ selects normally.
 - **Deploy:** jar `9c102704...` (backups of the previous jar `b614865c...` and config in
   `plugin-backups/scythe-no-mining-20261107/`); the server config gets only the `bedrock:` block. Restarted at 13:29
   with 0 players, 0 ERROR lines.
+
+## Round 3 (2026-11-07): mining fixed; hold on air didn't attack
+- **Kyle:** tap + hold no longer breaks blocks, but holding on air (nothing in reach) didn't swing the scythe.
+- **Cause:** on Bedrock touch, a long-press on air arrives as repeated "use" (right-click) reports, and a tap on a block in
+  reach as one use. The scythe treated a use as a right-click and even ignored the arm swing right after it, so nothing
+  attacked. (Narashi's session found the same for the staff.)
+- **Fix (`CombatListener`):** for a Bedrock player holding a Reaping Arc weapon and not sneaking, those uses are attack
+  clicks: through the same gate as a swing (one click per 250 ms dedupe window; a swing mid-way queues one more), then
+  `ReapingArc.click`. Sneaking keeps the old behaviour, so sneak + tap still opens the Pact menu.
+- **Config:** `bedrock.scythe-hold-attacks: true` (false = the old behaviour).
+- **Deploy:** jar `c96a9013...` (it has the other session's staff work too; backups in
+  `plugin-backups/scythe-hold-attacks-20261107/`); server config gets only the new line. Restarted at 13:48 with 0
+  players, 0 ERROR lines.

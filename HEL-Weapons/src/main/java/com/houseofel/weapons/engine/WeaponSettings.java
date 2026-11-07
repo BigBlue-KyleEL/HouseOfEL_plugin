@@ -82,6 +82,7 @@ public final class WeaponSettings {
     public final long skillBarDebounceMs;
     public final String skillBarVeilStepMessage;
     public final boolean bedrockScytheNoMining;
+    public final boolean bedrockScytheHoldAttacks;
 
     // modpack check
     public final boolean modCheckEnabled;
@@ -189,6 +190,7 @@ public final class WeaponSettings {
         skillBarDebounceMs = c.getLong("skill-bar.press-debounce-ms", 250);
         skillBarVeilStepMessage = c.getString("skill-bar.veil-step-message", "Veil Step button pressed");
         bedrockScytheNoMining = c.getBoolean("bedrock.scythe-no-mining", true);
+        bedrockScytheHoldAttacks = c.getBoolean("bedrock.scythe-hold-attacks", true);
 
         modCheckEnabled = c.getBoolean("modpack-check.enabled", true);
         modCheckDelayTicks = Math.round(c.getDouble("modpack-check.delay-seconds", 8) * 20);

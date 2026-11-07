@@ -65,7 +65,21 @@ public final class CombatListener implements Listener {
         if (event.getHand() != EquipmentSlot.HAND) return;
         Action a = event.getAction();
         if (a != Action.RIGHT_CLICK_AIR && a != Action.RIGHT_CLICK_BLOCK) return;
-        if (items.held(event.getPlayer()).isEmpty()) return;
+        var held = items.held(event.getPlayer());
+        if (held.isEmpty()) return;
+        if (scytheHoldOnBedrock(event.getPlayer())) {
+            // Bedrock touch: a long-press on air arrives as repeated uses, and a tap on a block in reach as a use, so
+            // neither swung the scythe. Treat both as attack clicks (Kyle 2026-11-07: hold out of range = keep attacking).
+            // Same gate as a swing: one click per dedupe window, and a swing already mid-way queues at most one more.
+            event.setUseItemInHand(Event.Result.DENY);
+            event.setUseInteractedBlock(Event.Result.DENY);
+            Player p = event.getPlayer();
+            long now = System.currentTimeMillis();
+            if (states.apply(p).input.acceptSwing(now, settings.dedupeMs(Platform.BEDROCK), settings.ignoreAfterUseMs)) {
+                reapingArc.click(p, held.get(), now);
+            }
+            return;
+        }
         states.apply(event.getPlayer()).input.noteUse(System.currentTimeMillis());
         event.setUseItemInHand(Event.Result.DENY);
     }
@@ -116,5 +130,11 @@ public final class CombatListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onDamageBlock(BlockDamageEvent event) {
         if (items.held(event.getPlayer()).isPresent()) event.setCancelled(true);
+    }
+
+    /** Bedrock, not sneaking (sneak stays the Pact menu's), holding a weapon that swings Reaping Arc. */
+    private boolean scytheHoldOnBedrock(Player p) {
+        if (!settings.bedrockScytheHoldAttacks || !platforms.isBedrock(p) || p.isSneaking()) return false;
+        return items.held(p).map(h -> h.weapon().skillIds().contains(ReapingArc.DEFINITION.id())).orElse(false);
     }
 }

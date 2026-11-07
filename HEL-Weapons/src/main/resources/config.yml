@@ -86,6 +86,7 @@ skill-bar:
 
 bedrock:
   scythe-no-mining: true      # Bedrock players can't break blocks while holding the scythe (tap + hold still attacks)
+  scythe-hold-attacks: true   # touch: holding on air / tapping a block in reach swings the scythe (it arrived as a "use")
 
 targets:                      # shared filter: hostile + neutral mobs only
   include-passive: false      # cows, sheep, ... (off)
