@@ -84,6 +84,17 @@ public final class WeaponSettings {
     public final boolean bedrockScytheNoMining;
     public final boolean bedrockScytheHoldAttacks;
 
+    // Veil Step (miriyoku's dash; Kyle 2026-11-06 starting values)
+    public final boolean veilStepEnabled;
+    public final double veilStepDistance, veilStepEclipseDistance;
+    public final int veilStepDashTicks;
+    public final long veilStepInvulnerableMs, veilStepCooldownMs;
+    public final double veilStepMinMoved, veilStepEndCarry;
+    public final double veilStepEclipseDamage, veilStepEclipseHitRadius;
+    public final Set<String> veilStepExcludedCauses;
+    public final boolean veilStepDenySound, veilStepBedrockHud;
+    public final double veilStepTrailSpacing;
+
     // modpack check
     public final boolean modCheckEnabled;
     public final long modCheckDelayTicks;
@@ -191,6 +202,23 @@ public final class WeaponSettings {
         skillBarVeilStepMessage = c.getString("skill-bar.veil-step-message", "Veil Step button pressed");
         bedrockScytheNoMining = c.getBoolean("bedrock.scythe-no-mining", true);
         bedrockScytheHoldAttacks = c.getBoolean("bedrock.scythe-hold-attacks", true);
+
+        veilStepEnabled = c.getBoolean("veil-step.enabled", true);
+        veilStepDistance = c.getDouble("veil-step.distance", 7);
+        veilStepEclipseDistance = c.getDouble("veil-step.eclipse-distance", 10);
+        veilStepDashTicks = Math.max(1, c.getInt("veil-step.dash-ticks", 4));
+        veilStepInvulnerableMs = c.getLong("veil-step.invulnerable-ms", 500);
+        veilStepCooldownMs = c.getLong("veil-step.cooldown-ms", 5000);
+        veilStepMinMoved = c.getDouble("veil-step.min-moved", 0.25);
+        veilStepEndCarry = c.getDouble("veil-step.end-carry", 0.25);
+        veilStepEclipseDamage = c.getDouble("veil-step.eclipse-damage", 6);
+        veilStepEclipseHitRadius = c.getDouble("veil-step.eclipse-hit-radius", 0.8);
+        veilStepExcludedCauses = Set.copyOf(c.getStringList("veil-step.invulnerable-except",
+                List.of("VOID", "KILL", "SUICIDE", "WORLD_BORDER")).stream()
+                .map(s -> s.toUpperCase(java.util.Locale.ROOT)).toList());
+        veilStepDenySound = c.getBoolean("veil-step.deny-sound", true);
+        veilStepBedrockHud = c.getBoolean("veil-step.bedrock-cooldown-on-button", true);
+        veilStepTrailSpacing = Math.max(0.25, c.getDouble("veil-step.trail-spacing", 0.5));
 
         modCheckEnabled = c.getBoolean("modpack-check.enabled", true);
         modCheckDelayTicks = Math.round(c.getDouble("modpack-check.delay-seconds", 8) * 20);

@@ -118,6 +118,25 @@ bedrock:
   scythe-no-mining: true      # Bedrock players can't break blocks while holding the scythe or Narashi's staff (tap + hold still attacks)
   scythe-hold-attacks: true   # touch: holding on air / tapping a block in reach swings the scythe (it arrived as a "use")
 
+# Veil Step (miriyoku's dash; Kyle 2026-11-06 starting values). Bedrock: the skill button above jump (reserved slot
+# skill-bar.veil-step-slot); tapping the real slot also works. Dashes the way she's moving; standing still, the way she's
+# looking. One use in mid-air until she lands.
+veil-step:
+  enabled: true               # false = the button only shows the old "pressed" chat line
+  distance: 7                 # blocks (Normal form); stops early at a wall, steps up slabs/stairs
+  eclipse-distance: 10        # blocks in Eclipse Form
+  dash-ticks: 4               # the dash takes this many ticks (4 = 0.2 s)
+  invulnerable-ms: 500        # no damage from the moment she dashes
+  invulnerable-except: [VOID, KILL, SUICIDE, WORLD_BORDER]
+  cooldown-ms: 5000
+  min-moved: 0.25             # blocks moved over the last 3 ticks below which she counts as standing still
+  end-carry: 0.25             # speed kept after the dash (blocks/tick), so it doesn't stop dead
+  eclipse-damage: 6           # Eclipse Form: every enemy she dashes through takes this, once per dash
+  eclipse-hit-radius: 0.8     # how close to her path an enemy must be (blocks, around her body)
+  deny-sound: true            # a soft click when pressed on cooldown or with the air dash used
+  bedrock-cooldown-on-button: true   # the button dims and counts down the seconds left
+  trail-spacing: 0.5          # blocks between trail bursts along the path
+
 targets:                      # shared filter: hostile + neutral mobs only
   include-passive: false      # cows, sheep, ... (off)
   neutral-types: [BEE, WOLF, LLAMA, TRADER_LLAMA, PANDA, POLAR_BEAR, DOLPHIN, GOAT, ENDERMAN, ZOMBIFIED_PIGLIN, PIGLIN, SPIDER, CAVE_SPIDER]

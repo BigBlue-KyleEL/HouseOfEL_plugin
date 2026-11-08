@@ -1,0 +1,336 @@
+package com.houseofel.weapons;
+
+import com.houseofel.weapons.engine.PlayerWeaponState;
+import com.houseofel.weapons.engine.SkillDefinition;
+import com.houseofel.weapons.engine.SkillTag;
+import com.houseofel.weapons.engine.VeilStepRules;
+import com.houseofel.weapons.engine.WeaponSettings;
+import com.houseofel.weapons.fx.BedrockFx;
+import io.papermc.paper.entity.TeleportFlag;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.Vector;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+
+/**
+ * Veil Step, miriyoku's dash (Kyle 2026-11-06 starting values, all in config {@code veil-step}):
+ * <ul>
+ *   <li>Input: the Bedrock skill button above jump (reserved hotbar slot, {@link SkillBar}); tapping the real slot also
+ *       works.</li>
+ *   <li>Dashes the way she is moving (her actual movement over the last 3 ticks, else the movement keys / joystick if
+ *       the client reports them); standing still, the way she is looking. Horizontal.</li>
+ *   <li>7 blocks (Eclipse 10) over 4 ticks: she is moved a slice each tick, stopping early at a wall and stepping up
+ *       slabs / stairs. In the air she keeps her height during the dash. A little speed is kept at the end.</li>
+ *   <li>0.5 s invulnerable from the moment she dashes; 5 s cooldown; one dash in mid-air until she lands.</li>
+ *   <li>Eclipse Form: every enemy she dashes through takes damage once per dash (same target filter as Reaping Arc).</li>
+ *   <li>Bedrock: the button dims and counts down the seconds left (hidden tip {@code helskill:v<digit>}, the same data
+ *       path as the Umbra bar).</li>
+ * </ul>
+ * Effects: Bedrock pack particles {@code hel_weapons:veil_burst[_e]} at both ends and {@code veil_trail[_e]} along the
+ * path, crisp crimson pixels (Weapon Effects Style Guide); Java viewers get crimson dust. Sound for everyone nearby.
+ */
+public final class VeilStep implements Listener {
+    public static final SkillDefinition DEFINITION = new SkillDefinition("veil_step", "Veil Step", Set.of(SkillTag.UTILITY));
+    private static final String COOLDOWN = DEFINITION.id();
+    private static final int HISTORY = 4;   // positions kept: now and the 3 ticks before
+    private static final double SUBSTEP = 0.25;
+    private static final double STEP_UP = 0.6;
+
+    private final Plugin plugin;
+    private final WeaponSettings settings;
+    private final WeaponItems items;
+    private final PlatformService platforms;
+    private final Sweep sweep;
+    private final ReapingArc reapingArc;
+    private final Function<Player, PlayerWeaponState> states;
+    private final String weaponId;
+
+    private final Map<UUID, Deque<Vector>> history = new HashMap<>();
+    private final Set<UUID> airDashUsed = new HashSet<>();
+    private final Map<UUID, Long> invulnerableUntil = new HashMap<>();
+    private final Map<UUID, Dash> dashing = new HashMap<>();
+    private final Map<UUID, String> hudSent = new HashMap<>();
+    private long ticks, dashes;
+
+    private static final class Dash {
+        final double dx, dz, perTick;
+        final boolean eclipse;
+        final Set<UUID> hit = new HashSet<>();
+        int ticksLeft;
+        boolean blocked;
+        double travelled;
+        int hits;
+        Location trailFrom;
+
+        Dash(double dx, double dz, double perTick, int ticks, boolean eclipse, Location start) {
+            this.dx = dx;
+            this.dz = dz;
+            this.perTick = perTick;
+            this.ticksLeft = ticks;
+            this.eclipse = eclipse;
+            this.trailFrom = start;
+        }
+    }
+
+    public VeilStep(Plugin plugin, WeaponSettings settings, WeaponItems items, PlatformService platforms, Sweep sweep,
+                    ReapingArc reapingArc, Function<Player, PlayerWeaponState> states, String weaponId) {
+        this.plugin = plugin;
+        this.settings = settings;
+        this.items = items;
+        this.platforms = platforms;
+        this.sweep = sweep;
+        this.reapingArc = reapingArc;
+        this.states = states;
+        this.weaponId = weaponId;
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+    }
+
+    private Optional<WeaponItems.Held> scythe(Player p) {
+        return items.held(p).filter(h -> h.weapon().id().equals(weaponId));
+    }
+
+    /** A counted skill-button press (already debounced by {@link SkillBar}). */
+    public void press(Player p) {
+        var held = scythe(p);
+        if (held.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        UUID id = p.getUniqueId();
+        PlayerWeaponState st = states.apply(p);
+        long left = st.cooldowns.remainingMs(COOLDOWN, now);
+        if (left > 0 || dashing.containsKey(id)) {
+            deny(p, left > 0 ? "on cooldown, " + left + " ms left" : "already dashing");
+            return;
+        }
+        boolean onGround = p.isOnGround();
+        if (!VeilStepRules.allowed(onGround, airDashUsed.contains(id))) {
+            deny(p, "air dash already used (lands to reset)");
+            return;
+        }
+        Vector moved = moved(p);
+        var in = p.getCurrentInput();
+        VeilStepRules.Direction dir = VeilStepRules.direction(moved.getX(), moved.getZ(), settings.veilStepMinMoved,
+                in.isForward(), in.isBackward(), in.isLeft(), in.isRight(), p.getLocation().getYaw());
+        boolean eclipse = held.get().isForm("eclipse");
+        double distance = eclipse ? settings.veilStepEclipseDistance : settings.veilStepDistance;
+        if (!onGround) airDashUsed.add(id);
+        st.cooldowns.start(COOLDOWN, now, settings.veilStepCooldownMs);
+        invulnerableUntil.put(id, now + settings.veilStepInvulnerableMs);
+        Location start = p.getLocation();
+        Dash dash = new Dash(dir.x(), dir.z(), VeilStepRules.perTick(distance, settings.veilStepDashTicks),
+                settings.veilStepDashTicks, eclipse, start.clone());
+        dashing.put(id, dash);
+        dashes++;
+        burst(start, eclipse);
+        World w = p.getWorld();
+        w.playSound(start, "entity.illusioner.mirror_move", 0.9f, eclipse ? 0.8f : 1.3f);
+        w.playSound(start, "entity.breeze.wind_burst", 0.35f, 1.6f);
+        plugin.getLogger().info("[veil_step] " + p.getName() + " dash #" + dashes + (eclipse ? " Eclipse" : "")
+                + ": " + dir.source().name().toLowerCase() + " (moved " + String.format("%.2f", moved.length())
+                + " b), " + distance + " b over " + settings.veilStepDashTicks + " ticks"
+                + (onGround ? "" : ", in the air"));
+        sendHud(p, now, true);
+        step(p, dash);   // first slice right away, so the press feels instant
+    }
+
+    private void deny(Player p, String why) {
+        plugin.getLogger().info("[veil_step] " + p.getName() + " press ignored: " + why);
+        if (settings.veilStepDenySound) p.playSound(p.getLocation(), "block.note_block.hat", 0.4f, 0.6f);
+    }
+
+    /** Horizontal movement over the last 3 ticks (zero until there is enough history). */
+    private Vector moved(Player p) {
+        Deque<Vector> h = history.get(p.getUniqueId());
+        if (h == null || h.size() < 2) return new Vector();
+        Vector now = p.getLocation().toVector();
+        Vector then = h.peekFirst();
+        return new Vector(now.getX() - then.getX(), 0, now.getZ() - then.getZ());
+    }
+
+    private void tick() {
+        ticks++;
+        long now = System.currentTimeMillis();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            UUID id = p.getUniqueId();
+            Dash dash = dashing.get(id);
+            if (dash != null) step(p, dash);
+            if (p.isOnGround() && !dashing.containsKey(id)) airDashUsed.remove(id);
+            boolean holds = scythe(p).isPresent();
+            if (holds) {
+                Deque<Vector> h = history.computeIfAbsent(id, k -> new ArrayDeque<>());
+                h.addLast(p.getLocation().toVector());
+                while (h.size() > HISTORY) h.removeFirst();
+                sendHud(p, now, false);
+            } else {
+                history.remove(id);
+                hudSent.remove(id);
+            }
+        }
+        invulnerableUntil.values().removeIf(until -> until < now);
+    }
+
+    /** One tick of the dash: moves her a slice along the path (collision-checked), hits enemies in Eclipse. */
+    private void step(Player p, Dash dash) {
+        UUID id = p.getUniqueId();
+        if (!p.isOnline() || p.isDead() || dash.ticksLeft <= 0) {
+            dashing.remove(id);
+            return;
+        }
+        Location loc = p.getLocation();
+        World w = loc.getWorld();
+        BoundingBox box = p.getBoundingBox();
+        double ox = 0, oy = 0, oz = 0;
+        double remaining = dash.perTick;
+        while (remaining > 1e-6 && !dash.blocked) {
+            double len = Math.min(SUBSTEP, remaining);
+            double sx = dash.dx * len, sz = dash.dz * len;
+            BoundingBox next = box.clone().shift(ox + sx, oy, oz + sz);
+            if (w.hasCollisionsIn(next)) {
+                BoundingBox up = next.clone().shift(0, STEP_UP, 0);
+                if (w.hasCollisionsIn(up)) {
+                    dash.blocked = true;
+                    break;
+                }
+                oy += STEP_UP;
+            }
+            ox += sx;
+            oz += sz;
+            remaining -= len;
+            dash.travelled += len;
+            if (dash.eclipse) hitAlong(p, dash, box.clone().shift(ox, oy, oz));
+        }
+        dash.ticksLeft--;
+        boolean last = dash.ticksLeft <= 0 || dash.blocked;
+        if (ox != 0 || oy != 0 || oz != 0) {
+            Location to = loc.clone().add(ox, oy, oz);
+            to.setYaw(0);
+            to.setPitch(0);
+            // keep the player's own camera: yaw / pitch relative (+0)
+            p.teleport(to, TeleportFlag.Relative.YAW, TeleportFlag.Relative.PITCH);
+            trail(dash.trailFrom, to, dash.eclipse);
+            dash.trailFrom = to.clone();
+        }
+        p.setFallDistance(0);
+        if (last) {
+            dashing.remove(id);
+            Location end = p.getLocation();
+            burst(end, dash.eclipse);
+            p.setVelocity(new Vector(dash.dx * settings.veilStepEndCarry, p.isOnGround() ? 0 : -0.05,
+                    dash.dz * settings.veilStepEndCarry));
+            plugin.getLogger().info("[veil_step] " + p.getName() + " dash done: " + String.format("%.1f", dash.travelled)
+                    + " b" + (dash.blocked ? " (stopped at a wall)" : "")
+                    + (dash.eclipse ? ", " + dash.hits + " enemy hit(s)" : ""));
+        } else {
+            p.setVelocity(new Vector());
+        }
+    }
+
+    /** Eclipse: every hittable enemy touching her body (plus the hit radius) takes the dash damage, once per dash. */
+    private void hitAlong(Player p, Dash dash, BoundingBox body) {
+        double r = settings.veilStepEclipseHitRadius;
+        for (Entity e : p.getWorld().getNearbyEntities(body.clone().expand(r))) {
+            if (e == p || !sweep.hittable(e) || !dash.hit.add(e.getUniqueId())) continue;
+            LivingEntity target = (LivingEntity) e;
+            if (sweep.damage(target, p, settings.veilStepEclipseDamage)) {
+                dash.hits++;
+                reapingArc.spark(target, true);
+            }
+        }
+    }
+
+    // ---- effects ----
+
+    private void burst(Location at, boolean eclipse) {
+        Location c = at.clone().add(0, 1.0, 0);
+        BedrockFx.particle(c, eclipse ? "hel_weapons:veil_burst_e" : "hel_weapons:veil_burst", settings.viewRange);
+        javaDust(c, eclipse, 14, 0.35);
+    }
+
+    private void trail(Location from, Location to, boolean eclipse) {
+        Vector d = to.toVector().subtract(from.toVector());
+        double len = d.length();
+        if (len < 1e-6) return;
+        int n = Math.max(1, (int) Math.round(len / settings.veilStepTrailSpacing));
+        String id = eclipse ? "hel_weapons:veil_trail_e" : "hel_weapons:veil_trail";
+        for (int i = 1; i <= n; i++) {
+            Location at = from.clone().add(d.clone().multiply((double) i / n)).add(0, 1.0, 0);
+            BedrockFx.particle(at, id, settings.viewRange);
+            javaDust(at, eclipse, 3, 0.15);
+        }
+    }
+
+    /** Java viewers only (Bedrock viewers get the pack particles, so no doubles through Geyser). */
+    private void javaDust(Location at, boolean eclipse, int count, double spread) {
+        Particle.DustOptions dust = new Particle.DustOptions(eclipse ? Color.fromRGB(0x5A0F3C) : Color.fromRGB(0xC8102E), 1.2f);
+        double range2 = settings.viewRange * settings.viewRange;
+        for (Player viewer : at.getWorld().getPlayers()) {
+            if (platforms.isBedrock(viewer) || viewer.getLocation().distanceSquared(at) > range2) continue;
+            viewer.spawnParticle(Particle.DUST, at, count, spread, spread * 1.5, spread, 0, dust);
+        }
+    }
+
+    // ---- Bedrock button cooldown ----
+
+    /** Sends the button's cooldown digit when it changes, and every second as a heartbeat (stale tips come back). */
+    private void sendHud(Player p, long now, boolean force) {
+        if (!settings.veilStepBedrockHud || !platforms.isBedrock(p)) return;
+        String code = VeilStepRules.code(states.apply(p).cooldowns.remainingMs(COOLDOWN, now));
+        String before = hudSent.put(p.getUniqueId(), code);
+        // heartbeat on tick 10 of each second: the Umbra bar's heartbeat is on tick 0, and two tips in one tick can
+        // overwrite each other before the HUD reads the first
+        if (force || !code.equals(before) || ticks % 20 == 10) {
+            BedrockFx.hudText(p, VeilStepRules.TIP_PREFIX + code);
+        }
+    }
+
+    // ---- invulnerability ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDamage(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player p)) return;
+        Long until = invulnerableUntil.get(p.getUniqueId());
+        if (until == null || until < System.currentTimeMillis()) return;
+        if (settings.veilStepExcludedCauses.contains(event.getCause().name())) return;
+        event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        history.remove(id);
+        airDashUsed.remove(id);
+        invulnerableUntil.remove(id);
+        dashing.remove(id);
+        hudSent.remove(id);
+    }
+
+    /** Clears every per-player trace (plugin disable). */
+    public void clear() {
+        history.clear();
+        airDashUsed.clear();
+        invulnerableUntil.clear();
+        dashing.clear();
+        hudSent.clear();
+    }
+}

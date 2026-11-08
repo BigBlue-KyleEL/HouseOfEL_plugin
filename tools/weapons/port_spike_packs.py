@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 12]   # 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 13]   # 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -449,6 +449,39 @@ def pact_fx(out: dict[str, bytes]):
                                                                     "gradient": ramp}}}}})
 
 
+# Veil Step dash pixels (Kyle 2026-11-08): id -> (pixels, pixel size, shortest + longest life (s), speed range, spawn
+# radius, colour ramp). Crisp pixels only, no glow (Weapon Effects Style Guide): a white-hot burst crumbling to crimson
+# and near-black at both ends of the dash, crimson trail pixels along it. Eclipse = void violet / near-black crimson.
+VEIL_FX = {
+    "veil_burst": (14, 0.15, 0.15, 0.30, (1.5, 3.2), 0.35, {"0.0": [1, 0.95, 0.93, 1], "0.3": [0.86, 0.1, 0.16, 1], "0.65": [0.45, 0.02, 0.08, 1], "1.0": [0.08, 0.03, 0.05, 1]}),
+    "veil_trail": (5, 0.12, 0.12, 0.24, (0.1, 0.5), 0.3, {"0.0": [0.78, 0.06, 0.18, 1], "0.5": [0.45, 0.02, 0.08, 1], "1.0": [0.08, 0.03, 0.05, 1]}),
+    "veil_burst_e": (16, 0.16, 0.18, 0.34, (1.5, 3.4), 0.4, {"0.0": [0.55, 0.24, 0.78, 1], "0.3": [0.45, 0.04, 0.2, 1], "0.65": [0.25, 0.02, 0.2, 1], "1.0": [0.07, 0.0, 0.07, 1]}),
+    "veil_trail_e": (6, 0.13, 0.14, 0.26, (0.1, 0.5), 0.35, {"0.0": [0.45, 0.04, 0.2, 1], "0.5": [0.22, 0.03, 0.25, 1], "1.0": [0.06, 0.0, 0.05, 1]}),
+}
+
+
+def veil_fx(out: dict[str, bytes]):
+    """Veil Step particles hel_weapons:veil_burst / veil_trail [_e], placed by HEL-Weapons (VeilStep) through the
+    extension's particle event. Same pixel texture and stepped shrink as the Pact pulse."""
+    for pid, (n, size, life_min, life_max, (v_min, v_max), radius, ramp) in VEIL_FX.items():
+        sz = f"{size}*(1-math.floor(v.particle_age/v.particle_lifetime*3)/3)"
+        out[f"particles/hel_weapons/{pid}.particle.json"] = dumps({"format_version": "1.10.0", "particle_effect": {
+            "description": {"identifier": f"hel_weapons:{pid}", "basic_render_parameters": {
+                "material": "particles_alpha", "texture": "textures/particle/hel_weapons_pix"}},
+            "components": {
+                "minecraft:emitter_local_space": {"position": False, "rotation": False},
+                "minecraft:emitter_rate_instant": {"num_particles": n},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+                "minecraft:emitter_shape_sphere": {"radius": radius, "surface_only": False, "direction": "outwards"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": f"math.random({life_min},{life_max})"},
+                "minecraft:particle_initial_speed": f"math.random({v_min},{v_max})",
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -2, 0], "linear_drag_coefficient": 5},
+                "minecraft:particle_appearance_billboard": {"size": [sz, sz], "facing_camera_mode": "rotate_xyz",
+                                                            "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
+                "minecraft:particle_appearance_tinting": {"color": {"interpolant": "v.particle_age/v.particle_lifetime",
+                                                                    "gradient": ramp}}}}})
+
+
 # Veil Step skill button, PREVIEW (Kyle 2026-11-06). Its spot is baked into the pack (moving it = a new pack version):
 # a column SKILL_COLUMN_W wide (share of screen HEIGHT, so it scales with the touch controls, which follow screen
 # height) on the right edge; the button is centred in it, its bottom SKILL_LIFT of the screen height up, and it is
@@ -470,9 +503,40 @@ def skill_button(out: dict[str, bytes]):
     for name, data in make_skill_button.build().items():
         out[f"textures/ui/hel_weapons/{name}"] = data
     shown = "(not (#preserved_text = 'helumbra:x') and not (#preserved_text = ''))"   # same rule as the Umbra bar
+    # Cooldown (Kyle 2026-11-08): HEL-Weapons sends a hidden tip "helskill:v<digit>" (VeilStepRules: seconds left,
+    # 0 = ready). A second data control, the Umbra one's twin with its own prefix, keeps the last one; while the digit
+    # isn't 0 the button is dimmed and shows it. Drawn over the button (no input of its own), so taps still reach it.
+    out["textures/ui/hel_weapons/skill_dim.png"] = make_skill_button.png([[make_skill_button.COLORS["K"]] * 4] * 4)
+    upd = "helskill:"
+    cd_data = {"type": "panel", "size": [0, 0], "bindings": [
+        {"binding_name": "#tip_text", "binding_condition": "always"},
+        {"binding_name": "#tip_text", "binding_name_override": "#preserved_text", "binding_condition": "visibility_changed"},
+        {"binding_type": "view", "target_property_name": "#visible",
+         "source_property_name": f"(not (#tip_text = #preserved_text) and not ((#tip_text - '{upd}') = #tip_text))"}]}
+    digit = "(('%.2s' * #code) - ('%.1s' * #code))"            # "v3" -> "3" (no digit is ever a 'v')
+    cooling = f"((('%.1s' * #code) = 'v') and not ({digit} = '0'))"
+    read_code = {"binding_type": "view", "source_control_name": "hel_cd", "resolve_sibling_scope": True,
+                 "source_property_name": f"(#preserved_text - '{upd}')", "target_property_name": "#code"}
+    cooldown = {"type": "panel", "size": ["100%y", SKILL_SIZE], "anchor_from": "bottom_middle",
+                "anchor_to": "bottom_middle", "offset": [0, SKILL_LIFT], "layer": 45,
+                "controls": [
+                    {"hel_cd@hel_skill.cd_data": {}},
+                    {"dim": {"type": "image", "texture": "textures/ui/hel_weapons/skill_dim", "size": ["100%", "100%"],
+                             "alpha": 0.72, "layer": 46,
+                             "bindings": [read_code, {"binding_type": "view", "source_property_name": cooling,
+                                                      "target_property_name": "#visible"}]}},
+                    {"seconds": {"type": "label", "text": "#text", "layer": 47, "color": [1.0, 0.953, 0.933],
+                                 "shadow": True, "font_scale_factor": 2.5, "anchor_from": "center", "anchor_to": "center",
+                                 "bindings": [read_code,
+                                              {"binding_type": "view", "source_property_name": digit,
+                                               "target_property_name": "#text"},
+                                              {"binding_type": "view", "source_property_name": cooling,
+                                               "target_property_name": "#visible"}]}}]}
     picture = lambda tex: {"type": "image", "texture": f"textures/ui/hel_weapons/{tex}", "size": ["100%", "100%"],
                            "layer": 1}
     ui = {"namespace": "hel_skill",
+          "cd_data": cd_data,
+          "veil_cooldown": cooldown,
           "veil_button": {
               "type": "button", "size": ["100%y", SKILL_SIZE], "anchor_from": "bottom_middle",
               "anchor_to": "bottom_middle", "offset": [0, SKILL_LIFT], "layer": 40,
@@ -489,7 +553,8 @@ def skill_button(out: dict[str, bytes]):
               "controls": [
                   {"hel_vis@hel_umbra.data_control": {}},
                   {"buttons": {"type": "panel", "size": ["100%", "100%"], "layer": 40,
-                               "controls": [{"veil@hel_skill.veil_button": {}}],
+                               "controls": [{"veil@hel_skill.veil_button": {}},
+                                            {"veil_cd@hel_skill.veil_cooldown": {}}],
                                "bindings": [{"binding_type": "view", "source_control_name": "hel_vis",
                                              "resolve_sibling_scope": True, "source_property_name": shown,
                                              "target_property_name": "#visible"}]}}]}}
@@ -675,6 +740,7 @@ def main(argv=None):
     add_swing_left(bedrock)
     pact_fx(bedrock)
     skill_button(bedrock)
+    veil_fx(bedrock)
     java = port_java(a.java_src)
     narashi_staff(bedrock, java)
     b_problems, defined = validate_bedrock(bedrock)

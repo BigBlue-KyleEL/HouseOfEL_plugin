@@ -32,6 +32,12 @@ public final class SkillBar implements Listener {
     private final String weaponId;
     private final Function<Player, PlayerWeaponState> states;
     private long presses;
+    /** What a counted press does (Veil Step); null = the preview's chat line. */
+    private java.util.function.Consumer<Player> onPress;
+
+    public void onPress(java.util.function.Consumer<Player> handler) {
+        this.onPress = handler;
+    }
 
     public SkillBar(Plugin plugin, WeaponSettings settings, WeaponItems items, PlatformService platforms, String weaponId,
                     Function<Player, PlayerWeaponState> states) {
@@ -62,6 +68,7 @@ public final class SkillBar implements Listener {
         presses++;
         plugin.getLogger().info("[skill-bar] " + p.getName() + " Veil Step press #" + presses + " (slot "
                 + settings.skillBarVeilStepSlot + ", " + (since < 0 ? "first press" : since + " ms since the last") + ")");
-        p.sendMessage(Component.text(settings.skillBarVeilStepMessage + " (#" + presses + ")", COLOR));
+        if (onPress != null && settings.veilStepEnabled) onPress.accept(p);
+        else p.sendMessage(Component.text(settings.skillBarVeilStepMessage + " (#" + presses + ")", COLOR));
     }
 }

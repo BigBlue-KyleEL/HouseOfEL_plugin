@@ -45,6 +45,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private FormService forms;
     private PactService pact;
     private ScytheNoMining noMining;
+    private VeilStep veilStep;
     private PactFx pactFx;
     private PactMenu pactMenu;
     /** Who held a weapon on the last tick (a full Umbra bar earned off-hand transforms once she takes it out). */
@@ -68,6 +69,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         skills.register(ReapingArc.DEFINITION);
         skills.register(PactService.DEFINITION);
         skills.register(BubbleStream.DEFINITION);
+        skills.register(VeilStep.DEFINITION);
         WeaponRegistry weapons = new WeaponRegistry();
         String w = "weapons." + MIRIYOKU_SCYTHE + ".";
         weapons.register(new WeaponDefinition(MIRIYOKU_SCYTHE, cfg.getString(w + "owner", "miriyoku"),
@@ -75,7 +77,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 cfg.getString(w + "tagline", "Darkness that shelters."), cfg.getString(w + "base-item", "NETHERITE_HOE"),
                 List.of(new WeaponForm("normal", "hel_weapons:miriyoku_scythe_normal"),
                         new WeaponForm("eclipse", "hel_weapons:miriyoku_scythe_eclipse")),
-                List.of(ReapingArc.DEFINITION.id(), PactService.DEFINITION.id())));
+                List.of(ReapingArc.DEFINITION.id(), PactService.DEFINITION.id(), VeilStep.DEFINITION.id())));
         // Narashi's Sunset Bubbler (2026-11-07): Bubble Stream first; placeholder look until the staff model is in
         String n = "weapons." + NARASHI_STAFF + ".";
         weapons.register(new WeaponDefinition(NARASHI_STAFF, cfg.getString(n + "owner", "Narashi"),
@@ -107,7 +109,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(bubbleStream, this);
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
-        pm.registerEvents(new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE, this::state), this);
+        SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE, this::state);
+        pm.registerEvents(skillBar, this);
+        veilStep = new VeilStep(this, settings, items, platforms, sweep, reapingArc, this::state, MIRIYOKU_SCYTHE);
+        pm.registerEvents(veilStep, this);
+        skillBar.onPress(veilStep::press);
         noMining = new ScytheNoMining(this, settings, items, platforms, java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF));
         pm.registerEvents(noMining, this);
         pm.registerEvents(new ScytheHold(this, settings, items, platforms, reapingArc, this::state, MIRIYOKU_SCYTHE), this);
@@ -136,6 +142,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (core != null) core.unregisterSubcommand("weapon");
         if (pactFx != null) pactFx.clear();
         if (noMining != null) noMining.clearAll();
+        if (veilStep != null) veilStep.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();
