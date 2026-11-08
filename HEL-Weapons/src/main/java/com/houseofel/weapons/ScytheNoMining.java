@@ -18,7 +18,7 @@ import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.plugin.Plugin;
 
 /**
- * No block breaking while a Bedrock player holds the scythe (Kyle 2026-11-07). On touch, tap + hold on a block mines it
+ * No block breaking while a Bedrock player holds the scythe (Kyle 2026-11-07) or Narashi's staff (same day). On touch, tap + hold on a block mines it
  * while the arm keeps swinging; the swinging (attacks) is fine, the mining isn't.
  * <p>
  * How: a transient {@code block_break_speed} x0 modifier on the player while the scythe is in the main hand. Geyser works
@@ -34,23 +34,23 @@ public final class ScytheNoMining implements Listener {
     private final WeaponSettings settings;
     private final WeaponItems items;
     private final PlatformService platforms;
-    private final String weaponId;
+    private final java.util.Set<String> weaponIds;
     private final NamespacedKey key;
 
     public ScytheNoMining(Plugin plugin, WeaponSettings settings, WeaponItems items, PlatformService platforms,
-                          String weaponId) {
+                          java.util.Set<String> weaponIds) {
         this.plugin = plugin;
         this.settings = settings;
         this.items = items;
         this.platforms = platforms;
-        this.weaponId = weaponId;
+        this.weaponIds = java.util.Set.copyOf(weaponIds);
         this.key = new NamespacedKey(plugin, "scythe_no_mining");
         Bukkit.getScheduler().runTaskTimer(plugin, () -> Bukkit.getOnlinePlayers().forEach(this::sync), SYNC_TICKS, SYNC_TICKS);
     }
 
     private boolean applies(Player p) {
         return settings.bedrockScytheNoMining && platforms.isBedrock(p)
-                && items.read(p.getInventory().getItemInMainHand()).map(h -> h.weapon().id().equals(weaponId)).orElse(false);
+                && items.read(p.getInventory().getItemInMainHand()).map(h -> weaponIds.contains(h.weapon().id())).orElse(false);
     }
 
     /** Adds or removes the x0 break-speed modifier to match what the player holds now. */

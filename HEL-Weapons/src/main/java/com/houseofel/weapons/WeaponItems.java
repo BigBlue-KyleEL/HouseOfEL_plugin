@@ -36,6 +36,8 @@ public final class WeaponItems {
     }
 
     private final WeaponRegistry registry;
+    /** Per-weapon extra item setup (e.g. Narashi's staff is a hold-to-use item), applied on create and refresh. */
+    private final java.util.Map<String, java.util.function.Consumer<ItemStack>> extras = new java.util.HashMap<>();
 
     public WeaponItems(WeaponRegistry registry) {
         this.registry = registry;
@@ -54,7 +56,18 @@ public final class WeaponItems {
         pdc.set(WEAPON_ID, PersistentDataType.STRING, weapon.id());
         applyForm(meta, form);
         stack.setItemMeta(meta);
+        extras.getOrDefault(weapon.id(), s -> { }).accept(stack);
         return stack;
+    }
+
+    public void customize(String weaponId, java.util.function.Consumer<ItemStack> extra) {
+        extras.put(weaponId, extra);
+    }
+
+    /** Brings an older copy of a weapon item up to date in place (its form's model + the weapon's extra setup). */
+    public void refresh(Held held) {
+        setForm(held.stack(), held.form());
+        extras.getOrDefault(held.weapon().id(), s -> { }).accept(held.stack());
     }
 
     private static void applyForm(ItemMeta meta, WeaponForm form) {

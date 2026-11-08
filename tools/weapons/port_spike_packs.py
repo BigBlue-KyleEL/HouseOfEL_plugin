@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 11]   # 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 12]   # 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -592,6 +592,52 @@ def validate_java(out: dict[str, bytes]):
     return problems
 
 
+# Narashi's Sunset Bubbler, PLACEHOLDER item (2026-11-07): a pixel staff icon on Bedrock, the vanilla blaze rod model on
+# Java, until the real staff model is ported. The mapping declares the staff's hold-to-use component so Bedrock touch
+# reports press AND release (HEL-Weapons BubbleStream#holdToUse; consume_seconds must match HOLD_SECONDS there).
+NARASHI_HOLD_SECONDS = 3600
+
+
+def narashi_icon() -> bytes:
+    """16x16 placeholder staff icon: plum shaft, gold ring, purple bubble (pixel art, generated)."""
+    from PIL import Image
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    plum, gold, dgold, bub, hi = (92, 30, 66, 255), (214, 170, 72, 255), (150, 110, 40, 255), (150, 80, 200, 255), (245, 225, 255, 255)
+    for i in range(10):                      # diagonal shaft, bottom-left to the ring
+        px[1 + i, 14 - i] = plum
+        px[2 + i, 14 - i] = plum if i % 3 else gold
+    ring = [(10, 1), (11, 1), (12, 1), (13, 2), (14, 3), (14, 4), (14, 5), (13, 6), (12, 7), (11, 7), (10, 7), (9, 6), (8, 5), (8, 4), (8, 3), (9, 2)]
+    for x, y in ring:
+        px[x, y] = gold
+    for x, y in ((10, 7), (11, 7), (12, 7)):
+        px[x, y] = dgold
+    for x, y in ((10, 3), (11, 3), (12, 3), (10, 4), (11, 4), (12, 4), (10, 5), (11, 5), (12, 5), (11, 2), (11, 6)):
+        px[x, y] = bub
+    px[10, 3] = hi
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    return b.getvalue()
+
+
+def narashi_staff(bedrock: dict[str, bytes], java: dict[str, bytes]):
+    bedrock["textures/items/hel_weapons/narashi/staff.png"] = narashi_icon()
+    it = json.loads(bedrock["textures/item_texture.json"])
+    it["texture_data"]["hel_weapons.narashi_staff"] = {"textures": "textures/items/hel_weapons/narashi/staff"}
+    bedrock["textures/item_texture.json"] = dumps(it)
+    java["assets/hel_weapons/items/narashi_staff.json"] = dumps({"model": {"type": "minecraft:model", "model": "minecraft:item/blaze_rod"}})
+
+
+def narashi_mapping():
+    return {"format_version": 2, "items": {"minecraft:blaze_rod": [
+        {"type": "definition", "model": "hel_weapons:narashi_staff", "bedrock_identifier": "hel_weapons:narashi_staff",
+         "display_name": "Sunset Bubbler",
+         "bedrock_options": {"icon": "hel_weapons.narashi_staff", "display_handheld": True, "allow_offhand": False},
+         "components": {"minecraft:consumable": {"consume_seconds": NARASHI_HOLD_SECONDS, "animation": "none"},
+                        "minecraft:use_effects": {"speed_multiplier": 1.0},   # full walk speed while holding (Kyle 2026-11-08)
+                        "minecraft:max_stack_size": 1}}]}}
+
+
 def geyser_mapping(display_name: str):
     return {"format_version": 2, "items": {"minecraft:netherite_hoe": [
         {"type": "definition", "model": f"hel_weapons:miriyoku_scythe_{f}",
@@ -621,8 +667,9 @@ def main(argv=None):
     add_swing_left(bedrock)
     pact_fx(bedrock)
     skill_button(bedrock)
-    b_problems, defined = validate_bedrock(bedrock)
     java = port_java(a.java_src)
+    narashi_staff(bedrock, java)
+    b_problems, defined = validate_bedrock(bedrock)
     j_problems = validate_java(java)
     problems = b_problems + j_problems
     if problems:
@@ -638,6 +685,7 @@ def main(argv=None):
     report["java"] = {"file": "HEL-Weapons-Java.zip", "sha1": write_zip(a.out / "HEL-Weapons-Java.zip", java),
                       "files": len(java), "items": sorted(p for p in java if p.startswith("assets/hel_weapons/items/"))}
     (a.out / "hel_weapons.json").write_text(json.dumps(geyser_mapping(a.display_name), indent=1), encoding="utf-8")
+    (a.out / "narashi_staff.json").write_text(json.dumps(narashi_mapping(), indent=1), encoding="utf-8")
     (a.out / "port-validation.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     print(f"Bedrock {report['bedrock']['sha1']} ({len(bedrock)} files), Java {report['java']['sha1']} ({len(java)} files) -> {a.out}")
 

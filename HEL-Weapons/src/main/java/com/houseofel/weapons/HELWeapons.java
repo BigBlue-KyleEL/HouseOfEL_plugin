@@ -33,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class HELWeapons extends JavaPlugin implements Listener {
     public static final String MIRIYOKU_SCYTHE = "miriyoku_scythe";
+    public static final String NARASHI_STAFF = "narashi_staff";
     private static final NamespacedKey UMBRA_KEY = new NamespacedKey(WeaponItems.NAMESPACE, "umbra");
 
     private final Map<UUID, PlayerWeaponState> states = new ConcurrentHashMap<>();
@@ -49,6 +50,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     /** Who held a weapon on the last tick (a full Umbra bar earned off-hand transforms once she takes it out). */
     private final java.util.Set<UUID> heldLastTick = ConcurrentHashMap.newKeySet();
     private PlatformService platforms;
+    private BubbleStream bubbleStream;
     private HELCore core;
     private long ticks;
 
@@ -65,6 +67,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         SkillRegistry skills = new SkillRegistry();
         skills.register(ReapingArc.DEFINITION);
         skills.register(PactService.DEFINITION);
+        skills.register(BubbleStream.DEFINITION);
         WeaponRegistry weapons = new WeaponRegistry();
         String w = "weapons." + MIRIYOKU_SCYTHE + ".";
         weapons.register(new WeaponDefinition(MIRIYOKU_SCYTHE, cfg.getString(w + "owner", "miriyoku"),
@@ -73,6 +76,13 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 List.of(new WeaponForm("normal", "hel_weapons:miriyoku_scythe_normal"),
                         new WeaponForm("eclipse", "hel_weapons:miriyoku_scythe_eclipse")),
                 List.of(ReapingArc.DEFINITION.id(), PactService.DEFINITION.id())));
+        // Narashi's Sunset Bubbler (2026-11-07): Bubble Stream first; placeholder look until the staff model is in
+        String n = "weapons." + NARASHI_STAFF + ".";
+        weapons.register(new WeaponDefinition(NARASHI_STAFF, cfg.getString(n + "owner", "Narashi"),
+                cfg.getString(n + "display-name", "Sunset Bubbler"),
+                cfg.getString(n + "tagline", "Bubbles that never run dry."), cfg.getString(n + "base-item", "BLAZE_ROD"),
+                List.of(new WeaponForm("normal", cfg.getString(n + "item-model", "hel_weapons:narashi_staff"))),
+                List.of(BubbleStream.DEFINITION.id())));
 
         platforms = new PlatformService();
         items = new WeaponItems(weapons);
@@ -93,10 +103,12 @@ public final class HELWeapons extends JavaPlugin implements Listener {
 
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
-        pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu), this);
+        bubbleStream = new BubbleStream(this, cfg.getConfigurationSection("bubble-stream"), sweep, items, NARASHI_STAFF);
+        pm.registerEvents(bubbleStream, this);
+        pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         pm.registerEvents(new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE, this::state), this);
-        noMining = new ScytheNoMining(this, settings, items, platforms, MIRIYOKU_SCYTHE);
+        noMining = new ScytheNoMining(this, settings, items, platforms, java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF));
         pm.registerEvents(noMining, this);
         pm.registerEvents(new ModpackCheck(this, settings, platforms), this);
         pack = new JavaPackService(this, platforms, cfg.getConfigurationSection("java-pack"));
@@ -126,6 +138,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();
+    }
+
+    private java.util.Optional<WeaponItems.Held> scythe(Player p) {
+        return items.held(p).filter(h -> h.weapon().id().equals(MIRIYOKU_SCYTHE));
     }
 
     public PlayerWeaponState state(Player p) {
@@ -158,6 +174,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         thirdPerson.forget(event.getPlayer().getUniqueId());
         heldLastTick.remove(event.getPlayer().getUniqueId());
         pactMenu.forget(event.getPlayer().getUniqueId());
+        bubbleStream.forget(event.getPlayer().getUniqueId());
     }
 
     /** Last Umbra bar state sent to each modded client ("value|form"), so changes go out at once and nothing else does. */
@@ -180,14 +197,14 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         long now = System.currentTimeMillis();
         if (ticks % 10 == 0) pact.tick();   // Pact link markers
         for (Player p : getServer().getOnlinePlayers()) {
-            var held = items.held(p);
+            var held = scythe(p);   // these systems are the scythe's (Narashi's staff has none of them)
             boolean holds = held.isPresent();
             thirdPerson.tick(p, holds, now);
             // Umbra earned while the scythe was put away (Pact) counts; the form change waits until she holds it
             if (holds && heldLastTick.add(p.getUniqueId())) forms.afterUmbraChange(p);
             else if (!holds) heldLastTick.remove(p.getUniqueId());
             if (holds && ticks % 20 == 0) forms.drain(p);   // Eclipse Form drains Umbra once a second
-            held = items.held(p);                            // the drain may have switched the form
+            held = scythe(p);                                // the drain may have switched the form
             holds = held.isPresent();
             if (ClientChannel.hasMod(p)) {
                 boolean eclipse = holds && held.get().isForm("eclipse");

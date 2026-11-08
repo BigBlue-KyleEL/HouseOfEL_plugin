@@ -30,10 +30,13 @@ public final class CombatListener implements Listener {
     private final ReapingArc reapingArc;
     private final Function<Player, PlayerWeaponState> states;
     private final PactMenu pactMenu;
+    private final BubbleStream bubbleStream;
 
     public CombatListener(WeaponItems items, PlatformService platforms, WeaponSettings settings, Sweep sweep,
-                          ReapingArc reapingArc, Function<Player, PlayerWeaponState> states, PactMenu pactMenu) {
+                          ReapingArc reapingArc, Function<Player, PlayerWeaponState> states, PactMenu pactMenu,
+                          BubbleStream bubbleStream) {
         this.pactMenu = pactMenu;
+        this.bubbleStream = bubbleStream;
         this.items = items;
         this.platforms = platforms;
         this.settings = settings;
@@ -56,6 +59,10 @@ public final class CombatListener implements Listener {
             pactMenu.tap(p, now);
             return;
         }
+        if (held.get().weapon().skillIds().contains(BubbleStream.DEFINITION.id())) {
+            bubbleStream.input(p, "swing");   // Narashi: tap = Bubble Stream
+            return;
+        }
         reapingArc.click(p, held.get(), now);
     }
 
@@ -67,6 +74,15 @@ public final class CombatListener implements Listener {
         if (a != Action.RIGHT_CLICK_AIR && a != Action.RIGHT_CLICK_BLOCK) return;
         var held = items.held(event.getPlayer());
         if (held.isEmpty()) return;
+        if (staffOnBedrock(event.getPlayer(), held.get()) || isStaff(held.get())) {
+            // Bedrock touch: a tap on a block in reach arrives as a "use" (so taps near blocks did nothing), and a
+            // long-press on empty air as ONE use (input trace 2026-11-07). Each fires a burst; continuous fire while
+            // held comes from the hold-to-use item (BubbleStream#holdToUse + its hold loop).
+            event.setUseInteractedBlock(Event.Result.DENY);   // no doors/chests; the item use itself is allowed:
+            // the staff is a hold-to-use item, and holding it fires continuously (BubbleStream#holdToUse)
+            bubbleStream.input(event.getPlayer(), a == Action.RIGHT_CLICK_BLOCK ? "use-block" : "use-air");
+            return;
+        }
         if (scytheHoldOnBedrock(event.getPlayer())) {
             // Bedrock touch: a long-press on air arrives as repeated uses, and a tap on a block in reach as a use, so
             // neither swung the scythe. Treat both as attack clicks (Kyle 2026-11-07: hold out of range = keep attacking).
@@ -129,12 +145,24 @@ public final class CombatListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onDamageBlock(BlockDamageEvent event) {
-        if (items.held(event.getPlayer()).isPresent()) event.setCancelled(true);
+        var held = items.held(event.getPlayer());
+        if (held.isEmpty()) return;
+        event.setCancelled(true);
+        // Bedrock touch: tap + hold on a block starts mining; for the staff that is a (continuous) shot instead
+        if (staffOnBedrock(event.getPlayer(), held.get())) bubbleStream.input(event.getPlayer(), "block-hit");
     }
 
     /** Bedrock, not sneaking (sneak stays the Pact menu's), holding a weapon that swings Reaping Arc. */
     private boolean scytheHoldOnBedrock(Player p) {
         if (!settings.bedrockScytheHoldAttacks || !platforms.isBedrock(p) || p.isSneaking()) return false;
         return items.held(p).map(h -> h.weapon().skillIds().contains(ReapingArc.DEFINITION.id())).orElse(false);
+    }
+
+    private static boolean isStaff(WeaponItems.Held held) {
+        return held.weapon().skillIds().contains(BubbleStream.DEFINITION.id());
+    }
+
+    private boolean staffOnBedrock(Player p, WeaponItems.Held held) {
+        return platforms.isBedrock(p) && held.weapon().skillIds().contains(BubbleStream.DEFINITION.id());
     }
 }

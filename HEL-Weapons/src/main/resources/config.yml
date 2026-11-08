@@ -7,6 +7,36 @@ weapons:
     display-name: "Eclipse Scythe"          # working name
     tagline: "Darkness that shelters."      # placeholder
     base-item: NETHERITE_HOE                # vanilla item underneath (its own damage is cancelled)
+  narashi_staff:                            # Narashi's Sunset Bubbler (Bedrock, phone)
+    owner: Narashi
+    display-name: "Sunset Bubbler"
+    tagline: "Bubbles that never run dry."  # placeholder
+    base-item: BLAZE_ROD
+    item-model: "hel_weapons:narashi_staff"  # placeholder icon until the staff model is ported (Geyser mapping: narashi_staff.json)
+
+# Bubble Stream (Narashi's tap; 2026-11-07): every tap releases a few fast bubbles that soap what they hit.
+# Simulated on the server (no entities). Visuals are placeholder dust particles until the Effects stage.
+bubble-stream:
+  bubbles-per-tap: {min: 3, max: 4}
+  release-gap-ticks: 1          # ticks between the bubbles of one tap
+  min-tap-interval-ms: 220      # fire-rate cap (rapid tapping = machine gun, up to ~4.5 taps a second)
+  speed: 1.6                    # blocks per tick (32 blocks a second)
+  range: 32                     # blocks before a bubble pops on its own
+  spread-degrees: 2.5           # small random spread per bubble
+  damage: 1.5                   # per hit (light: the big damage is Big Bubble's)
+  target-hit-interval-ms: 250   # one mob takes Stream damage at most this often per shooter (every bubble still soaps)
+  hit-radius: 0.35              # bubble size for hit checks
+  aim-assist:                   # touch aim help: bubbles drift toward the enemy nearest her aim
+    degrees: 12                 # cone around her aim; 0 = off
+    range: 32
+    turn: 0.12                  # how strongly they steer each tick (0..1)
+  soap-seconds: 10              # how long a hit mob stays soaped (Big Bubble chain-pops soaped mobs, later)
+  max-bubbles:
+    per-player: 32
+    server: 160
+  view-range: 64
+  particle-size: 0.9
+  trace-input: false           # log which inputs fire the stream (was on for the 2026-11-07 touch tests)
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
@@ -85,7 +115,7 @@ skill-bar:
   veil-step-message: "Veil Step button pressed"
 
 bedrock:
-  scythe-no-mining: true      # Bedrock players can't break blocks while holding the scythe (tap + hold still attacks)
+  scythe-no-mining: true      # Bedrock players can't break blocks while holding the scythe or Narashi's staff (tap + hold still attacks)
   scythe-hold-attacks: true   # touch: holding on air / tapping a block in reach swings the scythe (it arrived as a "use")
 
 targets:                      # shared filter: hostile + neutral mobs only
