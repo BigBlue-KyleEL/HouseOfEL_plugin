@@ -189,3 +189,11 @@ selects normally.
 - **Deploy:** jar `3fe5be41...`, mapping `hel_weapons.json` `1f6e968a...` (backups in
   `plugin-backups/scythe-hold-to-use-20261108/`). Restarted at 10:57 with 0 players: 0 ERROR lines, "Registered 29
   custom items" (same count), no Geyser warnings.
+
+## Round 5 (2026-11-08): old scythes never became hold-to-use
+- **Kyle:** still one swing. A temporary trace showed his scythe had no CONSUMABLE component, so the hold never started.
+  The old-item refresh checked for USE_EFFECTS, which every item has by default, so it never ran on old scythes.
+- **Fix:** the refresh checks CONSUMABLE. With a freshly given scythe the trace showed the hand raised the whole hold
+  (one 24 s hold fed 94 clicks, about 51 swings at the normal combo pace, stopping on release). **Kyle: worked.**
+- **Same check in Narashi's staff** (`BubbleStream` tick): old staffs would stay plain too. Left for the staff's session.
+- Temporary trace removed. Jar `fdd23fc0...`; restarted 11:13 with 0 players, 0 ERROR lines, 29 custom items.

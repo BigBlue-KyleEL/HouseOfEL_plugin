@@ -78,7 +78,9 @@ public final class ScytheHold implements Listener {
         long now = System.currentTimeMillis();
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (ticks % 20 == 0) scythe(p).ifPresent(h -> {
-                if (!h.stack().hasData(DataComponentTypes.USE_EFFECTS)) items.refresh(h);   // an older scythe
+                // an older scythe. Check CONSUMABLE, not USE_EFFECTS: every item has a default USE_EFFECTS, so that
+                // check never fired and old scythes stayed plain (diagnosed 2026-11-08)
+                if (!h.stack().hasData(DataComponentTypes.CONSUMABLE)) items.refresh(h);
             });
             if (!settings.bedrockScytheHoldAttacks || !p.isHandRaised() || p.isSneaking() || !platforms.isBedrock(p)) continue;
             Optional<WeaponItems.Held> held = scythe(p);
