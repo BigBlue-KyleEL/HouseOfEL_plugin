@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 13]   # 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 14]   # 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -490,8 +490,13 @@ def veil_fx(out: dict[str, bytes]):
 # "%y" means a share of the control's OWN height, so it only works in a width (vanilla: ["100%y", "100%"]). 1.0.10 used
 # "9.75%y" for the button's height too, which pointed at itself and drew the button 0 px tall (Kyle 2026-11-07).
 SKILL_SIZE, SKILL_COLUMN_W, SKILL_LIFT = "9.75%", "22%y", "-26%"
-# vanilla hud_screen.json maps the keyboard's button.slot8 (key "8") to button.slot_8, which selects the 8th slot
-SKILL_SLOT_BUTTON = "button.slot_8"
+# How the button selects the slot (Kyle 2026-11-08: the button did nothing; no press ever reached the server with
+# 1.0.10-1.0.13, which mapped it to button.slot_8 - that is the keyboard "8" key's global mapping, not something a HUD
+# button can send). The game's own touch hotbar slots (vanilla ui.brarchive: hud gui_hotbar_slot_button_prototype) map
+# menu_select -> button.hotbar_select inside the "hotbar_items" collection, and the slot is the item's collection index.
+# The button does exactly that: collection "hotbar_items", index SKILL_SLOT_INDEX (0-based: 7 = slot 8).
+SKILL_SLOT_BUTTON = "button.hotbar_select"
+SKILL_SLOT_INDEX = 7
 
 
 def skill_button(out: dict[str, bytes]):
@@ -542,9 +547,12 @@ def skill_button(out: dict[str, bytes]):
               "anchor_to": "bottom_middle", "offset": [0, SKILL_LIFT], "layer": 40,
               "default_control": "default", "hover_control": "hover", "pressed_control": "pressed",
               "focus_enabled": False, "prevent_touch_input": True,
+              "collection_index": SKILL_SLOT_INDEX,
               "button_mappings": [
-                  {"from_button_id": "button.menu_select", "to_button_id": SKILL_SLOT_BUTTON, "mapping_type": "pressed"},
-                  {"from_button_id": "button.menu_ok", "to_button_id": SKILL_SLOT_BUTTON, "mapping_type": "focused"}],
+                  {"from_button_id": "button.menu_select", "to_button_id": SKILL_SLOT_BUTTON, "mapping_type": "pressed",
+                   "button_up_right_of_first_refusal": True},
+                  {"to_button_id": "button.slot_pressed", "mapping_type": "pressed"}],
+              "bindings": [{"binding_collection_name": "hotbar_items", "binding_type": "collection_details"}],
               "controls": [{"default": picture("skill_veil")}, {"hover": picture("skill_veil")},
                            {"pressed": picture("skill_veil_pressed")}]},
           "skill_bar": {
@@ -552,7 +560,7 @@ def skill_button(out: dict[str, bytes]):
               "anchor_to": "bottom_right", "layer": 40,
               "controls": [
                   {"hel_vis@hel_umbra.data_control": {}},
-                  {"buttons": {"type": "panel", "size": ["100%", "100%"], "layer": 40,
+                  {"buttons": {"type": "panel", "size": ["100%", "100%"], "layer": 40, "collection_name": "hotbar_items",
                                "controls": [{"veil@hel_skill.veil_button": {}},
                                             {"veil_cd@hel_skill.veil_cooldown": {}}],
                                "bindings": [{"binding_type": "view", "source_control_name": "hel_vis",

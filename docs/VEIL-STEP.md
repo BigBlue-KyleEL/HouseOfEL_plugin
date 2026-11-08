@@ -83,3 +83,16 @@ Not changed: the Geyser mapping, HEL-WeaponsExt, the Java pack and the client mo
 - **Teleport feel on Bedrock:** she's moved by 4 small server teleports. It may look like a quick blink-slide rather
   than a smooth slide.
 - **Countdown:** depends on Bedrock passing a second hidden-tip stream to the HUD, like the Umbra bar does.
+
+## Round 1 (2026-11-08): the button did nothing
+- **Kyle:** tapping the button does nothing. The logs show the button had **never** reached the server, not even in the
+  preview (no `[skill-bar]` press in any log since 1.0.10).
+- **Cause:** the button sent `button.slot_8`. That's the keyboard "8" key's global mapping, not something a HUD button
+  can send.
+- **Fix, pack 1.0.14:** the button now works like the game's own touch hotbar slots (vanilla `ui.brarchive`, hud
+  `gui_hotbar_slot_button_prototype`): `menu_select` -> `button.hotbar_select`, inside the `hotbar_items` collection,
+  collection index 7 (= slot 8). Same spot, art and countdown. Server code unchanged.
+- **Server-side check:** tapping the real hotbar slot 8 with the scythe in another slot should dash too. That shows
+  whether the server part works independently of the button.
+- Deploy: pack `14ab8697...` (1.0.13 backed up in `plugin-backups/veil-step-20261108/`). Restarted 11:48 with 0 players,
+  0 ERROR lines.
