@@ -638,12 +638,20 @@ def narashi_mapping():
                         "minecraft:max_stack_size": 1}}]}}
 
 
+# must match ScytheHold.HOLD_SECONDS in HEL-Weapons
+SCYTHE_HOLD_SECONDS = 3600
+
+
 def geyser_mapping(display_name: str):
     return {"format_version": 2, "items": {"minecraft:netherite_hoe": [
         {"type": "definition", "model": f"hel_weapons:miriyoku_scythe_{f}",
          "bedrock_identifier": f"hel_weapons:miriyoku_scythe_{f}", "display_name": display_name,
          "bedrock_options": {"icon": f"hel_weapons.miriyoku_scythe_{f}", "display_handheld": True, "allow_offhand": False,
-                             "tags": ["minecraft:is_hoe", "minecraft:is_tool", "minecraft:netherite_tier"]}}
+                             "tags": ["minecraft:is_hoe", "minecraft:is_tool", "minecraft:netherite_tier"]},
+         # hold-to-use (Kyle 2026-11-08): a Bedrock touch hold on empty air keeps attacking (HEL-Weapons ScytheHold)
+         "components": {"minecraft:consumable": {"consume_seconds": SCYTHE_HOLD_SECONDS, "animation": "none"},
+                        "minecraft:use_effects": {"speed_multiplier": 1.0},   # full walk speed while holding
+                        "minecraft:max_stack_size": 1}}
         for f in ("normal", "eclipse")]}}
 
 

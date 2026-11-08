@@ -110,6 +110,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE, this::state), this);
         noMining = new ScytheNoMining(this, settings, items, platforms, java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF));
         pm.registerEvents(noMining, this);
+        pm.registerEvents(new ScytheHold(this, settings, items, platforms, reapingArc, this::state, MIRIYOKU_SCYTHE), this);
         pm.registerEvents(new ModpackCheck(this, settings, platforms), this);
         pack = new JavaPackService(this, platforms, cfg.getConfigurationSection("java-pack"));
         pm.registerEvents(pack, this);

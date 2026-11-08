@@ -87,7 +87,10 @@ public final class CombatListener implements Listener {
             // Bedrock touch: a long-press on air arrives as repeated uses, and a tap on a block in reach as a use, so
             // neither swung the scythe. Treat both as attack clicks (Kyle 2026-11-07: hold out of range = keep attacking).
             // Same gate as a swing: one click per dedupe window, and a swing already mid-way queues at most one more.
-            event.setUseItemInHand(Event.Result.DENY);
+            // On air the item use is allowed: the scythe is a hold-to-use item and holding it keeps attacking
+            // (ScytheHold). On a block it stays denied (a netherite hoe would till dirt); holding on a block already
+            // repeats attack signals.
+            if (a == Action.RIGHT_CLICK_BLOCK) event.setUseItemInHand(Event.Result.DENY);
             event.setUseInteractedBlock(Event.Result.DENY);
             Player p = event.getPlayer();
             long now = System.currentTimeMillis();

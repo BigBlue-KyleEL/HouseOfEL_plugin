@@ -168,3 +168,24 @@ selects normally.
 - **Deploy:** jar `c96a9013...` (it has the other session's staff work too; backups in
   `plugin-backups/scythe-hold-attacks-20261107/`); server config gets only the new line. Restarted at 13:48 with 0
   players, 0 ERROR lines.
+
+## Round 4 (2026-11-08): hold on empty air, for real (hold-to-use scythe)
+- **Why round 3 wasn't enough:** Narashi's session traced Kyle's phone (touch, classic controls) on 2026-11-07. A finger
+  held on empty sky sends ONE "use" after the long-press delay and then nothing: no repeats, no flag, no release. So the
+  scythe attacked once and stopped. On a block or mob the phone repeats attack signals, which is why hold works there.
+- **Fix: the scythe is a hold-to-use item** (the mechanism from Narashi's staff, which Kyle confirmed on 2026-11-08). For a
+  usable item the phone reports both the press and the release, so the server sees the hand raised the whole time.
+  - `ScytheHold` (new): adds the item components on create and to old scythes when held (`WeaponItems.customize` /
+    `refresh`): CONSUMABLE (3600 s, no pose, silent, no particles), USE_EFFECTS (sprint allowed, full walk speed),
+    max stack 1. Cancels `PlayerItemConsumeEvent` for the scythe. Every tick, a Bedrock player (not sneaking) with the
+    hand raised and the scythe in hand feeds an attack click through the normal swing gate into Reaping Arc.
+  - `CombatListener`: the Bedrock scythe "use" on air no longer denies the item use (the hold must start); on a block it
+    stays denied (a netherite hoe would till).
+  - Geyser mapping (`port_spike_packs.py geyser_mapping`, `SCYTHE_HOLD_SECONDS` = 3600, both forms): the same
+    consumable / use_effects / max_stack_size components. The resource pack itself is byte-identical, so no version bump.
+- **Java:** unchanged. A Java right click still denies the use (no hand raise), and the hold loop is Bedrock only: a Java
+  attack is a left click that Better Combat animates on the player's own screen.
+- **Form switch:** `setForm` only edits the item's meta (components stay); the 1 s refresh re-adds them if missing.
+- **Deploy:** jar `3fe5be41...`, mapping `hel_weapons.json` `1f6e968a...` (backups in
+  `plugin-backups/scythe-hold-to-use-20261108/`). Restarted at 10:57 with 0 players: 0 ERROR lines, "Registered 29
+  custom items" (same count), no Geyser warnings.
