@@ -6,7 +6,6 @@ import com.houseofel.weapons.engine.SkillTag;
 import com.houseofel.weapons.engine.VeilStepRules;
 import com.houseofel.weapons.engine.WeaponSettings;
 import com.houseofel.weapons.fx.BedrockFx;
-import io.papermc.paper.entity.TeleportFlag;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -223,11 +222,11 @@ public final class VeilStep implements Listener {
         dash.ticksLeft--;
         boolean last = dash.ticksLeft <= 0 || dash.blocked;
         if (ox != 0 || oy != 0 || oz != 0) {
+            // loc carries where she is looking right now, so the camera keeps its direction. (The first build passed
+            // yaw/pitch 0 with the "relative rotation" flags; Paper deprecated those for removal and ignores them now,
+            // so every dash turned her to face south - Kyle 2026-11-09.)
             Location to = loc.clone().add(ox, oy, oz);
-            to.setYaw(0);
-            to.setPitch(0);
-            // keep the player's own camera: yaw / pitch relative (+0)
-            p.teleport(to, TeleportFlag.Relative.YAW, TeleportFlag.Relative.PITCH);
+            p.teleport(to);
             trail(dash.trailFrom, to, dash.eclipse);
             dash.trailFrom = to.clone();
         }

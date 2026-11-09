@@ -96,3 +96,17 @@ Not changed: the Geyser mapping, HEL-WeaponsExt, the Java pack and the client mo
   whether the server part works independently of the button.
 - Deploy: pack `14ab8697...` (1.0.13 backed up in `plugin-backups/veil-step-20261108/`). Restarted 11:48 with 0 players,
   0 ERROR lines.
+
+## Round 2 (2026-11-09): PC test with the 8 key; the dash turned her camera
+- **Server log of Kyle's PC session:**
+  - 12 dashes, all a full 7 blocks except one (0 blocks, "stopped at a wall"; to be confirmed whether he was against a
+    block);
+  - "moving", "input" and "in the air" all seen, so Bedrock does send movement keys;
+  - every press inside the cooldown was refused.
+- **Kyle:** after the dash she always faces one fixed direction. Direction must not change during or after the dash.
+- **Cause:** each slice teleported with yaw/pitch 0 plus Paper's "relative rotation" flags. Paper deprecated those for
+  removal and ignores them, so the 0 was applied as-is (facing south).
+- **Fix:** each slice teleports to her location with her current rotation; no flags. Jar `3f1eedc8...` (previous backed
+  up as `HEL-Weapons-0.1.0-SNAPSHOT.jar.v1-5ee4e006`). Restarted 15:27 with 0 players, 0 ERROR lines.
+- **Possible side effect:** if she's turning the camera during the 0.2 s dash, it may snap back by a few degrees
+  (to the last rotation the server had).
