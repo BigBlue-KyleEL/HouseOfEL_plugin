@@ -43,6 +43,19 @@ class FxMessageTest {
                 "id", "hel_weapons:hit_spark", "range", 48.0));
         assertEquals(2.0, p.y());
         assertEquals("hel_weapons:hit_spark", p.id());
+        assertNull(p.viewer(), "no viewer: everyone in range");
+        var mine = (FxMessage.Particle) FxMessage.parse(Map.of("type", "particle", "world", id, "x", 1.0, "y", 2.0,
+                "z", 3.0, "id", "hel_weapons:veil_streak", "range", 48.0, "viewer", id));
+        assertEquals(id, mine.viewer());
+    }
+
+    @Test
+    void shake() {
+        assertEquals(new FxMessage.Shake(id, 0.1f, 0.2f, false),
+                FxMessage.parse(Map.of("type", "shake", "target", id, "intensity", 0.1, "seconds", 0.2)));
+        assertEquals(true, ((FxMessage.Shake) FxMessage.parse(Map.of("type", "shake", "target", id, "intensity", 0.1,
+                "seconds", 0.2, "rotational", true))).rotational());
+        assertNull(FxMessage.parse(Map.of("type", "shake", "target", id)), "no numbers: ignored");
     }
 
     @Test

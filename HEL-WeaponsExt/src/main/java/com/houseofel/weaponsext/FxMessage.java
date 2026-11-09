@@ -15,7 +15,11 @@ sealed interface FxMessage {
 
     record Animate(UUID target, String animation, String controller, String stop, float blend) implements FxMessage {}
 
-    record Particle(UUID world, double x, double y, double z, String id, double range) implements FxMessage {}
+    /** viewer null = every Bedrock player in range; else only that player (e.g. first-person dash streaks). */
+    record Particle(UUID world, double x, double y, double z, String id, double range, UUID viewer) implements FxMessage {}
+
+    /** A camera shake on one Bedrock player's screen (Veil Step's first-person kick). */
+    record Shake(UUID target, float intensity, float seconds, boolean rotational) implements FxMessage {}
 
     /** A hidden "tip" text to one player, read by the pack's HUD (the Umbra bar). */
     record Hud(UUID target, String text) implements FxMessage {}
@@ -45,7 +49,9 @@ sealed interface FxMessage {
                 case "hurt" -> m.get("target") instanceof UUID t ? new Hurt(t) : null;
                 case "hud" -> new Hud((UUID) m.get("target"), str(m, "text"));
                 case "particle" -> new Particle((UUID) m.get("world"), num(m, "x"), num(m, "y"), num(m, "z"),
-                        str(m, "id"), num(m, "range"));
+                        str(m, "id"), num(m, "range"), m.get("viewer") instanceof UUID v ? v : null);
+                case "shake" -> new Shake((UUID) m.get("target"), (float) num(m, "intensity"), (float) num(m, "seconds"),
+                        Boolean.TRUE.equals(m.get("rotational")));
                 default -> null;
             };
         } catch (ClassCastException | NullPointerException e) {

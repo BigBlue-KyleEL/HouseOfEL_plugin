@@ -150,6 +150,9 @@ public final class VeilStep implements Listener {
                 + " b), " + distance + " b over " + settings.veilStepDashTicks + " ticks"
                 + (onGround ? "" : ", in the air"));
         sendHud(p, now, true);
+        if (settings.veilStepShakeIntensity > 0 && platforms.isBedrock(p)) {
+            BedrockFx.shake(p, settings.veilStepShakeIntensity, settings.veilStepShakeSeconds, false);
+        }
         step(p, dash);   // first slice right away, so the press feels instant
     }
 
@@ -229,6 +232,7 @@ public final class VeilStep implements Listener {
             p.teleport(to);
             trail(dash.trailFrom, to, dash.eclipse);
             dash.trailFrom = to.clone();
+            streaks(p, dash);
         }
         p.setFallDistance(0);
         if (last) {
@@ -278,6 +282,29 @@ public final class VeilStep implements Listener {
             javaDust(at, eclipse, 3, 0.15);
         }
     }
+
+    /**
+     * First person: a ring of pixels ahead of her eye, around the edges of her view (never the middle), at two
+     * distances. She moves ~1.75 blocks a tick, so she passes them at once and they rush by. Only she sees them.
+     */
+    private void streaks(Player p, Dash dash) {
+        if (!settings.veilStepFirstPersonStreaks || !platforms.isBedrock(p)) return;
+        Location eye = p.getEyeLocation();
+        double rx = -dash.dz, rz = dash.dx;   // her right-hand side, perpendicular to the dash
+        String id = dash.eclipse ? "hel_weapons:veil_streak_e" : "hel_weapons:veil_streak";
+        for (double ahead : STREAK_AHEAD) {
+            for (int k = 0; k < STREAK_POINTS; k++) {
+                double a = Math.toRadians(k * 360.0 / STREAK_POINTS + (ahead > 2 ? 30 : 0));
+                double side = Math.cos(a) * STREAK_RADIUS, up = Math.sin(a) * STREAK_RADIUS * 0.75;
+                Location at = eye.clone().add(dash.dx * ahead + rx * side, up, dash.dz * ahead + rz * side);
+                BedrockFx.particleFor(p, at, id, settings.viewRange);
+            }
+        }
+    }
+
+    private static final double[] STREAK_AHEAD = {1.3, 2.6};
+    private static final int STREAK_POINTS = 6;
+    private static final double STREAK_RADIUS = 0.9;
 
     /** Java viewers only (Bedrock viewers get the pack particles, so no doubles through Geyser). */
     private void javaDust(Location at, boolean eclipse, int count, double spread) {

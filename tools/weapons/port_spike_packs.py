@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 14]   # 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 15]   # 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -457,7 +457,13 @@ VEIL_FX = {
     "veil_trail": (5, 0.12, 0.12, 0.24, (0.1, 0.5), 0.3, {"0.0": [0.78, 0.06, 0.18, 1], "0.5": [0.45, 0.02, 0.08, 1], "1.0": [0.08, 0.03, 0.05, 1]}),
     "veil_burst_e": (16, 0.16, 0.18, 0.34, (1.5, 3.4), 0.4, {"0.0": [0.55, 0.24, 0.78, 1], "0.3": [0.45, 0.04, 0.2, 1], "0.65": [0.25, 0.02, 0.2, 1], "1.0": [0.07, 0.0, 0.07, 1]}),
     "veil_trail_e": (6, 0.13, 0.14, 0.26, (0.1, 0.5), 0.35, {"0.0": [0.45, 0.04, 0.2, 1], "0.5": [0.22, 0.03, 0.25, 1], "1.0": [0.06, 0.0, 0.05, 1]}),
+    # first person (Kyle 2026-11-09): a few small pixels per point of a ring around her view; only she sees them
+    "veil_streak": (3, 0.06, 0.10, 0.18, (0.0, 0.2), 0.08, {"0.0": [1, 0.95, 0.93, 1], "0.4": [0.86, 0.1, 0.16, 1], "1.0": [0.3, 0.02, 0.06, 1]}),
+    "veil_streak_e": (3, 0.065, 0.10, 0.18, (0.0, 0.2), 0.08, {"0.0": [0.55, 0.24, 0.78, 1], "0.4": [0.45, 0.04, 0.2, 1], "1.0": [0.1, 0.0, 0.08, 1]}),
 }
+
+# TEMPORARY (2026-11-09, "no countdown was shown"): print the kept skill tip and the latest tip beside the button
+SKILL_DEBUG = True
 
 
 def veil_fx(out: dict[str, bytes]):
@@ -558,7 +564,17 @@ def skill_button(out: dict[str, bytes]):
           "skill_bar": {
               "type": "panel", "size": [SKILL_COLUMN_W, "100%"], "anchor_from": "bottom_right",
               "anchor_to": "bottom_right", "layer": 40,
-              "controls": [
+              "controls": ([
+                  {"hel_dbg_cd@hel_skill.cd_data": {}},
+                  {"debug_skill": {
+                      "type": "label", "text": "#text", "layer": 60, "color": [1, 1, 1], "shadow": True,
+                      "font_scale_factor": 0.8, "anchor_from": "bottom_middle", "anchor_to": "bottom_middle",
+                      "offset": [0, "-38%"],
+                      "bindings": [{"binding_name": "#tip_text", "binding_condition": "always"},
+                                   {"binding_type": "view", "source_control_name": "hel_dbg_cd",
+                                    "resolve_sibling_scope": True,
+                                    "source_property_name": "('kept=' + #preserved_text + ' tip=' + #tip_text)",
+                                    "target_property_name": "#text"}]}}] if SKILL_DEBUG else []) + [
                   {"hel_vis@hel_umbra.data_control": {}},
                   {"buttons": {"type": "panel", "size": ["100%", "100%"], "layer": 40, "collection_name": "hotbar_items",
                                "controls": [{"veil@hel_skill.veil_button": {}},

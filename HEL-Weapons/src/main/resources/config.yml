@@ -136,6 +136,10 @@ veil-step:
   deny-sound: true            # a soft click when pressed on cooldown or with the air dash used
   bedrock-cooldown-on-button: true   # the button dims and counts down the seconds left
   trail-spacing: 0.5          # blocks between trail bursts along the path
+  first-person:               # what SHE sees (Bedrock; Kyle 2026-11-09)
+    streaks: true             # crimson pixels rushing past the edges of her view during the dash (only she sees them)
+    shake: 0.06               # small camera kick when she dashes; 0 = off
+    shake-seconds: 0.2
 
 targets:                      # shared filter: hostile + neutral mobs only
   include-passive: false      # cows, sheep, ... (off)

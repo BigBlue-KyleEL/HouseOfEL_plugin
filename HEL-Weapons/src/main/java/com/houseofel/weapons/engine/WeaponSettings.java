@@ -94,6 +94,9 @@ public final class WeaponSettings {
     public final Set<String> veilStepExcludedCauses;
     public final boolean veilStepDenySound, veilStepBedrockHud;
     public final double veilStepTrailSpacing;
+    /** First person (Kyle 2026-11-09: the dasher should see something too): pixel streaks around her view + a kick. */
+    public final boolean veilStepFirstPersonStreaks;
+    public final double veilStepShakeIntensity, veilStepShakeSeconds;
 
     // modpack check
     public final boolean modCheckEnabled;
@@ -219,6 +222,9 @@ public final class WeaponSettings {
         veilStepDenySound = c.getBoolean("veil-step.deny-sound", true);
         veilStepBedrockHud = c.getBoolean("veil-step.bedrock-cooldown-on-button", true);
         veilStepTrailSpacing = Math.max(0.25, c.getDouble("veil-step.trail-spacing", 0.5));
+        veilStepFirstPersonStreaks = c.getBoolean("veil-step.first-person.streaks", true);
+        veilStepShakeIntensity = c.getDouble("veil-step.first-person.shake", 0.06);
+        veilStepShakeSeconds = c.getDouble("veil-step.first-person.shake-seconds", 0.2);
 
         modCheckEnabled = c.getBoolean("modpack-check.enabled", true);
         modCheckDelayTicks = Math.round(c.getDouble("modpack-check.delay-seconds", 8) * 20);

@@ -110,3 +110,24 @@ Not changed: the Geyser mapping, HEL-WeaponsExt, the Java pack and the client mo
   up as `HEL-Weapons-0.1.0-SNAPSHOT.jar.v1-5ee4e006`). Restarted 15:27 with 0 players, 0 ERROR lines.
 - **Possible side effect:** if she's turning the camera during the 0.2 s dash, it may snap back by a few degrees
   (to the last rotation the server had).
+
+## Round 3 (2026-11-09): first-person effects; countdown readout
+- **Kyle:**
+  1. The 0-block dash was against a 2-block cliff face, so it correctly stopped at the wall.
+  2. Effects show, but the dasher needs something to see in first person.
+  3. No countdown shown (PC).
+- **First person (new):**
+  - **Streaks:** each dash tick, a ring of 6 small pixel bursts at 1.3 and 2.6 blocks ahead of her eye, 0.9 blocks off
+    the centre line, so never in the middle of her view. She moves ~1.75 b/tick, so they rush past.
+    - Particles `hel_weapons:veil_streak[_e]`.
+    - Sent to her alone: HEL-WeaponsExt particle messages now take an optional `viewer`.
+  - **Kick:** a small positional camera shake (0.06 for 0.2 s) at the press, via Geyser's public camera API
+    (`GeyserConnection#camera().shakeCamera`). New WeaponFxEvent type `shake`.
+  - Config `veil-step.first-person.streaks / shake / shake-seconds` (shake 0 = off). Bedrock only.
+- **Countdown:** **TEMPORARY** readout beside the button (`SKILL_DEBUG` in `port_spike_packs.py`). It shows what the HUD
+  keeps (`kept=helskill:v3`) and the latest tip, always visible. If it never says `helskill`, the tips don't reach
+  the HUD; if it does but no digit shows, the overlay is the problem.
+- **Deploy:**
+  - jar `a544fcbe...`, extension `966fc737...`, pack **1.0.15** `f2175e13...`, plus the config lines;
+  - backups in `plugin-backups/veil-step-fp-20261109/`;
+  - restarted 15:37 with 0 players, 0 ERROR lines, extension listening.

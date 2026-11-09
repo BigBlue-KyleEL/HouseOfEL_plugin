@@ -120,6 +120,7 @@ public class HelWeaponsExtension implements Extension {
                 case FxMessage.Particle p -> particle(p);
                 case FxMessage.Hud h -> hud(h);
                 case FxMessage.Hurt h -> hurt(h);
+                case FxMessage.Shake s -> shake(s);
             }
         } catch (RuntimeException e) {   // a broken effect must never break the swing that fired it
             logger().error("Bedrock effect failed: " + msg + ": " + e);
@@ -157,6 +158,16 @@ public class HelWeaponsExtension implements Extension {
         }
     }
 
+    /** Geyser's public camera API (GeyserConnection#camera, a CameraShakePacket under the hood). */
+    private void shake(FxMessage.Shake s) {
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            if (!s.target().equals(conn.javaUuid())) continue;
+            conn.camera().shakeCamera(s.intensity(), s.seconds(), s.rotational()
+                    ? org.geysermc.geyser.api.bedrock.camera.CameraShake.ROTATIONAL
+                    : org.geysermc.geyser.api.bedrock.camera.CameraShake.POSITIONAL);
+        }
+    }
+
     private void hud(FxMessage.Hud h) {
         for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
             if (!h.target().equals(conn.javaUuid())) continue;
@@ -183,6 +194,7 @@ public class HelWeaponsExtension implements Extension {
         double r2 = p.range() * p.range();
         for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
             if (conn.javaUuid() == null) continue;
+            if (p.viewer() != null && !p.viewer().equals(conn.javaUuid())) continue;
             Player viewer = Bukkit.getPlayer(conn.javaUuid());
             if (viewer == null || viewer.getWorld() != world) continue;
             Location v = viewer.getLocation();

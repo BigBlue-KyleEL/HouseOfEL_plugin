@@ -35,6 +35,18 @@ public final class BedrockFx {
         WeaponFxEvent.fire(Map.of("type", "hurt", "target", target.getUniqueId()));
     }
 
+    /** A pack particle only {@code viewer} sees (if they are on Bedrock), e.g. first-person dash streaks. */
+    public static void particleFor(Player viewer, Location at, String id, double range) {
+        WeaponFxEvent.fire(Map.of("type", "particle", "world", at.getWorld().getUID(),
+                "x", at.getX(), "y", at.getY(), "z", at.getZ(), "id", id, "range", range, "viewer", viewer.getUniqueId()));
+    }
+
+    /** A camera shake on {@code target}'s own screen (Bedrock). */
+    public static void shake(Player target, double intensity, double seconds, boolean rotational) {
+        WeaponFxEvent.fire(Map.of("type", "shake", "target", target.getUniqueId(), "intensity", intensity,
+                "seconds", seconds, "rotational", rotational));
+    }
+
     public static void particle(Location at, String id, double range) {
         WeaponFxEvent.fire(Map.of("type", "particle", "world", at.getWorld().getUID(),
                 "x", at.getX(), "y", at.getY(), "z", at.getZ(), "id", id, "range", range));
