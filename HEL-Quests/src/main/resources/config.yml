@@ -1,0 +1,10 @@
+# HEL-Quests config.
+#
+# Quest files live in plugins/HEL-Quests/quests/ (one .yml per quest).
+# Each quest names a "giver" key; this section binds that key to a real Citizens NPC.
+#
+# To bind: stand near the NPC, run /npc select, then /npc id (or look at /npc list),
+# put that number below, then run /hel quest reload.
+# -1 means "not bound yet" - the quest exists but no NPC offers it.
+givers:
+  errand_giver: -1

@@ -1,0 +1,33 @@
+# Sample quest. One file = one quest. The file name does not matter; "id" does.
+#
+# Step types:
+#   deliver - bring <amount> of <item> back to the giver (taken from the player on turn-in)
+#   talk    - just come back and talk to the giver
+# Each step's "prompt" is what the giver says while that step is the current one.
+id: first_errand
+name: First Errand
+giver: errand_giver            # key bound to a Citizens NPC id in config.yml (givers:)
+
+dialogue:
+  - "Oh, hello there! You look like someone who can swing an axe."
+  - "My woodpile's empty. Could you fetch me 3 oak logs?"
+accept-label: "Sure, I'll help"
+decline-label: "Not right now"
+on-accept: "Wonderful! Bring me 3 oak logs whenever you have them."
+on-decline: "No worries. Come back if you change your mind."
+
+steps:
+  - type: deliver
+    item: oak_log
+    amount: 3
+    prompt: "Still need those 3 oak logs, friend."
+
+completion:
+  - "These are perfect, thank you!"
+  - "Here, take this for your trouble."
+
+rewards:
+  - item: diamond
+    amount: 1
+
+already-done: "Thanks again for the logs. The fire's been roaring ever since."

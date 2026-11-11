@@ -1,0 +1,12 @@
+name: HEL-Quests
+version: 0.1.0
+main: com.houseofel.quests.HELQuests
+api-version: '1.13'
+author: Kyle
+description: House of EL - quest engine (data-driven quests from quest-giver NPCs)
+depend: [Citizens, HEL-Core]
+softdepend: [floodgate]
+permissions:
+  houseofel.quests.admin:
+    description: /hel quest reload|status|reset (admin and testing)
+    default: false

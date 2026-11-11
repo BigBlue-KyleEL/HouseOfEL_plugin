@@ -20,6 +20,10 @@ Gradle multi-module project, 5 plugin modules:
   sub-command registry. HEL-Core and Floodgate/Geyser are reached by reflection only (no compile or hard
   dependency: live runs an older HEL-Core without the registry)
 
+- `HEL-Quests` — data-driven quest engine: quests are YAML files in `plugins/HEL-Quests/quests/`, givers bound to
+  Citizens NPC ids in its config.yml, per-player state in `plugins/HEL-Quests/players/<uuid>.yml`; owns `/hel quest`
+  through HEL-Core's sub-command registry. Java gets Paper Dialogs, Bedrock gets Floodgate forms
+
 `HEL-BlueprintExt/` is a **separate** Gradle build (a Geyser extension, compiled against the live
 Geyser jar), not part of the root build: `.\gradlew.bat -p HEL-BlueprintExt build`.
 `HEL-WeaponsExt/` is the same kind of separate Geyser-extension build (Bedrock drawing for HEL-Weapons; its only
