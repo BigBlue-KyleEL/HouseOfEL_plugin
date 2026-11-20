@@ -8,10 +8,19 @@ import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -89,6 +98,10 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     /** Tiles already reported as "slot pool full" (cleared once they get a slot or end). */
     private final Set<String> slotWarned = new HashSet<>();
     private TilesWatcher tilesWatcher;
+    /** One tappable name-tag marker per active build (Bedrock only); tapping it opens that build's menu. */
+    private BlueprintMarkers markers;
+    /** A tap often arrives as two events (both hands, interact + interact-at, or a hit); one menu per tap. */
+    private final ItemControls.Debounce markerTaps = new ItemControls.Debounce(300);
 
     @Override
     public void onEnable() {
@@ -107,6 +120,11 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             getLogger().warning("Floodgate not found: no player counts as Bedrock, so nobody will see the blueprints.");
         } else {
             form = new BlueprintForm(this);
+        }
+        markers = new BlueprintMarkers(new MarkerEntities(this));
+        int leftovers = markers.removeLeftovers();
+        if (leftovers > 0) {
+            getLogger().info("Removed " + leftovers + " leftover blueprint marker(s)");
         }
         loadTiles();
         restoreState();
@@ -134,6 +152,9 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     public void onDisable() {
         carriers.values().forEach(BlueprintCarrier::remove);
         carriers.clear();
+        if (markers != null) {
+            markers.removeAll();
+        }
         // Keep the tiles so a restart keeps their "since"; the carriers themselves are gone.
         if (!state.isEmpty()) {
             writeState(state.withoutCarriers());
@@ -459,6 +480,99 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         if (!next.equals(state)) {
             writeState(next);
         }
+        markers.reconcile(markerSpecs(selector.active(), state), viewers());
+    }
+
+    /**
+     * The marker each slotted active build should have: at the share's placement origin from placements.json (the
+     * corner Kyle lined it up from, also for rotated shares, whose tile box starts elsewhere), named after the share.
+     */
+    static Map<String, BlueprintMarkers.Spec> markerSpecs(Collection<BlueprintSelector.Active> active, ActiveState state) {
+        Map<String, BlueprintMarkers.Spec> out = new LinkedHashMap<>();
+        for (BlueprintSelector.Active a : active) {
+            if (state.entry(a.tile().id()) == null) {
+                continue;   // not shown to Bedrock (slot pool full)
+            }
+            Placement p = a.placement();
+            String name = p.displayName() == null || p.displayName().isBlank() ? a.tile().id() : p.displayName();
+            out.put(a.tile().id(), new BlueprintMarkers.Spec(a.tile().id(), name, p.dimension(), p.x(), p.y(), p.z()));
+        }
+        return out;
+    }
+
+    private List<BlueprintMarkers.Viewer> viewers() {
+        List<BlueprintMarkers.Viewer> out = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            out.add(new BlueprintMarkers.Viewer(p.getUniqueId(), isBedrock(p)));
+        }
+        return out;
+    }
+
+    int activeCount() {
+        return selector.active().size();
+    }
+
+    /** The active tile with this id (as it is now), or null. */
+    Tile activeTile(String id) {
+        BlueprintSelector.Active a = selector.active(id);
+        return a == null ? null : a.tile();
+    }
+
+    // ------------------------------------------------------------------ marker taps
+
+    /** Tap = interact (either form) or a hit; the event is cancelled and the menu for that marker's build opens. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = false)
+    public void onMarkerInteract(PlayerInteractEntityEvent event) {
+        markerTapped(event.getPlayer(), event.getRightClicked(), event);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = false)
+    public void onMarkerInteractAt(PlayerInteractAtEntityEvent event) {
+        markerTapped(event.getPlayer(), event.getRightClicked(), event);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = false)
+    public void onMarkerManipulate(PlayerArmorStandManipulateEvent event) {
+        markerTapped(event.getPlayer(), event.getRightClicked(), event);
+    }
+
+    /** Touch players often "hit" instead of "use". Fires even though the stand is invulnerable. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = false)
+    public void onMarkerAttack(PrePlayerAttackEntityEvent event) {
+        markerTapped(event.getPlayer(), event.getAttacked(), event);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = false)
+    public void onMarkerDamage(EntityDamageEvent event) {
+        if (!markers.isMarker(event.getEntity().getUniqueId())) {
+            return;
+        }
+        event.setCancelled(true);
+        if (event instanceof EntityDamageByEntityEvent byEntity && byEntity.getDamager() instanceof Player p) {
+            markerTapped(p, event.getEntity(), null);
+        }
+    }
+
+    private void markerTapped(Player player, Entity entity, Cancellable event) {
+        String tileId = markers.tileOf(entity.getUniqueId());
+        if (tileId == null) {
+            return;
+        }
+        if (event != null) {
+            event.setCancelled(true);
+        }
+        if (!markerTaps.tryAcquire(player.getUniqueId(), System.currentTimeMillis())) {
+            return;
+        }
+        Tile tile = activeTile(tileId);
+        if (tile == null || form == null || !isBedrock(player)) {
+            return;
+        }
+        if (!canView(player)) {
+            line(player, "You don't have permission to change the blueprint view.");
+            return;
+        }
+        form.open(player, tile);
     }
 
     private static World world(String dimension) {
@@ -477,6 +591,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        markers.joined(new BlueprintMarkers.Viewer(player.getUniqueId(), isBedrock(player)));   // Java: hide them all
         Bukkit.getScheduler().runTaskLater(this, () -> {
             if (player.isOnline() && isBedrock(player)) {
                 // The extension gave this session every pack that was active while it loaded its packs.
@@ -496,6 +611,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         packsSeen.remove(event.getPlayer().getUniqueId());
+        markerTaps.forget(event.getPlayer().getUniqueId());
     }
 
     // ------------------------------------------------------------------ chat

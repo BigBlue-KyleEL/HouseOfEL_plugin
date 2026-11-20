@@ -151,11 +151,46 @@ class BlueprintSelectorTest {
     }
 
     @Test
-    void rotationAndDimensionMismatchWarn() {
+    void dimensionMismatchWarnsButRotationAloneDoesNot() {
         BlueprintSelector s = new BlueprintSelector();
         BlueprintSelector.Decision d = s.update(
                 read(placement("SnowyIsland_A2_T01", 745, 40, -5325, "CLOCKWISE_90", "minecraft:the_nether")), CATALOG);
-        assertEquals(2, d.warnings().get("SnowyIsland_A2_T01").size());
+        List<String> w = d.warnings().get("SnowyIsland_A2_T01");
+        assertEquals(1, w.size(), "rotation is built into the hologram now: " + w);
+        assertTrue(w.getFirst().contains("the_nether"));
+    }
+
+    @Test
+    void rotatedShareAtTheCornerItWasTurnedAroundDoesNotWarn() {
+        // Witch's Reach, CLOCKWISE_180 at 1704 69 -5850: share-sync's tile box is 1672..1704 x, -5886..-5850 z.
+        TileCatalog witch = TileCatalog.parse("""
+                {"tiles": {"Witch's Reach": {"origin": [1672, 69, -5886], "size": [33, 34, 37],
+                  "dimension": "minecraft:overworld", "pack": "Witch_s_Reach.blueprint.mcpack"}}}""");
+        BlueprintSelector s = new BlueprintSelector();
+        BlueprintSelector.Decision d = s.update(read(placement("Witch's Reach", 1704, 69, -5850, "CLOCKWISE_180", "minecraft:overworld")), witch);
+        assertEquals(List.of("Witch's Reach"), ids(d.started()));
+        assertTrue(d.warnings().isEmpty(), d.warnings().toString());
+        assertTrue(BlueprintSelector.fits(witch.get("Witch's Reach"), s.active("Witch's Reach").placement()));
+    }
+
+    @Test
+    void rotatedShareAwayFromEveryCornerStillWarnsAndSaysSo() {
+        BlueprintSelector s = new BlueprintSelector();
+        BlueprintSelector.Decision d = s.update(
+                read(placement("SnowyIsland_A2_T01", 760, 40, -5325, "CLOCKWISE_90", "minecraft:overworld")), CATALOG);
+        List<String> w = d.warnings().get("SnowyIsland_A2_T01");
+        assertEquals(1, w.size());
+        assertTrue(w.getFirst().contains("760 40 -5325 (CLOCKWISE_90/NONE)"), w.getFirst());
+        assertFalse(w.getFirst().contains("always unrotated"));
+    }
+
+    @Test
+    void unrotatedShareStillHasToStartAtTheMinCorner() {
+        Tile t = CATALOG.get("SnowyIsland_A2_T01");
+        assertTrue(BlueprintSelector.fits(t, read(placement("SnowyIsland_A2_T01", 745, 40, -5325)).getFirst()));
+        // The far corner is fine only for a rotated share.
+        assertFalse(BlueprintSelector.fits(t, read(placement("SnowyIsland_A2_T01", 808, 40, -5262)).getFirst()));
+        assertTrue(BlueprintSelector.fits(t, read(placement("SnowyIsland_A2_T01", 808, 40, -5262, "CLOCKWISE_180", "minecraft:overworld")).getFirst()));
     }
 
     @Test

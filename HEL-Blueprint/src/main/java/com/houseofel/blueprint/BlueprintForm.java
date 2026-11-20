@@ -12,8 +12,10 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 
 /**
- * Tap-only hologram controls for Bedrock (phones/tablets): /blueprint opens this menu. Each button changes
- * the player's own view and reopens the menu, so stepping through layers is just repeated taps.
+ * Tap-only hologram controls for Bedrock (phones/tablets), for one build at a time. Tapping a build's marker opens
+ * it for that build; /blueprint opens it for the build they're in, else the nearest. Each button changes the
+ * player's own view of that build and reopens the menu on the same build, so stepping through layers is just
+ * repeated taps.
  * Kept in its own class (like {@link FloodgateCheck}) so Cumulus/Floodgate classes only load when Floodgate is there.
  */
 final class BlueprintForm {
@@ -24,21 +26,20 @@ final class BlueprintForm {
         this.plugin = plugin;
     }
 
+    /** /blueprint: the build they're in, else the nearest. */
     void open(Player player) {
+        open(player, plugin.targetTile(player));
+    }
+
+    /** The menu for this build (null: none active in their world). */
+    void open(Player player, Tile tile) {
         FloodgatePlayer fp = FloodgateApi.getInstance().getPlayer(player.getUniqueId());
         if (fp == null) {
             return;
         }
-        // Fixed for this menu: the blueprint they're in (else the nearest) when it opened.
-        Tile tile = plugin.targetTile(player);
         BlueprintView view = plugin.viewOf(player, tile);
         int height = HELBlueprint.height(tile);
-
-        String content = tile == null
-                ? "No blueprint is shared in this world right now. Your settings are kept for the next one.\n\nShowing: "
-                        + view.describe(height, HELBlueprint.originY(tile))
-                : "Blueprint " + tile.id() + " (the one you're in, or the nearest)\nShowing: " + view.describe(height, HELBlueprint.originY(tile))
-                        + "\n\nLayer 0 is the bottom of the tile (Y " + tile.oy() + ").";
+        String content = content(tile, view.describe(height, HELBlueprint.originY(tile)), plugin.activeCount() > 1);
 
         List<String> labels = new ArrayList<>();
         List<UnaryOperator<BlueprintView>> actions = new ArrayList<>();
@@ -58,7 +59,7 @@ final class BlueprintForm {
         int pickIndex = 2;
         int closeIndex = labels.size() - 1;
 
-        SimpleForm.Builder builder = SimpleForm.builder().title("Blueprint").content(content);
+        SimpleForm.Builder builder = SimpleForm.builder().title(title(tile)).content(content);
         labels.forEach(builder::button);
         builder.validResultHandler(response -> {
             int id = response.clickedButtonId();
@@ -75,13 +76,37 @@ final class BlueprintForm {
                     return;
                 }
                 plugin.changeView(player, tile, actions.get(id), false);
-                open(player);
+                reopen(player, tile);
             });
         });
         fp.sendForm(builder.build());
     }
 
-    private void openPicker(Player player, Tile tile) {
+    /** After a button: the same build again (as it is now), or the default pick if it has ended meanwhile. */
+    private void reopen(Player player, Tile tile) {
+        Tile now = tile == null ? null : plugin.activeTile(tile.id());
+        if (tile != null && now == null) {
+            open(player);
+        } else {
+            open(player, now);
+        }
+    }
+
+    static String title(Tile tile) {
+        return tile == null ? "Blueprint" : tile.id();
+    }
+
+    /** The menu text; the first line names the build. */
+    static String content(Tile tile, String showing, boolean severalActive) {
+        if (tile == null) {
+            return "No blueprint is shared in this world right now. Your settings are kept for the next one.\n\nShowing: " + showing;
+        }
+        return tile.id() + "\nShowing: " + showing
+                + "\n\nLayer 0 is the bottom of the build (Y " + tile.oy() + ")."
+                + (severalActive ? "\nTap another build's name tag to change that one instead." : "");
+    }
+
+    void openPicker(Player player, Tile tile) {
         FloodgatePlayer fp = FloodgateApi.getInstance().getPlayer(player.getUniqueId());
         if (fp == null) {
             return;
@@ -90,7 +115,7 @@ final class BlueprintForm {
         BlueprintView view = plugin.viewOf(player, tile);
         String label = tile == null ? "Layer (from the bottom)" : "Layer (0 = Y " + tile.oy() + ", " + (height - 1) + " = Y " + (tile.oy() + height - 1) + ")";
         CustomForm form = CustomForm.builder()
-                .title("Pick a layer")
+                .title(tile == null ? "Pick a layer" : "Pick a layer: " + tile.id())
                 .slider(label, 0, height - 1, 1, view.clampLayer(height))
                 .toggle("Show the layers below it too", view.mode() == BlueprintView.Mode.UP_TO)
                 .validResultHandler(response -> {
@@ -102,12 +127,12 @@ final class BlueprintForm {
                         }
                         plugin.changeView(player, tile, v -> v.setLayer(layer, height)
                                 .mode(upTo ? BlueprintView.Mode.UP_TO : BlueprintView.Mode.SINGLE), false);
-                        open(player);
+                        reopen(player, tile);
                     });
                 })
                 .closedOrInvalidResultHandler(() -> Bukkit.getScheduler().runTask(plugin, () -> {
                     if (player.isOnline()) {
-                        open(player);
+                        reopen(player, tile);
                     }
                 }))
                 .build();

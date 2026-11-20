@@ -133,14 +133,29 @@ final class BlueprintSelector {
                 warnings, List.copyOf(ignored), duplicates);
     }
 
-    /** Prefer a duplicate that sits exactly on the tile origin. */
+    /** Prefer a duplicate that sits where the tile expects it. */
     private static Placement pick(Tile tile, List<Placement> group) {
         for (Placement p : group) {
-            if (p.hasOrigin(tile.ox(), tile.oy(), tile.oz())) {
+            if (fits(tile, p)) {
                 return p;
             }
         }
         return group.getFirst();
+    }
+
+    /**
+     * Whether a placement sits where its tile expects. tiles.json holds the tile's box (min corner + size) as built.
+     * Unrotated, the placement origin is that min corner. Rotated or mirrored (share-sync bakes the placement into the
+     * build since 2026-11-20), the origin is the corner the build was turned around, which can be any corner of the
+     * box; so any corner fits.
+     */
+    static boolean fits(Tile tile, Placement p) {
+        if (p.isUnrotated()) {
+            return p.hasOrigin(tile.ox(), tile.oy(), tile.oz());
+        }
+        return (p.x() == tile.ox() || p.x() == tile.ox() + tile.sx() - 1)
+                && (p.y() == tile.oy() || p.y() == tile.oy() + tile.sy() - 1)
+                && (p.z() == tile.oz() || p.z() == tile.oz() + tile.sz() - 1);
     }
 
     private static boolean samePlace(Placement a, Placement b) {
@@ -151,14 +166,11 @@ final class BlueprintSelector {
 
     static List<String> warnings(Tile tile, List<Placement> group, Placement chosen) {
         List<String> out = new ArrayList<>();
-        if (!chosen.hasOrigin(tile.ox(), tile.oy(), tile.oz())) {
-            out.add(tile.id() + " is placed at " + chosen.originText() + " but the tile belongs at "
-                    + tile.originText() + ". Bedrock still shows it at " + tile.originText()
+        if (!fits(tile, chosen)) {
+            out.add(tile.id() + " is placed at " + chosen.originText()
+                    + (chosen.isUnrotated() ? "" : " (" + chosen.rotation() + "/" + chosen.mirror() + ")")
+                    + " but the tile belongs at " + tile.originText() + ". Bedrock still shows it at " + tile.originText()
                     + " - check the placement in Litematica.");
-        }
-        if (!chosen.isUnrotated()) {
-            out.add(tile.id() + " is rotated/mirrored (" + chosen.rotation() + "/" + chosen.mirror()
-                    + "). The Bedrock hologram is always unrotated.");
         }
         if (!Objects.equals(chosen.dimension(), tile.dimension())) {
             out.add(tile.id() + " is placed in " + chosen.dimension() + " but tiles.json says "
