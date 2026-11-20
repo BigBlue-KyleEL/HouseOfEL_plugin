@@ -86,6 +86,8 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     private int missingPolls;
     private boolean missingHandled;
     private final Set<String> worldWarned = new HashSet<>();
+    /** Tiles already reported as "slot pool full" (cleared once they get a slot or end). */
+    private final Set<String> slotWarned = new HashSet<>();
     private TilesWatcher tilesWatcher;
 
     @Override
@@ -186,7 +188,27 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         return s.tiles().stream().map(ActiveState.Entry::tile).toList();
     }
 
+    /** Every tile in active.json gets a pool slot; tiles the pool can't fit are left out and reported once. */
+    private ActiveState slotted(ActiveState next) {
+        ActiveState.Slotted r = next.withSlots(slotPoolSize());
+        slotWarned.retainAll(r.skipped());
+        for (String id : r.skipped()) {
+            if (slotWarned.add(id)) {
+                BlueprintSelector.Active a = selector.active(id);
+                warn(a == null ? null : a.placement(), "All " + slotPoolSize() + " blueprint slots are in use, so " + id
+                        + " is not shown to Bedrock players. Unshare a tile, or raise slot-pool-size (in config.yml"
+                        + " and the extension's config.properties) and restart.");
+            }
+        }
+        return r.state();
+    }
+
+    int slotPoolSize() {
+        return Math.max(1, getConfig().getInt("slot-pool-size", 32));
+    }
+
     private void writeState(ActiveState next) {
+        next = slotted(next);
         state = next;
         try {
             next.write(activeFile);
@@ -264,6 +286,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
 
     private void announce(BlueprintSelector.Decision d) {
         ActiveState next = state;
+        List<Tile> tell = new ArrayList<>();
         for (String id : d.ended()) {
             BlueprintCarrier c = carriers.remove(id);
             if (c != null) {
@@ -271,6 +294,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             }
             next = next.without(id);
             worldWarned.remove(id);
+            slotWarned.remove(id);
             getLogger().info("Blueprint ended: " + id);
             toAdmins(null, "Blueprint " + id + " was taken down.", NamedTextColor.YELLOW);
             toBedrock("The blueprint " + id + " was taken down.");
@@ -280,20 +304,20 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             if (c != null) {
                 c.remove();   // reconcile respawns it at the new box
             }
-            next = next.with(ActiveState.Entry.of(tile, null, since(next.entry(tile.id()))));
+            next = next.with(entry(tile, null, next.entry(tile.id())));
             getLogger().info("tiles.json changed " + tile.id() + "; hologram now at " + tile.originText()
                     + " with pack " + tile.pack());
             noPackWarning(tile);
-            tellRejoin(tile);   // only players without this pack version are told
+            tell.add(tile);   // only players without this pack version are told
         }
         for (Tile tile : d.started()) {
             Placement p = selector.active(tile.id()).placement();
-            next = next.with(ActiveState.Entry.of(tile, null, since(next.entry(tile.id()))));
+            next = next.with(entry(tile, null, next.entry(tile.id())));
             getLogger().info("Blueprint active: " + tile.id() + " (shared by " + p.ownerName()
                     + ", " + p.fileName() + " at " + p.originText() + ")");
             toAdmins(p, "Blueprint " + tile.id() + " is now active for Bedrock players.", NamedTextColor.GREEN);
             noPackWarning(tile);
-            tellRejoin(tile);
+            tell.add(tile);
         }
         for (Tile tile : d.moved()) {
             Placement p = selector.active(tile.id()).placement();
@@ -312,6 +336,12 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         if (!next.equals(state)) {
             writeState(next);
         }
+        tell.forEach(this::tellRejoin);   // after the write, so the tile's slot is known
+    }
+
+    /** A fresh entry for this tile that keeps the previous entry's "since" and slot. */
+    private static ActiveState.Entry entry(Tile tile, String carrierUuid, ActiveState.Entry prev) {
+        return ActiveState.Entry.of(tile, carrierUuid, since(prev), prev == null ? null : prev.slot());
     }
 
     /** Keep the restored/previous "since" for a tile that was already listed. */
@@ -333,14 +363,18 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         }
     }
 
-    /** Which pack (and version) a tile needs; a session that loaded this key at join already has the hologram. */
-    static String packKey(Tile tile) {
-        return tile.pack() == null ? null : tile.pack() + "|" + tile.packUuid();
+    /**
+     * Which pack (and version, in which slot) a tile needs; a session that loaded this key at join already has the
+     * hologram. Null when the tile has no pack or no slot (nothing to see).
+     */
+    static String packKey(Tile tile, ActiveState.Entry entry) {
+        Integer slot = entry == null ? null : entry.slot();
+        return tile.pack() == null || slot == null ? null : tile.pack() + "|" + tile.packUuid() + "|" + slot;
     }
 
     /** Bedrock packs only load at join: tell each online Bedrock player once that this tile needs a rejoin. */
     private void tellRejoin(Tile tile) {
-        String key = packKey(tile);
+        String key = packKey(tile, state.entry(tile.id()));
         if (key == null) {
             return;
         }
@@ -373,8 +407,22 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             }
         }
         for (BlueprintSelector.Active a : selector.active()) {
+            if (next.entry(a.tile().id()) == null) {
+                next = next.with(ActiveState.Entry.of(a.tile(), null, Instant.now(), null));
+            }
+        }
+        next = slotted(next);   // a tile the pool can't fit drops out here and gets no carrier
+        for (BlueprintSelector.Active a : selector.active()) {
             Tile tile = a.tile();
             Placement p = a.placement();
+            ActiveState.Entry entry = next.entry(tile.id());
+            if (entry == null) {
+                BlueprintCarrier stale = carriers.remove(tile.id());
+                if (stale != null) {
+                    stale.remove();
+                }
+                continue;
+            }
             World world = world(p.dimension());
             if (world == null) {
                 if (worldWarned.add(tile.id())) {
@@ -389,11 +437,8 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
                 carrier.spawn(tile, world);
                 spawned = true;
             }
-            ActiveState.Entry entry = next.entry(tile.id());
             String uuid = carrier.uuid().toString();
-            if (entry == null) {
-                next = next.with(ActiveState.Entry.of(tile, uuid, Instant.now()));
-            } else if (!uuid.equals(entry.carrierUuid())) {
+            if (!uuid.equals(entry.carrierUuid())) {
                 next = next.with(entry.withCarrier(uuid));
             }
             if (spawned) {
@@ -406,7 +451,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
                         shown++;
                     }
                 }
-                getLogger().info("Carrier for " + tile.id() + " at " + (int) tile.centreX() + " " + (int) tile.centreY() + " "
+                getLogger().info("Carrier for " + tile.id() + " (slot " + entry.slot() + ") at " + (int) tile.centreX() + " " + (int) tile.centreY() + " "
                         + (int) tile.centreZ() + " in " + p.dimension() + " (" + uuid + "), shown to "
                         + shown + " Bedrock player(s)");
             }
@@ -437,7 +482,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
                 // The extension gave this session every pack that was active while it loaded its packs.
                 Set<String> seen = new HashSet<>();
                 for (BlueprintSelector.Active a : selector.active()) {
-                    String key = packKey(a.tile());
+                    String key = packKey(a.tile(), state.entry(a.tile().id()));
                     if (key != null) {
                         seen.add(key);
                     }
@@ -716,7 +761,8 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             ActiveState.Entry e = state.entry(tile.id());
             BlueprintCarrier c = carriers.get(tile.id());
             TextDisplay d = c == null ? null : c.entity();
-            line(s, "- " + tile.id() + (e == null ? "" : " since " + e.since()) + ", pack " + tile.pack()
+            line(s, "- " + tile.id() + (e == null ? " (no slot: pool full)" : " slot " + e.slot() + " since " + e.since())
+                    + ", pack " + tile.pack()
                     + " (" + tile.packUuid() + ")");
             line(s, "  carrier " + (d != null && d.isValid()
                     ? d.getUniqueId() + " at " + d.getLocation().getBlockX() + " " + d.getLocation().getBlockY() + " "

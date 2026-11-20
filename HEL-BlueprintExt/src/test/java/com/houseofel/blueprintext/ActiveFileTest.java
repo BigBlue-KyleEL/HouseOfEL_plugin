@@ -131,4 +131,41 @@ class ActiveFileTest {
         Files.setLastModifiedTime(file, FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 2000));
         assertEquals(List.of("SnowyIsland_A2_T01"), active.get().tiles().stream().map(ActiveFile.Tile::tile).toList());
     }
+
+    // ------------------------------------------------------------------ slots
+
+    @Test
+    void readsSlotsAndSendsOneCopyPerSlot() {
+        ActiveFile.Snapshot s = ActiveFile.parse("""
+                {"tiles": [
+                  {"tile": "A", "pack": "Same.mcpack", "carrierUuid": "11111111-2222-3333-4444-555555555555", "slot": 0},
+                  {"tile": "B", "pack": "Same.mcpack", "carrierUuid": "66666666-7777-8888-9999-000000000000", "slot": 2},
+                  {"tile": "C", "pack": "C.mcpack", "slot": "x"},
+                  {"tile": "D", "pack": "D.mcpack", "slot": 1.5}]}
+                """);
+        assertEquals(0, s.byCarrier(CARRIER_1).slot());
+        assertEquals(2, s.byCarrier(CARRIER_2).slot());
+        assertNull(s.tiles().get(2).slot(), "not a number: no slot");
+        assertNull(s.tiles().get(3).slot());
+        // Same pack file in two slots = two copies; unslotted ones are sent as they are.
+        assertEquals(List.of("A", "B", "C", "D"), s.withPacks().stream().map(ActiveFile.Tile::tile).toList());
+    }
+
+    @Test
+    void loadKeyChangesWithSlotAndPackVersion() {
+        ActiveFile.Tile t = new ActiveFile.Tile("A", "A.mcpack", CARRIER_1, null, 0);
+        assertEquals(t.loadKey(), new ActiveFile.Tile("A", "A.mcpack", CARRIER_1, CARRIER_2, 0).loadKey(), "carrier doesn't matter");
+        assertNotEquals(t.loadKey(), new ActiveFile.Tile("A", "A.mcpack", CARRIER_1, null, 1).loadKey());
+        assertNotEquals(t.loadKey(), new ActiveFile.Tile("A", "A.mcpack", CARRIER_2, null, 0).loadKey());
+        assertNotEquals(t.loadKey(), new ActiveFile.Tile("B", "A.mcpack", CARRIER_1, null, 0).loadKey());
+    }
+
+    @Test
+    void poolSizeConfig() {
+        assertEquals(32, SlotPacks.poolSize(null));
+        assertEquals(32, SlotPacks.poolSize("lots"));
+        assertEquals(8, SlotPacks.poolSize(" 8 "));
+        assertEquals(1, SlotPacks.poolSize("0"));
+        assertEquals(256, SlotPacks.poolSize("9999"));
+    }
 }

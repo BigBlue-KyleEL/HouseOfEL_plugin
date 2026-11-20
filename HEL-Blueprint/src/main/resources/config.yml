@@ -15,3 +15,8 @@ item-controls:
   layer-item: leather
   opacity-item: amethyst_shard
   toggle-item: brick
+
+# How many blueprints can be active at once. Each active tile gets its own Bedrock entity slot
+# (houseofel:blueprint_0 .. _<n-1>); the HEL-BlueprintExt Geyser extension registers that many at startup
+# (slot-pool-size in its config.properties, default 32). Keep the two equal; changing it needs a restart.
+slot-pool-size: 32

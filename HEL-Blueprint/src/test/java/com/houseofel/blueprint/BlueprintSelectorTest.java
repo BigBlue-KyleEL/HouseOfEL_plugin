@@ -287,7 +287,11 @@ class BlueprintSelectorTest {
     @Test
     void packKeyChangesWithThePackVersion() {
         Tile t = CATALOG.get("SnowyIsland_A2_T01");
-        assertEquals("SnowyIsland_A2_T01.blueprint.mcpack|d5f0cdf6-a3e2-4a37-93db-09ba3a85586f", HELBlueprint.packKey(t));
-        assertNull(HELBlueprint.packKey(new Tile("X", 0, 0, 0, 1, 1, 1, "minecraft:overworld", null, null)));
+        ActiveState.Entry slot3 = ActiveState.Entry.of(t, null, java.time.Instant.EPOCH, 3);
+        assertEquals("SnowyIsland_A2_T01.blueprint.mcpack|d5f0cdf6-a3e2-4a37-93db-09ba3a85586f|3", HELBlueprint.packKey(t, slot3));
+        assertNotEquals(HELBlueprint.packKey(t, slot3), HELBlueprint.packKey(t, slot3.withSlot(4)), "a new slot needs a rejoin too");
+        assertNull(HELBlueprint.packKey(t, slot3.withSlot(null)), "no slot, nothing to see");
+        assertNull(HELBlueprint.packKey(t, null));
+        assertNull(HELBlueprint.packKey(new Tile("X", 0, 0, 0, 1, 1, 1, "minecraft:overworld", null, null), slot3));
     }
 }

@@ -15,13 +15,20 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * plugins/HEL-Blueprint/active.json - the contract with the HEL-BlueprintExt Geyser extension:
- * {"tiles": [{"tile": id, "pack": filename|null, "packUuid": uuid|null, "carrierUuid": uuid|null, "since": iso}, ...],
+ * {"tiles": [{"tile": id, "pack": filename|null, "packUuid": uuid|null, "carrierUuid": uuid|null, "since": iso,
+ *              "slot": int}, ...],
  *  "updated": iso}
+ *
+ * "slot" picks which of the extension's pooled Bedrock entities (houseofel:blueprint_&lt;slot&gt;) draws the tile, so two
+ * tiles' packs never define the same client entity or HoloPrint ids. A tile keeps its slot while it is active (and
+ * across restarts); {@link #withSlots} gives new tiles the lowest free one and leaves out tiles the pool can't fit.
  *
  * Before multi-tile (2026-11) the file held one tile at the top level ({"tile": ..., "pack": ...}); {@link #fromJson}
  * still reads that once so a restart right after the upgrade keeps the tile's "since".
@@ -29,15 +36,23 @@ import java.util.Objects;
 record ActiveState(List<Entry> tiles) {
 
     /** One active tile. */
-    record Entry(String tile, String pack, String packUuid, String carrierUuid, String since) {
+    record Entry(String tile, String pack, String packUuid, String carrierUuid, String since, Integer slot) {
 
-        static Entry of(Tile tile, String carrierUuid, Instant since) {
-            return new Entry(tile.id(), tile.pack(), tile.packUuid(), carrierUuid, since.toString());
+        static Entry of(Tile tile, String carrierUuid, Instant since, Integer slot) {
+            return new Entry(tile.id(), tile.pack(), tile.packUuid(), carrierUuid, since.toString(), slot);
         }
 
         Entry withCarrier(String uuid) {
-            return new Entry(tile, pack, packUuid, uuid, since);
+            return new Entry(tile, pack, packUuid, uuid, since, slot);
         }
+
+        Entry withSlot(Integer s) {
+            return new Entry(tile, pack, packUuid, carrierUuid, since, s);
+        }
+    }
+
+    /** {@link #withSlots} result: the slotted state, and the tiles left out because the pool was full. */
+    record Slotted(ActiveState state, List<String> skipped) {
     }
 
     private static final Gson GSON = new GsonBuilder().serializeNulls().setPrettyPrinting().create();
@@ -79,6 +94,38 @@ record ActiveState(List<Entry> tiles) {
         return new ActiveState(tiles.stream().map(e -> e.withCarrier(null)).toList());
     }
 
+    /**
+     * Every entry gets a slot in [0, poolSize): entries that already have a valid, unique one keep it (in list order),
+     * the rest get the lowest free slot. Entries with no free slot are left out (and named in skipped).
+     */
+    Slotted withSlots(int poolSize) {
+        Set<Integer> used = new HashSet<>();
+        List<Entry> kept = new ArrayList<>(tiles.size());
+        for (Entry e : tiles) {
+            Integer s = e.slot();
+            kept.add(s != null && s >= 0 && s < poolSize && used.add(s) ? e : e.withSlot(null));
+        }
+        List<Entry> out = new ArrayList<>(kept.size());
+        List<String> skipped = new ArrayList<>();
+        for (Entry e : kept) {
+            if (e.slot() != null) {
+                out.add(e);
+                continue;
+            }
+            int free = 0;
+            while (free < poolSize && used.contains(free)) {
+                free++;
+            }
+            if (free >= poolSize) {
+                skipped.add(e.tile());
+                continue;
+            }
+            used.add(free);
+            out.add(e.withSlot(free));
+        }
+        return new Slotted(new ActiveState(out), skipped);
+    }
+
     boolean isEmpty() {
         return tiles.isEmpty();
     }
@@ -92,6 +139,7 @@ record ActiveState(List<Entry> tiles) {
             o.addProperty("packUuid", e.packUuid());
             o.addProperty("carrierUuid", e.carrierUuid());
             o.addProperty("since", e.since());
+            o.addProperty("slot", e.slot());
             list.add(o);
         }
         JsonObject root = new JsonObject();
@@ -125,7 +173,16 @@ record ActiveState(List<Entry> tiles) {
     private static Entry entry(JsonObject o) {
         String tile = str(o, "tile");
         return tile == null ? null
-                : new Entry(tile, str(o, "pack"), str(o, "packUuid"), str(o, "carrierUuid"), str(o, "since"));
+                : new Entry(tile, str(o, "pack"), str(o, "packUuid"), str(o, "carrierUuid"), str(o, "since"), slot(o));
+    }
+
+    private static Integer slot(JsonObject o) {
+        JsonElement e = o.get("slot");
+        if (e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber()) {
+            return null;
+        }
+        double d = e.getAsDouble();
+        return d == Math.rint(d) && d >= 0 && d <= Integer.MAX_VALUE ? (int) d : null;
     }
 
     private static String str(JsonObject o, String key) {

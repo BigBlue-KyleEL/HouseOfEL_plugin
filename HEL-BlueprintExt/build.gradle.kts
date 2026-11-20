@@ -42,4 +42,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    maxHeapSize = "2g"   // real packs hold multi-MB JSON files
+    // Opt-in check against a real pack: -PrealPack=<path to a *.blueprint.mcpack> (PackRewriterTest.realPackRewritesCleanly).
+    systemProperty("hel.realPack", (findProperty("realPack") as String?) ?: "")
+    testLogging { showStandardStreams = (findProperty("realPack") != null) }
 }
