@@ -142,7 +142,7 @@ class WrongBlocksTest {
         // The log was built facing the wrong way: red. The stone isn't there yet: nothing (the hologram shows it).
         FakeLive live = FakeLive.asDesigned(d).set(9, 64, 20, "minecraft:oak_log[axis=z]");
         live.blocks.remove(List.of(10, 65, 19));
-        List<WrongBlocks.Hit> hits = WrongBlocks.check(d, BlueprintView.DEFAULT, 10, 64, 20, 12, live, IGNORE, 48);
+        List<WrongBlocks.Hit> hits = WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.FROM_SHOWN, 10, 64, 20, 12, live, IGNORE, 48);
         assertEquals(List.of(new WrongBlocks.Hit(9, 64, 20, WrongBlocks.Kind.WRONG, hits.getFirst().distSq())), hits);
     }
 
@@ -152,7 +152,7 @@ class WrongBlocksTest {
         assertEquals(List.of(1672, 69, -5886, 33, 34, 37), List.of(d.ox, d.oy, d.oz, d.sx, d.sy, d.sz),
                 "CLOCKWISE_180 at 1704 69 -5850: the box runs to -x and -z of the share origin");
         FakeLive live = FakeLive.asDesigned(d);
-        assertTrue(WrongBlocks.check(d, BlueprintView.DEFAULT, 1690, 80, -5870, 32, live, IGNORE, 10_000).isEmpty(),
+        assertTrue(WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.FROM_SHOWN, 1690, 80, -5870, 32, live, IGNORE, 10_000).isEmpty(),
                 "built exactly as designed: nothing to show");
     }
 
@@ -182,7 +182,7 @@ class WrongBlocksTest {
 
         live.set(block[0], block[1], block[2], "minecraft:podzol[snowy=false]");     // wrong block: red
         live.set(air[0], air[1], air[2], "minecraft:stone");                          // should be air: orange
-        List<WrongBlocks.Hit> hits = WrongBlocks.check(d, BlueprintView.DEFAULT, 1690, 80, -5870, 12, live, IGNORE, 48);
+        List<WrongBlocks.Hit> hits = WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.FROM_SHOWN, 1690, 80, -5870, 12, live, IGNORE, 48);
         assertEquals(Map.of(List.of(block[0], block[1], block[2]), WrongBlocks.Kind.WRONG,
                         List.of(air[0], air[1], air[2]), WrongBlocks.Kind.REMOVE),
                 Map.of(List.of(hits.get(0).x(), hits.get(0).y(), hits.get(0).z()), hits.get(0).kind(),
@@ -191,19 +191,19 @@ class WrongBlocksTest {
 
         // Loose plants where the design wants air don't count, by id or by tag.
         live.set(air[0], air[1], air[2], "minecraft:short_grass");
-        assertEquals(1, WrongBlocks.check(d, BlueprintView.DEFAULT, 1690, 80, -5870, 12, live, IGNORE, 48).size());
+        assertEquals(1, WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.FROM_SHOWN, 1690, 80, -5870, 12, live, IGNORE, 48).size());
         live.set(air[0], air[1], air[2], "minecraft:poppy");
-        assertEquals(1, WrongBlocks.check(d, BlueprintView.DEFAULT, 1690, 80, -5870, 12, live, IGNORE, 48).size());
+        assertEquals(1, WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.FROM_SHOWN, 1690, 80, -5870, 12, live, IGNORE, 48).size());
 
         // Only volatile properties differ (grass under snow, leaves' distance): not wrong.
         String want = d.at(block[0], block[1], block[2]);
         live.set(block[0], block[1], block[2], want.contains("[") ? want.replace("]", ",distance=3]") : want + "[snowy=true]");
         live.set(air[0], air[1], air[2], "minecraft:air");
-        assertTrue(WrongBlocks.check(d, BlueprintView.DEFAULT, 1690, 80, -5870, 12, live, IGNORE, 48).isEmpty());
+        assertTrue(WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.FROM_SHOWN, 1690, 80, -5870, 12, live, IGNORE, 48).isEmpty());
 
         // Live air where the design has a block: nothing (the ghost is visible there).
         live.blocks.remove(List.of(block[0], block[1], block[2]));
-        assertTrue(WrongBlocks.check(d, BlueprintView.DEFAULT, 1690, 80, -5870, 12, live, IGNORE, 48).isEmpty());
+        assertTrue(WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.FROM_SHOWN, 1690, 80, -5870, 12, live, IGNORE, 48).isEmpty());
     }
 
     @Test
@@ -237,12 +237,146 @@ class WrongBlocksTest {
         BlueprintView all = BlueprintView.DEFAULT;
         BlueprintView single11 = all.setLayer(11, h);
         BlueprintView upTo11 = single11.mode(BlueprintView.Mode.UP_TO);
-        Set<Integer> ys = ys(WrongBlocks.check(d, all, 1690, 80, -5870, 12, live, IGNORE, 10_000));
+        Set<Integer> ys = ys(WrongBlocks.check(d, all, WrongBlocks.LayerRule.SHOWN, 1690, 80, -5870, 12, live, IGNORE, 10_000));
         assertEquals(Set.of(79, 80, 81), ys);
-        assertEquals(Set.of(80), ys(WrongBlocks.check(d, single11, 1690, 80, -5870, 12, live, IGNORE, 10_000)));
-        assertEquals(Set.of(79, 80), ys(WrongBlocks.check(d, upTo11, 1690, 80, -5870, 12, live, IGNORE, 10_000)));
+        assertEquals(Set.of(80), ys(WrongBlocks.check(d, single11, WrongBlocks.LayerRule.SHOWN, 1690, 80, -5870, 12, live, IGNORE, 10_000)));
+        assertEquals(Set.of(79, 80), ys(WrongBlocks.check(d, upTo11, WrongBlocks.LayerRule.SHOWN, 1690, 80, -5870, 12, live, IGNORE, 10_000)));
         // A layer past the top is clamped like the hologram does.
         assertTrue(all.setLayer(500, h).showsLayer(h - 1, h));
+    }
+
+    // ------------------------------------------------------------------ wrong-blocks.layers
+
+    /** Stone in every design-air cell of Y 69..92 around (1690, 80, -5870); returns the Ys that got any. */
+    static Set<Integer> fillAir(Design d, FakeLive live) {
+        Set<Integer> ys = new java.util.TreeSet<>();
+        for (int y = 69; y <= 92; y++) {
+            for (int z = -5882; z <= -5858; z++) {
+                for (int x = 1678; x <= 1702; x++) {
+                    if (d.isAir(String.valueOf(d.at(x, y, z)))) {
+                        live.set(x, y, z, "minecraft:stone");
+                        ys.add(y);
+                    }
+                }
+            }
+        }
+        return ys;
+    }
+
+    static Set<Integer> range(Set<Integer> present, int from, int to) {
+        Set<Integer> out = new java.util.TreeSet<>();
+        for (int y : present) {
+            if (y >= from && y <= to) {
+                out.add(y);
+            }
+        }
+        return out;
+    }
+
+    @Test
+    void eachLayerRuleWithEachViewModeChecksTheRightYs() throws Exception {
+        Design d = witch();          // bottom Y 69 = layer 0
+        FakeLive live = new FakeLive();
+        Set<Integer> present = fillAir(d, live);
+        assertEquals(69, ((java.util.TreeSet<Integer>) present).first());
+        assertEquals(92, ((java.util.TreeSet<Integer>) present).last(), "the cube reaches Y 92 from Y 80");
+        int h = d.sy;
+        BlueprintView all = BlueprintView.DEFAULT;
+        BlueprintView single = all.setLayer(11, h);                       // Y 80 only
+        BlueprintView upTo = single.mode(BlueprintView.Mode.UP_TO);       // Y 69..80
+        Map<String, BlueprintView> views = Map.of("single", single, "up_to", upTo, "all", all);
+        Map<String, Map<WrongBlocks.LayerRule, Set<Integer>>> want = Map.of(
+                "single", Map.of(WrongBlocks.LayerRule.FROM_SHOWN, range(present, 80, 92),
+                        WrongBlocks.LayerRule.ALL, present, WrongBlocks.LayerRule.SHOWN, Set.of(80)),
+                "up_to", Map.of(WrongBlocks.LayerRule.FROM_SHOWN, present,
+                        WrongBlocks.LayerRule.ALL, present, WrongBlocks.LayerRule.SHOWN, range(present, 69, 80)),
+                "all", Map.of(WrongBlocks.LayerRule.FROM_SHOWN, present,
+                        WrongBlocks.LayerRule.ALL, present, WrongBlocks.LayerRule.SHOWN, present));
+        for (String mode : views.keySet()) {
+            for (WrongBlocks.LayerRule rule : WrongBlocks.LayerRule.values()) {
+                assertEquals(want.get(mode).get(rule),
+                        ys(WrongBlocks.check(d, views.get(mode), rule, 1690, 80, -5870, 12, live, IGNORE, Integer.MAX_VALUE)),
+                        mode + " x " + rule);
+            }
+        }
+        // The top layer of the build counts too: standing on the roof, single layer 0 still outlines up there.
+        FakeLive roof = new FakeLive();
+        int top = d.oy + d.sy - 1;
+        int[] air = null;
+        for (int z = -5880; z < -5860 && air == null; z++) {
+            for (int x = 1680; x < 1700 && air == null; x++) {
+                if (d.isAir(String.valueOf(d.at(x, top, z)))) {
+                    air = new int[]{x, z};
+                }
+            }
+        }
+        assertNotNull(air);
+        roof.set(air[0], top, air[1], "minecraft:stone");
+        assertEquals(Set.of(top), ys(WrongBlocks.check(d, all.setLayer(0, h), WrongBlocks.LayerRule.FROM_SHOWN,
+                air[0], top, air[1], 12, roof, IGNORE, 48)));
+        assertTrue(WrongBlocks.check(d, all.setLayer(0, h), WrongBlocks.LayerRule.SHOWN, air[0], top, air[1], 12, roof, IGNORE, 48).isEmpty());
+    }
+
+    @Test
+    void capStillPicksTheNearestUnderFromShown() throws Exception {
+        Design d = witch();
+        FakeLive live = new FakeLive();
+        fillAir(d, live);
+        BlueprintView single = BlueprintView.DEFAULT.setLayer(5, d.sy);      // Y 74 and up
+        List<WrongBlocks.Hit> every = WrongBlocks.check(d, single, WrongBlocks.LayerRule.FROM_SHOWN, 1690.2, 80, -5869.7, 12, live, IGNORE, Integer.MAX_VALUE);
+        List<WrongBlocks.Hit> capped = WrongBlocks.check(d, single, WrongBlocks.LayerRule.FROM_SHOWN, 1690.2, 80, -5869.7, 12, live, IGNORE, 48);
+        assertEquals(48, capped.size());
+        assertEquals(every.subList(0, 48), capped);
+        assertTrue(every.stream().allMatch(hit -> hit.y() >= 74));
+        assertTrue(every.stream().anyMatch(hit -> hit.y() > 80), "layers above the shown one are included");
+    }
+
+    @Test
+    void countsFollowTheSameLayerRule() throws Exception {
+        // /blueprint status counts come from the same check with no cap.
+        Design d = witch();
+        FakeLive live = new FakeLive();
+        fillAir(d, live);
+        BlueprintView single = BlueprintView.DEFAULT.setLayer(11, d.sy);
+        for (WrongBlocks.LayerRule rule : WrongBlocks.LayerRule.values()) {
+            List<WrongBlocks.Hit> hits = WrongBlocks.check(d, single, rule, 1690, 80, -5870, 12, live, IGNORE, Integer.MAX_VALUE);
+            Map<WrongBlocks.Kind, Integer> n = WrongBlocks.count(hits);
+            assertEquals(hits.size(), n.get(WrongBlocks.Kind.REMOVE), rule.toString());
+            assertEquals(0, n.get(WrongBlocks.Kind.WRONG));
+        }
+        int shown = WrongBlocks.count(WrongBlocks.check(d, single, WrongBlocks.LayerRule.SHOWN, 1690, 80, -5870, 12, live, IGNORE, Integer.MAX_VALUE)).get(WrongBlocks.Kind.REMOVE);
+        int from = WrongBlocks.count(WrongBlocks.check(d, single, WrongBlocks.LayerRule.FROM_SHOWN, 1690, 80, -5870, 12, live, IGNORE, Integer.MAX_VALUE)).get(WrongBlocks.Kind.REMOVE);
+        int every = WrongBlocks.count(WrongBlocks.check(d, single, WrongBlocks.LayerRule.ALL, 1690, 80, -5870, 12, live, IGNORE, Integer.MAX_VALUE)).get(WrongBlocks.Kind.REMOVE);
+        assertTrue(shown < from && from < every, shown + " < " + from + " < " + every);
+    }
+
+    @Test
+    void layersConfig() throws Exception {
+        java.util.List<String> problems = new java.util.ArrayList<>();
+        assertEquals(WrongBlocks.LayerRule.FROM_SHOWN, settings("enabled: true", problems).layers(), "default");
+        assertEquals(WrongBlocks.LayerRule.ALL, settings("layers: all", problems).layers());
+        assertEquals(WrongBlocks.LayerRule.SHOWN, settings("layers: Shown", problems).layers());
+        assertEquals(WrongBlocks.LayerRule.FROM_SHOWN, settings("layers: from-shown", problems).layers());
+        assertTrue(problems.isEmpty(), problems.toString());
+        assertEquals(WrongBlocks.LayerRule.FROM_SHOWN, settings("layers: above", problems).layers());
+        assertEquals(1, problems.size());
+        assertTrue(problems.getFirst().contains("above"));
+        assertEquals(WrongBlocks.LayerRule.FROM_SHOWN, WrongBlocks.Settings.DEFAULT.layers());
+    }
+
+    private static WrongBlocks.Settings settings(String yaml, java.util.List<String> problems) throws Exception {
+        org.bukkit.configuration.file.YamlConfiguration c = new org.bukkit.configuration.file.YamlConfiguration();
+        c.loadFromString(yaml);
+        return WrongBlocks.Settings.from(c, problems::add);
+    }
+
+    @Test
+    void lowestShownLayer() {
+        int h = 34;
+        assertEquals(0, WrongBlocks.LayerRule.lowestShown(BlueprintView.DEFAULT, h));
+        assertEquals(7, WrongBlocks.LayerRule.lowestShown(BlueprintView.DEFAULT.setLayer(7, h), h));
+        assertEquals(0, WrongBlocks.LayerRule.lowestShown(BlueprintView.DEFAULT.setLayer(7, h).mode(BlueprintView.Mode.UP_TO), h));
+        assertEquals(h - 1, WrongBlocks.LayerRule.lowestShown(new BlueprintView(99, BlueprintView.Mode.SINGLE, 4, true), h), "clamped");
     }
 
     private static Set<Integer> ys(List<WrongBlocks.Hit> hits) {
@@ -267,8 +401,8 @@ class WrongBlocksTest {
         double px = 1690.3;
         double py = 80;
         double pz = -5870.6;
-        List<WrongBlocks.Hit> all = WrongBlocks.check(d, BlueprintView.DEFAULT, px, py, pz, 12, live, IGNORE, Integer.MAX_VALUE);
-        List<WrongBlocks.Hit> capped = WrongBlocks.check(d, BlueprintView.DEFAULT, px, py, pz, 12, live, IGNORE, 48);
+        List<WrongBlocks.Hit> all = WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.FROM_SHOWN, px, py, pz, 12, live, IGNORE, Integer.MAX_VALUE);
+        List<WrongBlocks.Hit> capped = WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.FROM_SHOWN, px, py, pz, 12, live, IGNORE, 48);
         assertEquals(48, capped.size());
         assertEquals(all.subList(0, 48), capped, "the 48 nearest");
         for (int i = 1; i < capped.size(); i++) {
@@ -279,8 +413,8 @@ class WrongBlocksTest {
             assertTrue(d.contains(h.x(), h.y(), h.z()));
         }
         // Standing outside the box near its edge: only the box part of the cube.
-        assertTrue(WrongBlocks.check(d, BlueprintView.DEFAULT, 1650, 80, -5870, 12, live, IGNORE, 10_000).isEmpty());
-        assertFalse(WrongBlocks.check(d, BlueprintView.DEFAULT, 1662, 80, -5870, 12, live, IGNORE, 10_000).isEmpty());
+        assertTrue(WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.FROM_SHOWN, 1650, 80, -5870, 12, live, IGNORE, 10_000).isEmpty());
+        assertFalse(WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.FROM_SHOWN, 1662, 80, -5870, 12, live, IGNORE, 10_000).isEmpty());
     }
 
     // ------------------------------------------------------------------ outline points

@@ -39,8 +39,9 @@ import java.util.function.Predicate;
  * </ul>
  * Live air where the design has a block gets nothing: the hologram already shows it.
  *
- * <p>Only the cuboid of radius blocks around each player, inside the build's box and in the layers that player's
- * hologram shows, is checked; no work at all without a Bedrock viewer near a build. Designs come from share-sync
+ * <p>Only the cuboid of radius blocks around each player, inside the build's box and in the layers picked by
+ * wrong-blocks.layers ({@link LayerRule}; by default the lowest layer the hologram shows and everything above it), is
+ * checked; no work at all without a Bedrock viewer near a build. Designs come from share-sync
  * (designs/&lt;tile&gt;.design.json.gz, {@link Design}), loaded off the main thread the first time they're needed.
  *
  * <p>Particles: Java DUST, which Geyser (b1302, ParticleMapping) sends to Bedrock as its FALLING_DUST level event with
@@ -49,6 +50,45 @@ import java.util.function.Predicate;
 final class WrongBlocks {
 
     enum Kind { WRONG, REMOVE }
+
+    /** Which layers get outlines (config wrong-blocks.layers). Layer 0 = the build's bottom. */
+    enum LayerRule {
+        /** From the lowest layer the hologram shows up to the top: single L -> L..top, up_to L / all -> 0..top. */
+        FROM_SHOWN("from-shown"),
+        /** Every layer, whatever the hologram shows. */
+        ALL("all"),
+        /** Only the layers the hologram shows (single / up_to / all, as the hologram). */
+        SHOWN("shown");
+
+        final String config;
+
+        LayerRule(String config) {
+            this.config = config;
+        }
+
+        /** null for an unknown value. */
+        static LayerRule fromConfig(String s) {
+            for (LayerRule r : values()) {
+                if (r.config.equalsIgnoreCase(s == null ? "" : s.trim())) {
+                    return r;
+                }
+            }
+            return null;
+        }
+
+        boolean includes(BlueprintView view, int layer, int height) {
+            return switch (this) {
+                case ALL -> true;
+                case SHOWN -> view.showsLayer(layer, height);
+                case FROM_SHOWN -> layer >= lowestShown(view, height);
+            };
+        }
+
+        /** The lowest layer this view's hologram shows. */
+        static int lowestShown(BlueprintView view, int height) {
+            return view.mode() == BlueprintView.Mode.SINGLE ? view.clampLayer(height) : 0;
+        }
+    }
 
     record Hit(int x, int y, int z, Kind kind, double distSq) {
     }
@@ -62,12 +102,12 @@ final class WrongBlocks {
         String state(int x, int y, int z);
     }
 
-    record Settings(boolean enabled, int intervalTicks, int radius, int maxBlocks, List<String> removeIgnore) {
+    record Settings(boolean enabled, int intervalTicks, int radius, int maxBlocks, List<String> removeIgnore, LayerRule layers) {
         static final List<String> DEFAULT_IGNORE = List.of("minecraft:short_grass", "minecraft:tall_grass",
                 "minecraft:fern", "minecraft:large_fern", "minecraft:dead_bush", "minecraft:snow", "#minecraft:flowers",
                 "minecraft:seagrass", "minecraft:tall_seagrass", "minecraft:vine", "minecraft:cave_vines",
                 "minecraft:cave_vines_plant");
-        static final Settings DEFAULT = new Settings(true, 20, 12, 48, DEFAULT_IGNORE);
+        static final Settings DEFAULT = new Settings(true, 20, 12, 48, DEFAULT_IGNORE, LayerRule.FROM_SHOWN);
 
         static Settings from(ConfigurationSection s, Consumer<String> problems) {
             if (s == null) {
@@ -85,18 +125,24 @@ final class WrongBlocks {
                 radius = DEFAULT.radius();
             }
             List<String> ignore = s.isList("remove-ignore") ? s.getStringList("remove-ignore") : DEFAULT_IGNORE;
-            return new Settings(s.getBoolean("enabled", true), interval, radius, Math.max(1, max), ignore);
+            String layersValue = s.getString("layers", DEFAULT.layers().config);
+            LayerRule layers = LayerRule.fromConfig(layersValue);
+            if (layers == null) {
+                problems.accept("wrong-blocks.layers \"" + layersValue + "\" is not from-shown, all or shown; using from-shown");
+                layers = LayerRule.FROM_SHOWN;
+            }
+            return new Settings(s.getBoolean("enabled", true), interval, radius, Math.max(1, max), ignore, layers);
         }
     }
 
     // ------------------------------------------------------------------ the check (pure)
 
     /**
-     * Wrong / to-remove blocks of one design within radius of (px, py, pz) (a cube), in the layers this view shows
-     * (layer 0 = the design's bottom, same rules as the hologram), nearest first, at most max.
+     * Wrong / to-remove blocks of one design within radius of (px, py, pz) (a cube), in the layers the rule picks for
+     * this view (layer 0 = the design's bottom), nearest first, at most max.
      */
-    static List<Hit> check(Design d, BlueprintView view, double px, double py, double pz, int radius, Live live,
-                           Predicate<String> ignoreRemove, int max) {
+    static List<Hit> check(Design d, BlueprintView view, LayerRule layers, double px, double py, double pz, int radius,
+                           Live live, Predicate<String> ignoreRemove, int max) {
         int bx = (int) Math.floor(px);
         int by = (int) Math.floor(py);
         int bz = (int) Math.floor(pz);
@@ -108,7 +154,7 @@ final class WrongBlocks {
         int z1 = Math.min(d.oz + d.sz - 1, bz + radius);
         List<Hit> hits = new ArrayList<>();
         for (int y = y0; y <= y1; y++) {
-            if (!view.showsLayer(y - d.oy, d.sy)) {
+            if (!layers.includes(view, y - d.oy, d.sy)) {
                 continue;
             }
             for (int z = z0; z <= z1; z++) {
@@ -312,7 +358,7 @@ final class WrongBlocks {
             if (d == null) {
                 continue;
             }
-            all.addAll(check(d, view, at.getX(), at.getY(), at.getZ(), r, live(world), ignore, max));
+            all.addAll(check(d, view, settings.layers(), at.getX(), at.getY(), at.getZ(), r, live(world), ignore, max));
         }
         all.sort(Comparator.comparingDouble(Hit::distSq));
         return all.size() > max ? all.subList(0, max) : all;
@@ -402,7 +448,12 @@ final class WrongBlocks {
         }
         Map<Kind, Integer> n = count(hitsFor(player, tile, Integer.MAX_VALUE, false));
         BlueprintView view = plugin.viewOf(player, tile);
-        return "Within " + settings.radius() + " blocks of you, in the layers you see: " + n.get(Kind.WRONG) + " wrong (red), "
+        String where = switch (settings.layers()) {
+            case FROM_SHOWN -> "from the lowest layer you see up";
+            case ALL -> "in every layer";
+            case SHOWN -> "in the layers you see";
+        };
+        return "Within " + settings.radius() + " blocks of you, " + where + ": " + n.get(Kind.WRONG) + " wrong (red), "
                 + n.get(Kind.REMOVE) + " to remove (orange)" + (view.wrongBlocks() ? "" : " - outlines are off for this build");
     }
 }

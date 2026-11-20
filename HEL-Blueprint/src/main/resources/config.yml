@@ -35,6 +35,13 @@ wrong-blocks:
   radius: 12
   # At most this many blocks are outlined per player per redraw, nearest first.
   max-blocks: 48
+  # Which layers get outlines (layer 0 = the build's bottom):
+  #   from-shown  the lowest layer the hologram shows and every layer above it
+  #               (one layer L -> L to the top; "layers up to L" or all layers -> the whole build)
+  #   all         every layer, whatever the hologram shows
+  #   shown       only the layers the hologram shows
+  # A hidden hologram, or outlines switched off for that build in the menu, shows none in every mode.
+  layers: from-shown
   # Blocks that never count as "to remove" (loose plants). Block ids, or #tags like #minecraft:flowers.
   remove-ignore:
     - minecraft:short_grass
