@@ -71,6 +71,64 @@ class ViewStoreTest {
         assertEquals(1, s.size());
     }
 
+    /** Must stay identical to HEL-BlueprintExt's ViewsFileTest.WRITTEN_TILES. */
+    static final String TILE_CONTRACT = """
+            {
+              "players": {
+                "00000000-0000-0000-0009-01cdc0ffee01": {
+                  "layer": 0,
+                  "mode": "all",
+                  "opacity": 4,
+                  "visible": true,
+                  "tiles": {
+                    "SnowyIsland_A2_T01": {
+                      "layer": 5,
+                      "mode": "single",
+                      "opacity": 4,
+                      "visible": true
+                    },
+                    "SnowyIsland_A2_T02": {
+                      "layer": 0,
+                      "mode": "all",
+                      "opacity": 4,
+                      "visible": false
+                    }
+                  }
+                }
+              }
+            }
+            """;
+
+    @Test
+    void perTileViewsAreSeparateAndFallBackToTheBase() {
+        ViewStore s = new ViewStore();
+        s.put(A, "SnowyIsland_A2_T02", BlueprintView.DEFAULT.toggle());
+        s.put(A, "SnowyIsland_A2_T01", BlueprintView.DEFAULT.setLayer(5, 71));
+        assertEquals(TILE_CONTRACT, s.toJson());
+        assertEquals(BlueprintView.DEFAULT.setLayer(5, 71), s.get(A, "SnowyIsland_A2_T01"));
+        assertFalse(s.get(A, "SnowyIsland_A2_T02").visible());
+        assertEquals(BlueprintView.DEFAULT, s.get(A, "SnowyIsland_A2_T03"), "untouched tile = base view");
+        assertEquals(BlueprintView.DEFAULT, s.get(A));
+
+        ViewStore back = ViewStore.fromJson(TILE_CONTRACT);
+        assertEquals(TILE_CONTRACT, back.toJson());
+        assertEquals(s.get(A, "SnowyIsland_A2_T01"), back.get(A, "SnowyIsland_A2_T01"));
+
+        // Setting a tile back to the base view drops its entry; nothing left = player not written.
+        s.put(A, "SnowyIsland_A2_T01", BlueprintView.DEFAULT);
+        s.put(A, "SnowyIsland_A2_T02", BlueprintView.DEFAULT);
+        assertEquals(0, s.size());
+    }
+
+    @Test
+    void oldFlatViewBecomesTheBaseForEveryTile() {
+        ViewStore s = ViewStore.fromJson(CONTRACT);
+        assertEquals(new BlueprintView(5, Mode.SINGLE, 2, true), s.get(A, "SnowyIsland_A2_T01"));
+        assertEquals(new BlueprintView(5, Mode.SINGLE, 2, true), s.get(A, "SnowyIsland_A2_T02"));
+        s.put(A, "SnowyIsland_A2_T02", s.get(A, "SnowyIsland_A2_T02").toggle());
+        assertTrue(s.get(A, "SnowyIsland_A2_T01").visible(), "changing one tile leaves the others");
+    }
+
     @Test
     void writeIsAtomicAndReadable() throws Exception {
         Path file = dir.resolve("sub").resolve("views.json");

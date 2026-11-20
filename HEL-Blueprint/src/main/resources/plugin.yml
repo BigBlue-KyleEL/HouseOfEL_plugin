@@ -8,11 +8,14 @@ softdepend: [floodgate, SyncmaticaPaper]
 commands:
   blueprint:
     description: Blueprint hologram controls (Bedrock) and tile bridge admin
-    usage: /blueprint [menu|layer|mode|opacity|toggle|status|clear|reload]
+    usage: /blueprint [menu|layer|mode|opacity|toggle|status|clear [tile]|reload]
 permissions:
   hel.blueprint.view:
     description: Control your own view of the blueprint hologram (layer, opacity, on/off). Only changes what you see.
     default: true
   hel.blueprint.admin:
-    description: /blueprint clear and reload, full status, and blueprint warnings in chat
+    description: /blueprint clear and reload, full status, and blueprint warnings in chat (the console always has these)
+    default: false
+  hel.blueprint.reload:
+    description: /blueprint reload only (re-read tiles.json, config.yml and placements.json)
     default: false

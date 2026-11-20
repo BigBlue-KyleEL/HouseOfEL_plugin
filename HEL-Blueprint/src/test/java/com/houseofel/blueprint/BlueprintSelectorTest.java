@@ -3,6 +3,7 @@ package com.houseofel.blueprint;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static com.houseofel.blueprint.PlacementsParserTest.file;
 import static com.houseofel.blueprint.PlacementsParserTest.placement;
@@ -10,23 +11,31 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BlueprintSelectorTest {
 
-    static final String TILES = """
-            {"tiles": {
+    static final String T01_JSON = """
               "SnowyIsland_A2_T01": {"origin": [745, 40, -5325], "size": [64, 71, 64],
                 "dimension": "minecraft:overworld", "pack": "SnowyIsland_A2_T01.blueprint.mcpack",
-                "packUuid": "d5f0cdf6-a3e2-4a37-93db-09ba3a85586f"},
+                "packUuid": "d5f0cdf6-a3e2-4a37-93db-09ba3a85586f"}""";
+    static final String T02_JSON = """
               "SnowyIsland_A2_T02": {"origin": [809, 40, -5325], "size": [64, 71, 64],
                 "dimension": "minecraft:overworld", "pack": "SnowyIsland_A2_T02.blueprint.mcpack",
-                "packUuid": "94383191-31e0-4252-888b-7e063a5935a3"}
-            }}
-            """;
+                "packUuid": "94383191-31e0-4252-888b-7e063a5935a3"}""";
+    static final String TILES = "{\"tiles\": {" + T01_JSON + "," + T02_JSON + "}}";
     static final TileCatalog CATALOG = TileCatalog.parse(TILES);
+    static final TileCatalog ONLY_T01 = TileCatalog.parse("{\"tiles\": {" + T01_JSON + "}}");
 
     static final String T01 = placement("SnowyIsland_A2_T01", 745, 40, -5325);
     static final String T02 = placement("SnowyIsland_A2_T02", 809, 40, -5325);
 
     static List<Placement> read(String... placements) {
         return PlacementsParser.parse(file(placements)).placements();
+    }
+
+    static List<String> activeIds(BlueprintSelector s) {
+        return s.active().stream().map(a -> a.tile().id()).toList();
+    }
+
+    static List<String> ids(List<Tile> tiles) {
+        return tiles.stream().map(Tile::id).toList();
     }
 
     @Test
@@ -60,11 +69,11 @@ class BlueprintSelectorTest {
     void matchingTileActivatesWithoutWarnings() {
         BlueprintSelector s = new BlueprintSelector();
         BlueprintSelector.Decision d = s.update(read(T01), CATALOG);
-        assertTrue(d.tileChanged());
-        assertEquals("SnowyIsland_A2_T01", d.tile().id());
-        assertNull(d.previousTileId());
+        assertEquals(List.of("SnowyIsland_A2_T01"), ids(d.started()));
+        assertTrue(d.ended().isEmpty());
         assertTrue(d.warnings().isEmpty());
-        assertEquals("SnowyIsland_A2_T01", s.activeTileId());
+        assertEquals(List.of("SnowyIsland_A2_T01"), activeIds(s));
+        assertTrue(s.isActive("SnowyIsland_A2_T01"));
     }
 
     @Test
@@ -72,29 +81,73 @@ class BlueprintSelectorTest {
         BlueprintSelector s = new BlueprintSelector();
         BlueprintSelector.Decision d = s.update(PlacementsParser.parse(PlacementsParserTest.REAL).placements(), CATALOG);
         assertFalse(d.changed());
-        assertNull(d.tile());
         assertEquals(List.of("Unnamed"), d.ignoredNames());
-        assertNull(s.activeTileId());
+        assertTrue(s.active().isEmpty());
     }
 
     @Test
     void sameReadAgainChangesNothing() {
         BlueprintSelector s = new BlueprintSelector();
-        s.update(read(T01), CATALOG);
-        BlueprintSelector.Decision d = s.update(read(T01), CATALOG);
+        s.update(read(T01, T02), CATALOG);
+        BlueprintSelector.Decision d = s.update(read(T01, T02), CATALOG);
         assertFalse(d.changed());
         assertTrue(d.warnings().isEmpty());
+    }
+
+    @Test
+    void twoSharedTilesAreBothActive() {
+        BlueprintSelector s = new BlueprintSelector();
+        BlueprintSelector.Decision d = s.update(read(T01, T02), CATALOG);
+        assertEquals(List.of("SnowyIsland_A2_T01", "SnowyIsland_A2_T02"), ids(d.started()));
+        assertEquals(List.of("SnowyIsland_A2_T01", "SnowyIsland_A2_T02"), activeIds(s));
+    }
+
+    @Test
+    void secondShareAddsWithoutTouchingTheFirst() {
+        BlueprintSelector s = new BlueprintSelector();
+        s.update(read(T01), CATALOG);
+        BlueprintSelector.Decision d = s.update(read(T01, T02), CATALOG);
+        assertEquals(List.of("SnowyIsland_A2_T02"), ids(d.started()));
+        assertTrue(d.ended().isEmpty());
+        assertTrue(d.redefined().isEmpty());
+        assertTrue(d.moved().isEmpty());
+        // File order doesn't matter.
+        assertFalse(s.update(read(T02, T01), CATALOG).changed());
+        assertEquals(2, s.active().size());
+    }
+
+    @Test
+    void unshareOneEndsOnlyThatTile() {
+        BlueprintSelector s = new BlueprintSelector();
+        s.update(read(T01, T02), CATALOG);
+        BlueprintSelector.Decision d = s.update(read(T02), CATALOG);
+        assertEquals(List.of("SnowyIsland_A2_T01"), d.ended());
+        assertTrue(d.started().isEmpty());
+        assertEquals(List.of("SnowyIsland_A2_T02"), activeIds(s));
+
+        BlueprintSelector.Decision none = s.update(List.of(), CATALOG);
+        assertEquals(List.of("SnowyIsland_A2_T02"), none.ended());
+        assertTrue(s.active().isEmpty());
+    }
+
+    @Test
+    void reShareStartsTheTileAgain() {
+        BlueprintSelector s = new BlueprintSelector();
+        s.update(read(T01, T02), CATALOG);
+        s.update(read(T02), CATALOG);
+        BlueprintSelector.Decision d = s.update(read(T02, T01), CATALOG);
+        assertEquals(List.of("SnowyIsland_A2_T01"), ids(d.started()));
     }
 
     @Test
     void originMismatchStillActivatesButWarns() {
         BlueprintSelector s = new BlueprintSelector();
         BlueprintSelector.Decision d = s.update(read(placement("SnowyIsland_A2_T01", 745, 41, -5325)), CATALOG);
-        assertTrue(d.tileChanged());
-        assertEquals("SnowyIsland_A2_T01", d.tile().id());
-        assertEquals(1, d.warnings().size());
-        assertTrue(d.warnings().getFirst().contains("745 41 -5325"));
-        assertTrue(d.warnings().getFirst().contains("745 40 -5325"));
+        assertEquals(List.of("SnowyIsland_A2_T01"), ids(d.started()));
+        List<String> w = d.warnings().get("SnowyIsland_A2_T01");
+        assertEquals(1, w.size());
+        assertTrue(w.getFirst().contains("745 41 -5325"));
+        assertTrue(w.getFirst().contains("745 40 -5325"));
     }
 
     @Test
@@ -102,7 +155,14 @@ class BlueprintSelectorTest {
         BlueprintSelector s = new BlueprintSelector();
         BlueprintSelector.Decision d = s.update(
                 read(placement("SnowyIsland_A2_T01", 745, 40, -5325, "CLOCKWISE_90", "minecraft:the_nether")), CATALOG);
-        assertEquals(2, d.warnings().size());
+        assertEquals(2, d.warnings().get("SnowyIsland_A2_T01").size());
+    }
+
+    @Test
+    void warningsStayWithTheirOwnTile() {
+        BlueprintSelector s = new BlueprintSelector();
+        BlueprintSelector.Decision d = s.update(read(T01, placement("SnowyIsland_A2_T02", 800, 40, -5325)), CATALOG);
+        assertEquals(Map.of("SnowyIsland_A2_T02", d.warnings().get("SnowyIsland_A2_T02")), d.warnings());
     }
 
     @Test
@@ -111,110 +171,123 @@ class BlueprintSelectorTest {
         BlueprintSelector.Decision d = s.update(read(
                 placement("SnowyIsland_A2_T01", 745, 40, -5328),
                 placement("SnowyIsland_A2_T01", 745, 40, -5325)), CATALOG);
-        assertEquals("SnowyIsland_A2_T01", d.tile().id());
-        assertEquals(-5325, d.placement().z());
-        assertEquals(1, d.duplicates());
+        assertEquals(List.of("SnowyIsland_A2_T01"), ids(d.started()));
+        assertEquals(-5325, s.active("SnowyIsland_A2_T01").placement().z());
+        assertEquals(Map.of("SnowyIsland_A2_T01", 1), d.duplicates());
         // One note about the duplicate, no origin warning since one copy is exact.
-        assertEquals(1, d.warnings().size());
-        assertTrue(d.warnings().getFirst().contains("2 times"));
+        List<String> w = d.warnings().get("SnowyIsland_A2_T01");
+        assertEquals(1, w.size());
+        assertTrue(w.getFirst().contains("2 times"));
 
-        // Removing one duplicate leaves the tile active, no tile change.
+        // Removing one duplicate leaves the tile active, nothing changes.
         BlueprintSelector.Decision after = s.update(read(placement("SnowyIsland_A2_T01", 745, 40, -5325)), CATALOG);
-        assertFalse(after.tileChanged());
-        assertEquals("SnowyIsland_A2_T01", s.activeTileId());
+        assertFalse(after.changed());
+        assertTrue(s.isActive("SnowyIsland_A2_T01"));
     }
 
     @Test
-    void newestShareWins() {
+    void lastDuplicateUnsharedEndsTheTile() {
         BlueprintSelector s = new BlueprintSelector();
-        s.update(read(T01), CATALOG);
-        // T02 is appended after T01 is already active -> T02 wins, T01 superseded.
-        BlueprintSelector.Decision d = s.update(read(T01, T02), CATALOG);
-        assertTrue(d.tileChanged());
-        assertEquals("SnowyIsland_A2_T02", d.tile().id());
-        assertEquals("SnowyIsland_A2_T01", d.supersededTileId());
-
-        // Even if the file lists T02 first, it is still the newer one.
-        assertFalse(s.update(read(T02, T01), CATALOG).changed());
-        assertEquals("SnowyIsland_A2_T02", s.activeTileId());
-
-        // Unsharing T02 falls back to T01, which is still shared.
-        BlueprintSelector.Decision back = s.update(read(T01), CATALOG);
-        assertEquals("SnowyIsland_A2_T01", back.tile().id());
-        assertNull(back.supersededTileId());
+        s.update(read(T01, T01), CATALOG);
+        assertFalse(s.update(read(T01), CATALOG).changed());
+        assertEquals(List.of("SnowyIsland_A2_T01"), s.update(List.of(), CATALOG).ended());
     }
 
     @Test
-    void reShareMakesATileNewestAgain() {
+    void movedPlacementIsAMoveWithFreshWarnings() {
         BlueprintSelector s = new BlueprintSelector();
-        s.update(read(T01), CATALOG);
         s.update(read(T01, T02), CATALOG);
-        s.update(read(T02), CATALOG);          // T01 unshared
-        BlueprintSelector.Decision d = s.update(read(T02, T01), CATALOG);   // T01 shared again
-        assertEquals("SnowyIsland_A2_T01", d.tile().id());
+        BlueprintSelector.Decision d = s.update(read(placement("SnowyIsland_A2_T01", 700, 40, -5325), T02), CATALOG);
+        assertTrue(d.started().isEmpty());
+        assertEquals(List.of("SnowyIsland_A2_T01"), ids(d.moved()));
+        assertEquals(1, d.warnings().get("SnowyIsland_A2_T01").size());
     }
 
     @Test
-    void unshareDeactivates() {
+    void tileAddedToTilesJsonWhileSharedActivates() {
+        BlueprintSelector s = new BlueprintSelector();
+        BlueprintSelector.Decision before = s.update(read(T01, T02), ONLY_T01);
+        assertEquals(List.of("SnowyIsland_A2_T01"), ids(before.started()));
+        assertEquals(List.of("SnowyIsland_A2_T02"), before.ignoredNames());
+
+        // tiles.json reloaded with T02 added; placements unchanged.
+        BlueprintSelector.Decision after = s.update(s.lastPlacements(), CATALOG);
+        assertEquals(List.of("SnowyIsland_A2_T02"), ids(after.started()));
+        assertTrue(after.ended().isEmpty());
+        assertTrue(after.redefined().isEmpty());
+        assertEquals(2, s.active().size());
+    }
+
+    @Test
+    void tileRemovedFromTilesJsonEnds() {
+        BlueprintSelector s = new BlueprintSelector();
+        s.update(read(T01, T02), CATALOG);
+        BlueprintSelector.Decision d = s.update(s.lastPlacements(), ONLY_T01);
+        assertEquals(List.of("SnowyIsland_A2_T02"), d.ended());
+        assertEquals(List.of("SnowyIsland_A2_T01"), activeIds(s));
+    }
+
+    @Test
+    void changedTileEntryIsRedefined() {
         BlueprintSelector s = new BlueprintSelector();
         s.update(read(T01), CATALOG);
-        BlueprintSelector.Decision d = s.update(List.of(), CATALOG);
-        assertTrue(d.tileChanged());
-        assertNull(d.tile());
-        assertEquals("SnowyIsland_A2_T01", d.previousTileId());
-        assertNull(s.activeTileId());
-    }
-
-    @Test
-    void movedPlacementIsAPlacementChangeWithFreshWarnings() {
-        BlueprintSelector s = new BlueprintSelector();
-        s.update(read(T01), CATALOG);
-        BlueprintSelector.Decision d = s.update(read(placement("SnowyIsland_A2_T01", 700, 40, -5325)), CATALOG);
-        assertFalse(d.tileChanged());
-        assertTrue(d.placementChanged());
-        assertEquals(1, d.warnings().size());
-    }
-
-    @Test
-    void restoredTileStaysActiveAfterRestart() {
-        BlueprintSelector s = new BlueprintSelector();
-        s.restore("SnowyIsland_A2_T01");
-        // File order would make T02 newest, but T01 was the active one before the restart.
-        BlueprintSelector.Decision d = s.update(read(T01, T02), CATALOG);
-        assertFalse(d.tileChanged());
-        assertEquals("SnowyIsland_A2_T01", s.activeTileId());
-    }
-
-    @Test
-    void restoredTileThatIsGoneHandsOverToTheSharedOne() {
-        BlueprintSelector s = new BlueprintSelector();
-        s.restore("SnowyIsland_A2_T01");
-        BlueprintSelector.Decision d = s.update(read(T02), CATALOG);
-        assertTrue(d.tileChanged());
-        assertEquals("SnowyIsland_A2_T02", d.tile().id());
-        assertNull(d.supersededTileId());
+        TileCatalog newPack = TileCatalog.parse(TILES.replace("d5f0cdf6-a3e2-4a37-93db-09ba3a85586f",
+                "aaaaaaaa-a3e2-4a37-93db-09ba3a85586f"));
+        BlueprintSelector.Decision d = s.update(s.lastPlacements(), newPack);
+        assertEquals(List.of("SnowyIsland_A2_T01"), ids(d.redefined()));
+        assertEquals("aaaaaaaa-a3e2-4a37-93db-09ba3a85586f", s.active("SnowyIsland_A2_T01").tile().packUuid());
+        assertTrue(d.started().isEmpty());
+        // Re-reading the same catalog is quiet again.
+        assertFalse(s.update(s.lastPlacements(), newPack).changed());
     }
 
     @Test
     void clearDismissesUntilReshared() {
         BlueprintSelector s = new BlueprintSelector();
-        s.update(read(T01), CATALOG);
-        s.dismissActive();
+        s.update(read(T01, T02), CATALOG);
+        s.dismiss(List.of("SnowyIsland_A2_T01"));
         BlueprintSelector.Decision d = s.update(s.lastPlacements(), CATALOG);
-        assertTrue(d.tileChanged());
-        assertNull(d.tile());
-        assertFalse(s.update(read(T01), CATALOG).changed());   // still dismissed
-        s.update(List.of(), CATALOG);                            // unshared
-        assertEquals("SnowyIsland_A2_T01", s.update(read(T01), CATALOG).tile().id());   // shared again
+        assertEquals(List.of("SnowyIsland_A2_T01"), d.ended());
+        assertEquals(List.of("SnowyIsland_A2_T02"), activeIds(s));
+        assertFalse(s.update(read(T01, T02), CATALOG).changed());   // still dismissed
+        s.update(read(T02), CATALOG);                                 // unshared
+        assertEquals(List.of("SnowyIsland_A2_T01"), ids(s.update(read(T01, T02), CATALOG).started()));   // shared again
     }
 
     @Test
     void reloadClearsDismissal() {
         BlueprintSelector s = new BlueprintSelector();
         s.update(read(T01), CATALOG);
-        s.dismissActive();
+        s.dismiss(List.of("SnowyIsland_A2_T01"));
         s.update(s.lastPlacements(), CATALOG);
         s.clearDismissed();
-        assertEquals("SnowyIsland_A2_T01", s.update(read(T01), CATALOG).tile().id());
+        assertEquals(List.of("SnowyIsland_A2_T01"), ids(s.update(read(T01), CATALOG).started()));
+    }
+
+    @Test
+    void controlsTargetTheTileYouAreInElseTheNearest() {
+        BlueprintSelector s = new BlueprintSelector();
+        s.update(read(T01, T02), CATALOG);
+        String ow = "minecraft:overworld";
+        // Inside T02 (x 809..873).
+        assertEquals("SnowyIsland_A2_T02", HELBlueprint.nearest(s.active(), ow, 820, 60, -5300).id());
+        // Inside T01 (x 745..809).
+        assertEquals("SnowyIsland_A2_T01", HELBlueprint.nearest(s.active(), ow, 750, 60, -5300).id());
+        // Outside both, closer to T01's west edge.
+        assertEquals("SnowyIsland_A2_T01", HELBlueprint.nearest(s.active(), ow, 600, 60, -5300).id());
+        // Outside both, closer to T02's east edge.
+        assertEquals("SnowyIsland_A2_T02", HELBlueprint.nearest(s.active(), ow, 1000, 60, -5300).id());
+        // Another world has none.
+        assertNull(HELBlueprint.nearest(s.active(), "minecraft:the_nether", 820, 60, -5300));
+        // Only T01 active: always T01.
+        s.update(read(T01), CATALOG);
+        assertEquals("SnowyIsland_A2_T01", HELBlueprint.nearest(s.active(), ow, 1000, 60, -5300).id());
+    }
+
+    @Test
+    void packKeyChangesWithThePackVersion() {
+        Tile t = CATALOG.get("SnowyIsland_A2_T01");
+        assertEquals("SnowyIsland_A2_T01.blueprint.mcpack|d5f0cdf6-a3e2-4a37-93db-09ba3a85586f", HELBlueprint.packKey(t));
+        assertNull(HELBlueprint.packKey(new Tile("X", 0, 0, 0, 1, 1, 1, "minecraft:overworld", null, null)));
     }
 }

@@ -2,6 +2,8 @@ package com.houseofel.blueprint;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -12,40 +14,118 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * plugins/HEL-Blueprint/active.json - the contract with the HEL-BlueprintExt Geyser extension:
- * {"tile": id|null, "pack": filename|null, "packUuid": uuid|null, "carrierUuid": uuid|null, "since": iso}
+ * {"tiles": [{"tile": id, "pack": filename|null, "packUuid": uuid|null, "carrierUuid": uuid|null, "since": iso}, ...],
+ *  "updated": iso}
+ *
+ * Before multi-tile (2026-11) the file held one tile at the top level ({"tile": ..., "pack": ...}); {@link #fromJson}
+ * still reads that once so a restart right after the upgrade keeps the tile's "since".
  */
-record ActiveState(String tile, String pack, String packUuid, String carrierUuid, String since) {
+record ActiveState(List<Entry> tiles) {
+
+    /** One active tile. */
+    record Entry(String tile, String pack, String packUuid, String carrierUuid, String since) {
+
+        static Entry of(Tile tile, String carrierUuid, Instant since) {
+            return new Entry(tile.id(), tile.pack(), tile.packUuid(), carrierUuid, since.toString());
+        }
+
+        Entry withCarrier(String uuid) {
+            return new Entry(tile, pack, packUuid, uuid, since);
+        }
+    }
 
     private static final Gson GSON = new GsonBuilder().serializeNulls().setPrettyPrinting().create();
 
-    static ActiveState none(Instant now) {
-        return new ActiveState(null, null, null, null, now.toString());
+    static final ActiveState NONE = new ActiveState(List.of());
+
+    ActiveState {
+        tiles = List.copyOf(tiles);
     }
 
-    static ActiveState of(Tile tile, String carrierUuid, Instant since) {
-        return new ActiveState(tile.id(), tile.pack(), tile.packUuid(), carrierUuid, since.toString());
+    Entry entry(String tileId) {
+        for (Entry e : tiles) {
+            if (e.tile().equals(tileId)) {
+                return e;
+            }
+        }
+        return null;
     }
 
-    ActiveState withCarrier(String uuid) {
-        return new ActiveState(tile, pack, packUuid, uuid, since);
+    /** Adds the entry, or replaces the one for the same tile in place. */
+    ActiveState with(Entry entry) {
+        List<Entry> out = new ArrayList<>(tiles);
+        for (int i = 0; i < out.size(); i++) {
+            if (out.get(i).tile().equals(entry.tile())) {
+                out.set(i, entry);
+                return new ActiveState(out);
+            }
+        }
+        out.add(entry);
+        return new ActiveState(out);
     }
 
-    String toJson() {
-        JsonObject o = new JsonObject();
-        o.addProperty("tile", tile);
-        o.addProperty("pack", pack);
-        o.addProperty("packUuid", packUuid);
-        o.addProperty("carrierUuid", carrierUuid);
-        o.addProperty("since", since);
-        return GSON.toJson(o) + "\n";
+    ActiveState without(String tileId) {
+        return new ActiveState(tiles.stream().filter(e -> !e.tile().equals(tileId)).toList());
     }
 
+    /** Same tiles, every carrier forgotten (shutdown: the carriers are gone but a restart restores the tiles). */
+    ActiveState withoutCarriers() {
+        return new ActiveState(tiles.stream().map(e -> e.withCarrier(null)).toList());
+    }
+
+    boolean isEmpty() {
+        return tiles.isEmpty();
+    }
+
+    String toJson(Instant updated) {
+        JsonArray list = new JsonArray();
+        for (Entry e : tiles) {
+            JsonObject o = new JsonObject();
+            o.addProperty("tile", e.tile());
+            o.addProperty("pack", e.pack());
+            o.addProperty("packUuid", e.packUuid());
+            o.addProperty("carrierUuid", e.carrierUuid());
+            o.addProperty("since", e.since());
+            list.add(o);
+        }
+        JsonObject root = new JsonObject();
+        root.add("tiles", list);
+        root.addProperty("updated", updated.toString());
+        return GSON.toJson(root) + "\n";
+    }
+
+    /** Reads the current list format, or the old single-tile one. */
     static ActiveState fromJson(String json) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
-        return new ActiveState(str(o, "tile"), str(o, "pack"), str(o, "packUuid"), str(o, "carrierUuid"), str(o, "since"));
+        List<Entry> out = new ArrayList<>();
+        if (o.has("tiles") && o.get("tiles").isJsonArray()) {
+            for (JsonElement el : o.getAsJsonArray("tiles")) {
+                if (el.isJsonObject()) {
+                    Entry e = entry(el.getAsJsonObject());
+                    if (e != null && out.stream().noneMatch(x -> x.tile().equals(e.tile()))) {
+                        out.add(e);
+                    }
+                }
+            }
+        } else {
+            Entry e = entry(o);   // old format: one tile, or "tile": null for none
+            if (e != null) {
+                out.add(e);
+            }
+        }
+        return new ActiveState(out);
+    }
+
+    private static Entry entry(JsonObject o) {
+        String tile = str(o, "tile");
+        return tile == null ? null
+                : new Entry(tile, str(o, "pack"), str(o, "packUuid"), str(o, "carrierUuid"), str(o, "since"));
     }
 
     private static String str(JsonObject o, String key) {
@@ -54,9 +134,14 @@ record ActiveState(String tile, String pack, String packUuid, String carrierUuid
 
     /** Readers never see a half-written file: write a temp file next to it, then move it over. */
     void write(Path file) throws IOException {
+        write(file, Instant.now());
+    }
+
+    void write(Path file, Instant updated) throws IOException {
+        Objects.requireNonNull(file);
         Files.createDirectories(file.getParent());
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-        Files.writeString(tmp, toJson(), StandardCharsets.UTF_8);
+        Files.writeString(tmp, toJson(updated), StandardCharsets.UTF_8);
         try {
             Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException e) {

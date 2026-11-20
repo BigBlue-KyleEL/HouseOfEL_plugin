@@ -1,4 +1,4 @@
-# HEL-Blueprint settings. Changes apply after /blueprint reload.
+# HEL-Blueprint settings. Changes apply after /blueprint reload (tiles.json reloads by itself).
 
 # HoloPrint-style item controls for Bedrock players (Java players are never affected).
 # Near the active blueprint, swing/tap or use (long-press) while holding:

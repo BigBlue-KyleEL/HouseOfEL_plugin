@@ -16,21 +16,28 @@ plugins/Geyser-Spigot/extensions/HEL-BlueprintExt-0.1.0-SNAPSHOT.jar
 plugins/Geyser-Spigot/extensions/helblueprint/packs/<TileId>.blueprint.mcpack
 ```
 
-Do **not** put the blueprint packs in Geyser's global `packs/` folder: this extension adds only the
-active tile's pack to each Bedrock session when it loads its packs.
+Do **not** put the blueprint packs in Geyser's global `packs/` folder: this extension adds the packs of
+the active tiles (and only those) to each Bedrock session when it loads its packs.
 
 Optional `extensions/helblueprint/config.properties` with `active-file=<absolute path>` if
 `plugins/HEL-Blueprint/active.json` can't be found by walking up from the extension's folder.
 
 ## Flow
 
-1. Kyle shares `SnowyIsland_A2_T01` in Litematica → SyncmaticaPaper writes `placements.json`.
-2. HEL-Blueprint (2 s poll) matches `display_name` to a tile in `tiles.json`, spawns a hidden,
-   non-persistent `text_display` (tag `hel_blueprint_carrier`) at the tile centre, writes
-   `active.json`, then shows the carrier to Bedrock players only and tells them to rejoin.
-3. On rejoin, `SessionLoadResourcePacksEvent` adds the tile's pack; `ServerSpawnEntityEvent`
-   turns the carrier into `houseofel:blueprint`. The pack's hologram is coordinate-locked to the tile origin.
-4. Unshare → carrier removed, `active.json` nulls, Bedrock players told it was taken down.
+1. Kyle shares tiles (e.g. `SnowyIsland_A2_T01` and `_T02`) in Litematica → SyncmaticaPaper writes `placements.json`.
+2. HEL-Blueprint (2 s poll) matches each `display_name` to a tile in `tiles.json`. **Every** shared tile is
+   active at once (duplicates of a tile count as one): each gets its own hidden, non-persistent `text_display`
+   (tag `hel_blueprint_carrier`) at its centre, listed in `active.json`
+   (`{"tiles": [{"tile", "pack", "packUuid", "carrierUuid", "since"}, ...]}`), shown to Bedrock players only.
+   Online Bedrock players who don't have that pack yet are told once: "New blueprint: <name> — rejoin to see it."
+3. On rejoin, `SessionLoadResourcePacksEvent` adds every active tile's pack; `ServerSpawnEntityEvent`
+   turns each carrier into `houseofel:blueprint`. Each pack's hologram is coordinate-locked to its tile origin.
+4. Unshare a tile (its last placement) → its carrier is removed and it leaves `active.json`; Bedrock players are told.
+5. `tiles.json` is re-read whenever its modified time changes (same 2 s poll), so a tile the share-sync watcher
+   adds activates by itself if it's already shared. `/blueprint reload` and `/blueprint status` also work from
+   the console.
+
+The old single-tile `active.json` (`{"tile": ..., "pack": ...}` at the top level) is still read by both halves.
 
 ## Hologram controls (Bedrock, per player)
 
@@ -39,8 +46,11 @@ read four entity properties this extension registers on `houseofel:blueprint`:
 `houseofel:layer` (0..383, from the tile's bottom), `houseofel:layer_mode` (0 all, 1 only this layer,
 2 this layer and below), `houseofel:opacity` (0..6 = 40%..100%) and `houseofel:visible`.
 
-HEL-Blueprint writes each Bedrock player's choice (from `/blueprint` or its tap menu) to
-`plugins/HEL-Blueprint/views.json`; this extension polls it every 250 ms and updates only that player's own
-copy of the carrier, so every builder has their own view. A copy that (re)spawns gets the player's view straight away.
+HEL-Blueprint writes each Bedrock player's choice (from `/blueprint`, its tap menu or the control items) to
+`plugins/HEL-Blueprint/views.json`. A control acts on the tile the player is inside, else the nearest active tile
+in their world, and layers are clamped to that tile. Per-tile views sit under `"tiles"` in the player's entry; the
+top-level fields are their base view for tiles they haven't touched (and the whole view from before multi-tile).
+This extension polls the file every 250 ms and updates only that player's own copy of each carrier, so every
+builder has their own view of each tile. A copy that (re)spawns gets the player's view straight away.
 Packs built with `--controls holoprint` keep HoloPrint's own (hit-the-entity) controls, which never fire on our hitbox-less carrier.
 

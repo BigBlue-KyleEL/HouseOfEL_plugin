@@ -10,14 +10,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
  * Reads plugins/HEL-Blueprint/views.json, written by the HEL-Blueprint Paper plugin: each Bedrock
  * builder's own hologram settings (HoloPrint track step J).
- * {"players": {"<java uuid>": {"layer": 5, "mode": "all"|"single"|"up_to", "opacity": 0..6, "visible": true}}}
+ * {"players": {"<java uuid>": {"layer": 5, "mode": "all"|"single"|"up_to", "opacity": 0..6, "visible": true,
+ *                              "tiles": {"<tile id>": {"layer": .., "mode": .., "opacity": .., "visible": ..}}}}}
+ * The top-level fields are the player's base view, used for every tile without its own entry under "tiles"
+ * (and the whole file before multi-tile). A tile entry's missing fields fall back to the base view.
  *
  * Same caching as {@link ActiveFile}: re-parsed only when the file's mtime or size changes. A file that
  * can't be read keeps the last good views (the plugin writes it atomically, so that is a hand edit).
@@ -33,18 +35,28 @@ final class ViewsFile {
         static final View DEFAULT = new View(0, 0, 4, true);
     }
 
+    /** One player's base view and per-tile views. */
+    record PlayerViews(View base, Map<String, View> tiles) {
+        static final PlayerViews DEFAULT = new PlayerViews(View.DEFAULT, Map.of());
+
+        View of(String tile) {
+            View v = tile == null ? null : tiles.get(tile);
+            return v == null ? base : v;
+        }
+    }
+
     private final Supplier<Path> location;
     private Path lastPath;
     private long lastMtime = Long.MIN_VALUE;
     private long lastSize = -1;
-    private Map<UUID, View> cached = Map.of();
+    private Map<UUID, PlayerViews> cached = Map.of();
     private String lastProblem;
 
     ViewsFile(Supplier<Path> location) {
         this.location = location;
     }
 
-    synchronized Map<UUID, View> get() {
+    synchronized Map<UUID, PlayerViews> get() {
         Path file = location.get();
         try {
             if (file == null || !Files.isRegularFile(file)) {
@@ -64,15 +76,16 @@ final class ViewsFile {
         return cached;
     }
 
-    View of(UUID player) {
-        return get().getOrDefault(player, View.DEFAULT);
+    /** This player's view of this tile. */
+    View of(UUID player, String tile) {
+        return get().getOrDefault(player, PlayerViews.DEFAULT).of(tile);
     }
 
     synchronized String problem() {
         return lastProblem;
     }
 
-    private void remember(Path path, long mtime, long size, Map<UUID, View> views, String problem) {
+    private void remember(Path path, long mtime, long size, Map<UUID, PlayerViews> views, String problem) {
         lastPath = path;
         lastMtime = mtime;
         lastSize = size;
@@ -80,10 +93,10 @@ final class ViewsFile {
         lastProblem = problem;
     }
 
-    static Map<UUID, View> parse(String json) {
+    static Map<UUID, PlayerViews> parse(String json) {
         JsonObject root = JsonParser.parseString(json).getAsJsonObject();
         JsonElement players = root.get("players");
-        Map<UUID, View> out = new HashMap<>();
+        Map<UUID, PlayerViews> out = new HashMap<>();
         if (players == null || !players.isJsonObject()) {
             return Map.copyOf(out);
         }
@@ -98,41 +111,40 @@ final class ViewsFile {
                 continue;
             }
             JsonObject v = e.getValue().getAsJsonObject();
-            View d = View.DEFAULT;
-            out.put(uuid, new View(
-                    clamp(intOr(v, "layer", d.layer()), 0, MAX_LAYER),
-                    mode(v.get("mode")),
-                    clamp(intOr(v, "opacity", d.opacity()), 0, MAX_OPACITY),
-                    boolOr(v, "visible", d.visible())));
+            View base = view(v, View.DEFAULT);
+            Map<String, View> tiles = new HashMap<>();
+            JsonElement t = v.get("tiles");
+            if (t != null && t.isJsonObject()) {
+                for (Map.Entry<String, JsonElement> te : t.getAsJsonObject().entrySet()) {
+                    if (te.getValue().isJsonObject()) {
+                        tiles.put(te.getKey(), view(te.getValue().getAsJsonObject(), base));
+                    }
+                }
+            }
+            out.put(uuid, new PlayerViews(base, Map.copyOf(tiles)));
         }
         return Map.copyOf(out);
     }
 
-    /** Players whose view differs from what was last pushed to them (players gone from the file go back to defaults). */
-    static Map<UUID, View> changes(Map<UUID, View> current, Map<UUID, View> pushed) {
-        Map<UUID, View> out = new HashMap<>();
-        for (Map.Entry<UUID, View> e : current.entrySet()) {
-            if (!Objects.equals(pushed.get(e.getKey()), e.getValue())) {
-                out.put(e.getKey(), e.getValue());
-            }
-        }
-        for (Map.Entry<UUID, View> e : pushed.entrySet()) {
-            if (!current.containsKey(e.getKey()) && !View.DEFAULT.equals(e.getValue())) {
-                out.put(e.getKey(), View.DEFAULT);
-            }
-        }
-        return out;
+    private static View view(JsonObject v, View fallback) {
+        JsonElement m = v.get("mode");
+        return new View(
+                clamp(intOr(v, "layer", fallback.layer()), 0, MAX_LAYER),
+                m == null || m.isJsonNull() ? fallback.mode() : mode(m),
+                clamp(intOr(v, "opacity", fallback.opacity()), 0, MAX_OPACITY),
+                boolOr(v, "visible", fallback.visible()));
     }
 
     private static int mode(JsonElement e) {
-        if (e == null || e.isJsonNull()) {
+        try {
+            return switch (e.getAsString()) {
+                case "single" -> 1;
+                case "up_to" -> 2;
+                default -> 0;
+            };
+        } catch (RuntimeException ignored) {
             return 0;
         }
-        return switch (e.getAsString()) {
-            case "single" -> 1;
-            case "up_to" -> 2;
-            default -> 0;
-        };
     }
 
     private static int intOr(JsonObject o, String key, int fallback) {

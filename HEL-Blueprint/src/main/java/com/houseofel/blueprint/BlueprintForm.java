@@ -29,14 +29,15 @@ final class BlueprintForm {
         if (fp == null) {
             return;
         }
-        Tile tile = plugin.activeTile();
-        BlueprintView view = plugin.viewOf(player);
+        // Fixed for this menu: the blueprint they're in (else the nearest) when it opened.
+        Tile tile = plugin.targetTile(player);
+        BlueprintView view = plugin.viewOf(player, tile);
         int height = HELBlueprint.height(tile);
 
         String content = tile == null
-                ? "No blueprint is shared right now. Your settings are kept for the next one.\n\nShowing: "
+                ? "No blueprint is shared in this world right now. Your settings are kept for the next one.\n\nShowing: "
                         + view.describe(height, HELBlueprint.originY(tile))
-                : "Blueprint " + tile.id() + "\nShowing: " + view.describe(height, HELBlueprint.originY(tile))
+                : "Blueprint " + tile.id() + " (the one you're in, or the nearest)\nShowing: " + view.describe(height, HELBlueprint.originY(tile))
                         + "\n\nLayer 0 is the bottom of the tile (Y " + tile.oy() + ").";
 
         List<String> labels = new ArrayList<>();
@@ -70,24 +71,23 @@ final class BlueprintForm {
                     return;
                 }
                 if (id == pickIndex) {
-                    openPicker(player);
+                    openPicker(player, tile);
                     return;
                 }
-                plugin.changeView(player, actions.get(id), false);
+                plugin.changeView(player, tile, actions.get(id), false);
                 open(player);
             });
         });
         fp.sendForm(builder.build());
     }
 
-    private void openPicker(Player player) {
+    private void openPicker(Player player, Tile tile) {
         FloodgatePlayer fp = FloodgateApi.getInstance().getPlayer(player.getUniqueId());
         if (fp == null) {
             return;
         }
-        Tile tile = plugin.activeTile();
         int height = HELBlueprint.height(tile);
-        BlueprintView view = plugin.viewOf(player);
+        BlueprintView view = plugin.viewOf(player, tile);
         String label = tile == null ? "Layer (from the bottom)" : "Layer (0 = Y " + tile.oy() + ", " + (height - 1) + " = Y " + (tile.oy() + height - 1) + ")";
         CustomForm form = CustomForm.builder()
                 .title("Pick a layer")
@@ -100,7 +100,7 @@ final class BlueprintForm {
                         if (!player.isOnline()) {
                             return;
                         }
-                        plugin.changeView(player, v -> v.setLayer(layer, height)
+                        plugin.changeView(player, tile, v -> v.setLayer(layer, height)
                                 .mode(upTo ? BlueprintView.Mode.UP_TO : BlueprintView.Mode.SINGLE), false);
                         open(player);
                     });

@@ -3,6 +3,7 @@ package com.houseofel.blueprint;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -12,6 +13,7 @@ import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
@@ -19,30 +21,41 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 
 /**
- * "Java controls, Bedrock follows": when Kyle shares a tile schematic through Syncmatica, Bedrock
- * players get that tile's HoloPrint hologram at the same place.
+ * "Java controls, Bedrock follows": when Kyle shares tile schematics through Syncmatica, Bedrock
+ * players get each tile's HoloPrint hologram at the same place.
  *
  * SyncmaticaPaper has no API/events, so this polls plugins/SyncmaticaPaper/placements.json every 2 s.
- * The active tile goes into plugins/HEL-Blueprint/active.json, which the HEL-BlueprintExt Geyser
- * extension reads to (a) send the tile's pack to joining Bedrock players and (b) show the carrier
- * text_display as houseofel:blueprint. No classes are shared between the two.
+ * Every shared tile is active at once, each with its own carrier. The list goes into
+ * plugins/HEL-Blueprint/active.json, which the HEL-BlueprintExt Geyser extension reads to (a) send every
+ * active tile's pack to joining Bedrock players and (b) show each carrier text_display as houseofel:blueprint.
+ * No classes are shared between the two. tiles.json is re-read whenever it changes (same poll), so a tile the
+ * share-sync watcher adds turns on by itself if it is already shared.
  *
- * Bedrock builders control their own view of the hologram (layer, opacity, on/off) with /blueprint
- * (a tap menu) or its subcommands. Views go into plugins/HEL-Blueprint/views.json; the extension sends
- * each player's view to their own copy of the hologram. Java players use Litematica instead.
- * Near the hologram they can also use HoloPrint-style items (see {@link ItemControls}).
+ * Bedrock builders control their own view of each hologram (layer, opacity, on/off) with /blueprint
+ * (a tap menu) or its subcommands; a control acts on the tile they are inside, else the nearest active one.
+ * Views go into plugins/HEL-Blueprint/views.json; the extension sends each player's view to their own copy of
+ * that tile's hologram. Java players use Litematica instead. Near a hologram they can also use HoloPrint-style
+ * items (see {@link ItemControls}).
  */
 public final class HELBlueprint extends JavaPlugin implements Listener {
 
     private static final String PERMISSION = "hel.blueprint.admin";
     private static final String VIEW_PERMISSION = "hel.blueprint.view";
+    private static final String RELOAD_PERMISSION = "hel.blueprint.reload";
     private static final long POLL_TICKS = 40L;
     /** Layer range when no tile is active (a full world height); clamped to the real tile once one is. */
     private static final int NO_TILE_HEIGHT = 384;
@@ -57,10 +70,13 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
 
     private TileCatalog catalog = TileCatalog.EMPTY;
     private final BlueprintSelector selector = new BlueprintSelector();
-    private BlueprintCarrier carrier;
-    private ActiveState state = ActiveState.none(Instant.now());
+    /** Tile id -> its carrier. */
+    private final Map<String, BlueprintCarrier> carriers = new LinkedHashMap<>();
+    private ActiveState state = ActiveState.NONE;
     private BlueprintSelector.Decision lastDecision;
     private boolean floodgate;
+    /** Bedrock player -> packs (packKey) their session has: those active when they joined, plus ones they were told about. */
+    private final Map<UUID, Set<String>> packsSeen = new HashMap<>();
 
     // Poll bookkeeping (async thread writes, main thread reads for /blueprint status).
     private volatile long lastMtime = -1;
@@ -69,7 +85,8 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     private volatile Instant lastRead;
     private int missingPolls;
     private boolean missingHandled;
-    private String worldWarnedFor;
+    private final Set<String> worldWarned = new HashSet<>();
+    private TilesWatcher tilesWatcher;
 
     @Override
     public void onEnable() {
@@ -82,10 +99,10 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             saveResource("tiles.json", false);
         }
         saveDefaultConfig();
-        carrier = new BlueprintCarrier(this);
+        tilesWatcher = new TilesWatcher(tilesFile, getLogger()::warning);
         floodgate = Bukkit.getPluginManager().getPlugin("floodgate") != null;
         if (!floodgate) {
-            getLogger().warning("Floodgate not found: no player counts as Bedrock, so nobody will see the blueprint.");
+            getLogger().warning("Floodgate not found: no player counts as Bedrock, so nobody will see the blueprints.");
         } else {
             form = new BlueprintForm(this);
         }
@@ -108,50 +125,65 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
 
         Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollAsync, 20L, POLL_TICKS);
         Bukkit.getScheduler().runTaskTimer(this, this::reconcile, 60L, POLL_TICKS);
-        getLogger().info("Watching " + placementsFile + " (" + catalog.size() + " tiles known)");
+        getLogger().info("Watching " + placementsFile + " and " + tilesFile + " (" + catalog.size() + " tiles known)");
     }
 
     @Override
     public void onDisable() {
-        if (carrier != null) {
-            carrier.remove();
-        }
-        // Keep the tile so a restart restores it; the carrier itself is gone.
-        if (state.tile() != null && state.carrierUuid() != null) {
-            writeState(state.withCarrier(null));
+        carriers.values().forEach(BlueprintCarrier::remove);
+        carriers.clear();
+        // Keep the tiles so a restart keeps their "since"; the carriers themselves are gone.
+        if (!state.isEmpty()) {
+            writeState(state.withoutCarriers());
         }
     }
 
     // ------------------------------------------------------------------ files
 
+    /** Main thread: startup and /blueprint reload. */
     private boolean loadTiles() {
-        try {
-            catalog = TileCatalog.parse(Files.readString(tilesFile, StandardCharsets.UTF_8));
-            for (String problem : catalog.problems()) {
-                getLogger().warning("tiles.json: skipped " + problem);
-            }
-            return true;
-        } catch (IOException | IllegalArgumentException e) {
-            getLogger().severe("Could not read " + tilesFile + ": " + e.getMessage() + " (keeping the previous tiles)");
+        TileCatalog next = tilesWatcher.load();
+        if (next == null) {
             return false;
+        }
+        setCatalog(next, false);
+        return true;
+    }
+
+    /** Main thread. */
+    private void setCatalog(TileCatalog next, boolean auto) {
+        TileCatalog before = catalog;
+        catalog = next;
+        for (String problem : next.problems()) {
+            getLogger().warning("tiles.json: skipped " + problem);
+        }
+        if (auto) {
+            List<String> added = next.tiles().keySet().stream().filter(id -> before.get(id) == null).toList();
+            getLogger().info("tiles.json changed: " + next.size() + " tiles"
+                    + (added.isEmpty() ? "" : ", new: " + String.join(", ", added)));
         }
     }
 
+    /** Reads the last active.json (either format) so tiles that are still shared keep their "since". */
     private void restoreState() {
         if (!Files.exists(activeFile)) {
-            writeState(ActiveState.none(Instant.now()));
+            writeState(ActiveState.NONE);
             return;
         }
         try {
-            state = ActiveState.read(activeFile);
-            if (state.tile() != null) {
-                selector.restore(state.tile());
-                getLogger().info("Restoring blueprint " + state.tile() + " if it is still shared");
+            ActiveState restored = ActiveState.read(activeFile).withoutCarriers();
+            if (!restored.isEmpty()) {
+                getLogger().info("Last active blueprints: " + String.join(", ", ids(restored)) + " (kept if still shared)");
             }
+            writeState(restored);   // also rewrites an old single-tile file in the list format
         } catch (IOException | RuntimeException e) {
             getLogger().warning("Could not read " + activeFile + " (" + e.getMessage() + "); starting with no blueprint");
-            state = ActiveState.none(Instant.now());
+            writeState(ActiveState.NONE);
         }
+    }
+
+    private static List<String> ids(ActiveState s) {
+        return s.tiles().stream().map(ActiveState.Entry::tile).toList();
     }
 
     private void writeState(ActiveState next) {
@@ -163,24 +195,39 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         }
     }
 
-    /** Async, every 2 s. A file that doesn't parse (mid-write) is retried on the next poll. */
+    /** Async, every 2 s: tiles.json and placements.json; applies on the main thread when either changed. */
     private void pollAsync() {
+        TileCatalog newCatalog = tilesWatcher.poll();
+        List<Placement> newPlacements = pollPlacements();
+        if (newCatalog == null && newPlacements == null) {
+            return;
+        }
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (newCatalog != null) {
+                setCatalog(newCatalog, true);
+            }
+            apply(newPlacements != null ? newPlacements : selector.lastPlacements());
+        });
+    }
+
+    /** The new placements when placements.json changed (empty once it's gone), else null. Retries a file mid-write. */
+    private List<Placement> pollPlacements() {
         try {
             if (!Files.exists(placementsFile)) {
-                // Two misses in a row, so a replace-by-rename in progress doesn't clear the tile.
+                // Two misses in a row, so a replace-by-rename in progress doesn't clear the tiles.
                 if (++missingPolls >= 2 && !missingHandled) {
                     missingHandled = true;
                     lastMtime = -1;
-                    Bukkit.getScheduler().runTask(this, () -> apply(List.of()));
+                    return List.of();
                 }
-                return;
+                return null;
             }
             missingPolls = 0;
             missingHandled = false;
             long mtime = Files.getLastModifiedTime(placementsFile).toMillis();
             long size = Files.size(placementsFile);
             if (mtime == lastMtime && size == lastSize) {
-                return;
+                return null;
             }
             PlacementsParser.Result result = PlacementsParser.parse(Files.readString(placementsFile, StandardCharsets.UTF_8));
             if (!result.ok()) {
@@ -188,7 +235,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
                     getLogger().info("placements.json not readable yet (" + result.error() + "); retrying");
                 }
                 lastParseError = result.error();
-                return;
+                return null;
             }
             lastParseError = null;
             lastMtime = mtime;
@@ -197,9 +244,10 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             if (result.skipped() > 0) {
                 getLogger().warning("placements.json: skipped " + result.skipped() + " malformed placement(s)");
             }
-            Bukkit.getScheduler().runTask(this, () -> apply(result.placements()));
+            return result.placements();
         } catch (IOException e) {
             getLogger().fine("placements.json read failed: " + e.getMessage());
+            return null;
         }
     }
 
@@ -208,80 +256,164 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     private void apply(List<Placement> placements) {
         BlueprintSelector.Decision d = selector.update(placements, catalog);
         lastDecision = d;
-        if (d.changed()) {
+        if (d.changed() || !d.warnings().isEmpty()) {
             announce(d);
         }
         reconcile();
     }
 
     private void announce(BlueprintSelector.Decision d) {
-        Placement p = d.placement();
-        if (d.tileChanged()) {
-            carrier.remove();
-            if (d.tile() != null) {
-                writeState(ActiveState.of(d.tile(), null, Instant.now()));
-                getLogger().info("Blueprint active: " + d.tile().id() + " (shared by " + p.ownerName()
-                        + ", " + p.fileName() + " at " + p.originText() + ")");
-                if (d.supersededTileId() != null) {
-                    toAdmins(p, d.tile().id() + " replaced " + d.supersededTileId()
-                            + " - only one blueprint at a time, the newest share wins.", NamedTextColor.YELLOW);
-                }
-                toAdmins(p, "Blueprint " + d.tile().id() + " is now active for Bedrock players.", NamedTextColor.GREEN);
-                if (d.tile().pack() == null) {
-                    warn(p, d.tile().id() + " has no pack in tiles.json, so Bedrock players won't see anything.");
-                }
-                toBedrock("A new blueprint is ready (" + d.tile().id() + "). Leave and rejoin the server to load it.");
-            } else {
-                writeState(ActiveState.none(Instant.now()));
-                getLogger().info("Blueprint cleared (was " + d.previousTileId() + ")");
-                toAdmins(null, "Blueprint " + d.previousTileId() + " was taken down.", NamedTextColor.YELLOW);
-                toBedrock("The blueprint " + d.previousTileId() + " was taken down.");
+        ActiveState next = state;
+        for (String id : d.ended()) {
+            BlueprintCarrier c = carriers.remove(id);
+            if (c != null) {
+                c.remove();
             }
-        } else if (d.placementChanged() && p != null && carrier.entity() != null
-                && !Objects.equals(carrier.entity().getWorld().getKey().toString(), p.dimension())) {
-            carrier.remove();
+            next = next.without(id);
+            worldWarned.remove(id);
+            getLogger().info("Blueprint ended: " + id);
+            toAdmins(null, "Blueprint " + id + " was taken down.", NamedTextColor.YELLOW);
+            toBedrock("The blueprint " + id + " was taken down.");
         }
-        for (String w : d.warnings()) {
-            warn(p, w);
+        for (Tile tile : d.redefined()) {
+            BlueprintCarrier c = carriers.get(tile.id());
+            if (c != null) {
+                c.remove();   // reconcile respawns it at the new box
+            }
+            next = next.with(ActiveState.Entry.of(tile, null, since(next.entry(tile.id()))));
+            getLogger().info("tiles.json changed " + tile.id() + "; hologram now at " + tile.originText()
+                    + " with pack " + tile.pack());
+            noPackWarning(tile);
+            tellRejoin(tile);   // only players without this pack version are told
+        }
+        for (Tile tile : d.started()) {
+            Placement p = selector.active(tile.id()).placement();
+            next = next.with(ActiveState.Entry.of(tile, null, since(next.entry(tile.id()))));
+            getLogger().info("Blueprint active: " + tile.id() + " (shared by " + p.ownerName()
+                    + ", " + p.fileName() + " at " + p.originText() + ")");
+            toAdmins(p, "Blueprint " + tile.id() + " is now active for Bedrock players.", NamedTextColor.GREEN);
+            noPackWarning(tile);
+            tellRejoin(tile);
+        }
+        for (Tile tile : d.moved()) {
+            Placement p = selector.active(tile.id()).placement();
+            BlueprintCarrier c = carriers.get(tile.id());
+            if (c != null && c.entity() != null
+                    && !Objects.equals(c.entity().getWorld().getKey().toString(), p.dimension())) {
+                c.remove();
+            }
+        }
+        for (Map.Entry<String, List<String>> e : d.warnings().entrySet()) {
+            BlueprintSelector.Active a = selector.active(e.getKey());
+            for (String w : e.getValue()) {
+                warn(a == null ? null : a.placement(), w);
+            }
+        }
+        if (!next.equals(state)) {
+            writeState(next);
         }
     }
 
-    /** Main thread, every 2 s and after each change: make the carrier match the active tile. */
-    private void reconcile() {
-        Tile tile = catalog.get(selector.activeTileId());
-        Placement p = selector.activePlacement();
-        if (tile == null || p == null) {
-            carrier.remove();
-            if (state.tile() != null && lastDecision != null) {
-                writeState(ActiveState.none(Instant.now()));
+    /** Keep the restored/previous "since" for a tile that was already listed. */
+    private static Instant since(ActiveState.Entry prev) {
+        if (prev != null && prev.since() != null) {
+            try {
+                return Instant.parse(prev.since());
+            } catch (RuntimeException ignored) {
+                // hand-edited; start fresh
             }
+        }
+        return Instant.now();
+    }
+
+    private void noPackWarning(Tile tile) {
+        if (tile.pack() == null) {
+            BlueprintSelector.Active a = selector.active(tile.id());
+            warn(a == null ? null : a.placement(), tile.id() + " has no pack in tiles.json, so Bedrock players won't see it.");
+        }
+    }
+
+    /** Which pack (and version) a tile needs; a session that loaded this key at join already has the hologram. */
+    static String packKey(Tile tile) {
+        return tile.pack() == null ? null : tile.pack() + "|" + tile.packUuid();
+    }
+
+    /** Bedrock packs only load at join: tell each online Bedrock player once that this tile needs a rejoin. */
+    private void tellRejoin(Tile tile) {
+        String key = packKey(tile);
+        if (key == null) {
             return;
         }
-        World world = world(p.dimension());
-        if (world == null) {
-            if (!p.dimension().equals(worldWarnedFor)) {
-                worldWarnedFor = p.dimension();
-                warn(p, "No loaded world for " + p.dimension() + "; can't place the " + tile.id() + " blueprint.");
-            }
-            return;
-        }
-        worldWarnedFor = null;
-        if (carrier.isAliveIn(world)) {
-            return;
-        }
-        TextDisplay spawned = carrier.spawn(tile, world);
-        ActiveState base = tile.id().equals(state.tile()) ? state : ActiveState.of(tile, null, Instant.now());
-        writeState(base.withCarrier(spawned.getUniqueId().toString()));
-        int shown = 0;
+        Component line = Component.text("[Blueprint] ", NamedTextColor.GOLD)
+                .append(Component.text("New blueprint: " + tile.id() + " — rejoin to see it.", NamedTextColor.AQUA));
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (isBedrock(player)) {
-                carrier.showTo(player);
-                shown++;
+            if (isBedrock(player) && packsSeen.computeIfAbsent(player.getUniqueId(), k -> new HashSet<>()).add(key)) {
+                player.sendMessage(line);
             }
         }
-        getLogger().info("Carrier for " + tile.id() + " at " + (int) tile.centreX() + " " + (int) tile.centreY() + " "
-                + (int) tile.centreZ() + " in " + p.dimension() + " (" + spawned.getUniqueId() + "), shown to "
-                + shown + " Bedrock player(s)");
+    }
+
+    /** Main thread, every 2 s and after each change: one live carrier per active tile, none for others. */
+    private void reconcile() {
+        Set<String> activeIds = new HashSet<>();
+        selector.active().forEach(a -> activeIds.add(a.tile().id()));
+        carriers.entrySet().removeIf(e -> {
+            if (!activeIds.contains(e.getKey())) {
+                e.getValue().remove();
+                return true;
+            }
+            return false;
+        });
+        ActiveState next = state;
+        if (lastDecision != null) {   // before the first read, keep the restored list as it is
+            for (String id : ids(state)) {
+                if (!activeIds.contains(id)) {
+                    next = next.without(id);
+                }
+            }
+        }
+        for (BlueprintSelector.Active a : selector.active()) {
+            Tile tile = a.tile();
+            Placement p = a.placement();
+            World world = world(p.dimension());
+            if (world == null) {
+                if (worldWarned.add(tile.id())) {
+                    warn(p, "No loaded world for " + p.dimension() + "; can't place the " + tile.id() + " blueprint.");
+                }
+                continue;
+            }
+            worldWarned.remove(tile.id());
+            BlueprintCarrier carrier = carriers.computeIfAbsent(tile.id(), k -> new BlueprintCarrier(this));
+            boolean spawned = false;
+            if (!carrier.isAliveIn(world)) {
+                carrier.spawn(tile, world);
+                spawned = true;
+            }
+            ActiveState.Entry entry = next.entry(tile.id());
+            String uuid = carrier.uuid().toString();
+            if (entry == null) {
+                next = next.with(ActiveState.Entry.of(tile, uuid, Instant.now()));
+            } else if (!uuid.equals(entry.carrierUuid())) {
+                next = next.with(entry.withCarrier(uuid));
+            }
+            if (spawned) {
+                // active.json must name the carrier before any Bedrock client gets its spawn packet.
+                writeState(next);
+                int shown = 0;
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    if (isBedrock(player)) {
+                        carrier.showTo(player);
+                        shown++;
+                    }
+                }
+                getLogger().info("Carrier for " + tile.id() + " at " + (int) tile.centreX() + " " + (int) tile.centreY() + " "
+                        + (int) tile.centreZ() + " in " + p.dimension() + " (" + uuid + "), shown to "
+                        + shown + " Bedrock player(s)");
+            }
+        }
+        if (!next.equals(state)) {
+            writeState(next);
+        }
     }
 
     private static World world(String dimension) {
@@ -302,9 +434,23 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         Player player = event.getPlayer();
         Bukkit.getScheduler().runTaskLater(this, () -> {
             if (player.isOnline() && isBedrock(player)) {
-                carrier.showTo(player);
+                // The extension gave this session every pack that was active while it loaded its packs.
+                Set<String> seen = new HashSet<>();
+                for (BlueprintSelector.Active a : selector.active()) {
+                    String key = packKey(a.tile());
+                    if (key != null) {
+                        seen.add(key);
+                    }
+                }
+                packsSeen.put(player.getUniqueId(), seen);
+                carriers.values().forEach(c -> c.showTo(player));
             }
         }, 1L);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        packsSeen.remove(event.getPlayer().getUniqueId());
     }
 
     // ------------------------------------------------------------------ chat
@@ -346,33 +492,47 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     private static final List<String> VIEW_SUBS = List.of("menu", "layer", "mode", "opacity", "toggle", "status");
     private static final List<String> ADMIN_SUBS = List.of("clear", "reload");
 
+    /** The console (and command blocks/RCON) always counts as admin; players need hel.blueprint.admin. */
+    private static boolean isAdmin(CommandSender sender) {
+        return !(sender instanceof Player) || sender.hasPermission(PERMISSION);
+    }
+
+    private static boolean canReload(CommandSender sender) {
+        return isAdmin(sender) || sender.hasPermission(RELOAD_PERMISSION);
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String sub = args.length == 0 ? (isBedrockSender(sender) ? "menu" : "status") : args[0].toLowerCase();
-        if (ADMIN_SUBS.contains(sub)) {
-            if (!sender.hasPermission(PERMISSION)) {
+        if (sub.equals("reload")) {
+            if (!canReload(sender)) {
                 line(sender, "You don't have permission to do that.");
-                return true;
-            }
-            if (sub.equals("clear")) {
-                clear(sender);
             } else {
                 reload(sender);
             }
             return true;
         }
-        if (!sender.hasPermission(VIEW_PERMISSION) && !sender.hasPermission(PERMISSION)) {
+        if (sub.equals("clear")) {
+            if (!isAdmin(sender)) {
+                line(sender, "You don't have permission to do that.");
+            } else {
+                clear(sender, args.length > 1 ? args[1] : null);
+            }
+            return true;
+        }
+        if (!isAdmin(sender) && !sender.hasPermission(VIEW_PERMISSION)) {
             line(sender, "You don't have permission to do that.");
             return true;
         }
         if (sub.equals("status")) {
-            if (sender.hasPermission(PERMISSION)) {
+            if (isAdmin(sender)) {
                 status(sender);
             }
             if (sender instanceof Player p && isBedrock(p)) {
-                line(sender, "Your view: " + describe(viewOf(p)));
-            } else if (!sender.hasPermission(PERMISSION)) {
-                line(sender, "Active tile: " + (state.tile() == null ? "none" : state.tile()));
+                Tile tile = targetTile(p);
+                line(sender, "Your view" + (tile == null ? "" : " of " + tile.id()) + ": " + describe(viewOf(p, tile), tile));
+            } else if (!isAdmin(sender)) {
+                line(sender, "Active tiles: " + activeList());
             }
             return true;
         }
@@ -384,7 +544,8 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             line(sender, "These hologram controls are for Bedrock players. On Java, use Litematica's own layer controls.");
             return true;
         }
-        int h = height(activeTile());
+        Tile tile = targetTile(player);
+        int h = height(tile);
         UnaryOperator<BlueprintView> op = switch (sub) {
             case "menu" -> null;
             case "layer" -> layerOp(args, h);
@@ -401,7 +562,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         } else if (op == null) {
             usage(sender);
         } else {
-            changeView(player, op, true);
+            changeView(player, tile, op, true);
         }
         return true;
     }
@@ -432,17 +593,22 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         line(s, "/blueprint layer up|down|all|set <n>  (n from the bottom of the tile)");
         line(s, "/blueprint mode single|upto  - one layer, or that layer and everything below");
         line(s, "/blueprint opacity up|down, /blueprint toggle, /blueprint status");
-        if (s.hasPermission(PERMISSION)) {
-            line(s, "/blueprint clear|reload  (admin)");
+        line(s, "Controls change the blueprint you're standing in, or the nearest one.");
+        if (isAdmin(s)) {
+            line(s, "/blueprint clear [tile] | reload  (admin)");
+        } else if (canReload(s)) {
+            line(s, "/blueprint reload");
         }
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            List<String> subs = new java.util.ArrayList<>(VIEW_SUBS);
-            if (sender.hasPermission(PERMISSION)) {
+            List<String> subs = new ArrayList<>(VIEW_SUBS);
+            if (isAdmin(sender)) {
                 subs.addAll(ADMIN_SUBS);
+            } else if (canReload(sender)) {
+                subs.add("reload");
             }
             return subs.stream().filter(s -> s.startsWith(args[0].toLowerCase())).toList();
         }
@@ -450,15 +616,39 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             case "layer" -> List.of("up", "down", "all", "set");
             case "mode" -> List.of("single", "upto", "all");
             case "opacity" -> List.of("up", "down");
+            case "clear" -> isAdmin(sender) ? selector.active().stream().map(a -> a.tile().id()).toList() : List.of();
             default -> List.of();
         };
-        return options.stream().filter(s -> s.startsWith(args[1].toLowerCase())).toList();
+        return options.stream().filter(s -> s.toLowerCase().startsWith(args[1].toLowerCase())).toList();
     }
 
     // ------------------------------------------------------------------ per-player views (Bedrock)
 
-    Tile activeTile() {
-        return catalog.get(state.tile());
+    /**
+     * The tile a player's controls act on: the active tile they are inside, else the nearest active tile in
+     * their world; null when none is active there.
+     */
+    Tile targetTile(Player player) {
+        Location at = player.getLocation();
+        String world = at.getWorld() == null ? null : at.getWorld().getKey().toString();
+        return nearest(selector.active(), world, at.getX(), at.getY(), at.getZ());
+    }
+
+    /** Pure part of {@link #targetTile}: inside wins (distance 0), else the closest box; ties go to share order. */
+    static Tile nearest(Collection<BlueprintSelector.Active> active, String world, double x, double y, double z) {
+        Tile best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlueprintSelector.Active a : active) {
+            if (!Objects.equals(a.placement().dimension(), world)) {
+                continue;
+            }
+            double d = ItemControls.distanceSq(a.tile(), x, y, z);
+            if (d < bestDist) {
+                best = a.tile();
+                bestDist = d;
+            }
+        }
+        return best;
     }
 
     static int height(Tile tile) {
@@ -469,23 +659,17 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         return tile == null ? 0 : tile.oy();
     }
 
-    BlueprintView viewOf(Player player) {
-        return views.get(player.getUniqueId());
+    /** The player's view of this tile (their base view for a tile they never changed, or when tile is null). */
+    BlueprintView viewOf(Player player, Tile tile) {
+        return views.get(player.getUniqueId(), tile == null ? null : tile.id());
     }
 
-    private String describe(BlueprintView view) {
-        Tile tile = activeTile();
+    private static String describe(BlueprintView view, Tile tile) {
         return view.describe(height(tile), originY(tile));
     }
 
     boolean canView(Player player) {
         return player.hasPermission(VIEW_PERMISSION) || player.hasPermission(PERMISSION);
-    }
-
-    /** The world the hologram carrier is in, or null when none is spawned. */
-    World carrierWorld() {
-        TextDisplay e = carrier.entity();
-        return e != null && e.isValid() ? e.getWorld() : null;
     }
 
     private ItemControls.Settings itemSettings() {
@@ -494,12 +678,13 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     }
 
     /**
-     * Main thread. Saves the player's new view (the extension picks it up within a moment) and optionally says so.
+     * Main thread. Saves the player's new view of this tile (the extension picks it up within a moment) and
+     * optionally says so. Tile null = no blueprint near them: changes the base view every tile starts from.
      * Returns the new view, or null when it couldn't be saved.
      */
-    BlueprintView changeView(Player player, UnaryOperator<BlueprintView> op, boolean tell) {
-        BlueprintView next = op.apply(viewOf(player));
-        views.put(player.getUniqueId(), next);
+    BlueprintView changeView(Player player, Tile tile, UnaryOperator<BlueprintView> op, boolean tell) {
+        BlueprintView next = op.apply(viewOf(player, tile));
+        views.put(player.getUniqueId(), tile == null ? null : tile.id(), next);
         try {
             views.write(viewsFile);
         } catch (IOException e) {
@@ -508,7 +693,8 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             return null;
         }
         if (tell) {
-            line(player, "Showing " + describe(next) + (state.tile() == null ? " (no blueprint is shared right now)" : ""));
+            line(player, "Showing " + describe(next, tile)
+                    + (tile == null ? " (no blueprint is shared in this world right now)" : " on " + tile.id()));
         }
         return next;
     }
@@ -517,22 +703,33 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         return sender instanceof Player p && isBedrock(p);
     }
 
+    private String activeList() {
+        List<String> ids = selector.active().stream().map(a -> a.tile().id()).toList();
+        return ids.isEmpty() ? "none" : String.join(", ", ids);
+    }
+
     private void status(CommandSender s) {
-        line(s, "Active tile: " + (state.tile() == null ? "none" : state.tile() + " (since " + state.since() + ")"));
-        if (state.tile() != null) {
-            line(s, "Pack: " + state.pack() + " (" + state.packUuid() + ")");
-            TextDisplay e = carrier.entity();
-            line(s, "Carrier: " + (e != null && e.isValid()
-                    ? e.getUniqueId() + " at " + e.getLocation().getBlockX() + " " + e.getLocation().getBlockY() + " "
-                    + e.getLocation().getBlockZ() + " in " + e.getWorld().getKey()
+        Collection<BlueprintSelector.Active> active = selector.active();
+        line(s, "Active tiles (" + active.size() + "): " + activeList());
+        for (BlueprintSelector.Active a : active) {
+            Tile tile = a.tile();
+            ActiveState.Entry e = state.entry(tile.id());
+            BlueprintCarrier c = carriers.get(tile.id());
+            TextDisplay d = c == null ? null : c.entity();
+            line(s, "- " + tile.id() + (e == null ? "" : " since " + e.since()) + ", pack " + tile.pack()
+                    + " (" + tile.packUuid() + ")");
+            line(s, "  carrier " + (d != null && d.isValid()
+                    ? d.getUniqueId() + " at " + d.getLocation().getBlockX() + " " + d.getLocation().getBlockY() + " "
+                    + d.getLocation().getBlockZ() + " in " + d.getWorld().getKey()
                     : "not spawned"));
-            Placement p = selector.activePlacement();
-            if (p != null) {
-                line(s, "Placement: " + p.fileName() + " at " + p.originText() + " " + p.dimension()
-                        + " (" + p.rotation() + "/" + p.mirror() + ") by " + p.ownerName());
-            }
+            Placement p = a.placement();
+            int dupes = lastDecision == null ? 0 : lastDecision.duplicates().getOrDefault(tile.id(), 0);
+            line(s, "  placement " + p.fileName() + " at " + p.originText() + " " + p.dimension()
+                    + " (" + p.rotation() + "/" + p.mirror() + ") by " + p.ownerName()
+                    + (dupes > 0 ? " (+" + dupes + " duplicate" + (dupes == 1 ? "" : "s") + ")" : ""));
         }
-        line(s, "Tiles known: " + catalog.size() + "; placements read: " + selector.lastPlacements().size()
+        line(s, "Tiles known: " + catalog.size() + (tilesWatcher.error() == null ? "" : " (tiles.json currently unreadable: " + tilesWatcher.error() + ")")
+                + "; placements read: " + selector.lastPlacements().size()
                 + (lastRead == null ? " (never read)" : " at " + lastRead));
         if (lastDecision != null && !lastDecision.ignoredNames().isEmpty()) {
             line(s, "Not tiles (ignored): " + String.join(", ", lastDecision.ignoredNames()));
@@ -547,15 +744,22 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         line(s, "Bedrock players online: " + bedrock + (floodgate ? "" : " (Floodgate missing)"));
     }
 
-    private void clear(CommandSender s) {
-        String active = selector.activeTileId();
-        if (active == null) {
-            line(s, "No blueprint is active.");
+    private void clear(CommandSender s, String tileId) {
+        List<String> targets;
+        if (tileId == null) {
+            targets = selector.active().stream().map(a -> a.tile().id()).toList();
+        } else {
+            BlueprintSelector.Active a = selector.active().stream()
+                    .filter(x -> x.tile().id().equalsIgnoreCase(tileId)).findFirst().orElse(null);
+            targets = a == null ? List.of() : List.of(a.tile().id());
+        }
+        if (targets.isEmpty()) {
+            line(s, tileId == null ? "No blueprint is active." : tileId + " is not active. Active: " + activeList());
             return;
         }
-        selector.dismissActive();
+        selector.dismiss(targets);
         apply(selector.lastPlacements());
-        line(s, "Cleared " + active + ". It comes back when it is shared again, or after /blueprint reload.");
+        line(s, "Cleared " + String.join(", ", targets) + ". A tile comes back when it is shared again, or after /blueprint reload.");
     }
 
     private void reload(CommandSender s) {
@@ -583,8 +787,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             lastRead = Instant.now();
             apply(result.placements());
             line(s, "Reloaded config.yml, " + catalog.size() + " tiles" + (tilesOk ? "" : " (tiles.json had errors, see console)")
-                    + " and " + result.placements().size() + " placements. Active: "
-                    + (selector.activeTileId() == null ? "none" : selector.activeTileId()));
+                    + " and " + result.placements().size() + " placements. Active: " + activeList());
         } catch (IOException e) {
             line(s, "Could not read placements.json: " + e.getMessage());
         }

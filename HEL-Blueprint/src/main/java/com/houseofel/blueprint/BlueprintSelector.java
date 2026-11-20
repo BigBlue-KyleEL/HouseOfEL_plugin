@@ -1,7 +1,7 @@
 package com.houseofel.blueprint;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,57 +10,59 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Decides which tile is active from the current placements. Pure logic, main thread only.
+ * Decides which tiles are active from the current placements. Pure logic, main thread only.
  *
  * <ul>
  *   <li>A placement belongs to a tile when its display_name equals the tile id. Others are ignored.</li>
- *   <li>Several placements of the same tile count as one.</li>
- *   <li>At most one tile is active; the most recently shared one wins. placements.json has no
- *       timestamps, so "recent" is the order this selector first saw each tile (file order for
- *       tiles that show up in the same read).</li>
- *   <li>The active tile ends when its last placement disappears (or on {@link #dismissActive()}).</li>
+ *   <li>Every shared tile is active at the same time. Several placements of the same tile count as one.</li>
+ *   <li>A tile ends when its last placement disappears, when it leaves tiles.json, or on {@link #dismiss}.</li>
+ *   <li>The catalog is passed on every update, so a tiles.json reload that adds an already-shared tile
+ *       activates it on the next update, and one that changes a tile's box/pack reports it as redefined.</li>
  * </ul>
  */
 final class BlueprintSelector {
 
-    /** What changed in one {@link #update}. */
-    record Decision(String previousTileId, Tile tile, Placement placement,
-                    boolean tileChanged, boolean placementChanged,
-                    String supersededTileId, List<String> warnings,
-                    List<String> ignoredNames, int duplicates) {
+    /** One active tile and the placement it follows. */
+    record Active(Tile tile, Placement placement) {
+    }
+
+    /**
+     * What changed in one {@link #update}.
+     *
+     * @param started    tiles that became active (in share order)
+     * @param ended      ids of tiles that stopped being active
+     * @param redefined  still-active tiles whose tiles.json entry changed (carrier must be respawned)
+     * @param moved      still-active tiles whose chosen placement moved/rotated/changed dimension
+     * @param warnings   tile id -> fresh warnings, for started, redefined and moved tiles
+     * @param duplicates tile id -> number of extra placements of it
+     */
+    record Decision(List<Tile> started, List<String> ended, List<Tile> redefined, List<Tile> moved,
+                    Map<String, List<String>> warnings, List<String> ignoredNames, Map<String, Integer> duplicates) {
 
         boolean changed() {
-            return tileChanged || placementChanged;
+            return !started.isEmpty() || !ended.isEmpty() || !redefined.isEmpty() || !moved.isEmpty();
         }
     }
 
-    private final Map<String, Long> firstSeen = new HashMap<>();
+    private final Map<String, Active> active = new LinkedHashMap<>();
     private final Set<String> dismissed = new HashSet<>();
-    private long nextSeq;
-    private String activeTileId;
-    private Placement activePlacement;
-    private String pendingRestore;
     private List<Placement> lastPlacements = List.of();
 
-    /** Seed from active.json at startup: that tile stays active if it's still shared. */
-    void restore(String tileId) {
-        activeTileId = tileId;
-        pendingRestore = tileId;
+    Collection<Active> active() {
+        return active.values();
     }
 
-    String activeTileId() {
-        return activeTileId;
+    Active active(String tileId) {
+        return tileId == null ? null : active.get(tileId);
     }
 
-    Placement activePlacement() {
-        return activePlacement;
+    boolean isActive(String tileId) {
+        return tileId != null && active.containsKey(tileId);
     }
 
-    /** /blueprint clear: drop the active tile until its placement is unshared and shared again. */
-    void dismissActive() {
-        if (activeTileId != null) {
-            dismissed.add(activeTileId);
-        }
+    /** /blueprint clear: drop these tiles until they are unshared and shared again (or until reload). */
+    void dismiss(Collection<String> tileIds) {
+        dismissed.addAll(tileIds);
     }
 
     void clearDismissed() {
@@ -83,47 +85,52 @@ final class BlueprintSelector {
                 ignored.add(p.displayName());
             }
         }
-
-        firstSeen.keySet().retainAll(byTile.keySet());
         dismissed.retainAll(byTile.keySet());
-        for (String id : byTile.keySet()) {
-            firstSeen.computeIfAbsent(id, k -> nextSeq++);
-        }
-        if (pendingRestore != null) {
-            if (byTile.containsKey(pendingRestore)) {
-                firstSeen.put(pendingRestore, nextSeq++);
-            }
-            pendingRestore = null;
-        }
 
-        String newest = null;
-        long best = Long.MIN_VALUE;
-        for (String id : byTile.keySet()) {
-            long seq = firstSeen.get(id);
-            if (!dismissed.contains(id) && seq > best) {
-                best = seq;
-                newest = id;
+        List<String> ended = new ArrayList<>();
+        for (String id : active.keySet()) {
+            if (!byTile.containsKey(id) || dismissed.contains(id)) {
+                ended.add(id);
             }
         }
+        ended.forEach(active::remove);
 
-        String previous = activeTileId;
-        Placement previousPlacement = activePlacement;
-        Tile tile = catalog.get(newest);
-        List<Placement> group = newest == null ? List.of() : byTile.get(newest);
-        Placement chosen = newest == null ? null : pick(tile, group);
-
-        boolean tileChanged = !Objects.equals(previous, newest);
-        boolean placementChanged = !tileChanged && chosen != null && !samePlace(previousPlacement, chosen);
-        String superseded = tileChanged && previous != null && newest != null
-                && byTile.containsKey(previous) && !dismissed.contains(previous) ? previous : null;
-
-        List<String> warnings = (tileChanged || placementChanged) && tile != null
-                ? warnings(tile, group, chosen) : List.of();
-
-        activeTileId = newest;
-        activePlacement = chosen;
-        return new Decision(previous, tile, chosen, tileChanged, placementChanged, superseded,
-                warnings, List.copyOf(ignored), Math.max(0, group.size() - 1));
+        List<Tile> started = new ArrayList<>();
+        List<Tile> redefined = new ArrayList<>();
+        List<Tile> moved = new ArrayList<>();
+        Map<String, List<String>> warnings = new LinkedHashMap<>();
+        Map<String, Integer> duplicates = new LinkedHashMap<>();
+        for (Map.Entry<String, List<Placement>> e : byTile.entrySet()) {
+            String id = e.getKey();
+            if (dismissed.contains(id)) {
+                continue;
+            }
+            Tile tile = catalog.get(id);
+            List<Placement> group = e.getValue();
+            Placement chosen = pick(tile, group);
+            if (group.size() > 1) {
+                duplicates.put(id, group.size() - 1);
+            }
+            Active before = active.get(id);
+            boolean fresh = false;
+            if (before == null) {
+                started.add(tile);
+                fresh = true;
+            } else if (!before.tile().equals(tile)) {
+                redefined.add(tile);
+                fresh = true;
+            } else if (!samePlace(before.placement(), chosen)) {
+                moved.add(tile);
+                fresh = true;
+            }
+            List<String> w = fresh ? warnings(tile, group, chosen) : List.of();
+            if (!w.isEmpty()) {
+                warnings.put(id, w);
+            }
+            active.put(id, new Active(tile, chosen));
+        }
+        return new Decision(List.copyOf(started), List.copyOf(ended), List.copyOf(redefined), List.copyOf(moved),
+                warnings, List.copyOf(ignored), duplicates);
     }
 
     /** Prefer a duplicate that sits exactly on the tile origin. */

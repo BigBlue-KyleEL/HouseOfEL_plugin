@@ -53,6 +53,19 @@ class RewriteTest(unittest.TestCase):
         self.assertEqual('!v.hologram_activated?{return 0;};', pre[0], "HoloPrint's own script is untouched")
         self.assertEqual(fp.SERVER_CONTROLS, pre[1])
 
+    def test_structure_geometry_gets_wide_visible_bounds(self):
+        files = fixture_files()
+        files['models/entity/holoprint.hologram.geo.json'] = json.dumps({'minecraft:geometry': [
+            {'description': {'identifier': 'geometry.holoprint.hologram.wrong_block_overlay'}, 'bones': []},
+            {'description': {'identifier': 'geometry.holoprint.hologram_0', 'texture_width': 16}, 'bones': []}]}).encode()
+        out = fp.flatten(files, 'blueprint', 'server')
+        geos = json.loads(out['models/entity/holoprint.hologram.geo.json'])['minecraft:geometry']
+        self.assertNotIn('visible_bounds_width', geos[0]['description'], 'overlays untouched')
+        d = geos[1]['description']
+        self.assertEqual((fp.VISIBLE_BOUNDS, fp.VISIBLE_BOUNDS, [0, 0, 0]),
+                         (d['visible_bounds_width'], d['visible_bounds_height'], d['visible_bounds_offset']))
+        self.assertEqual(16, d['texture_width'])
+
     def test_holoprint_controls_leave_script_alone(self):
         desc = entity(run('blueprint', 'holoprint'))
         self.assertEqual(['!v.hologram_activated?{return 0;};'], desc['scripts']['pre_animation'])

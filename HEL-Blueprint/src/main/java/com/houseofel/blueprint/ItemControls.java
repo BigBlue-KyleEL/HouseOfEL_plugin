@@ -4,7 +4,6 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -117,10 +116,15 @@ final class ItemControls implements Listener {
 
     /** True when (x, y, z) is within radius blocks of the tile's box (inside the tile counts as 0). */
     static boolean inRange(Tile tile, double x, double y, double z, double radius) {
+        return distanceSq(tile, x, y, z) <= radius * radius;
+    }
+
+    /** Squared distance from (x, y, z) to the tile's box; 0 inside it. */
+    static double distanceSq(Tile tile, double x, double y, double z) {
         double dx = outside(x, tile.ox(), tile.ox() + tile.sx());
         double dy = outside(y, tile.oy(), tile.oy() + tile.sy());
         double dz = outside(z, tile.oz(), tile.oz() + tile.sz());
-        return dx * dx + dy * dy + dz * dz <= radius * radius;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     private static double outside(double v, double min, double max) {
@@ -180,11 +184,10 @@ final class ItemControls implements Listener {
         if (event.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK && block != null && usable(block)) {
             return;
         }
-        Tile tile = plugin.activeTile();
-        World world = plugin.carrierWorld();
+        // The tile they're inside, else the nearest active one in their world.
+        Tile tile = plugin.targetTile(player);
         Location at = player.getLocation();
-        if (tile == null || world == null || !world.equals(at.getWorld())
-                || !inRange(tile, at.getX(), at.getY(), at.getZ(), settings.radius)) {
+        if (tile == null || !inRange(tile, at.getX(), at.getY(), at.getZ(), settings.radius)) {
             return;
         }
         if (block != null && settings.cancelInteraction) {
@@ -194,9 +197,9 @@ final class ItemControls implements Listener {
             return;
         }
         int height = HELBlueprint.height(tile);
-        BlueprintView next = plugin.changeView(player, op(action, height), false);
+        BlueprintView next = plugin.changeView(player, tile, op(action, height), false);
         if (next != null) {
-            player.sendActionBar(Component.text(feedback(action, next, height, HELBlueprint.originY(tile)), NamedTextColor.AQUA));
+            player.sendActionBar(Component.text(tile.id() + ": " + feedback(action, next, height, HELBlueprint.originY(tile)), NamedTextColor.AQUA));
         }
     }
 

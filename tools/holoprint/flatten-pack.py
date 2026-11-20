@@ -16,6 +16,17 @@ import sys, json, uuid, zipfile
 
 ENTITY_ID = 'houseofel:blueprint'
 
+# Stand-in for geometry.armor_stand on the blueprint carrier: the armour-stand bones (so its pose animations
+# still resolve) with no cubes, so nothing is drawn.
+EMPTY_GEO = 'geometry.houseofel.blueprint_empty'
+EMPTY_GEO_FILE = {'format_version': '1.12.0', 'minecraft:geometry': [{
+    'description': {'identifier': EMPTY_GEO, 'texture_width': 64, 'texture_height': 64,
+                    'visible_bounds_width': 2, 'visible_bounds_height': 2, 'visible_bounds_offset': [0, 1, 0]},
+    'bones': [{'name': b, 'pivot': [0, 0, 0], **({'parent': p} if p else {})} for b, p in [
+        ('baseplate', None), ('waist', 'baseplate'), ('body', 'waist'), ('head', 'body'), ('hat', 'head'),
+        ('leftarm', 'body'), ('rightarm', 'body'), ('leftleg', 'body'), ('rightleg', 'body'),
+        ('leftitem', 'leftarm'), ('rightitem', 'rightarm')]]}]}
+
 # Appended as its own pre_animation entry, so HoloPrint's script (which can `return` early) never skips it.
 # Runs every frame and overwrites HoloPrint's state, so the server always wins.
 #   visible    bool  -> v.hologram.rendering
@@ -49,6 +60,27 @@ def add_server_controls(entity):
     return entity
 
 
+# Bedrock skips drawing an entity whose visible bounds are off-screen. HoloPrint's structure geometry has none (so a
+# tiny default box around the entity), and our carrier sits at the tile centre: on a big tile (Atlas Gallery,
+# 114x131x122, 2026-11-09) the whole hologram vanished unless that centre point was on screen. A box this size,
+# centred on the carrier, covers any tile up to ~180 blocks across and 256 tall.
+VISIBLE_BOUNDS = 256
+
+def widen_visible_bounds(files):
+    """Gives every HoloPrint structure geometry (geometry.holoprint.hologram_N) a VISIBLE_BOUNDS box (in place)."""
+    for name in [n for n in files if n.startswith('models/') and n.endswith('.geo.json')]:
+        geo = json.loads(files[name])
+        changed = False
+        for g in geo.get('minecraft:geometry', []):
+            d = g.get('description', {})
+            if d.get('identifier', '').startswith('geometry.holoprint.hologram_'):
+                d['visible_bounds_width'] = VISIBLE_BOUNDS
+                d['visible_bounds_height'] = VISIBLE_BOUNDS
+                d['visible_bounds_offset'] = [0, 0, 0]
+                changed = True
+        if changed:
+            files[name] = json.dumps(geo, separators=(',', ':')).encode()
+
 def flatten(files, variant, controls='server', new_uuid=lambda: str(uuid.uuid4())):
     """files: {zip path: bytes} of a HoloPrint pack. Returns the flattened {path: bytes}."""
     if controls not in ('server', 'holoprint'):
@@ -64,9 +96,15 @@ def flatten(files, variant, controls='server', new_uuid=lambda: str(uuid.uuid4()
         desc = ent['minecraft:client_entity']['description']
         assert desc['identifier'] == 'minecraft:armor_stand', desc['identifier']
         desc['identifier'] = ENTITY_ID
+        # The carrier is not an armour stand (2026-11-20: Bedrock drew a floating armour stand at every share).
+        # Dropping the armour-stand render controller made the whole hologram disappear, so keep the controller
+        # list exactly as HoloPrint made it and point its geometry at an empty model instead.
+        desc['geometry']['default'] = EMPTY_GEO
+        out['models/entity/houseofel_blueprint_empty.geo.json'] = json.dumps(EMPTY_GEO_FILE, separators=(',', ':')).encode()
         if controls == 'server':
             add_server_controls(ent)
         out['entity/houseofel_blueprint.entity.json'] = json.dumps(ent, separators=(',', ':')).encode()
+        widen_visible_bounds(out)
     else:
         raise ValueError('unknown variant ' + variant)
 

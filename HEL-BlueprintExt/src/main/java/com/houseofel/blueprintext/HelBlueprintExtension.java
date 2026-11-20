@@ -26,8 +26,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,14 +42,14 @@ import java.util.concurrent.TimeUnit;
  *
  * <ul>
  *   <li>Registers the custom entity houseofel:blueprint (the client entity in every *.blueprint.mcpack).</li>
- *   <li>When the Java carrier named in active.json spawns for a Bedrock player, sends it as
- *       houseofel:blueprint instead of Geyser's usual text_display stand-in.</li>
- *   <li>When a Bedrock session loads its packs, adds only the active tile's pack from packs/
+ *   <li>When any Java carrier listed in active.json spawns for a Bedrock player, sends it as
+ *       houseofel:blueprint instead of Geyser's usual text_display stand-in (one carrier per active tile).</li>
+ *   <li>When a Bedrock session loads its packs, adds the pack of every active tile from packs/
  *       (nothing when no tile is active). Per session, so changing tiles never touches Geyser's global packs.</li>
  *   <li>Gives houseofel:blueprint four properties (layer, layer_mode, opacity, visible) that the pack's
  *       rewritten HoloPrint script reads (flatten-pack.py, server controls), and keeps each Bedrock player's own
- *       copy of the carrier in step with their entry in views.json. Every player has their own copy, so each
- *       builder controls their own view.</li>
+ *       copy of each carrier in step with their entry in views.json (per tile, falling back to their base view).
+ *       Every player has their own copy, so each builder controls their own view of each tile.</li>
  * </ul>
  *
  * No classes are shared with the plugin; active.json and views.json are the whole contract.
@@ -70,14 +72,15 @@ public class HelBlueprintExtension implements Extension {
     private GeyserIntEntityProperty layerModeProp;
     private GeyserIntEntityProperty opacityProp;
     private GeyserBooleanEntityProperty visibleProp;
-    /** Java UUID -> view last sent to that player's copy of the carrier. */
-    private final Map<UUID, ViewsFile.View> pushed = new ConcurrentHashMap<>();
+    /** Java UUID -> (carrier UUID -> view last sent to that player's copy of that carrier). */
+    private final Map<UUID, Map<UUID, ViewsFile.View>> pushed = new ConcurrentHashMap<>();
     private ScheduledExecutorService viewPoller;
 
-    private Path cachedPackPath;
-    private long cachedPackMtime;
-    private long cachedPackSize;
-    private ResourcePack cachedPack;
+    /** One loaded pack file, reused until the file changes. */
+    private record CachedPack(long mtime, long size, ResourcePack pack) {
+    }
+
+    private final Map<Path, CachedPack> packCache = new HashMap<>();
 
     @Subscribe
     public void onDefineEntities(GeyserDefineEntitiesEvent event) {
@@ -112,7 +115,7 @@ public class HelBlueprintExtension implements Extension {
         });
         ActiveFile.Snapshot now = active.get();
         logger().info("Packs from " + packsDir + "; active.json at " + locateActiveFile()
-                + "; current tile: " + (now.tile() == null ? "none" : now.tile()));
+                + "; active tiles: " + (now.tiles().isEmpty() ? "none" : tileIds(now)));
         if (layerProp != null) {
             viewPoller = Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "HEL-BlueprintExt views");
@@ -142,26 +145,48 @@ public class HelBlueprintExtension implements Extension {
 
     // ------------------------------------------------------------------ per-player views
 
-    /** View poller thread: send changed views to each player's own copy of the carrier. */
+    /** View poller thread: send changed views to each player's own copy of every active tile's carrier. */
     private void pushViews() {
         try {
-            UUID carrier = active.get().carrierUuid();
-            if (carrier == null) {
+            ActiveFile.Snapshot s = active.get();
+            if (s.tiles().isEmpty()) {
+                pushed.clear();
                 return;
             }
-            for (Map.Entry<UUID, ViewsFile.View> change : ViewsFile.changes(views.get(), pushed).entrySet()) {
-                GeyserConnection conn = GeyserApi.api().connectionByUuid(change.getKey());
-                GeyserEntity copy = conn == null ? null : conn.entities().byUuid(carrier);
-                if (copy == null) {
-                    continue;   // not online or carrier not spawned for them yet; onSpawn applies it
+            Map<UUID, ViewsFile.PlayerViews> all = views.get();
+            for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+                UUID player = conn.javaUuid();
+                if (player == null) {
+                    continue;
                 }
-                apply(copy, change.getValue());
-                pushed.put(change.getKey(), change.getValue());
-                logger().debug(conn.bedrockUsername() + ": blueprint view " + change.getValue());
+                Map<UUID, ViewsFile.View> mine = pushed.computeIfAbsent(player, k -> new ConcurrentHashMap<>());
+                mine.keySet().removeIf(c -> s.byCarrier(c) == null);
+                ViewsFile.PlayerViews pv = all.getOrDefault(player, ViewsFile.PlayerViews.DEFAULT);
+                for (ActiveFile.Tile t : s.tiles()) {
+                    UUID carrier = t.carrierUuid();
+                    if (carrier == null) {
+                        continue;
+                    }
+                    ViewsFile.View v = pv.of(t.tile());
+                    if (v.equals(mine.get(carrier))) {
+                        continue;
+                    }
+                    GeyserEntity copy = conn.entities().byUuid(carrier);
+                    if (copy == null) {
+                        continue;   // carrier not spawned for them yet; onSpawn applies it
+                    }
+                    apply(copy, v);
+                    mine.put(carrier, v);
+                    logger().debug(conn.bedrockUsername() + ": blueprint view of " + t.tile() + " " + v);
+                }
             }
         } catch (RuntimeException e) {
             logger().error("Could not update blueprint views", e);
         }
+    }
+
+    private static String tileIds(ActiveFile.Snapshot s) {
+        return String.join(", ", s.tiles().stream().map(ActiveFile.Tile::tile).toList());
     }
 
     /** Safe from any thread: Geyser runs it on the session's event loop. false = queue the packet normally. */
@@ -212,6 +237,7 @@ public class HelBlueprintExtension implements Extension {
 
     // ------------------------------------------------------------------ packs (per session)
 
+    /** Adds the pack of every active tile (each pack file once) to this Bedrock session. */
     @Subscribe
     public void onLoadPacks(SessionLoadResourcePacksEvent event) {
         if (active == null) {
@@ -219,28 +245,35 @@ public class HelBlueprintExtension implements Extension {
         }
         ActiveFile.Snapshot s = active.get();
         String who = event.connection().bedrockUsername();
-        if (!s.hasPack()) {
+        List<ActiveFile.Tile> withPacks = s.withPacks();
+        if (withPacks.isEmpty()) {
             if (active.problem() != null) {
                 logger().debug(who + ": no blueprint pack (" + active.problem() + ")");
             }
             return;
         }
-        ResourcePack pack = pack(packsDir.resolve(s.pack()));
-        if (pack == null) {
-            return;
+        List<String> added = new ArrayList<>();
+        for (ActiveFile.Tile t : withPacks) {
+            ResourcePack pack = pack(packsDir.resolve(t.pack()));
+            if (pack == null) {
+                continue;
+            }
+            UUID manifestUuid = pack.manifest().header().uuid();
+            if (t.packUuid() != null && !t.packUuid().equals(manifestUuid)) {
+                logger().warning(t.pack() + " has manifest UUID " + manifestUuid + " but tiles.json says "
+                        + t.packUuid() + " (sending it anyway; fix tiles.json)");
+            }
+            try {
+                // Non-deprecated form (the boolean register(pack) is deprecated in 2.11.3); no options = Geyser defaults.
+                event.register(pack, new ResourcePackOption<?>[0]);
+                added.add(t.tile());
+            } catch (ResourcePackException e) {
+                logger().warning(who + ": Geyser refused " + t.pack() + " (" + e.cause()
+                        + "; already in Geyser's global packs folder, or two tiles share a manifest UUID?)");
+            }
         }
-        UUID manifestUuid = pack.manifest().header().uuid();
-        if (s.packUuid() != null && !s.packUuid().equals(manifestUuid)) {
-            logger().warning(s.pack() + " has manifest UUID " + manifestUuid + " but tiles.json says "
-                    + s.packUuid() + " (sending it anyway; fix tiles.json)");
-        }
-        try {
-            // Non-deprecated form (the boolean register(pack) is deprecated in 2.11.3); no options = Geyser defaults.
-            event.register(pack, new ResourcePackOption<?>[0]);
-            logger().info(who + ": added blueprint pack " + s.pack() + " for " + s.tile());
-        } catch (ResourcePackException e) {
-            logger().warning(who + ": Geyser refused " + s.pack() + " (" + e.cause()
-                    + "; already in Geyser's global packs folder?)");
+        if (!added.isEmpty()) {
+            logger().info(who + ": added " + added.size() + " blueprint pack(s) for " + String.join(", ", added));
         }
     }
 
@@ -249,53 +282,54 @@ public class HelBlueprintExtension implements Extension {
         try {
             if (!Files.isRegularFile(file)) {
                 logger().warning("Blueprint pack missing: " + file);
+                packCache.remove(file);
                 return null;
             }
             long mtime = Files.getLastModifiedTime(file).toMillis();
             long size = Files.size(file);
-            if (cachedPack == null || !file.equals(cachedPackPath) || mtime != cachedPackMtime || size != cachedPackSize) {
-                cachedPack = ResourcePack.create(PackCodec.path(file));
-                cachedPackPath = file;
-                cachedPackMtime = mtime;
-                cachedPackSize = size;
-                logger().info("Loaded blueprint pack " + file.getFileName() + " (" + cachedPack.manifest().header().name()
-                        + ", " + cachedPack.manifest().header().uuid() + ")");
+            CachedPack c = packCache.get(file);
+            if (c == null || c.mtime() != mtime || c.size() != size) {
+                c = new CachedPack(mtime, size, ResourcePack.create(PackCodec.path(file)));
+                packCache.put(file, c);
+                logger().info("Loaded blueprint pack " + file.getFileName() + " (" + c.pack().manifest().header().name()
+                        + ", " + c.pack().manifest().header().uuid() + ")");
             }
-            return cachedPack;
+            return c.pack();
         } catch (IOException | RuntimeException e) {
             logger().error("Could not load blueprint pack " + file, e);
-            cachedPack = null;
+            packCache.remove(file);
             return null;
         }
     }
 
     // ------------------------------------------------------------------ carrier -> houseofel:blueprint
 
-    /** Netty thread, once per Bedrock viewer. ignoreCancelled = true means "also run for cancelled events". */
+    /** Netty thread, once per Bedrock viewer per carrier. ignoreCancelled = true means "also run for cancelled events". */
     @Subscribe(ignoreCancelled = true)
     public void onSpawn(ServerSpawnEntityEvent event) {
         if (active == null || blueprintDef == null || !event.entityType().is(CARRIER_TYPE)) {
             return;
         }
-        ActiveFile.Snapshot s = active.get();
-        if (s.carrierUuid() == null || !Objects.equals(s.carrierUuid(), event.uuid())) {
+        ActiveFile.Tile tile = active.get().byCarrier(event.uuid());
+        if (tile == null) {
             return;
         }
         event.definition(blueprintDef);
         UUID player = event.connection().javaUuid();
+        UUID carrier = event.uuid();
         event.preSpawnConsumer(entity -> {
             // Geyser shows text_display as a scale-0 armour stand; the hologram needs a normal scale.
             entity.override(GeyserEntityDataTypes.SCALE, 1.0f);
             entity.override(GeyserEntityDataTypes.WIDTH, 1.0f);
             entity.override(GeyserEntityDataTypes.HEIGHT, 1.0f);
             if (layerProp != null && player != null) {
-                // A fresh copy starts at the property defaults; give it this player's view straight away.
-                ViewsFile.View v = views.of(player);
+                // A fresh copy starts at the property defaults; give it this player's view of this tile straight away.
+                ViewsFile.View v = views.of(player, tile.tile());
                 apply(entity, v);
-                pushed.put(player, v);
+                pushed.computeIfAbsent(player, k -> new ConcurrentHashMap<>()).put(carrier, v);
             }
         });
-        logger().info(event.connection().bedrockUsername() + ": carrier " + event.uuid() + " -> " + BLUEPRINT_ID
-                + " (" + s.tile() + ")");
+        logger().info(event.connection().bedrockUsername() + ": carrier " + carrier + " -> " + BLUEPRINT_ID
+                + " (" + tile.tile() + ")");
     }
 }

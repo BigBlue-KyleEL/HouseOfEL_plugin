@@ -8,12 +8,17 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
  * Reads plugins/HEL-Blueprint/active.json, written by the HEL-Blueprint Paper plugin:
- * {"tile": id|null, "pack": filename|null, "packUuid": uuid|null, "carrierUuid": uuid|null, "since": iso}
+ * {"tiles": [{"tile": id, "pack": filename|null, "packUuid": uuid|null, "carrierUuid": uuid|null, "since": iso}, ...]}
+ * The pre-multi-tile single-tile format ({"tile": id|null, "pack": ..., ...} at the top level) is still read,
+ * as a list of one (or none), so an older plugin keeps working.
  *
  * Re-checked on every call, but only re-parsed when the file's mtime or size changed. A file that
  * can't be read or parsed counts as "no blueprint" (the plugin writes it atomically, so that only
@@ -21,11 +26,42 @@ import java.util.function.Supplier;
  */
 final class ActiveFile {
 
-    record Snapshot(String tile, String pack, UUID packUuid, UUID carrierUuid) {
-        static final Snapshot NONE = new Snapshot(null, null, null, null);
-
+    /** One active tile. */
+    record Tile(String tile, String pack, UUID packUuid, UUID carrierUuid) {
         boolean hasPack() {
             return tile != null && pack != null;
+        }
+    }
+
+    record Snapshot(List<Tile> tiles) {
+        static final Snapshot NONE = new Snapshot(List.of());
+
+        Snapshot {
+            tiles = List.copyOf(tiles);
+        }
+
+        /** The tile whose carrier this is, or null. */
+        Tile byCarrier(UUID carrier) {
+            if (carrier == null) {
+                return null;
+            }
+            for (Tile t : tiles) {
+                if (carrier.equals(t.carrierUuid())) {
+                    return t;
+                }
+            }
+            return null;
+        }
+
+        /** Tiles with a pack, one per pack file (two tiles naming the same pack only send it once). */
+        List<Tile> withPacks() {
+            List<Tile> out = new ArrayList<>();
+            for (Tile t : tiles) {
+                if (t.hasPack() && out.stream().noneMatch(o -> o.pack().equals(t.pack()))) {
+                    out.add(t);
+                }
+            }
+            return out;
         }
     }
 
@@ -74,11 +110,36 @@ final class ActiveFile {
 
     static Snapshot parse(String json) {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
+        List<Tile> out = new ArrayList<>();
+        JsonElement list = o.get("tiles");
+        if (list != null && list.isJsonArray()) {
+            for (JsonElement e : list.getAsJsonArray()) {
+                if (e.isJsonObject()) {
+                    Tile t = tile(e.getAsJsonObject());
+                    if (t != null && out.stream().noneMatch(x -> Objects.equals(x.tile(), t.tile()))) {
+                        out.add(t);
+                    }
+                }
+            }
+        } else {
+            Tile t = tile(o);   // old single-tile format
+            if (t != null) {
+                out.add(t);
+            }
+        }
+        return new Snapshot(out);
+    }
+
+    private static Tile tile(JsonObject o) {
+        String id = str(o, "tile");
+        if (id == null) {
+            return null;
+        }
         String pack = str(o, "pack");
         if (pack != null && (pack.contains("/") || pack.contains("\\") || pack.contains(".."))) {
             pack = null;   // only plain file names inside our packs/ folder
         }
-        return new Snapshot(str(o, "tile"), pack, uuid(str(o, "packUuid")), uuid(str(o, "carrierUuid")));
+        return new Tile(id, pack, uuid(str(o, "packUuid")), uuid(str(o, "carrierUuid")));
     }
 
     private static String str(JsonObject o, String key) {
