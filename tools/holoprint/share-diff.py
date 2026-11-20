@@ -13,8 +13,9 @@
 # origin/size all come from the transformed blocks, so nothing downstream needs to know about the rotation.
 #
 # Output: <out>/<id>.diff.mcstructure + <id>.diff.json  (same shape as tile-diff.py's report)
+#         <out>/<id>.design.json.gz  the whole design box for HEL-Blueprint's live wrong-block outlines (see write_design)
 # Lives in Plugin-Source/tools/holoprint since 2026-11-20 (a stub at tools/holoprint-headless/share-diff.py runs it).
-import os, sys, json, gzip, collections, importlib.util
+import os, sys, json, gzip, base64, collections, importlib.util
 import numpy as np
 
 an = r"D:\Projects\House of EL\Live Backups\analysis"
@@ -99,6 +100,40 @@ def resolve_key(key, java_ids, report):
     props = pick.get('properties')
     return name + ('[' + ','.join(f'{p}={props[p]}' for p in sorted(props)) + ']' if props else '')
 
+DESIGN_FORMAT = 1
+
+def design_doc(tid, origin, size, dkeys, dv, inside):
+    """The design for HEL-Blueprint (WrongBlocks.java reads it):
+    {"format": 1, "tile": id, "origin": [x, y, z], "size": [sx, sy, sz],
+     "palette": [null, "<normalised state>", ...],  index 0 = not part of any region (never compared),
+     "encoding": "u16le" | "u32le", "indices": base64 of one index per cell, order y, then z, then x
+                                                (index = (y * sz + z) * sx + x, like the diff)}
+    States are normalised with td.norm (the same rules the diff compares with), after rotation/mirror."""
+    pal = [None]; pidx = {}
+    lut = np.zeros(len(dkeys), np.int64)
+    for i, k in enumerate(dkeys):
+        n = td.norm(k)
+        if n not in pidx:
+            pidx[n] = len(pal); pal.append(n)
+        lut[i] = pidx[n]
+    cells = np.where(inside, lut[dv], 0)
+    enc = 'u16le' if len(pal) <= 0xFFFF else 'u32le'
+    raw = cells.astype('<u2' if enc == 'u16le' else '<u4').tobytes()
+    return {'format': DESIGN_FORMAT, 'tile': tid, 'origin': list(origin), 'size': list(size), 'palette': pal,
+            'encoding': enc, 'indices': base64.b64encode(raw).decode('ascii')}
+
+def write_design(path, doc):
+    with gzip.open(path, 'wt', encoding='utf-8', compresslevel=9) as f:
+        json.dump(doc, f, separators=(',', ':'))
+
+def read_design(path):
+    """The palette and an int array [y][z][x] of a design file (for tests and checks)."""
+    with gzip.open(path, 'rt', encoding='utf-8') as f:
+        doc = json.load(f)
+    sx, sy, sz = doc['size']
+    cells = np.frombuffer(base64.b64decode(doc['indices']), '<u2' if doc['encoding'] == 'u16le' else '<u4')
+    return doc, cells.reshape(sy, sz, sx)
+
 def world_box(regions):
     lo = [min(r[0][i] for r in regions) for i in range(3)]
     hi = [max(r[0][i] + r[1][i] - 1 for r in regions) for i in range(3)]
@@ -147,6 +182,10 @@ def main():
         dv[wy - y0:wy - y0 + ry, wz - z0:wz - z0 + rz, wx - x0:wx - x0 + rx] = lut[vol]
     inside = dv >= 0
     dv = np.where(inside, dv, 0)
+    os.makedirs(outdir, exist_ok=True)
+    design = os.path.join(outdir, f'{tid}.design.json.gz')
+    write_design(design, design_doc(tid, (x0, y0, z0), (sx, sy, sz), dkeys, dv, inside))
+    print('wrote', design, f'({os.path.getsize(design):,} bytes)', flush=True)
 
     lv, lkeys, lmiss = td.read_box(live, x0, y0, z0, x1, y1, z1)
     if lmiss: print(f'note: {len(lmiss)} live chunk(s) never generated - treated as air', flush=True)
@@ -191,7 +230,8 @@ def main():
     td.write_mcstructure(out, (sx, sy, sz), (x0, y0, z0), indices, bpal, bversion)
     report = {'tile': tid, 'origin': [x0, y0, z0], 'size': [sx, sy, sz], 'rotation': rot, 'mirror': mir,
               'place': int(place.sum()), 'remove': int(remove.sum()),
-              'unmapped_java_states': unmapped.most_common(), 'file_bytes': os.path.getsize(out)}
+              'unmapped_java_states': unmapped.most_common(), 'file_bytes': os.path.getsize(out),
+              'design': os.path.basename(design), 'design_bytes': os.path.getsize(design)}
     json.dump(report, open(os.path.join(outdir, f'{tid}.diff.json'), 'w', encoding='utf-8'), indent=2)
     if unmapped: print('UNMAPPED:', unmapped.most_common(10))
     print('wrote', out, flush=True)

@@ -7,13 +7,20 @@ package com.houseofel.blueprint;
  * Layers are counted from the bottom of the tile (layer 0 = the tile origin's Y), like HoloPrint does.
  * Stepping past the top or below layer 0 goes back to showing every layer, the same wrap HoloPrint uses.
  *
- * @param layer   0-based layer, only used when mode isn't ALL
- * @param opacity HoloPrint's 7 opacity steps, 0..6 = 40%..100%
+ * @param layer       0-based layer, only used when mode isn't ALL
+ * @param opacity     HoloPrint's 7 opacity steps, 0..6 = 40%..100%
+ * @param wrongBlocks whether HEL-Blueprint outlines wrong / to-remove blocks around them ({@link WrongBlocks});
+ *                    plugin-only, the extension doesn't read it
  */
-record BlueprintView(int layer, Mode mode, int opacity, boolean visible) {
+record BlueprintView(int layer, Mode mode, int opacity, boolean visible, boolean wrongBlocks) {
 
     static final int MAX_OPACITY = 6;
-    static final BlueprintView DEFAULT = new BlueprintView(0, Mode.ALL, 4, true);
+    static final BlueprintView DEFAULT = new BlueprintView(0, Mode.ALL, 4, true, true);
+
+    /** Wrong-block outlines on (the default). */
+    BlueprintView(int layer, Mode mode, int opacity, boolean visible) {
+        this(layer, mode, opacity, visible, true);
+    }
 
     enum Mode {
         /** Every layer. */
@@ -66,19 +73,32 @@ record BlueprintView(int layer, Mode mode, int opacity, boolean visible) {
 
     /** SINGLE or UP_TO; keeps the current layer. */
     BlueprintView mode(Mode next) {
-        return new BlueprintView(layer, next, opacity, visible);
+        return new BlueprintView(layer, next, opacity, visible, wrongBlocks);
     }
 
     BlueprintView opacityUp() {
-        return new BlueprintView(layer, mode, Math.min(MAX_OPACITY, opacity + 1), visible);
+        return new BlueprintView(layer, mode, Math.min(MAX_OPACITY, opacity + 1), visible, wrongBlocks);
     }
 
     BlueprintView opacityDown() {
-        return new BlueprintView(layer, mode, Math.max(0, opacity - 1), visible);
+        return new BlueprintView(layer, mode, Math.max(0, opacity - 1), visible, wrongBlocks);
     }
 
     BlueprintView toggle() {
-        return new BlueprintView(layer, mode, opacity, !visible);
+        return new BlueprintView(layer, mode, opacity, !visible, wrongBlocks);
+    }
+
+    BlueprintView toggleWrongBlocks() {
+        return new BlueprintView(layer, mode, opacity, visible, !wrongBlocks);
+    }
+
+    /** Whether this view shows the layer `layer` (0 = the tile's bottom) on a tile this tall: same rules as the hologram. */
+    boolean showsLayer(int layer, int height) {
+        return switch (mode) {
+            case ALL -> true;
+            case SINGLE -> layer == clampLayer(height);
+            case UP_TO -> layer <= clampLayer(height);
+        };
     }
 
     int opacityPercent() {
@@ -105,10 +125,10 @@ record BlueprintView(int layer, Mode mode, int opacity, boolean visible) {
     }
 
     private BlueprintView withLayer(int l, Mode m) {
-        return new BlueprintView(l, m, opacity, visible);
+        return new BlueprintView(l, m, opacity, visible, wrongBlocks);
     }
 
     private BlueprintView withMode(Mode m) {
-        return new BlueprintView(layer, m, opacity, visible);
+        return new BlueprintView(layer, m, opacity, visible, wrongBlocks);
     }
 }

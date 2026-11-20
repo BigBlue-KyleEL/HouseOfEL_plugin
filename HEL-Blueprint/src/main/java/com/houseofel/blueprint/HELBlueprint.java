@@ -102,6 +102,8 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     private BlueprintMarkers markers;
     /** A tap often arrives as two events (both hands, interact + interact-at, or a hit); one menu per tap. */
     private final ItemControls.Debounce markerTaps = new ItemControls.Debounce(300);
+    /** Live wrong-block outlines for Bedrock viewers (null without Floodgate). */
+    private WrongBlocks wrongBlocks;
 
     @Override
     public void onEnable() {
@@ -141,6 +143,8 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         if (floodgate) {
             itemControls = new ItemControls(this, itemSettings());
             Bukkit.getPluginManager().registerEvents(itemControls, this);
+            wrongBlocks = new WrongBlocks(this);
+            wrongBlocks.settings(wrongBlockSettings());
         }
 
         Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollAsync, 20L, POLL_TICKS);
@@ -150,6 +154,9 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (wrongBlocks != null) {
+            wrongBlocks.stop();
+        }
         carriers.values().forEach(BlueprintCarrier::remove);
         carriers.clear();
         if (markers != null) {
@@ -177,6 +184,9 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     private void setCatalog(TileCatalog next, boolean auto) {
         TileCatalog before = catalog;
         catalog = next;
+        if (wrongBlocks != null) {
+            wrongBlocks.clearDesigns();   // a re-share writes a new design file name
+        }
         for (String problem : next.problems()) {
             getLogger().warning("tiles.json: skipped " + problem);
         }
@@ -316,6 +326,9 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             next = next.without(id);
             worldWarned.remove(id);
             slotWarned.remove(id);
+            if (wrongBlocks != null) {
+                wrongBlocks.forget(id);
+            }
             getLogger().info("Blueprint ended: " + id);
             toAdmins(null, "Blueprint " + id + " was taken down.", NamedTextColor.YELLOW);
             toBedrock("The blueprint " + id + " was taken down.");
@@ -512,6 +525,24 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         return selector.active().size();
     }
 
+    Collection<BlueprintSelector.Active> activeBuilds() {
+        return selector.active();
+    }
+
+    /** The build's design file name from tiles.json (in {@link #designsDir}), or null. */
+    String designFile(String tileId) {
+        return catalog.design(tileId);
+    }
+
+    Path designsDir() {
+        return getDataFolder().toPath().resolve("designs");
+    }
+
+    private WrongBlocks.Settings wrongBlockSettings() {
+        return WrongBlocks.Settings.from(getConfig().getConfigurationSection("wrong-blocks"),
+                problem -> getLogger().warning("config.yml: " + problem));
+    }
+
     /** The active tile with this id (as it is now), or null. */
     Tile activeTile(String id) {
         BlueprintSelector.Active a = selector.active(id);
@@ -692,6 +723,10 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             if (sender instanceof Player p && isBedrock(p)) {
                 Tile tile = targetTile(p);
                 line(sender, "Your view" + (tile == null ? "" : " of " + tile.id()) + ": " + describe(viewOf(p, tile), tile));
+                String wrong = wrongBlocks == null ? null : wrongBlocks.statusLine(p, tile);
+                if (wrong != null) {
+                    line(sender, wrong);
+                }
             } else if (!isAdmin(sender)) {
                 line(sender, "Active tiles: " + activeList());
             }
@@ -929,6 +964,9 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         reloadConfig();
         if (itemControls != null) {
             itemControls.settings(itemSettings());
+        }
+        if (wrongBlocks != null) {
+            wrongBlocks.settings(wrongBlockSettings());
         }
         selector.clearDismissed();
         try {

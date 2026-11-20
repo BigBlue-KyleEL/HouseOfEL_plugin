@@ -55,6 +55,7 @@ final class BlueprintForm {
         add(labels, actions, "More solid", BlueprintView::opacityUp);
         add(labels, actions, "More see-through", BlueprintView::opacityDown);
         add(labels, actions, view.visible() ? "Hide hologram" : "Show hologram", BlueprintView::toggle);
+        add(labels, actions, wrongBlocksLabel(view), BlueprintView::toggleWrongBlocks);
         add(labels, actions, "Close", null);
         int pickIndex = 2;
         int closeIndex = labels.size() - 1;
@@ -92,6 +93,11 @@ final class BlueprintForm {
         }
     }
 
+    /** Red / orange outlines on blocks already in the way ({@link WrongBlocks}). */
+    static String wrongBlocksLabel(BlueprintView view) {
+        return view.wrongBlocks() ? "Hide wrong blocks" : "Show wrong blocks";
+    }
+
     static String title(Tile tile) {
         return tile == null ? "Blueprint" : tile.id();
     }
@@ -103,6 +109,7 @@ final class BlueprintForm {
         }
         return tile.id() + "\nShowing: " + showing
                 + "\n\nLayer 0 is the bottom of the build (Y " + tile.oy() + ")."
+                + "\nRed outline: a block that should be something else. Orange: a block that shouldn't be there."
                 + (severalActive ? "\nTap another build's name tag to change that one instead." : "");
     }
 

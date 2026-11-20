@@ -25,6 +25,8 @@ import java.util.UUID;
  * The top-level fields are the player's base view: what every tile shows until the player changes that tile
  * (and the whole view from before multi-tile, 2026-11). "tiles" holds per-tile views and is left out when empty.
  * Kept across restarts and tile changes. Players on the default view with no tile views aren't written.
+ * "wrongBlocks": false (written only when off; missing = on) is the plugin's own wrong-block outline switch, per
+ * view; the extension ignores it.
  */
 final class ViewStore {
 
@@ -91,6 +93,9 @@ final class ViewStore {
         o.addProperty("mode", v.mode().json);
         o.addProperty("opacity", v.opacity());
         o.addProperty("visible", v.visible());
+        if (!v.wrongBlocks()) {
+            o.addProperty("wrongBlocks", false);   // only when off, so the default file stays exactly as before
+        }
         return o;
     }
 
@@ -115,7 +120,8 @@ final class ViewStore {
                 Math.max(0, o.has("layer") ? o.get("layer").getAsInt() : d.layer()),
                 o.has("mode") ? BlueprintView.Mode.fromJson(o.get("mode").getAsString()) : d.mode(),
                 Math.max(0, Math.min(BlueprintView.MAX_OPACITY, o.has("opacity") ? o.get("opacity").getAsInt() : d.opacity())),
-                o.has("visible") ? o.get("visible").getAsBoolean() : d.visible());
+                o.has("visible") ? o.get("visible").getAsBoolean() : d.visible(),
+                !o.has("wrongBlocks") || o.get("wrongBlocks").getAsBoolean());   // missing = on (it's only written when off)
     }
 
     static ViewStore fromJson(String json) {

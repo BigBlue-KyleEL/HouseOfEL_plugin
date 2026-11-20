@@ -20,3 +20,32 @@ item-controls:
 # (houseofel:blueprint_0 .. _<n-1>); the HEL-BlueprintExt Geyser extension registers that many at startup
 # (slot-pool-size in its config.properties, default 32). Keep the two equal; changing it needs a restart.
 slot-pool-size: 32
+
+# Live "wrong block" outlines for Bedrock blueprint viewers. The hologram only shows ghosts in air, so a block that is
+# already in the way hides the ghost inside it. Around each Bedrock player with hel.blueprint.view, near an active build
+# (in the layers their hologram shows), blocks are compared with the build's design (from share-sync,
+# designs/<tile>.design.json.gz) and outlined with particles only that player sees:
+#   red    = the design wants a different block here       orange = the design wants air here
+# Players switch it per build in the /blueprint menu ("Show/Hide wrong blocks"); /blueprint status shows the counts.
+wrong-blocks:
+  enabled: true
+  # How often outlines are redrawn (20 ticks = 1 second; minimum 5).
+  interval-ticks: 20
+  # Blocks around the player that are checked (a cube, 1..32).
+  radius: 12
+  # At most this many blocks are outlined per player per redraw, nearest first.
+  max-blocks: 48
+  # Blocks that never count as "to remove" (loose plants). Block ids, or #tags like #minecraft:flowers.
+  remove-ignore:
+    - minecraft:short_grass
+    - minecraft:tall_grass
+    - minecraft:fern
+    - minecraft:large_fern
+    - minecraft:dead_bush
+    - minecraft:snow
+    - "#minecraft:flowers"
+    - minecraft:seagrass
+    - minecraft:tall_seagrass
+    - minecraft:vine
+    - minecraft:cave_vines
+    - minecraft:cave_vines_plant
