@@ -33,6 +33,8 @@ import com.houseofel.builder.npc.CitizensReadyListener;
 import com.houseofel.builder.npc.HelperCommandListener;
 import com.houseofel.builder.npc.HelperLevelService;
 import com.houseofel.builder.npc.HelperStatusListener;
+import com.houseofel.builder.npc.summon.HelperSummonListener;
+import com.houseofel.builder.npc.summon.HelperSummonService;
 import com.houseofel.builder.npc.MilestoneChoiceRespecListener;
 import com.houseofel.builder.npc.Specialization;
 import com.houseofel.builder.npc.SpecializationDialog;
@@ -174,6 +176,8 @@ public final class HELBuilder extends JavaPlugin {
                 new HelperCommandListener(this, npcService, jobManager), this);
         getServer().getPluginManager().registerEvents(
                 new HelperStatusListener(this, npcService, levelService, deathRecordStore, choiceStore), this);
+        getServer().getPluginManager().registerEvents(new HelperSummonListener(this, npcService, deathRecordStore,
+                new HelperSummonService(this, jobManager, deathRecordStore)), this);
         getServer().getPluginManager().registerEvents(
                 new MilestoneChoiceRespecListener(this, npcService, levelService, choiceStore, choiceDialog, choiceForm), this);
         getServer().getPluginManager().registerEvents(new SurveyorListener(rod, regionService), this);

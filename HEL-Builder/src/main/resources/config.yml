@@ -20,3 +20,17 @@ pathfinder:
   preview-style: MARKER_BLOCKS
   # Pull the preview down if nobody says Yep/Wait within this many seconds (0 = never).
   preview-timeout-seconds: 600
+helper-summon:
+  # Say "<Helper name>, prithee come hither." in chat to call one of your own Helpers to your side.
+  # Matching ignores case, punctuation and extra spaces, but the message must be exactly the
+  # Helper's name followed by this phrase (nothing before the name, nothing after the phrase).
+  enabled: true
+  phrase: "prithee come hither"
+  cooldown-seconds: 3
+  # Sent only to the player who called. {name} is the Helper's name.
+  replies:
+    success: "{name}: Aye, good friend, I come anon!"
+    busy: "{name}: Forgive me, friend, mine hands are full with labour. Bid me cease my task first."
+    fallen: "{name} lieth fallen. Seek the Work Ledger to raise him."
+    other-world: "{name}: Alas, I cannot reach thee from yonder realm."
+    no-safe-spot: "{name}: I find no firm ground beside thee, friend."

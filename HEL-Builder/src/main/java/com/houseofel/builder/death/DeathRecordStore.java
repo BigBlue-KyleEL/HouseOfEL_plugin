@@ -232,6 +232,24 @@ public final class DeathRecordStore {
         }
     }
 
+    /**
+     * True while this Helper lies fallen with an uncollected Work Ledger — it must come back
+     * through the book, nothing else. Fails closed (true) on a database error, so a read
+     * hiccup can never let a summon raise a dead Helper around the death flow.
+     */
+    public boolean isPending(UUID npcUuid) {
+        String sql = "SELECT 1 FROM helper_ledger_pending WHERE npc_uuid = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, npcUuid.toString());
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            logger.warning("Couldn't read pending ledger for NPC " + npcUuid + ": " + e.getMessage());
+            return true;
+        }
+    }
+
     /** Every Helper with a currently dropped-but-uncollected Work Ledger — {@code LedgerExpiryTask}'s sweep input. */
     public List<LedgerPending> allPending() {
         String sql = "SELECT npc_uuid, dropped_at FROM helper_ledger_pending";
