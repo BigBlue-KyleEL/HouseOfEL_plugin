@@ -48,3 +48,16 @@ hidden. Or set `reapers-hook.enabled: false` and restart.
 - How smooth the reel feels on Bedrock (it's server-sent velocity each tick, like knockback).
 - Whether 45 chain pixels a tick read as a chain or flicker.
 - Aiming on touch: it uses where the camera looks, not where she taps.
+
+## Round 1 (2026-11-21): both buttons selected slot 1
+- **Kyle:** tapping either skill button just selects the first hotbar item; the dash only works by tapping the real
+  slot 8. The log has no Reaper's Hook press at all, and every Veil Step press came from the real slot.
+- **Cause:** the buttons sat loose in a plain panel, with `collection_index` set in their template, so the game used
+  index 0 (slot 1). This was likely true of the Veil Step button since 1.0.14 too; the earlier dashes came from the
+  real slot / the 8 key.
+- **Fix, pack 1.0.17:** laid out like the game's own fixed-slot buttons (vanilla realms slot picker): direct children of
+  a vertical stack panel that names `hotbar_items`, with `collection_index` on each instance (hook 6, Veil Step 7). The
+  countdowns are a matching stack on top. Same spots and art. Server code unchanged.
+- If this still selects slot 1, the next step is the vanilla hotbar's own way: a `grid` over `hotbar_items`.
+- Deploy: pack `946ba6a2...` (1.0.16 kept as `plugin-backups/reapers-hook-20261121/HEL-Weapons.mcpack.v1.0.16`).
+  Restarted 17:19 with 0 players.

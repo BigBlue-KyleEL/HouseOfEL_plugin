@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 16]   # 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 17]   # 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -509,7 +509,7 @@ SKILL_SLOT_BUTTON = "button.hotbar_select"
 SKILL_SLOT_INDEX = 7
 # Reaper's Hook (Kyle 2026-11-21: "Above Veil Step"): same size, stacked over it with a small gap; slot 7 (index 6).
 HOOK_SLOT_INDEX = 6
-HOOK_LIFT = "-37.25%"   # SKILL_LIFT - SKILL_SIZE - 1.5% gap
+SKILL_GAP = "1.5%"   # between the two buttons (share of screen height)
 
 
 def skill_button(out: dict[str, bytes]):
@@ -540,8 +540,7 @@ def skill_button(out: dict[str, bytes]):
         read_code = {"binding_type": "view", "source_control_name": "hel_cd", "resolve_sibling_scope": True,
                      "source_property_name": f"(#preserved_text - '{upd}')", "target_property_name": "#code"}
         ui[name + "_data"] = data
-        return {"type": "panel", "size": ["100%y", SKILL_SIZE], "anchor_from": "bottom_middle",
-                "anchor_to": "bottom_middle", "offset": [0, lift], "layer": 45,
+        return {"type": "panel", "size": ["100%", SKILL_SIZE], "layer": 45,
                 "controls": [
                     {f"hel_cd@hel_skill.{name}_data": {}},
                     {"dim": {"type": "image", "texture": "textures/ui/hel_weapons/skill_dim", "size": ["100%", "100%"],
@@ -558,9 +557,8 @@ def skill_button(out: dict[str, bytes]):
 
     picture = lambda tex: {"type": "image", "texture": f"textures/ui/hel_weapons/{tex}", "size": ["100%", "100%"],
                            "layer": 1}
-    def skill_button_control(tex: str, index: int, lift: str) -> dict:
-        return {"type": "button", "size": ["100%y", SKILL_SIZE], "anchor_from": "bottom_middle",
-                "anchor_to": "bottom_middle", "offset": [0, lift], "layer": 40,
+    def skill_button_control(tex: str, index: int) -> dict:
+        return {"type": "button", "size": ["100%", SKILL_SIZE], "layer": 40,
                 "default_control": "default", "hover_control": "hover", "pressed_control": "pressed",
                 "focus_enabled": False, "prevent_touch_input": True,
                 "collection_index": index,
@@ -573,19 +571,37 @@ def skill_button(out: dict[str, bytes]):
 
     # Veil Step: hidden tip "helskill:v<digit>" (VeilStepRules); Reaper's Hook: "helhook:h<digit>" (ReapersHookRules)
     ui["veil_cooldown"] = cooldown_overlay("veil_cd", "helskill:", "v", SKILL_LIFT)
-    ui["hook_cooldown"] = cooldown_overlay("hook_cd", "helhook:", "h", HOOK_LIFT)
-    ui["veil_button"] = skill_button_control("skill_veil", SKILL_SLOT_INDEX, SKILL_LIFT)
-    ui["hook_button"] = skill_button_control("skill_hook", HOOK_SLOT_INDEX, HOOK_LIFT)
+    ui["hook_cooldown"] = cooldown_overlay("hook_cd", "helhook:", "h", SKILL_LIFT)
+    ui["veil_button"] = skill_button_control("skill_veil", SKILL_SLOT_INDEX)
+    ui["hook_button"] = skill_button_control("skill_hook", HOOK_SLOT_INDEX)
+
+    # 1.0.17 (Kyle 2026-11-21: "both skill buttons just select the 1st item in my hotbar"): the buttons sat loose in a
+    # plain panel with collection_index set in their template, so the game took index 0 (slot 1) for both, and only the
+    # real slot 8 ever dashed. Now laid out like the game's own fixed-slot buttons (vanilla realms slot picker): direct
+    # children of a STACK PANEL that names the collection, with collection_index set on each instance. The column is
+    # one button wide (SKILL_SIZE of the screen height, as a share of its own full height), centred where the single
+    # button was: filler, Reaper's Hook, a gap, Veil Step, then SKILL_LIFT of space below.
+    def column(children: list, collection: bool) -> dict:
+        col = {"type": "stack_panel", "orientation": "vertical", "size": [SKILL_SIZE + "y", "100%"],
+               "anchor_from": "bottom_middle", "anchor_to": "bottom_middle", "layer": 40 if collection else 45,
+               "controls": [{"top_fill": {"type": "panel", "size": ["100%", "fill"]}}] + children[:1]
+                           + [{"gap": {"type": "panel", "size": ["100%", SKILL_GAP]}}] + children[1:]
+                           + [{"bottom_space": {"type": "panel", "size": ["100%", SKILL_LIFT.lstrip("-")]}}]}
+        if collection:
+            col["collection_name"] = "hotbar_items"
+        return col
     ui["skill_bar"] = {
         "type": "panel", "size": [SKILL_COLUMN_W, "100%"], "anchor_from": "bottom_right",
         "anchor_to": "bottom_right", "layer": 40,
         "controls": [
             {"hel_vis@hel_umbra.data_control": {}},
-            {"buttons": {"type": "panel", "size": ["100%", "100%"], "layer": 40, "collection_name": "hotbar_items",
-                         "controls": [{"veil@hel_skill.veil_button": {}},
-                                      {"veil_cd@hel_skill.veil_cooldown": {}},
-                                      {"hook@hel_skill.hook_button": {}},
-                                      {"hook_cd@hel_skill.hook_cooldown": {}}],
+            {"buttons": {"type": "panel", "size": ["100%", "100%"], "layer": 40,
+                         "controls": [
+                             {"press_col": column([{"hook@hel_skill.hook_button": {"collection_index": HOOK_SLOT_INDEX}},
+                                                   {"veil@hel_skill.veil_button": {"collection_index": SKILL_SLOT_INDEX}}],
+                                                  True)},
+                             {"cd_col": column([{"hook_cd@hel_skill.hook_cooldown": {}},
+                                                {"veil_cd@hel_skill.veil_cooldown": {}}], False)}],
                          "bindings": [{"binding_type": "view", "source_control_name": "hel_vis",
                                        "resolve_sibling_scope": True, "source_property_name": shown,
                                        "target_property_name": "#visible"}]}}]}
