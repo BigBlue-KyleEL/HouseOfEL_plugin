@@ -61,3 +61,18 @@ hidden. Or set `reapers-hook.enabled: false` and restart.
 - If this still selects slot 1, the next step is the vanilla hotbar's own way: a `grid` over `hotbar_items`.
 - Deploy: pack `946ba6a2...` (1.0.16 kept as `plugin-backups/reapers-hook-20261121/HEL-Weapons.mcpack.v1.0.16`).
   Restarted 17:19 with 0 players.
+
+## Round 2 (2026-11-21): Veil Step button works; the hook button did nothing; real slot 8 still dashed
+- **Log:** 13 Veil Step presses from the button, no Reaper's Hook press at all.
+- **Cause (hook):** the scythe was in slot 7 (Kyle kept it there in round 1 so the dash worked). A button that selects
+  the slot she's already on sends nothing, so slot 7's hook could never fire.
+- **Fix (server):** `SkillBar` keeps the scythe out of the reserved slots. If a Bedrock player holds it in slot 7 or 8,
+  it moves to the first empty slot (else swaps with slot 9), gets selected, and she gets a chat line.
+- **Kyle:** the skill button should be the only trigger, not a tap on the real slot 8. The server can't tell them apart
+  (both are the same slot select), so **pack 1.0.18** covers the real hotbar slots 7 and 8 with a dim square that takes
+  the tap and does nothing, only while the scythe is held. It copies the touch hotbar's frame (vanilla
+  `hotbar_panel_pocket`: `#hotbar_offset_x/y`, `#hotbar_size_x/y`, 1 px cap, left ellipsis 10% when shown, 9 slots in
+  90%). On PC the 8 key still dashes (keyboard, no cover).
+- **To check:** the dim squares sit exactly on slots 7 and 8.
+- Deploy: jar + pack `1e82faec...` (1.0.17 and the previous jar kept in `plugin-backups/reapers-hook-20261121/`).
+  Restarted 18:52 with 0 players.

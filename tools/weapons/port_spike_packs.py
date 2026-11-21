@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 17]   # 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 18]   # 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -605,13 +605,49 @@ def skill_button(out: dict[str, bytes]):
                          "bindings": [{"binding_type": "view", "source_control_name": "hel_vis",
                                        "resolve_sibling_scope": True, "source_property_name": shown,
                                        "target_property_name": "#visible"}]}}]}
+    # 1.0.18 (Kyle 2026-11-21: "make the skill button the only trigger"): the server can't tell a drawn button from a
+    # tap on the real hotbar slot (both send the same slot select), so while the scythe is held the real slots 7 and 8
+    # get a dim cover that takes the tap and does nothing. It copies the touch hotbar's own frame (vanilla hud
+    # hotbar_panel_pocket: anchored at #hotbar_offset_x/y, sized #hotbar_size_x/y, 1 px cap, 10% ellipsis on the left
+    # when shown, then the 9 slots in 90%), so it lands on slots 7 and 8 wherever the game puts the hotbar.
+    def cover_cell(name: str) -> dict:
+        return {name: {"type": "button", "size": ["11.111%", "100%"], "layer": 1,
+                       "default_control": "default", "hover_control": "default", "pressed_control": "default",
+                       "focus_enabled": False,
+                       "button_mappings": [{"from_button_id": "button.menu_select", "to_button_id": "button.hel_reserved_slot",
+                                            "mapping_type": "pressed", "button_up_right_of_first_refusal": True}],
+                       "controls": [{"default": {"type": "image", "texture": "textures/ui/hel_weapons/skill_dim",
+                                                 "size": ["100%", "100%"], "alpha": 0.55}}]}}
+    ui["hotbar_cover"] = {
+        "type": "stack_panel", "orientation": "horizontal", "size": ["100%", 40], "offset": [0, 0],
+        "anchor_from": "top_left", "anchor_to": "top_left", "use_anchored_offset": True, "layer": 60,
+        "property_bag": {"#anchored_offset_value_x": 0.0, "#anchored_offset_value_y": 0.0,
+                         "#size_binding_x": 0.0, "#size_binding_y": 0.0},
+        "controls": [
+            {"cap": {"type": "panel", "size": [1, "100%"]}},
+            {"left_elipses": {"type": "panel", "size": ["10%", "100%"],
+                              "bindings": [{"binding_name": "#hotbar_elipses_left_visible", "binding_name_override": "#visible",
+                                            "binding_type": "global"}]}},
+            {"slots": {"type": "stack_panel", "orientation": "horizontal", "size": ["90%", "100%"],
+                       "controls": [{"first_six": {"type": "panel", "size": ["66.667%", "100%"]}},
+                                    cover_cell("slot_7"), cover_cell("slot_8")]}}],
+        "bindings": [{"binding_name": "#hotbar_offset_x", "binding_name_override": "#anchored_offset_value_x"},
+                     {"binding_name": "#hotbar_offset_y", "binding_name_override": "#anchored_offset_value_y"},
+                     {"binding_name": "#hotbar_size_x", "binding_name_override": "#size_binding_x"},
+                     {"binding_name": "#hotbar_size_y", "binding_name_override": "#size_binding_y"},
+                     {"binding_type": "view", "source_control_name": "hel_vis_cover", "resolve_sibling_scope": True,
+                      "source_property_name": shown, "target_property_name": "#visible"}]}
+    ui["hotbar_cover_root"] = {"type": "panel", "size": ["100%", "100%"], "layer": 60,
+                               "controls": [{"hel_vis_cover@hel_umbra.data_control": {}},
+                                            {"cover@hel_skill.hotbar_cover": {}}]}
     out["ui/hel_weapons/skill_bar.json"] = dumps(ui)
     defs = json.loads(out["ui/_ui_defs.json"])
     defs["ui_defs"].append("ui/hel_weapons/skill_bar.json")
     out["ui/_ui_defs.json"] = dumps(defs)
     hud = json.loads(out["ui/hud_screen.json"])
     hud["root_panel"] = {"modifications": [{"array_name": "controls", "operation": "insert_back",
-                                            "value": [{"hel_skill_bar@hel_skill.skill_bar": {}}]}]}
+                                            "value": [{"hel_skill_bar@hel_skill.skill_bar": {}},
+                                                      {"hel_hotbar_cover@hel_skill.hotbar_cover_root": {}}]}]}
     out["ui/hud_screen.json"] = dumps(hud)
 
 

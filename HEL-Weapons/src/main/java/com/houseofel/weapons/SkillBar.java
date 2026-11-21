@@ -4,7 +4,10 @@ import com.houseofel.weapons.engine.SkillSlot;
 import com.houseofel.weapons.engine.WeaponSettings;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -27,7 +30,12 @@ import java.util.function.Consumer;
  * cancelled, so the scythe stays in her hand, and it counts as a press of that skill. Tapping the real slot does the
  * same. A skill that is switched off in its config shows a "pressed" chat line instead.
  * <p>
- * Untouched: other items, Java players, and a scythe that itself sits in the reserved slot.
+ * Untouched: other items and Java players.
+ * <p>
+ * The scythe is kept OUT of the reserved slots (Kyle 2026-11-21: the hook button did nothing): a button that selects the
+ * slot she is already on sends nothing, so with the scythe in slot 7 Reaper's Hook could never fire. When a Bedrock
+ * player holds the scythe in a reserved slot, it is moved to an empty slot (else swapped with slot 9) and selected.
+ * The pack also covers the real hotbar slots 7 and 8 while the scythe is held, so only the drawn buttons trigger skills.
  */
 public final class SkillBar implements Listener {
     private static final TextColor COLOR = TextColor.color(0xC8102E);
@@ -61,6 +69,7 @@ public final class SkillBar implements Listener {
         this.items = items;
         this.platforms = platforms;
         this.weaponId = weaponId;
+        Bukkit.getScheduler().runTaskTimer(plugin, this::keepOutOfReserved, 20L, 10L);
     }
 
     /** A skill on reserved hotbar slot {@code slot} (1-9, as the player sees it). One tap = one call (debounced). */
@@ -92,6 +101,45 @@ public final class SkillBar implements Listener {
             if (b.enabled.getAsBoolean()) b.handler.accept(p);
             else p.sendMessage(Component.text(b.name + " button pressed (#" + b.presses + ")", COLOR));
             return;
+        }
+    }
+
+    /** Bukkit slot indices (0-8) the skills use. */
+    private java.util.Set<Integer> reserved() {
+        java.util.Set<Integer> out = new java.util.HashSet<>();
+        for (Binding b : bindings) {
+            int i = SkillSlot.toIndex(b.slot);
+            if (i >= 0) out.add(i);
+        }
+        return out;
+    }
+
+    private boolean isScythe(ItemStack stack) {
+        return items.read(stack).map(h -> h.weapon().id().equals(weaponId)).orElse(false);
+    }
+
+    private void keepOutOfReserved() {
+        if (!settings.skillBarPreview || bindings.isEmpty()) return;
+        java.util.Set<Integer> reserved = reserved();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            PlayerInventory inv = p.getInventory();
+            int held = inv.getHeldItemSlot();
+            if (!reserved.contains(held) || !platforms.isBedrock(p) || !isScythe(inv.getItem(held))) continue;
+            int target = -1;
+            for (int i = 0; i < 9 && target < 0; i++) {
+                ItemStack it = inv.getItem(i);
+                if (!reserved.contains(i) && (it == null || it.getType().isAir())) target = i;
+            }
+            if (target < 0) target = 8;                           // no empty slot: swap with slot 9
+            if (reserved.contains(target)) continue;              // (slot 9 reserved by config: leave it)
+            ItemStack scythe = inv.getItem(held), other = inv.getItem(target);
+            inv.setItem(target, scythe);
+            inv.setItem(held, other);
+            inv.setHeldItemSlot(target);
+            plugin.getLogger().info("[skill-bar] " + p.getName() + ": scythe moved from slot " + (held + 1) + " to slot "
+                    + (target + 1) + " (slots 7-8 are the skill buttons')");
+            p.sendMessage(Component.text("Slots 7 and 8 belong to the skill buttons, so your scythe moved to slot "
+                    + (target + 1) + ".", COLOR));
         }
     }
 
