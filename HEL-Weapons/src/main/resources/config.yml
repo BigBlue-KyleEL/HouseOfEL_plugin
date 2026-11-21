@@ -111,6 +111,7 @@ pact:
 skill-bar:
   preview: true
   veil-step-slot: 8           # as the player sees it (1-9); the pack's button selects slot 8, so change both together
+  reapers-hook-slot: 7        # the button above Veil Step's selects slot 7; change both together
   press-debounce-ms: 250      # one tap counts once (a second switch report closer than this is the same tap)
   veil-step-message: "Veil Step button pressed"
 
@@ -140,6 +141,30 @@ veil-step:
     streaks: true             # crimson pixels rushing past the edges of her view during the dash (only she sees them)
     shake: 0.06               # small camera kick when she dashes; 0 = off
     shake-seconds: 0.2
+
+# Reaper's Hook (miriyoku's grapple; Kyle 2026-11-21 starting values). Bedrock: the skill button above Veil Step's
+# (reserved slot skill-bar.reapers-hook-slot); tapping the real slot also works. The chain flies where she's looking.
+# A block pulls her to it; a mob (any size) or an ally is dragged to her. Pressing again, or sneaking, lets go.
+reapers-hook:
+  enabled: true               # false = the button only shows a "pressed" chat line
+  range: 25                   # blocks
+  eclipse-range: 25           # blocks in Eclipse Form
+  chain-speed: 3.0            # blocks per tick the chain flies (25 blocks = about 0.4 s)
+  cooldown-ms: 8000           # from the throw
+  miss-cooldown-ms: 2000      # when it catches nothing
+  hook-allies: true           # other players can be caught and pulled to her
+  pull-speed: 1.3             # blocks/tick she is reeled to a block
+  pull-arrive: 1.3            # stops this close to the hook
+  pull-max-ticks: 40          # gives up after this long (2 s)
+  ledge-boost: 0.55           # the hop at the end when the hook is above her (onto a ledge)
+  drag-speed: 1.2             # blocks/tick a caught mob / ally is dragged
+  drag-hold-distance: 1.8     # it ends this far in front of her
+  drag-max-ticks: 40
+  eclipse-cluster-radius: 2.0 # Eclipse Form: mobs this close to the caught one come along too
+  eclipse-cluster-max: 6      # at most this many extra
+  chain-spacing: 0.6          # blocks between chain pixels
+  deny-sound: true            # a soft click when pressed on cooldown
+  bedrock-cooldown-on-button: true   # the button dims and counts down the seconds left
 
 targets:                      # shared filter: hostile + neutral mobs only
   include-passive: false      # cows, sheep, ... (off)

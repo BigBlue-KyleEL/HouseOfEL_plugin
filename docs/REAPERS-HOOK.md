@@ -1,0 +1,50 @@
+# Reaper's Hook: miriyoku's grapple (2026-11-21)
+
+**Branch `dev`.** Dev server only (`Local Dev Server 26.3`). Nothing on `main` or live, nothing merged or pushed.
+
+## Status: BUILT AND DEPLOYED ON DEV. NOT SEEN IN-GAME YET
+
+Kyle's picks (2026-11-21): 25 blocks, 8 s cooldown; mobs are always dragged to her (any size); the button sits above
+Veil Step's; Eclipse Form catches every mob within 2 blocks of the first one too.
+
+## How it works (`ReapersHook`, `engine/ReapersHookRules`)
+- **Input:** the new button above Veil Step's selects reserved slot 7; `SkillBar` (now one binding per skill) cancels
+  the switch and calls `ReapersHook.press`. Tapping the real slot 7 works too. Bedrock only.
+- **Throw:** a chain flies where she looks (screen centre), 3 blocks a tick, up to 25 blocks. It passes through pets,
+  villagers and Helper NPCs (Reaping Arc's filter) and catches mobs, other players (allies) and blocks.
+- **Block:** she's reeled to it (1.3 b/t), with a hop at the end when it's above her (onto a ledge). Stops when she
+  arrives, gets stuck, or after 2 s.
+- **Mob / ally:** dragged to 1.8 blocks in front of her (1.2 b/t, a little lift). Eclipse: up to 6 more mobs within
+  2 blocks of the caught one come along.
+- **Letting go:** press again or sneak. A Veil Step dash also lets go.
+- **Cooldown:** 8 s from the throw; a miss only 2 s. No fall damage while being reeled or dragged.
+- **Button countdown:** hidden tip `helhook:h<digit>` (heartbeat on tick 5; Umbra 0, Veil Step 10), the Veil Step
+  overlay's twin.
+- **Effects:** Bedrock pack particles `hel_weapons:hook_chain[_e]` (a link every 0.6 b, redrawn each tick) and
+  `hook_tip[_e]`; Java viewers get crimson dust; sounds: fishing-bobber throw + chain, trident hit / return.
+
+## Config: `reapers-hook:` in `plugins/HEL-Weapons/config.yml`, plus `skill-bar.reapers-hook-slot: 7`.
+
+## Pack 1.0.16
+- the hook button (`skill_hook[_pressed].png`, `make_skill_button.py`) at `HOOK_LIFT` -37.25%, slot index 6;
+- its countdown overlay; the chain particles;
+- the temporary Veil Step countdown readout (`SKILL_DEBUG`) removed.
+
+## Dev server changes (backups: `Local Dev Server 26.3/plugin-backups/reapers-hook-20261121/`)
+- `plugins/HEL-Weapons-0.1.0-SNAPSHOT.jar` `a544fcbe...` -> new build;
+- `plugins/Geyser-Spigot/packs/HEL-Weapons.mcpack` 1.0.15 `f2175e13...` -> **1.0.16** `1254ef46...`;
+- config: the `reapers-hook:` block and `skill-bar.reapers-hook-slot` added.
+
+Not changed: Geyser mapping, HEL-WeaponsExt, Java pack, client mods. Restarted 14:19 with 0 players: "5 skill(s)",
+HEL-WeaponsExt enabled. The Denizen / MythicMobs startup errors were already there before.
+
+**Rollback (server empty):** `rcon.py stop`, copy the three backups back (the mcpack as `HEL-Weapons.mcpack`), start
+hidden. Or set `reapers-hook.enabled: false` and restart.
+
+**Note:** `Local Dev Server 26.3/start-headless.ps1` still points at the 26.1.2 folder and jar; this restart started
+`paper-26.3-249.jar` directly (hidden).
+
+## Unknowns to watch in testing
+- How smooth the reel feels on Bedrock (it's server-sent velocity each tick, like knockback).
+- Whether 45 chain pixels a tick read as a chain or flicker.
+- Aiming on touch: it uses where the camera looks, not where she taps.

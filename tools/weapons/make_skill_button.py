@@ -1,4 +1,4 @@
-"""Bedrock skill-button art, PREVIEW (Kyle 2026-11-06): miriyoku's Veil Step button.
+"""Bedrock skill-button art (Kyle 2026-11-06): miriyoku's Veil Step and Reaper's Hook (2026-11-21) buttons.
 
 Crisp pixel art, no glow, gold or gradients (Weapon Effects Style Guide):
   * square near-black #14080C background with a hard crimson #B3122A border;
@@ -42,6 +42,31 @@ VEIL_STEP = [
 ]
 
 
+# Reaper's Hook (Kyle 2026-11-21): a white-hot hook hanging from a crimson chain, point and barb on the left.
+def _hook_grid() -> list[str]:
+    g = [list("BB" + "K" * 16 + "BB") for _ in range(20)]
+    g[0] = g[1] = g[18] = g[19] = list("B" * 20)
+    def put(r, c, ch):
+        g[r][c] = ch
+    for r, c in [(3, 11), (3, 12), (4, 10), (4, 13), (5, 11), (5, 12), (6, 11), (6, 12)]:   # chain links
+        put(r, c, "C")
+    for r in range(7, 13):                                    # shaft
+        put(r, 11, "W"); put(r, 12, "W")
+    for c in range(7, 13):                                    # bottom of the curve
+        put(13, c, "W")
+    for c in range(8, 12):
+        put(14, c, "W")
+    for r in range(9, 13):                                    # the point rising on the left
+        put(r, 6, "W"); put(r, 7, "W")
+    put(10, 8, "W")                                           # barb
+    for c in range(9, 11):                                    # crimson underside
+        put(15, c, "C")
+    return ["".join(row) for row in g]
+
+
+REAPERS_HOOK = _hook_grid()
+
+
 def png(rows: list[list[tuple[int, int, int]]]) -> bytes:
     h, w = len(rows), len(rows[0])
     raw = b"".join(b"\x00" + b"".join(bytes((r, g, b, 255)) for r, g, b in row) for row in rows)
@@ -66,7 +91,8 @@ def picture(grid: list[str], border: str = "B") -> bytes:
 
 def build() -> dict[str, bytes]:
     """file name (under textures/ui/hel_weapons/) -> PNG"""
-    return {"skill_veil.png": picture(VEIL_STEP), "skill_veil_pressed.png": picture(VEIL_STEP, border="W")}
+    return {"skill_veil.png": picture(VEIL_STEP), "skill_veil_pressed.png": picture(VEIL_STEP, border="W"),
+            "skill_hook.png": picture(REAPERS_HOOK), "skill_hook_pressed.png": picture(REAPERS_HOOK, border="W")}
 
 
 if __name__ == "__main__":

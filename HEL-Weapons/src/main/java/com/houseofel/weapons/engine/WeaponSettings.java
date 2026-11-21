@@ -79,6 +79,7 @@ public final class WeaponSettings {
     // Bedrock skill bar (PREVIEW, Kyle 2026-11-06): a drawn button selects a reserved hotbar slot
     public final boolean skillBarPreview;
     public final int skillBarVeilStepSlot;
+    public final int skillBarReapersHookSlot;
     public final long skillBarDebounceMs;
     public final String skillBarVeilStepMessage;
     public final boolean bedrockScytheNoMining;
@@ -97,6 +98,15 @@ public final class WeaponSettings {
     /** First person (Kyle 2026-11-09: the dasher should see something too): pixel streaks around her view + a kick. */
     public final boolean veilStepFirstPersonStreaks;
     public final double veilStepShakeIntensity, veilStepShakeSeconds;
+
+    // Reaper's Hook (miriyoku's grapple; Kyle 2026-11-21 starting values)
+    public final boolean hookEnabled, hookAllies, hookDenySound, hookBedrockHud;
+    public final double hookRange, hookEclipseRange, hookSpeed;
+    public final long hookCooldownMs, hookMissCooldownMs;
+    public final double hookPullSpeed, hookPullArrive, hookLedgeBoost;
+    public final int hookPullMaxTicks, hookDragMaxTicks, hookEclipseClusterMax;
+    public final double hookDragSpeed, hookDragHoldDistance, hookEclipseClusterRadius;
+    public final double hookChainSpacing;
 
     // modpack check
     public final boolean modCheckEnabled;
@@ -201,6 +211,7 @@ public final class WeaponSettings {
 
         skillBarPreview = c.getBoolean("skill-bar.preview", true);
         skillBarVeilStepSlot = c.getInt("skill-bar.veil-step-slot", 8);
+        skillBarReapersHookSlot = c.getInt("skill-bar.reapers-hook-slot", 7);
         skillBarDebounceMs = c.getLong("skill-bar.press-debounce-ms", 250);
         skillBarVeilStepMessage = c.getString("skill-bar.veil-step-message", "Veil Step button pressed");
         bedrockScytheNoMining = c.getBoolean("bedrock.scythe-no-mining", true);
@@ -225,6 +236,26 @@ public final class WeaponSettings {
         veilStepFirstPersonStreaks = c.getBoolean("veil-step.first-person.streaks", true);
         veilStepShakeIntensity = c.getDouble("veil-step.first-person.shake", 0.06);
         veilStepShakeSeconds = c.getDouble("veil-step.first-person.shake-seconds", 0.2);
+
+        hookEnabled = c.getBoolean("reapers-hook.enabled", true);
+        hookRange = c.getDouble("reapers-hook.range", 25);
+        hookEclipseRange = c.getDouble("reapers-hook.eclipse-range", 25);
+        hookSpeed = Math.max(0.5, c.getDouble("reapers-hook.chain-speed", 3.0));
+        hookCooldownMs = c.getLong("reapers-hook.cooldown-ms", 8000);
+        hookMissCooldownMs = c.getLong("reapers-hook.miss-cooldown-ms", 2000);
+        hookAllies = c.getBoolean("reapers-hook.hook-allies", true);
+        hookPullSpeed = c.getDouble("reapers-hook.pull-speed", 1.3);
+        hookPullArrive = c.getDouble("reapers-hook.pull-arrive", 1.3);
+        hookPullMaxTicks = Math.max(1, c.getInt("reapers-hook.pull-max-ticks", 40));
+        hookLedgeBoost = c.getDouble("reapers-hook.ledge-boost", 0.55);
+        hookDragSpeed = c.getDouble("reapers-hook.drag-speed", 1.2);
+        hookDragHoldDistance = c.getDouble("reapers-hook.drag-hold-distance", 1.8);
+        hookDragMaxTicks = Math.max(1, c.getInt("reapers-hook.drag-max-ticks", 40));
+        hookEclipseClusterRadius = c.getDouble("reapers-hook.eclipse-cluster-radius", 2.0);
+        hookEclipseClusterMax = Math.max(0, c.getInt("reapers-hook.eclipse-cluster-max", 6));
+        hookChainSpacing = Math.max(0.3, c.getDouble("reapers-hook.chain-spacing", 0.6));
+        hookDenySound = c.getBoolean("reapers-hook.deny-sound", true);
+        hookBedrockHud = c.getBoolean("reapers-hook.bedrock-cooldown-on-button", true);
 
         modCheckEnabled = c.getBoolean("modpack-check.enabled", true);
         modCheckDelayTicks = Math.round(c.getDouble("modpack-check.delay-seconds", 8) * 20);
