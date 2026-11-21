@@ -129,8 +129,11 @@ public final class ShaftMinerJobTask implements JobTask {
     private final FreshLedger freshLedger;
     private final UUID playerId;
     private final NPC npc;
-    private final Entity npcEntity;
-    private final EntityEquipment equipment;
+    /** Re-assigned when Citizens swaps the entity out mid-job — see {@link HelperBinding}. */
+    private Entity npcEntity;
+    private EntityEquipment equipment;
+    /** Created on the first tick (the job is fully built by then). */
+    private HelperBinding binding;
     private final TextDisplay label;
     private final World world;
     private Material currentTool;
@@ -439,9 +442,26 @@ public final class ShaftMinerJobTask implements JobTask {
     // ── Main tick ──────────────────────────────────────────────────────────
 
     private void tick() {
-        if (!npcEntity.isValid()) {
-            finish(BuilderNpcService.baseNameOf(npc) + " disappeared mid-job — shaft mining stopped early.");
-            return;
+        if (binding == null) {
+            binding = new HelperBinding(npc, npcEntity, jobManager, logger);
+        }
+        switch (binding.check()) {
+            case OK -> { }
+            case REBOUND -> {
+                npcEntity = binding.entity();
+                equipment = binding.moveTool(equipment);
+            }
+            case WAITING -> {
+                return;
+            }
+            case LOST -> {
+                jobManager.parkMissingHelper(this);
+                return;
+            }
+            case DIED -> {
+                finish(BuilderNpcService.baseNameOf(npc) + " disappeared mid-job — shaft mining stopped early.");
+                return;
+            }
         }
         if (hesitationTicks > 0) {
             hesitationTicks--;

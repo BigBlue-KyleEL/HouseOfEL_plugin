@@ -6,6 +6,8 @@ import com.houseofel.builder.antigrind.TaskFingerprint;
 import com.houseofel.builder.gui.BlockTool;
 import com.houseofel.builder.gui.Target;
 import com.houseofel.builder.gui.TaskType;
+import com.houseofel.builder.npc.summon.HelperSummonService;
+import com.houseofel.builder.npc.summon.SafeSpotFinder;
 import com.houseofel.builder.npc.BuilderNpcService;
 import com.houseofel.builder.npc.HelperLevelService;
 import com.houseofel.builder.npc.Specialization;
@@ -322,8 +324,11 @@ public final class ClearJobTask implements JobTask {
     private final FreshLedger freshLedger;
     private final UUID playerId;
     private final NPC npc;
-    private final Entity npcEntity;
-    private final EntityEquipment equipment;
+    /** Re-assigned when Citizens swaps the entity out mid-job — see {@link HelperBinding}. */
+    private Entity npcEntity;
+    private EntityEquipment equipment;
+    /** Created on the first tick (the job is fully built by then). */
+    private HelperBinding binding;
     private final TextDisplay label;
     private final World world;
     private final Target target;
@@ -387,6 +392,8 @@ public final class ClearJobTask implements JobTask {
     private int digTicks;
     private boolean usedStraightLine;
     private boolean usedScaffold;
+    /** Whether this cell already had its one {@link WorkAreaReturn} trip back to the work area. */
+    private boolean usedReturn;
     private boolean jobComplete;
     private boolean paused;
     /** Guards the 50%/85% progress pings so each fires exactly once per job. */
@@ -837,9 +844,26 @@ public final class ClearJobTask implements JobTask {
     }
 
     private void tick() {
-        if (!npcEntity.isValid()) {
-            finish(BuilderNpcService.baseNameOf(npc) + " disappeared mid-job — clearing stopped early.");
-            return;
+        if (binding == null) {
+            binding = new HelperBinding(npc, npcEntity, jobManager, logger);
+        }
+        switch (binding.check()) {
+            case OK -> { }
+            case REBOUND -> {
+                npcEntity = binding.entity();
+                equipment = binding.moveTool(equipment);
+            }
+            case WAITING -> {
+                return;
+            }
+            case LOST -> {
+                jobManager.parkMissingHelper(this);
+                return;
+            }
+            case DIED -> {
+                finish(BuilderNpcService.baseNameOf(npc) + " disappeared mid-job — clearing stopped early.");
+                return;
+            }
         }
 
         // Duty cycle: a Helper that hasn't learned its trade yet stands about between
@@ -1010,6 +1034,7 @@ public final class ClearJobTask implements JobTask {
                 closestApproachSquared = Double.MAX_VALUE;
                 usedStraightLine = false;
                 usedScaffold = false;
+                usedReturn = false;
                 npc.getNavigator().setTarget(candidate.getLocation().add(0.5, 1.0, 0.5));
                 phase = Phase.WALKING;
                 return;
@@ -1146,6 +1171,9 @@ public final class ClearJobTask implements JobTask {
             if (ghostDigIfEarned(distanceSquared)) {
                 return;
             }
+            if (returnToWorkIfFar(distanceSquared)) {
+                return;
+            }
             skippedNoPath++;
             skippedThisPass++;
             logger.info("[groundworker] " + BuilderNpcService.baseNameOf(npc) + ": gave up reaching "
@@ -1173,6 +1201,9 @@ public final class ClearJobTask implements JobTask {
                 npc.getNavigator().setTarget(pendingBlock.getLocation().add(0.5, 1.0, 0.5));
                 return;
             }
+            if (returnToWorkIfFar(distanceSquared)) {
+                return;
+            }
             skippedTimeout++;
             skippedThisPass++;
             logger.info("[groundworker] " + BuilderNpcService.baseNameOf(npc) + ": gave up reaching "
@@ -1180,6 +1211,38 @@ public final class ClearJobTask implements JobTask {
                     + " — timed out, still " + String.format("%.1f", Math.sqrt(distanceSquared)) + " blocks away");
             abandonPendingBlock();
         }
+    }
+
+    /**
+     * The Helper is far from the cell it wants and every other option failed: put it back
+     * on a safe spot beside that cell and try the cell again, once (see {@link WorkAreaReturn}).
+     * Walking there already failed, so this is a short teleport, logged like the scaffold step.
+     */
+    private boolean returnToWorkIfFar(double distanceSquared) {
+        if (!WorkAreaReturn.shouldReturn(distanceSquared, usedReturn)) {
+            return false;
+        }
+        usedReturn = true;
+        SafeSpotFinder.Spot spot = WorkAreaReturn.standingSpotFor(pendingBlock.getX(), pendingBlock.getY(),
+                pendingBlock.getZ(), (x, y, z) -> HelperSummonService.kindOf(world, x, y, z));
+        if (spot == null) {
+            return false;
+        }
+        Location from = npcEntity.getLocation();
+        Location destination = new Location(world, spot.x() + 0.5, spot.y(), spot.z() + 0.5, from.getYaw(), 0f);
+        npc.getNavigator().cancelNavigation();
+        logger.info("[groundworker] " + BuilderNpcService.baseNameOf(npc) + ": "
+                + String.format("%.0f", Math.sqrt(distanceSquared)) + " blocks from "
+                + pendingBlock.getX() + "," + pendingBlock.getY() + "," + pendingBlock.getZ()
+                + " with no way there — returning to the work area at " + spot.x() + "," + spot.y() + "," + spot.z()
+                + " instead of skipping it.");
+        npc.teleport(destination, PlayerTeleportEvent.TeleportCause.PLUGIN);
+        walkTicks = 0;
+        noProgressTicks = 0;
+        closestApproachSquared = Double.MAX_VALUE;
+        usedStraightLine = false;
+        npc.getNavigator().setTarget(pendingBlock.getLocation().add(0.5, 1.0, 0.5));
+        return true;
     }
 
     /**
@@ -1210,6 +1273,9 @@ public final class ClearJobTask implements JobTask {
         int startY = npcEntity.getLocation().getBlockY();
         int targetY = target.getY();
         if (targetY <= startY) {
+            return false;
+        }
+        if (!WorkAreaReturn.scaffoldCanHelp(npcX, npcZ, target.getX(), target.getZ(), MAX_WORK_DISTANCE)) {
             return false;
         }
         List<Block> placed = new ArrayList<>();

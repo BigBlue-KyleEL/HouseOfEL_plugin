@@ -102,6 +102,42 @@ public final class JobManager {
 
     void watchCofferdam(JobState state) { cofferdamWatches.add(state); }
 
+    /**
+     * Helpers whose entity really died while a job was bound to them (set from
+     * {@code NPCDeathEvent} by {@link HelperPresenceListener}). A job reads this to tell a
+     * real death — which ends the job, the Death Policy takes over — from Citizens merely
+     * swapping the entity out, which the job rides through (see {@link HelperTether}).
+     */
+    private final java.util.Set<Integer> diedHelpers = ConcurrentHashMap.newKeySet();
+
+    void noteDeath(int npcId) { diedHelpers.add(npcId); }
+
+    boolean diedDuringJob(int npcId) { return diedHelpers.contains(npcId); }
+
+    void clearDeath(int npcId) { diedHelpers.remove(npcId); }
+
+    /**
+     * The Helper's entity stayed gone past the grace period: pause the job and save it,
+     * the same state a shutdown leaves it in, instead of discarding the work. The owner
+     * resumes it with "&lt;name&gt; carry on" once the Helper is back (and a restart
+     * resumes it like any saved job).
+     */
+    void parkMissingHelper(JobTask task) {
+        if (jobs.get(task.npc().getId()) != task || task.isPaused()) return;
+        task.pause();
+        store.save(task.toJobState());
+        String name = com.houseofel.builder.npc.BuilderNpcService.baseNameOf(task.npc());
+        String message = name + " went missing mid-job, so the job is paused and saved. Once " + name
+                + " is back, say \"" + name + " carry on\" to pick it up again.";
+        Player owner = org.bukkit.Bukkit.getPlayer(task.playerId());
+        if (owner != null) {
+            owner.sendMessage(Component.text(message, NamedTextColor.YELLOW));
+        } else {
+            queueOfflineNotification(task.playerId(), message);
+        }
+        logger.info("Paused and saved NPC #" + task.npc().getId() + "'s job — its entity stayed despawned.");
+    }
+
     /** A job wants this chunk kept loaded — only actually tickets it if nobody already has. */
     public void requestChunk(World world, int chunkX, int chunkZ) {
         ChunkKey key = new ChunkKey(world.getName(), chunkX, chunkZ);

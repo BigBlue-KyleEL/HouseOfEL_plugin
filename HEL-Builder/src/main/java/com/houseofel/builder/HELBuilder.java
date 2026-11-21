@@ -185,6 +185,8 @@ public final class HELBuilder extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new JobNotificationListener(jobManager), this);
         getServer().getPluginManager().registerEvents(new JobFallProtectionListener(jobManager), this);
         getServer().getPluginManager().registerEvents(
+                new com.houseofel.builder.job.HelperPresenceListener(jobManager, getLogger()), this);
+        getServer().getPluginManager().registerEvents(
                 new HelperDeathListener(this, npcService, levelService, deathRecordStore, ledgerBook), this);
         getServer().getPluginManager().registerEvents(
                 new WorkLedgerRecoveryListener(this, ledgerBook, deathRecordStore), this);

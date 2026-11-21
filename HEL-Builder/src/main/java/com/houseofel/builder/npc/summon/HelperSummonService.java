@@ -134,7 +134,8 @@ public final class HelperSummonService {
         return destination;
     }
 
-    private static SafeSpotFinder.Kind kindOf(World world, int x, int y, int z) {
+    /** What a block counts as for {@link SafeSpotFinder} — shared with the clearing job's return-to-work step. */
+    public static SafeSpotFinder.Kind kindOf(World world, int x, int y, int z) {
         if (y < world.getMinHeight() || y >= world.getMaxHeight()) return SafeSpotFinder.Kind.BLOCKED;
         Block block = world.getBlockAt(x, y, z);
         BlockData data = block.getBlockData();

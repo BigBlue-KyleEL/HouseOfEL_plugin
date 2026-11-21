@@ -195,8 +195,11 @@ public final class PathfinderJobTask implements JobTask {
     private final FreshLedger freshLedger;
     private final UUID playerId;
     private final NPC npc;
-    private final Entity npcEntity;
-    private final EntityEquipment equipment;
+    /** Re-assigned when Citizens swaps the entity out mid-job — see {@link HelperBinding}. */
+    private Entity npcEntity;
+    private EntityEquipment equipment;
+    /** Created on the first tick (the job is fully built by then). */
+    private HelperBinding binding;
     private final TextDisplay label;
     private final World world;
     private final PathStyle style;
@@ -527,11 +530,28 @@ public final class PathfinderJobTask implements JobTask {
     // --- Tick --------------------------------------------------------------------------
 
     private void tick() {
-        if (!npcEntity.isValid()) {
-            storeCarried();
-            end(BuilderNpcService.baseNameOf(npc) + " disappeared mid-job — the road stopped early. " + summary(),
-                    NamedTextColor.RED);
-            return;
+        if (binding == null) {
+            binding = new HelperBinding(npc, npcEntity, jobManager, logger);
+        }
+        switch (binding.check()) {
+            case OK -> { }
+            case REBOUND -> {
+                npcEntity = binding.entity();
+                equipment = binding.moveTool(equipment);
+            }
+            case WAITING -> {
+                return;
+            }
+            case LOST -> {
+                jobManager.parkMissingHelper(this);
+                return;
+            }
+            case DIED -> {
+                storeCarried();
+                end(BuilderNpcService.baseNameOf(npc) + " disappeared mid-job — the road stopped early. " + summary(),
+                        NamedTextColor.RED);
+                return;
+            }
         }
         ticks++;
         if (ticks % 20 == 0) refreshChunkTickets();
