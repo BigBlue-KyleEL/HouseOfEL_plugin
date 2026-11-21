@@ -145,6 +145,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             Bukkit.getPluginManager().registerEvents(itemControls, this);
             wrongBlocks = new WrongBlocks(this);
             wrongBlocks.settings(wrongBlockSettings());
+            Bukkit.getPluginManager().registerEvents(wrongBlocks, this);
         }
 
         Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollAsync, 20L, POLL_TICKS);

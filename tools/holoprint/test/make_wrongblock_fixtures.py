@@ -27,12 +27,35 @@ CASES = [
     'minecraft:chiseled_bookshelf[facing=south,slot_0_occupied=true,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=true]',
     'minecraft:mud_brick_wall[east=tall,north=none,south=none,up=true,waterlogged=false,west=none]',
     'minecraft:spruce_slab[type=double,waterlogged=false]', 'minecraft:snow[layers=1]',
+    # neighbour-computed (shape) properties: dropped / merged for comparison only (shape-props.json)
+    'minecraft:oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]',
+    'minecraft:oak_fence[east=true,north=false,south=false,waterlogged=false,west=true]',
+    'minecraft:oak_fence_gate[facing=north,in_wall=true,open=false,powered=false]',
+    'minecraft:cobblestone_wall[east=none,north=low,south=tall,up=false,waterlogged=false,west=none]',
+    'minecraft:glass_pane[east=true,north=false,south=false,waterlogged=false,west=true]',
+    'minecraft:iron_bars[east=false,north=true,south=true,waterlogged=false,west=false]',
+    'minecraft:pointed_dripstone[thickness=frustum,vertical_direction=down,waterlogged=false]',
+    'minecraft:pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]',
+    'minecraft:red_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]',
+    'minecraft:chest[facing=west,type=left,waterlogged=false]',
+    'minecraft:trapped_chest[facing=west,type=single,waterlogged=false]',
+    'minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]',
+    'minecraft:vine[east=false,north=true,south=false,up=true,west=false]',
+    'minecraft:tripwire[attached=true,disarmed=false,east=true,north=false,powered=false,south=false,west=true]',
+    'minecraft:repeater[delay=2,facing=north,locked=true,powered=false]',
+    'minecraft:bell[attachment=double_wall,facing=east,powered=false]',
+    'minecraft:bell[attachment=single_wall,facing=east,powered=false]',
+    'minecraft:bell[attachment=ceiling,facing=east,powered=false]',
+    'minecraft:cave_vines_plant[berries=true]', 'minecraft:cave_vines[age=3,berries=true]',
+    'minecraft:kelp_plant', 'minecraft:kelp[age=10]',
+    'minecraft:oak_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false]',
 ]
 
 
 def main():
     td = sd.td
-    cases = [{'in': c, 'out': td.norm(c)} for c in CASES]
+    # out: tile-diff norm(); shape: what a design and a live block are compared as (share-diff shape_norm)
+    cases = [{'in': c, 'out': td.norm(c), 'shape': sd.shape_norm(td.norm(c))} for c in CASES]
     (HERE / 'fixture' / 'norm-parity.json').write_text(json.dumps(cases, indent=1) + '\n', encoding='utf-8', newline='\n')
 
     res = HERE.parent.parent.parent / 'HEL-Blueprint' / 'src' / 'test' / 'resources'

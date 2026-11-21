@@ -26,6 +26,37 @@ ml = load('ml', os.path.join(an, 'make-litematic.py'))
 td = load('td', os.path.join(an, 'holoprint', 'tile-diff.py'))
 st = load('state_transform', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'state_transform.py'))
 
+# Neighbour-computed properties (stair shape, fence/wall/pane sides, dripstone thickness, chest type, ...): one list,
+# made by make_shape_props.py from vanilla 26.3 and shared with HEL-Blueprint's StateNorm.compareKey.
+SHAPE_PROPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'HEL-Blueprint', 'src', 'main',
+                           'resources', 'shape-props.json')
+_shape = None
+
+def shape_rules():
+    global _shape
+    if _shape is None:
+        with open(SHAPE_PROPS, encoding='utf-8') as f:
+            _shape = json.load(f)
+    return _shape
+
+def shape_norm(key):
+    """A td.norm()'d key as it is compared with the live world: neighbour-computed properties dropped (or merged),
+    growing-plant body blocks as their head block. Only for "is this block right?"; ghosts keep the full state."""
+    rules = shape_rules()
+    name, _, rest = key.partition('[')
+    name = rules['same_block'].get(name, name)
+    if not rest:
+        return name
+    drop = set(rules['drop'].get(name, ()))
+    merge = rules['merge'].get(name, {})
+    props = []
+    for p in rest.rstrip(']').split(','):
+        k, _, v = p.partition('=')
+        if k in drop:
+            continue
+        props.append(f'{k}={merge.get(k, {}).get(v, v)}')
+    return name + ('[' + ','.join(props) + ']' if props else '')
+
 def unpack_all(longs, bits, n):
     u = np.asarray(longs).astype(np.int64).view(np.uint64)
     bi = np.arange(n, dtype=np.uint64) * np.uint64(bits)
@@ -167,6 +198,10 @@ def main():
     lit, ox, oy, oz = argv[0], *map(int, argv[1:4])
     live, jar, blocks_json, outdir, tid = argv[4:9]
     regs = read_litematic(lit, ox, oy, oz, rot, mir)
+    # Like the live keys (td.read_box): a schematic saved before a property existed gets that property's default,
+    # so design and live keys both list every property of the block.
+    defaults = td.default_props(blocks_json)
+    regs = [(w, s, [td.fill_defaults(k, defaults) for k in keys], vol) for w, s, keys, vol in regs]
     (x0, y0, z0), (x1, y1, z1) = world_box(regs)
     sx, sy, sz = x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1
     print(f'{tid}: X {x0}..{x1} Y {y0}..{y1} Z {z0}..{z1} ({sx}x{sy}x{sz}), {len(regs)} region(s)'
@@ -187,11 +222,12 @@ def main():
     write_design(design, design_doc(tid, (x0, y0, z0), (sx, sy, sz), dkeys, dv, inside))
     print('wrote', design, f'({os.path.getsize(design):,} bytes)', flush=True)
 
-    lv, lkeys, lmiss = td.read_box(live, x0, y0, z0, x1, y1, z1)
+    lv, lkeys, lmiss = td.read_box(live, x0, y0, z0, x1, y1, z1, blocks_json)
     if lmiss: print(f'note: {len(lmiss)} live chunk(s) never generated - treated as air', flush=True)
 
     vocab = {}
-    def remap(keys): return np.array([vocab.setdefault(td.norm(k), len(vocab)) for k in keys], np.int32)
+    # A shape-only difference (a stair still "straight" until its neighbour is placed) is not a difference: no ghost.
+    def remap(keys): return np.array([vocab.setdefault(shape_norm(td.norm(k)), len(vocab)) for k in keys], np.int32)
     dn = remap(dkeys)[dv]; ln = remap(lkeys)[lv]
     air = vocab.setdefault('minecraft:air', len(vocab))
     differs = inside & (dn != ln)

@@ -88,10 +88,79 @@ class WrongBlocksTest {
         Path file = Path.of("..", "tools", "holoprint", "test", "fixture", "norm-parity.json");
         JsonArray cases = JsonParser.parseString(Files.readString(file)).getAsJsonArray();
         assertTrue(cases.size() >= 20);
+        int shapes = 0;
         for (JsonElement c : cases) {
             String in = c.getAsJsonObject().get("in").getAsString();
-            assertEquals(c.getAsJsonObject().get("out").getAsString(), StateNorm.norm(in), in);
+            String out = c.getAsJsonObject().get("out").getAsString();
+            assertEquals(out, StateNorm.norm(in), in);
+            // share-diff shape_norm == StateNorm.compareKey (both from shape-props.json)
+            String shape = c.getAsJsonObject().get("shape").getAsString();
+            assertEquals(shape, StateNorm.compareKey(StateNorm.norm(in)), in);
+            if (!shape.equals(out)) {
+                shapes++;
+            }
         }
+        assertTrue(shapes >= 15, "the fixture exercises the shape rules: " + shapes);
+    }
+
+    // ------------------------------------------------------------------ shape-only differences
+
+    /** One row of blocks along x at y 64, z 0: design[i] at x = i. */
+    static Design row(String... design) {
+        String[] pal = new String[design.length + 1];
+        int[] cells = new int[design.length];
+        for (int i = 0; i < design.length; i++) {
+            pal[i + 1] = StateNorm.norm(design[i]);
+            cells[i] = i + 1;
+        }
+        return new Design(0, 64, 0, design.length, 1, 1, pal, cells);
+    }
+
+    @Test
+    void shapeOnlyDifferencesAreNotWrongButARealWrongBlockNextToThemIs() {
+        String[][] pairs = {   // {design (finished shape), live (correct block, neighbours not there yet)}
+                {"minecraft:oak_stairs[facing=east,half=bottom,shape=outer_left,waterlogged=false]",
+                        "minecraft:oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]"},
+                {"minecraft:oak_fence[east=true,north=false,south=false,waterlogged=false,west=true]",
+                        "minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]"},
+                {"minecraft:cobblestone_wall[east=tall,north=none,south=none,up=false,waterlogged=false,west=tall]",
+                        "minecraft:cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]"},
+                {"minecraft:glass_pane[east=true,north=false,south=false,waterlogged=false,west=true]",
+                        "minecraft:glass_pane[east=false,north=false,south=false,waterlogged=false,west=false]"},
+                {"minecraft:pointed_dripstone[thickness=frustum,vertical_direction=down,waterlogged=false]",
+                        "minecraft:pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]"},
+                {"minecraft:red_mushroom_block[down=false,east=false,north=true,south=true,up=true,west=false]",
+                        "minecraft:red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true]"},
+                {"minecraft:chest[facing=north,type=left,waterlogged=false]",
+                        "minecraft:chest[facing=north,type=single,waterlogged=false]"},
+                {"minecraft:oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]",
+                        "minecraft:oak_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"},   // REAL: facing
+        };
+        String[] design = new String[pairs.length];
+        FakeLive live = new FakeLive();
+        for (int i = 0; i < pairs.length; i++) {
+            design[i] = pairs[i][0];
+            live.set(i, 64, 0, pairs[i][1]);
+        }
+        Design d = row(design);
+        List<WrongBlocks.Hit> hits = WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.ALL, 3, 64, 0, 12,
+                live, IGNORE, 48);
+        assertEquals(1, hits.size(), "only the stair facing the wrong way: " + hits);
+        assertEquals(List.of(pairs.length - 1, WrongBlocks.Kind.WRONG), List.of(hits.getFirst().x(), hits.getFirst().kind()));
+        // A different block where a fence goes is still wrong.
+        live.set(1, 64, 0, "minecraft:spruce_fence[east=true,north=false,south=false,waterlogged=false,west=true]");
+        assertEquals(2, WrongBlocks.check(d, BlueprintView.DEFAULT, WrongBlocks.LayerRule.ALL, 3, 64, 0, 12, live, IGNORE, 48).size());
+    }
+
+    @Test
+    void particleConfig() throws Exception {
+        java.util.List<String> problems = new java.util.ArrayList<>();
+        assertEquals(WrongBlocks.Look.TRAIL, settings("enabled: true", problems).particle(), "default");
+        assertEquals(WrongBlocks.Look.DUST, settings("particle: dust", problems).particle());
+        assertEquals(WrongBlocks.Look.TRAIL, settings("particle: TRAIL", problems).particle());
+        assertTrue(problems.isEmpty());
+        assertEquals(WrongBlocks.Look.TRAIL, settings("particle: sparkles", problems).particle());
+        assertEquals(1, problems.size());
     }
 
     @Test

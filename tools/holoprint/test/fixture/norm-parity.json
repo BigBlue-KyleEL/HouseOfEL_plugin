@@ -1,98 +1,237 @@
 [
  {
   "in": "minecraft:air",
-  "out": "minecraft:air"
+  "out": "minecraft:air",
+  "shape": "minecraft:air"
  },
  {
   "in": "minecraft:cave_air",
-  "out": "minecraft:air"
+  "out": "minecraft:air",
+  "shape": "minecraft:air"
  },
  {
   "in": "minecraft:void_air",
-  "out": "minecraft:air"
+  "out": "minecraft:air",
+  "shape": "minecraft:air"
  },
  {
   "in": "minecraft:stone",
-  "out": "minecraft:stone"
+  "out": "minecraft:stone",
+  "shape": "minecraft:stone"
  },
  {
   "in": "minecraft:water[level=0]",
-  "out": "minecraft:water"
+  "out": "minecraft:water",
+  "shape": "minecraft:water"
  },
  {
   "in": "minecraft:water[level=7]",
-  "out": "minecraft:water"
+  "out": "minecraft:water",
+  "shape": "minecraft:water"
  },
  {
   "in": "minecraft:lava[level=3]",
-  "out": "minecraft:lava"
+  "out": "minecraft:lava",
+  "shape": "minecraft:lava"
  },
  {
   "in": "minecraft:grass_block[snowy=false]",
-  "out": "minecraft:grass_block"
+  "out": "minecraft:grass_block",
+  "shape": "minecraft:grass_block"
  },
  {
   "in": "minecraft:grass_block[snowy=true]",
-  "out": "minecraft:grass_block"
+  "out": "minecraft:grass_block",
+  "shape": "minecraft:grass_block"
  },
  {
   "in": "minecraft:podzol[snowy=false]",
-  "out": "minecraft:podzol"
+  "out": "minecraft:podzol",
+  "shape": "minecraft:podzol"
  },
  {
   "in": "minecraft:oak_leaves[distance=7,persistent=true,waterlogged=false]",
-  "out": "minecraft:oak_leaves[waterlogged=false]"
+  "out": "minecraft:oak_leaves[waterlogged=false]",
+  "shape": "minecraft:oak_leaves[waterlogged=false]"
  },
  {
   "in": "minecraft:wheat[age=7]",
-  "out": "minecraft:wheat"
+  "out": "minecraft:wheat",
+  "shape": "minecraft:wheat"
  },
  {
   "in": "minecraft:redstone_wire[east=side,north=none,power=15,south=up,west=none]",
-  "out": "minecraft:redstone_wire[east=side,north=none,south=up,west=none]"
+  "out": "minecraft:redstone_wire[east=side,north=none,south=up,west=none]",
+  "shape": "minecraft:redstone_wire"
  },
  {
   "in": "minecraft:oak_sapling[stage=1]",
-  "out": "minecraft:oak_sapling"
+  "out": "minecraft:oak_sapling",
+  "shape": "minecraft:oak_sapling"
  },
  {
   "in": "minecraft:farmland[moisture=7]",
-  "out": "minecraft:farmland"
+  "out": "minecraft:farmland",
+  "shape": "minecraft:farmland"
  },
  {
   "in": "minecraft:note_block[instrument=harp,note=12,powered=false]",
-  "out": "minecraft:note_block[instrument=harp]"
+  "out": "minecraft:note_block[instrument=harp]",
+  "shape": "minecraft:note_block[instrument=harp]"
  },
  {
   "in": "minecraft:observer[facing=up,powered=true]",
-  "out": "minecraft:observer[facing=up]"
+  "out": "minecraft:observer[facing=up]",
+  "shape": "minecraft:observer[facing=up]"
  },
  {
   "in": "minecraft:dispenser[facing=north,triggered=true]",
-  "out": "minecraft:dispenser[facing=north]"
+  "out": "minecraft:dispenser[facing=north]",
+  "shape": "minecraft:dispenser[facing=north]"
  },
  {
   "in": "minecraft:oak_stairs[facing=east,half=bottom,shape=outer_left,waterlogged=false]",
-  "out": "minecraft:oak_stairs[facing=east,half=bottom,shape=outer_left,waterlogged=false]"
+  "out": "minecraft:oak_stairs[facing=east,half=bottom,shape=outer_left,waterlogged=false]",
+  "shape": "minecraft:oak_stairs[facing=east,half=bottom,waterlogged=false]"
  },
  {
   "in": "minecraft:oak_door[facing=north,half=upper,hinge=left,open=false,powered=false]",
-  "out": "minecraft:oak_door[facing=north,half=upper,hinge=left,open=false]"
+  "out": "minecraft:oak_door[facing=north,half=upper,hinge=left,open=false]",
+  "shape": "minecraft:oak_door[facing=north,half=upper,hinge=left,open=false]"
  },
  {
   "in": "minecraft:chiseled_bookshelf[facing=south,slot_0_occupied=true,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=true]",
-  "out": "minecraft:chiseled_bookshelf[facing=south,slot_0_occupied=true,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=true]"
+  "out": "minecraft:chiseled_bookshelf[facing=south,slot_0_occupied=true,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=true]",
+  "shape": "minecraft:chiseled_bookshelf[facing=south,slot_0_occupied=true,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=true]"
  },
  {
   "in": "minecraft:mud_brick_wall[east=tall,north=none,south=none,up=true,waterlogged=false,west=none]",
-  "out": "minecraft:mud_brick_wall[east=tall,north=none,south=none,up=true,waterlogged=false,west=none]"
+  "out": "minecraft:mud_brick_wall[east=tall,north=none,south=none,up=true,waterlogged=false,west=none]",
+  "shape": "minecraft:mud_brick_wall[waterlogged=false]"
  },
  {
   "in": "minecraft:spruce_slab[type=double,waterlogged=false]",
-  "out": "minecraft:spruce_slab[type=double,waterlogged=false]"
+  "out": "minecraft:spruce_slab[type=double,waterlogged=false]",
+  "shape": "minecraft:spruce_slab[type=double,waterlogged=false]"
  },
  {
   "in": "minecraft:snow[layers=1]",
-  "out": "minecraft:snow[layers=1]"
+  "out": "minecraft:snow[layers=1]",
+  "shape": "minecraft:snow[layers=1]"
+ },
+ {
+  "in": "minecraft:oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]",
+  "out": "minecraft:oak_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]",
+  "shape": "minecraft:oak_stairs[facing=east,half=bottom,waterlogged=false]"
+ },
+ {
+  "in": "minecraft:oak_fence[east=true,north=false,south=false,waterlogged=false,west=true]",
+  "out": "minecraft:oak_fence[east=true,north=false,south=false,waterlogged=false,west=true]",
+  "shape": "minecraft:oak_fence[waterlogged=false]"
+ },
+ {
+  "in": "minecraft:oak_fence_gate[facing=north,in_wall=true,open=false,powered=false]",
+  "out": "minecraft:oak_fence_gate[facing=north,in_wall=true,open=false]",
+  "shape": "minecraft:oak_fence_gate[facing=north,open=false]"
+ },
+ {
+  "in": "minecraft:cobblestone_wall[east=none,north=low,south=tall,up=false,waterlogged=false,west=none]",
+  "out": "minecraft:cobblestone_wall[east=none,north=low,south=tall,up=false,waterlogged=false,west=none]",
+  "shape": "minecraft:cobblestone_wall[waterlogged=false]"
+ },
+ {
+  "in": "minecraft:glass_pane[east=true,north=false,south=false,waterlogged=false,west=true]",
+  "out": "minecraft:glass_pane[east=true,north=false,south=false,waterlogged=false,west=true]",
+  "shape": "minecraft:glass_pane[waterlogged=false]"
+ },
+ {
+  "in": "minecraft:iron_bars[east=false,north=true,south=true,waterlogged=false,west=false]",
+  "out": "minecraft:iron_bars[east=false,north=true,south=true,waterlogged=false,west=false]",
+  "shape": "minecraft:iron_bars[waterlogged=false]"
+ },
+ {
+  "in": "minecraft:pointed_dripstone[thickness=frustum,vertical_direction=down,waterlogged=false]",
+  "out": "minecraft:pointed_dripstone[thickness=frustum,vertical_direction=down,waterlogged=false]",
+  "shape": "minecraft:pointed_dripstone[vertical_direction=down,waterlogged=false]"
+ },
+ {
+  "in": "minecraft:pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]",
+  "out": "minecraft:pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]",
+  "shape": "minecraft:pointed_dripstone[vertical_direction=down,waterlogged=false]"
+ },
+ {
+  "in": "minecraft:red_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]",
+  "out": "minecraft:red_mushroom_block[down=false,east=true,north=true,south=false,up=true,west=false]",
+  "shape": "minecraft:red_mushroom_block"
+ },
+ {
+  "in": "minecraft:chest[facing=west,type=left,waterlogged=false]",
+  "out": "minecraft:chest[facing=west,type=left,waterlogged=false]",
+  "shape": "minecraft:chest[facing=west,waterlogged=false]"
+ },
+ {
+  "in": "minecraft:trapped_chest[facing=west,type=single,waterlogged=false]",
+  "out": "minecraft:trapped_chest[facing=west,type=single,waterlogged=false]",
+  "shape": "minecraft:trapped_chest[facing=west,waterlogged=false]"
+ },
+ {
+  "in": "minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]",
+  "out": "minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]",
+  "shape": "minecraft:glow_lichen[waterlogged=false]"
+ },
+ {
+  "in": "minecraft:vine[east=false,north=true,south=false,up=true,west=false]",
+  "out": "minecraft:vine[east=false,north=true,south=false,up=true,west=false]",
+  "shape": "minecraft:vine"
+ },
+ {
+  "in": "minecraft:tripwire[attached=true,disarmed=false,east=true,north=false,powered=false,south=false,west=true]",
+  "out": "minecraft:tripwire[attached=true,disarmed=false,east=true,north=false,south=false,west=true]",
+  "shape": "minecraft:tripwire[disarmed=false]"
+ },
+ {
+  "in": "minecraft:repeater[delay=2,facing=north,locked=true,powered=false]",
+  "out": "minecraft:repeater[delay=2,facing=north,locked=true]",
+  "shape": "minecraft:repeater[delay=2,facing=north]"
+ },
+ {
+  "in": "minecraft:bell[attachment=double_wall,facing=east,powered=false]",
+  "out": "minecraft:bell[attachment=double_wall,facing=east]",
+  "shape": "minecraft:bell[attachment=single_wall,facing=east]"
+ },
+ {
+  "in": "minecraft:bell[attachment=single_wall,facing=east,powered=false]",
+  "out": "minecraft:bell[attachment=single_wall,facing=east]",
+  "shape": "minecraft:bell[attachment=single_wall,facing=east]"
+ },
+ {
+  "in": "minecraft:bell[attachment=ceiling,facing=east,powered=false]",
+  "out": "minecraft:bell[attachment=ceiling,facing=east]",
+  "shape": "minecraft:bell[attachment=ceiling,facing=east]"
+ },
+ {
+  "in": "minecraft:cave_vines_plant[berries=true]",
+  "out": "minecraft:cave_vines_plant[berries=true]",
+  "shape": "minecraft:cave_vines[berries=true]"
+ },
+ {
+  "in": "minecraft:cave_vines[age=3,berries=true]",
+  "out": "minecraft:cave_vines[berries=true]",
+  "shape": "minecraft:cave_vines[berries=true]"
+ },
+ {
+  "in": "minecraft:kelp_plant",
+  "out": "minecraft:kelp_plant",
+  "shape": "minecraft:kelp"
+ },
+ {
+  "in": "minecraft:kelp[age=10]",
+  "out": "minecraft:kelp",
+  "shape": "minecraft:kelp"
+ },
+ {
+  "in": "minecraft:oak_trapdoor[facing=north,half=top,open=true,powered=false,waterlogged=false]",
+  "out": "minecraft:oak_trapdoor[facing=north,half=top,open=true,waterlogged=false]",
+  "shape": "minecraft:oak_trapdoor[facing=north,half=top,open=true,waterlogged=false]"
  }
 ]

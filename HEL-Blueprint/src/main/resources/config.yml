@@ -42,6 +42,10 @@ wrong-blocks:
   #   shown       only the layers the hologram shows
   # A hidden hologram, or outlines switched off for that build in the menu, shows none in every mode.
   layers: from-shown
+  # How the outline is drawn on Bedrock (through Geyser):
+  #   trail  coloured points that stay put for a moment (default)
+  #   dust   coloured dust; Bedrock lets it sink while it fades, so it starts a little above each edge
+  particle: trail
   # Blocks that never count as "to remove" (loose plants). Block ids, or #tags like #minecraft:flowers.
   remove-ignore:
     - minecraft:short_grass

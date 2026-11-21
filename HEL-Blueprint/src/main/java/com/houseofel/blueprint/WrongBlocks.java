@@ -44,10 +44,20 @@ import java.util.function.Predicate;
  * checked; no work at all without a Bedrock viewer near a build. Designs come from share-sync
  * (designs/&lt;tile&gt;.design.json.gz, {@link Design}), loaded off the main thread the first time they're needed.
  *
- * <p>Particles: Java DUST, which Geyser (b1302, ParticleMapping) sends to Bedrock as its FALLING_DUST level event with
- * the dust's RGB colour, so the colour reaches Bedrock; Bedrock's falling dust drifts down slowly as it fades.
+ * <p>Particles (wrong-blocks.particle, checked in Geyser b1302's ParticleMapping, 2026-11-21):
+ * <ul>
+ *   <li>trail (default): Java TRAIL with its target at its own position. Geyser sends it as Bedrock's
+ *       minecraft:creaking_heart_trail with variable.color = the RGB colour, variable.direction = target - position
+ *       (zero) and variable.particle_initial_speed = distance / lifetime (zero), so it stays where it is, in colour,
+ *       for its duration. The only coloured particle Geyser sends with a speed it takes from us.</li>
+ *   <li>dust: Java DUST, sent as Bedrock's FALLING_DUST level event with the colour; it sinks while it fades, so each
+ *       point starts {@link #DUST_LIFT} above its edge and sinks onto it.</li>
+ * </ul>
+ * Other coloured mappings move by themselves (effect/instant_effect -> mobspell_emitter rises; wax and glow use fixed or
+ * random colours).
+ * A block placed or broken inside an active build rechecks that player on the next tick, not at the next interval.
  */
-final class WrongBlocks {
+final class WrongBlocks implements org.bukkit.event.Listener {
 
     enum Kind { WRONG, REMOVE }
 
@@ -102,12 +112,30 @@ final class WrongBlocks {
         String state(int x, int y, int z);
     }
 
-    record Settings(boolean enabled, int intervalTicks, int radius, int maxBlocks, List<String> removeIgnore, LayerRule layers) {
+    /** wrong-blocks.particle. */
+    enum Look {
+        TRAIL, DUST;
+
+        static Look fromConfig(String s) {
+            for (Look l : values()) {
+                if (l.name().equalsIgnoreCase(s == null ? "" : s.trim())) {
+                    return l;
+                }
+            }
+            return null;
+        }
+    }
+
+    /** DUST sinks on Bedrock while it fades: start this far above the edge so it ends on it. */
+    static final double DUST_LIFT = 0.2;
+
+    record Settings(boolean enabled, int intervalTicks, int radius, int maxBlocks, List<String> removeIgnore, LayerRule layers,
+                    Look particle) {
         static final List<String> DEFAULT_IGNORE = List.of("minecraft:short_grass", "minecraft:tall_grass",
                 "minecraft:fern", "minecraft:large_fern", "minecraft:dead_bush", "minecraft:snow", "#minecraft:flowers",
                 "minecraft:seagrass", "minecraft:tall_seagrass", "minecraft:vine", "minecraft:cave_vines",
                 "minecraft:cave_vines_plant");
-        static final Settings DEFAULT = new Settings(true, 20, 12, 48, DEFAULT_IGNORE, LayerRule.FROM_SHOWN);
+        static final Settings DEFAULT = new Settings(true, 20, 12, 48, DEFAULT_IGNORE, LayerRule.FROM_SHOWN, Look.TRAIL);
 
         static Settings from(ConfigurationSection s, Consumer<String> problems) {
             if (s == null) {
@@ -131,7 +159,13 @@ final class WrongBlocks {
                 problems.accept("wrong-blocks.layers \"" + layersValue + "\" is not from-shown, all or shown; using from-shown");
                 layers = LayerRule.FROM_SHOWN;
             }
-            return new Settings(s.getBoolean("enabled", true), interval, radius, Math.max(1, max), ignore, layers);
+            String lookValue = s.getString("particle", "trail");
+            Look look = Look.fromConfig(lookValue);
+            if (look == null) {
+                problems.accept("wrong-blocks.particle \"" + lookValue + "\" is not trail or dust; using trail");
+                look = Look.TRAIL;
+            }
+            return new Settings(s.getBoolean("enabled", true), interval, radius, Math.max(1, max), ignore, layers, look);
         }
     }
 
@@ -173,7 +207,9 @@ final class WrongBlocks {
                             continue;
                         }
                         kind = Kind.REMOVE;
-                    } else if (!want.equals(live.state(x, y, z))) {
+                    } else if (!StateNorm.compareKey(want).equals(StateNorm.compareKey(live.state(x, y, z)))) {
+                        // compared without neighbour-computed properties: a stair still "straight" until its
+                        // neighbour is placed, a fence without its connections yet, is right
                         kind = Kind.WRONG;
                     } else {
                         continue;
@@ -385,10 +421,68 @@ final class WrongBlocks {
 
     private void draw(Player player, List<Hit> hits) {
         World w = player.getWorld();
+        // A little longer than the redraw, so outlines don't blink; a fixed block's outline is gone within one interval.
+        int life = settings.intervalTicks() + 4;
         for (Map.Entry<Point, Kind> e : outline(hits).entrySet()) {
             Point p = e.getKey();
-            Particle.DustOptions dust = new Particle.DustOptions(e.getValue() == Kind.WRONG ? RED : ORANGE, 0.8f);
-            player.spawnParticle(Particle.DUST, new Location(w, p.x2() / 2.0, p.y2() / 2.0, p.z2() / 2.0), 1, 0, 0, 0, 0, dust);
+            Color c = e.getValue() == Kind.WRONG ? RED : ORANGE;
+            if (settings.particle() == Look.TRAIL) {
+                Location at = new Location(w, p.x2() / 2.0, p.y2() / 2.0, p.z2() / 2.0);
+                player.spawnParticle(Particle.TRAIL, at, 1, 0, 0, 0, 0, new Particle.Trail(at, c, life));
+            } else {
+                Location at = new Location(w, p.x2() / 2.0, p.y2() / 2.0 + DUST_LIFT, p.z2() / 2.0);
+                player.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, new Particle.DustOptions(c, 0.8f));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ recheck after building
+
+    /** Players to recheck on the next tick (a block of theirs changed inside a build). */
+    private final Set<java.util.UUID> recheck = new HashSet<>();
+
+    @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(org.bukkit.event.block.BlockPlaceEvent event) {
+        changed(event.getPlayer(), event.getBlock());
+    }
+
+    @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBreak(org.bukkit.event.block.BlockBreakEvent event) {
+        changed(event.getPlayer(), event.getBlock());
+    }
+
+    private void changed(Player player, Block block) {
+        if (!settings.enabled() || !plugin.isBedrock(player) || !inActiveBuild(block)) {
+            return;
+        }
+        if (recheck.add(player.getUniqueId()) && recheck.size() == 1) {
+            Bukkit.getScheduler().runTask(plugin, this::recheckNow);   // next tick: the block is in the world by then
+        }
+    }
+
+    private boolean inActiveBuild(Block b) {
+        String dim = b.getWorld().getKey().toString();
+        for (BlueprintSelector.Active a : plugin.activeBuilds()) {
+            Tile t = a.tile();
+            if (dim.equals(a.placement().dimension()) && b.getX() >= t.ox() && b.getX() < t.ox() + t.sx()
+                    && b.getY() >= t.oy() && b.getY() < t.oy() + t.sy() && b.getZ() >= t.oz() && b.getZ() < t.oz() + t.sz()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void recheckNow() {
+        List<java.util.UUID> who = List.copyOf(recheck);
+        recheck.clear();
+        for (java.util.UUID id : who) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null && plugin.canView(p)) {
+                List<Hit> hits = hitsFor(p, null, settings.maxBlocks(), true);
+                if (!hits.isEmpty()) {
+                    draw(p, hits);
+                }
+            }
         }
     }
 
