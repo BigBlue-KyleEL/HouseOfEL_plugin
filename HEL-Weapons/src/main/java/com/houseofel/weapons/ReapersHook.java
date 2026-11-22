@@ -222,15 +222,19 @@ public final class ReapersHook implements Listener {
     }
 
     private void caughtBlock(Player p, Hook hook, RayTraceResult hit) {
-        // a little back from the face she hit, and her feet a body-height below it, so her chest arrives at the hook
+        // a little back from the face she hit. On a wall her feet go a body-height below the hook so her chest arrives
+        // at it; on TOP of a block her feet go on top (the first build put them a block underground there, so a pull
+        // along the ground ended "stuck on the way" - Kyle 2026-11-22); under a ceiling she hangs below it.
         Location point = hit.getHitPosition().clone().subtract(hook.dir.clone().multiply(0.4)).toLocation(p.getWorld());
-        hook.anchor = point.subtract(0, 1.0, 0);
+        org.bukkit.block.BlockFace face = hit.getHitBlockFace();
+        double drop = face == org.bukkit.block.BlockFace.UP ? -0.1 : face == org.bukkit.block.BlockFace.DOWN ? 1.9 : 1.0;
+        hook.anchor = point.subtract(0, drop, 0);
         hook.phase = Phase.PULL;
         hook.phaseTicks = 0;
         hook.lastPos = p.getLocation();
         p.getWorld().playSound(hit.getHitPosition().toLocation(p.getWorld()), "item.trident.hit_ground", 1.0f, 0.8f);
         plugin.getLogger().info("[reapers_hook] " + p.getName() + " caught a block (" + hit.getHitBlock().getType()
-                + ") at " + String.format("%.1f", hook.tip.distance(hook.origin)) + " b: reeling her in");
+                + ", " + (face == null ? "?" : face.name().toLowerCase()) + " face) at " + String.format("%.1f", hook.tip.distance(hook.origin)) + " b: reeling her in");
     }
 
     private void caught(Player p, Hook hook, LivingEntity target) {
@@ -298,7 +302,8 @@ public final class ReapersHook implements Listener {
         p.setVelocity(above ? flat.setY(settings.hookLedgeBoost) : flat.setY(0.1));
         p.setFallDistance(0);
         p.getWorld().playSound(loc, "item.trident.return", 0.7f, 1.0f);
-        plugin.getLogger().info("[reapers_hook] " + p.getName() + " pull done (" + why + ", " + hook.phaseTicks + " ticks)");
+        plugin.getLogger().info("[reapers_hook] " + p.getName() + " pull done (" + why + ", " + hook.phaseTicks + " ticks, "
+                + String.format("%.1f", loc.distance(hook.anchor)) + " b from the hook point)");
         hook.phase = Phase.RETRACT;
         hook.phaseTicks = 0;
     }
