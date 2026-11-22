@@ -191,6 +191,7 @@ public class HelWeaponsExtension implements Extension {
             default -> 0;
         };
         Vector3f pos = Vector3f.from(p.x(), p.y(), p.z());
+        String molang = FxMessage.molangJson(p.vars());
         double r2 = p.range() * p.range();
         for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
             if (conn.javaUuid() == null) continue;
@@ -205,7 +206,7 @@ public class HelWeaponsExtension implements Extension {
             packet.setUniqueEntityId(-1);
             packet.setPosition(pos);
             packet.setIdentifier(p.id());
-            packet.setMolangVariablesJson(Optional.empty());
+            packet.setMolangVariablesJson(Optional.ofNullable(molang));
             ((GeyserSession) conn).sendUpstreamPacket(packet);
             if (++particles % 200 == 1) logger().info("sent " + p.id() + " (#" + particles + ") to " + conn.bedrockUsername());
         }

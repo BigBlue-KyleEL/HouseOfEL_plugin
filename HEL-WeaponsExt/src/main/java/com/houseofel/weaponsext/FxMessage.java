@@ -15,8 +15,33 @@ sealed interface FxMessage {
 
     record Animate(UUID target, String animation, String controller, String stop, float blend) implements FxMessage {}
 
-    /** viewer null = every Bedrock player in range; else only that player (e.g. first-person dash streaks). */
-    record Particle(UUID world, double x, double y, double z, String id, double range, UUID viewer) implements FxMessage {}
+    /**
+     * viewer null = every Bedrock player in range; else only that player (e.g. first-person dash streaks). vars: Molang
+     * variables for the emitter ({@code variable.<name>}), e.g. a segment's direction and length (Reaper's Hook chain,
+     * 2026-11-22); empty = none.
+     */
+    record Particle(UUID world, double x, double y, double z, String id, double range, UUID viewer,
+                    Map<String, Double> vars) implements FxMessage {
+        Particle(UUID world, double x, double y, double z, String id, double range, UUID viewer) {
+            this(world, x, y, z, id, range, viewer, Map.of());
+        }
+    }
+
+    /**
+     * The SpawnParticleEffect packet's Molang variables JSON for {@code vars}, or null when there are none:
+     * {@code [{"name":"variable.dx","value":{"type":"float","value":0.5}}, ...]}. Names are plain identifiers only.
+     */
+    static String molangJson(Map<String, Double> vars) {
+        if (vars == null || vars.isEmpty()) return null;
+        StringBuilder b = new StringBuilder("[");
+        for (var e : new java.util.TreeMap<>(vars).entrySet()) {
+            if (!e.getKey().matches("[a-z_][a-z0-9_]*") || e.getValue() == null || !Double.isFinite(e.getValue())) continue;
+            if (b.length() > 1) b.append(',');
+            b.append("{\"name\":\"variable.").append(e.getKey()).append("\",\"value\":{\"type\":\"float\",\"value\":")
+                    .append((float) e.getValue().doubleValue()).append("}}");
+        }
+        return b.length() > 1 ? b.append(']').toString() : null;
+    }
 
     /** A camera shake on one Bedrock player's screen (Veil Step's first-person kick). */
     record Shake(UUID target, float intensity, float seconds, boolean rotational) implements FxMessage {}
@@ -49,7 +74,7 @@ sealed interface FxMessage {
                 case "hurt" -> m.get("target") instanceof UUID t ? new Hurt(t) : null;
                 case "hud" -> new Hud((UUID) m.get("target"), str(m, "text"));
                 case "particle" -> new Particle((UUID) m.get("world"), num(m, "x"), num(m, "y"), num(m, "z"),
-                        str(m, "id"), num(m, "range"), m.get("viewer") instanceof UUID v ? v : null);
+                        str(m, "id"), num(m, "range"), m.get("viewer") instanceof UUID v ? v : null, vars(m.get("vars")));
                 case "shake" -> new Shake((UUID) m.get("target"), (float) num(m, "intensity"), (float) num(m, "seconds"),
                         Boolean.TRUE.equals(m.get("rotational")));
                 default -> null;
@@ -63,6 +88,15 @@ sealed interface FxMessage {
         Object v = m.get(k);
         if (!(v instanceof String s)) throw new NullPointerException(k);
         return s;
+    }
+
+    private static Map<String, Double> vars(Object o) {
+        if (!(o instanceof Map<?, ?> in)) return Map.of();
+        Map<String, Double> out = new java.util.HashMap<>();
+        in.forEach((k, v) -> {
+            if (k instanceof String s && v instanceof Number n) out.put(s, n.doubleValue());
+        });
+        return Map.copyOf(out);
     }
 
     private static double num(Map<String, Object> m, String k) {

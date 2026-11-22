@@ -34,6 +34,18 @@ class FxMessageTest {
     }
 
     @Test
+    void particleVars() {
+        UUID w = UUID.randomUUID();
+        var p = (FxMessage.Particle) FxMessage.parse(Map.of("type", "particle", "world", w, "x", 1.0, "y", 2.0, "z", 3.0,
+                "id", "hel_weapons:hook_chain", "range", 48.0, "vars", Map.of("dx", 1.0, "len", 2.5)));
+        assertEquals(Map.of("dx", 1.0, "len", 2.5), p.vars());
+        assertEquals("[{\"name\":\"variable.dx\",\"value\":{\"type\":\"float\",\"value\":1.0}},"
+                + "{\"name\":\"variable.len\",\"value\":{\"type\":\"float\",\"value\":2.5}}]", FxMessage.molangJson(p.vars()));
+        assertEquals(null, FxMessage.molangJson(Map.of()));
+        assertEquals(null, FxMessage.molangJson(Map.of("bad name", 1.0)));
+    }
+
+    @org.junit.jupiter.api.Test
     void animateAndParticle() {
         var a = (FxMessage.Animate) FxMessage.parse(Map.of("type", "animate", "target", id,
                 "animation", "animation.hel_weapons.tp.swing", "controller", "__runtime_controller", "stop", "0", "blend", 0.15f));

@@ -47,9 +47,10 @@ import java.util.function.Function;
  *   <li>8 s cooldown from the throw; a miss only 2 s. No fall damage while being reeled.</li>
  *   <li>Bedrock: the button dims and counts down (hidden tip {@code helhook:h<digit>}, the Veil Step button's twin).</li>
  * </ul>
- * Pets, villagers and Helper NPCs aren't caught (the chain flies past them): same target filter as Reaping Arc, plus
- * other players as allies. Effects: a crisp crimson pixel chain from her hand to the hook (Bedrock pack particles
- * {@code hel_weapons:hook_chain[_e]} / {@code hook_tip[_e]}), crimson dust for Java viewers; sounds for everyone nearby.
+ * Any mob is caught, passive ones too, and other players as allies; never Helper / Citizens NPCs or armor stands.
+ * Effects: a slash-style chain (crisp white-hot / crimson / near-black streaks with dropping blood pixels) from her hand
+ * to the hook, Bedrock pack particles {@code hel_weapons:hook_chain[_e]} / {@code hook_tip[_e]}; crimson dust for Java
+ * viewers; sounds for everyone nearby.
  */
 public final class ReapersHook implements Listener {
     public static final SkillDefinition DEFINITION = new SkillDefinition("reapers_hook", "Reaper's Hook", Set.of(SkillTag.UTILITY));
@@ -213,12 +214,17 @@ public final class ReapersHook implements Listener {
         }
     }
 
-    /** Hookable: a hittable mob (Reaping Arc's filter), or another player when hook-allies is on. */
+    /**
+     * Hookable: any mob, passive ones too (Kyle 2026-11-22: "aiming at cows and pigs ... only passes through them"), or
+     * another player when hook-allies is on. Never Helper / Citizens NPCs, armor stands or protected entities.
+     */
     private boolean catchable(Entity e) {
         if (e instanceof Player other) {
-            return settings.hookAllies && !other.isDead() && other.getGameMode() != GameMode.SPECTATOR;
+            return settings.hookAllies && !other.hasMetadata("NPC") && !other.isDead()
+                    && other.getGameMode() != GameMode.SPECTATOR;
         }
-        return sweep.hittable(e);
+        return e instanceof org.bukkit.entity.Mob m && !m.isDead() && !m.hasMetadata("NPC")
+                && !m.getScoreboardTags().contains(settings.protectedTag);
     }
 
     private void caughtBlock(Player p, Hook hook, RayTraceResult hit) {
@@ -244,7 +250,7 @@ public final class ReapersHook implements Listener {
             double r = settings.hookEclipseClusterRadius;
             Location c = target.getLocation();
             target.getWorld().getNearbyEntities(c, r + 1, r + 1, r + 1).stream()
-                    .filter(e -> e != target && e != p && !(e instanceof Player) && sweep.hittable(e))
+                    .filter(e -> e != target && e != p && !(e instanceof Player) && catchable(e))
                     .filter(e -> e.getLocation().distanceSquared(c) <= r * r)
                     .sorted(Comparator.comparingDouble(e -> e.getLocation().distanceSquared(c)))
                     .limit(settings.hookEclipseClusterMax)
@@ -299,6 +305,7 @@ public final class ReapersHook implements Listener {
         Vector flat = new Vector(hook.dir.getX(), 0, hook.dir.getZ());
         if (flat.lengthSquared() > 1e-6) flat.normalize().multiply(0.25);
         // a hop at the end when the hook is above her, so she gets up onto the ledge instead of sliding back down
+        if (above && flat.lengthSquared() > 1e-6) flat.normalize().multiply(settings.hookLedgeForward);
         p.setVelocity(above ? flat.setY(settings.hookLedgeBoost) : flat.setY(0.1));
         p.setFallDistance(0);
         p.getWorld().playSound(loc, "item.trident.return", 0.7f, 1.0f);
@@ -366,7 +373,12 @@ public final class ReapersHook implements Listener {
         return eye.toVector().add(new Vector(rx * 0.35, -0.45, rz * 0.35));
     }
 
-    /** The chain from her hand to the tip, plus the hook at the tip. Bedrock pack pixels; Java dust. */
+    /**
+     * The chain from her hand to the tip, plus the hook at the tip, in the slash style (Kyle 2026-11-22: "same style as
+     * our slash effect"): Bedrock gets one burst per segment ({@code hel_weapons:hook_chain[_e]}); the pack fills the
+     * segment with crisp streaks laid along it (white-hot / crimson / near-black) and a few blood pixels that drop and
+     * crumble in ~0.3 s. The segment's direction and length go to the emitter as Molang variables. Java: crimson dust.
+     */
     private void chain(Player p, Hook hook) {
         World w = p.getWorld();
         Vector from = hand(p);
@@ -374,13 +386,24 @@ public final class ReapersHook implements Listener {
         double len = d.length();
         String linkId = hook.eclipse ? "hel_weapons:hook_chain_e" : "hel_weapons:hook_chain";
         String tipId = hook.eclipse ? "hel_weapons:hook_tip_e" : "hel_weapons:hook_tip";
-        int n = Math.min(MAX_CHAIN_POINTS, Math.max(1, (int) Math.round(len / settings.hookChainSpacing)));
-        Particle.DustOptions dust = new Particle.DustOptions(hook.eclipse ? Color.fromRGB(0x5A0F3C) : Color.fromRGB(0xC8102E), 0.8f);
         List<Player> javaViewers = javaViewers(w, from.toLocation(w));
-        for (int i = 1; i < n; i++) {
-            Location at = from.clone().add(d.clone().multiply((double) i / n)).toLocation(w);
-            BedrockFx.particle(at, linkId, settings.viewRange);
-            for (Player v : javaViewers) v.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, dust);
+        if (len > 1e-3) {
+            Vector unit = d.clone().multiply(1 / len);
+            int segments = Math.max(1, (int) Math.ceil(len / settings.hookChainSpacing));
+            double seg = len / segments;
+            Map<String, Double> vars = Map.of("dx", unit.getX(), "dy", unit.getY(), "dz", unit.getZ(), "len", seg);
+            for (int i = 0; i < segments; i++) {
+                BedrockFx.particleVars(from.clone().add(unit.clone().multiply(i * seg)).toLocation(w), linkId,
+                        settings.viewRange, vars);
+            }
+            if (!javaViewers.isEmpty()) {
+                Particle.DustOptions dust = new Particle.DustOptions(hook.eclipse ? Color.fromRGB(0x5A0F3C) : Color.fromRGB(0xC8102E), 0.8f);
+                int n = Math.min(MAX_CHAIN_POINTS, Math.max(1, (int) Math.round(len / 0.5)));
+                for (int i = 1; i < n; i++) {
+                    Location at = from.clone().add(d.clone().multiply((double) i / n)).toLocation(w);
+                    for (Player v : javaViewers) v.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, dust);
+                }
+            }
         }
         Location tip = hook.tip.toLocation(w);
         BedrockFx.particle(tip, tipId, settings.viewRange);

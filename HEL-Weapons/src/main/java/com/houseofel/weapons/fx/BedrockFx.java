@@ -47,6 +47,15 @@ public final class BedrockFx {
                 "seconds", seconds, "rotational", rotational));
     }
 
+    /**
+     * A particle whose emitter gets Molang variables ({@code variable.<name>}), e.g. a chain segment's direction and
+     * length so the pack fills the whole segment with streaks (Reaper's Hook, 2026-11-22).
+     */
+    public static void particleVars(Location at, String id, double range, Map<String, Double> vars) {
+        WeaponFxEvent.fire(Map.of("type", "particle", "world", at.getWorld().getUID(),
+                "x", at.getX(), "y", at.getY(), "z", at.getZ(), "id", id, "range", range, "vars", vars));
+    }
+
     public static void particle(Location at, String id, double range) {
         WeaponFxEvent.fire(Map.of("type", "particle", "world", at.getWorld().getUID(),
                 "x", at.getX(), "y", at.getY(), "z", at.getZ(), "id", id, "range", range));

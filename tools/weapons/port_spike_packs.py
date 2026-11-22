@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 18]   # 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 19]   # 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -460,14 +460,51 @@ VEIL_FX = {
     # first person (Kyle 2026-11-09): a few small pixels per point of a ring around her view; only she sees them
     "veil_streak": (3, 0.06, 0.10, 0.18, (0.0, 0.2), 0.08, {"0.0": [1, 0.95, 0.93, 1], "0.4": [0.86, 0.1, 0.16, 1], "1.0": [0.3, 0.02, 0.06, 1]}),
     "veil_streak_e": (3, 0.065, 0.10, 0.18, (0.0, 0.2), 0.08, {"0.0": [0.55, 0.24, 0.78, 1], "0.4": [0.45, 0.04, 0.2, 1], "1.0": [0.1, 0.0, 0.08, 1]}),
-    # Reaper's Hook (Kyle 2026-11-21): HEL-Weapons redraws the chain every tick, so each link lives just over a tick
-    "hook_chain": (1, 0.075, 0.09, 0.1, (0.0, 0.0), 0.0, {"0.0": [0.78, 0.06, 0.18, 1], "1.0": [0.45, 0.02, 0.08, 1]}),
+    # Reaper's Hook tip (Kyle 2026-11-21); the chain itself is HOOK_CHAIN below
     "hook_tip": (3, 0.11, 0.09, 0.11, (0.0, 0.1), 0.05, {"0.0": [1, 0.95, 0.93, 1], "0.6": [0.86, 0.1, 0.16, 1], "1.0": [0.45, 0.02, 0.08, 1]}),
-    "hook_chain_e": (1, 0.08, 0.09, 0.1, (0.0, 0.0), 0.0, {"0.0": [0.45, 0.04, 0.2, 1], "1.0": [0.22, 0.03, 0.25, 1]}),
     "hook_tip_e": (3, 0.115, 0.09, 0.11, (0.0, 0.1), 0.05, {"0.0": [0.55, 0.24, 0.78, 1], "0.6": [0.45, 0.04, 0.2, 1], "1.0": [0.07, 0.0, 0.07, 1]}),
 }
 
 # The temporary countdown readout (SKILL_DEBUG, 1.0.15) is gone in 1.0.16: Kyle confirmed the countdown works (2026-11-21).
+
+
+# Reaper's Hook chain in the slash style (Kyle 2026-11-22: "same to the style we have for our slash effect"). HEL-Weapons
+# sends one burst per ~2-block segment every tick, with the segment's unit direction (variable.dx/dy/dz) and length
+# (variable.len) as Molang variables (HEL-WeaponsExt). Each burst shoots crisp streaks along the segment from its start;
+# heavy drag stops each at a random point inside it, so they fill it. Streaks face along the chain, mix white-hot /
+# crimson / near-black and darken as they age; about 1 in 5 is a blood pixel that drops and crumbles away in ~0.3 s.
+HOOK_CHAIN = {
+    "hook_chain": {"0.0": [1, 0.95, 0.93, 1], "0.3": [0.86, 0.1, 0.16, 1], "0.65": [0.5, 0.02, 0.08, 1], "1.0": [0.16, 0.0, 0.03, 1]},
+    "hook_chain_e": {"0.0": [0.55, 0.24, 0.78, 1], "0.3": [0.45, 0.04, 0.2, 1], "0.65": [0.22, 0.03, 0.25, 1], "1.0": [0.07, 0.0, 0.07, 1]},
+}
+HOOK_STREAKS_PER_BLOCK = 4
+
+
+def hook_chain_fx(out: dict[str, bytes]):
+    drip = "(v.particle_random_3 > 0.8)"
+    for pid, ramp in HOOK_CHAIN.items():
+        shrink = "(1-math.floor(v.particle_age/v.particle_lifetime*3)/3)"
+        out[f"particles/hel_weapons/{pid}.particle.json"] = dumps({"format_version": "1.10.0", "particle_effect": {
+            "description": {"identifier": f"hel_weapons:{pid}", "basic_render_parameters": {
+                "material": "particles_alpha", "texture": "textures/particle/hel_weapons_pix"}},
+            "components": {
+                "minecraft:emitter_local_space": {"position": False, "rotation": False},
+                "minecraft:emitter_rate_instant": {"num_particles": f"math.ceil(variable.len*{HOOK_STREAKS_PER_BLOCK})+1"},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+                "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": f"{drip} ? 0.3 : 0.14"},
+                # distance travelled = speed / drag, so each stops at a random point along the segment
+                "minecraft:particle_initial_speed": f"math.random(0, variable.len) * ({drip} ? 6 : 40)",
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, f"{drip} ? -9 : 0", 0],
+                                                      "linear_drag_coefficient": f"{drip} ? 6 : 40"},
+                "minecraft:particle_appearance_billboard": {
+                    "size": [f"({drip} ? 0.06 : 0.055)*{shrink}", f"({drip} ? 0.06 : 0.2+0.16*v.particle_random_2)*{shrink}"],
+                    "facing_camera_mode": "lookat_direction",
+                    "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
+                    "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
+                "minecraft:particle_appearance_tinting": {"color": {
+                    "interpolant": "math.min(1, v.particle_age/v.particle_lifetime*0.7 + v.particle_random_4*0.45)",
+                    "gradient": ramp}}}}})
 
 
 def veil_fx(out: dict[str, bytes]):
@@ -824,6 +861,7 @@ def main(argv=None):
     pact_fx(bedrock)
     skill_button(bedrock)
     veil_fx(bedrock)
+    hook_chain_fx(bedrock)
     java = port_java(a.java_src)
     narashi_staff(bedrock, java)
     b_problems, defined = validate_bedrock(bedrock)

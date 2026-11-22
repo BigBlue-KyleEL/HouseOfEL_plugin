@@ -106,7 +106,7 @@ public final class WeaponSettings {
     public final double hookPullSpeed, hookPullArrive, hookLedgeBoost;
     public final int hookPullMaxTicks, hookDragMaxTicks, hookEclipseClusterMax;
     public final double hookDragSpeed, hookDragHoldDistance, hookEclipseClusterRadius;
-    public final double hookChainSpacing;
+    public final double hookChainSpacing, hookLedgeForward;
 
     // modpack check
     public final boolean modCheckEnabled;
@@ -247,13 +247,14 @@ public final class WeaponSettings {
         hookPullSpeed = c.getDouble("reapers-hook.pull-speed", 1.3);
         hookPullArrive = c.getDouble("reapers-hook.pull-arrive", 1.3);
         hookPullMaxTicks = Math.max(1, c.getInt("reapers-hook.pull-max-ticks", 40));
-        hookLedgeBoost = c.getDouble("reapers-hook.ledge-boost", 0.55);
+        hookLedgeBoost = c.getDouble("reapers-hook.ledge-boost", 0.62);
         hookDragSpeed = c.getDouble("reapers-hook.drag-speed", 1.2);
         hookDragHoldDistance = c.getDouble("reapers-hook.drag-hold-distance", 1.8);
         hookDragMaxTicks = Math.max(1, c.getInt("reapers-hook.drag-max-ticks", 40));
         hookEclipseClusterRadius = c.getDouble("reapers-hook.eclipse-cluster-radius", 2.0);
         hookEclipseClusterMax = Math.max(0, c.getInt("reapers-hook.eclipse-cluster-max", 6));
-        hookChainSpacing = Math.max(0.3, c.getDouble("reapers-hook.chain-spacing", 0.6));
+        hookChainSpacing = Math.max(0.5, c.getDouble("reapers-hook.chain-segment", 2.0));
+        hookLedgeForward = c.getDouble("reapers-hook.ledge-forward", 0.3);
         hookDenySound = c.getBoolean("reapers-hook.deny-sound", true);
         hookBedrockHud = c.getBoolean("reapers-hook.bedrock-cooldown-on-button", true);
 
