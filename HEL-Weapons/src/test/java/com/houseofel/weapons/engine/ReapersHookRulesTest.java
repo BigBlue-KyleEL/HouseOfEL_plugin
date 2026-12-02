@@ -54,6 +54,17 @@ class ReapersHookRulesTest {
     }
 
     @Test
+    void hopClearsTheLedge() {
+        assertEquals(0, ReapersHookRules.hopVelocity(0, 0.9), E);
+        double v2 = ReapersHookRules.hopVelocity(2.0, 0.9);
+        assertTrue(ReapersHookRules.peak(v2) >= 2.0);
+        assertTrue(ReapersHookRules.peak(v2 - 0.01) < 2.0);
+        double v3 = ReapersHookRules.hopVelocity(3.4, 0.9);
+        assertTrue(ReapersHookRules.peak(v3) >= 3.4 && v3 > v2);
+        assertEquals(0.9, ReapersHookRules.hopVelocity(50, 0.9), E);   // capped
+    }
+
+    @Test
     void buttonDigit() {
         assertEquals("h0", ReapersHookRules.code(0));
         assertEquals("h8", ReapersHookRules.code(8000));

@@ -42,6 +42,29 @@ public final class ReapersHookRules {
         return Math.min(range, Math.max(0, ticks) * speed);
     }
 
+    /**
+     * The upward speed (blocks/tick) that lifts her at least {@code height} blocks, with Minecraft's player physics
+     * (each tick: move, then speed = (speed - 0.08) * 0.98). Capped at {@code max}.
+     */
+    public static double hopVelocity(double height, double max) {
+        if (height <= 0) return 0;
+        for (double v = 0.05; v < max; v += 0.01) {
+            if (peak(v) >= height) return v;
+        }
+        return max;
+    }
+
+    /** How high a hop with upward speed {@code v} rises (blocks). */
+    public static double peak(double v) {
+        double y = 0, top = 0;
+        for (int t = 0; t < 60 && v > 0; t++) {
+            y += v;
+            top = Math.max(top, y);
+            v = (v - 0.08) * 0.98;
+        }
+        return top;
+    }
+
     /** The hidden-tip code for the button: {@code h} + the seconds left (rounded up, 0 = ready, at most 9). */
     public static String code(long remainingMs) {
         return "h" + VeilStepRules.shownSeconds(remainingMs);

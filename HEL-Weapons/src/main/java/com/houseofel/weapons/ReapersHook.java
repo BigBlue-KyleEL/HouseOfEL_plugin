@@ -80,6 +80,8 @@ public final class ReapersHook implements Listener {
         int flightTicks, phaseTicks;
         Vector tip;
         Location anchor;                       // PULL: where her feet are reeled to
+        org.bukkit.block.Block hitBlock;       // PULL: the block the hook bit, and which face
+        org.bukkit.block.BlockFace face;
         final List<LivingEntity> dragged = new ArrayList<>();
         Location lastPos;
         int stuckTicks;
@@ -174,6 +176,7 @@ public final class ReapersHook implements Listener {
                     }
                 }
             }
+            ledgeAssistTick(p);
             if (scythe(p).isPresent()) sendHud(p, now, false);
             else hudSent.remove(id);
         }
@@ -235,6 +238,8 @@ public final class ReapersHook implements Listener {
         org.bukkit.block.BlockFace face = hit.getHitBlockFace();
         double drop = face == org.bukkit.block.BlockFace.UP ? -0.1 : face == org.bukkit.block.BlockFace.DOWN ? 1.9 : 1.0;
         hook.anchor = point.subtract(0, drop, 0);
+        hook.hitBlock = hit.getHitBlock();
+        hook.face = face;
         hook.phase = Phase.PULL;
         hook.phaseTicks = 0;
         hook.lastPos = p.getLocation();
@@ -304,15 +309,73 @@ public final class ReapersHook implements Listener {
         boolean above = hook.anchor.getY() + 0.5 > loc.getY();
         Vector flat = new Vector(hook.dir.getX(), 0, hook.dir.getZ());
         if (flat.lengthSquared() > 1e-6) flat.normalize().multiply(0.25);
-        // a hop at the end when the hook is above her, so she gets up onto the ledge instead of sliding back down
-        if (above && flat.lengthSquared() > 1e-6) flat.normalize().multiply(settings.hookLedgeForward);
-        p.setVelocity(above ? flat.setY(settings.hookLedgeBoost) : flat.setY(0.1));
+        // a hop at the end when the hook is above her, so she gets up onto the ledge instead of sliding back down.
+        // On a wall the hop is sized to the real ledge (Kyle 2026-12-02: a fixed 2.5-block hop did not clear a 2-block
+        // lip; she can stop up to ~3 blocks below the top): find the top of the cliff above the hooked block, jump that
+        // high plus a margin, then push her forward once she is over it (ledgeAssist).
+        String hop = "";
+        double topY = ledgeTop(hook);
+        if (!Double.isNaN(topY)) {
+            double rise = topY + LEDGE_MARGIN - loc.getY();
+            double vy = rise > 0 ? ReapersHookRules.hopVelocity(rise, MAX_HOP) : 0.1;
+            if (flat.lengthSquared() > 1e-6) flat.normalize().multiply(0.12);   // lean in a little on the way up
+            p.setVelocity(flat.clone().setY(vy));
+            if (flat.lengthSquared() > 1e-6) {
+                ledgeAssist.put(p.getUniqueId(),
+                        new LedgeAssist(topY, flat.clone().normalize().multiply(settings.hookLedgeForward), 30));
+            }
+            hop = String.format(", ledge %.1f b above her feet: hop %.2f", rise, vy);
+        } else {
+            if (above && flat.lengthSquared() > 1e-6) flat.normalize().multiply(settings.hookLedgeForward);
+            p.setVelocity(above ? flat.setY(settings.hookLedgeBoost) : flat.setY(0.1));
+        }
         p.setFallDistance(0);
         p.getWorld().playSound(loc, "item.trident.return", 0.7f, 1.0f);
         plugin.getLogger().info("[reapers_hook] " + p.getName() + " pull done (" + why + ", " + hook.phaseTicks + " ticks, "
-                + String.format("%.1f", loc.distance(hook.anchor)) + " b from the hook point)");
+                + String.format("%.1f", loc.distance(hook.anchor)) + " b from the hook point" + hop + ")");
         hook.phase = Phase.RETRACT;
         hook.phaseTicks = 0;
+    }
+
+    private static final double LEDGE_MARGIN = 0.4, MAX_HOP = 0.9;   // 0.9 = about 4.9 blocks
+    private static final int LEDGE_SCAN = 4;
+
+    /**
+     * The y of the walkable top of the cliff she hooked (the first solid block at or above the hooked one with two free
+     * blocks over it, at most 4 up), or NaN when the hook is not on a wall or there is no such ledge (a tall wall).
+     */
+    private double ledgeTop(Hook hook) {
+        if (hook.hitBlock == null || hook.face == null || hook.face == org.bukkit.block.BlockFace.UP
+                || hook.face == org.bukkit.block.BlockFace.DOWN) return Double.NaN;
+        for (int k = 0; k <= LEDGE_SCAN; k++) {
+            org.bukkit.block.Block b = hook.hitBlock.getRelative(0, k, 0);
+            if (b.isPassable()) continue;
+            if (b.getRelative(0, 1, 0).isPassable() && b.getRelative(0, 2, 0).isPassable()) {
+                return b.getBoundingBox().getMaxY();
+            }
+        }
+        return Double.NaN;
+    }
+
+    /** After a ledge hop: once her feet are above the ledge, push her forward onto it (once). */
+    private record LedgeAssist(double topY, Vector push, int ticksLeft) {
+    }
+
+    private final Map<UUID, LedgeAssist> ledgeAssist = new HashMap<>();
+
+    private void ledgeAssistTick(Player p) {
+        LedgeAssist a = ledgeAssist.get(p.getUniqueId());
+        if (a == null) return;
+        p.setFallDistance(0);
+        if (p.getLocation().getY() >= a.topY() + 0.05) {
+            Vector v = p.getVelocity();
+            p.setVelocity(new Vector(a.push().getX(), Math.max(v.getY(), 0), a.push().getZ()));
+            ledgeAssist.remove(p.getUniqueId());
+        } else if (a.ticksLeft() <= 1 || (p.isOnGround() && a.ticksLeft() < 26)) {
+            ledgeAssist.remove(p.getUniqueId());
+        } else {
+            ledgeAssist.put(p.getUniqueId(), new LedgeAssist(a.topY(), a.push(), a.ticksLeft() - 1));
+        }
     }
 
     // ---- dragging a mob / an ally to her ----
@@ -443,11 +506,13 @@ public final class ReapersHook implements Listener {
         UUID id = event.getPlayer().getUniqueId();
         hooks.remove(id);
         hudSent.remove(id);
+        ledgeAssist.remove(id);
     }
 
     /** Clears every per-player trace (plugin disable). */
     public void clear() {
         hooks.clear();
         hudSent.clear();
+        ledgeAssist.clear();
     }
 }
