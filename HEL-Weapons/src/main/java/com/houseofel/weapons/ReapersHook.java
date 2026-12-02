@@ -337,7 +337,7 @@ public final class ReapersHook implements Listener {
         hook.phaseTicks = 0;
     }
 
-    private static final double LEDGE_MARGIN = 0.4, MAX_HOP = 0.9;   // 0.9 = about 4.9 blocks
+    private static final double LEDGE_MARGIN = 0.8, MAX_HOP = 0.95;   // margin 0.8 (Kyle 2026-12-02: 0.4 still missed a few); 0.95 = about 5.4 blocks
     private static final int LEDGE_SCAN = 4;
 
     /**
