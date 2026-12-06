@@ -11,3 +11,11 @@ rect-border:
   max-z: 30000
   warning-distance: 16
   update-step: 16   # re-send only when the square's center moves at least this many blocks
+
+# Bedrock players flying in survival/adventure (Essentials /fly) get a transient x<multiplier> block-break-speed
+# modifier while flying. Paper and Geyser divide break speed by 5 whenever a player is off the ground; the Bedrock
+# client doesn't when flying, so without this its breaks finish ~5x early and pop back (GeyserMC/Geyser#3084).
+# Java players are never touched.
+bedrock-fly-mining:
+  enabled: true
+  multiplier: 5.0

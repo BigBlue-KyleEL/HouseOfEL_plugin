@@ -21,6 +21,11 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+// The fly-mining policy tests use Bukkit's GameMode enum.
+configurations.testImplementation {
+    extendsFrom(configurations.compileOnly.get())
+}
+
 tasks.test {
     useJUnitPlatform()
 }

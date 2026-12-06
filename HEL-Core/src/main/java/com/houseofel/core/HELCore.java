@@ -3,6 +3,7 @@ package com.houseofel.core;
 import com.houseofel.common.net.GuiConstants;
 import com.houseofel.core.border.RectBorderMath;
 import com.houseofel.core.border.RectBorderService;
+import com.houseofel.core.flymining.BedrockFlyMiningService;
 import com.houseofel.core.gui.GuiCapabilityService;
 import com.houseofel.core.gui.ScreenService;
 import org.bukkit.command.Command;
@@ -25,6 +26,7 @@ public final class HELCore extends JavaPlugin {
     private GuiCapabilityService capabilityService;
     private ScreenService screenService;
     private RectBorderService rectBorderService;
+    private BedrockFlyMiningService flyMiningService;
     /** /hel sub-commands owned by other modules (e.g. HEL-Weapons' "weapon"). */
     private final Map<String, TabExecutor> subcommands = new ConcurrentHashMap<>();
 
@@ -72,12 +74,18 @@ public final class HELCore extends JavaPlugin {
         getServer().getPluginManager().registerEvents(rectBorderService, this);
         rectBorderService.applyToOnline();
 
+        flyMiningService = new BedrockFlyMiningService(this, getLogger(), HELCore::isBedrockPlayer);
+        flyMiningService.load(getConfig().getConfigurationSection("bedrock-fly-mining"));
+        getServer().getPluginManager().registerEvents(flyMiningService, this);
+        flyMiningService.start();
+
         getLogger().info("HEL-Core enabled.");
     }
 
     @Override
     public void onDisable() {
         if (rectBorderService != null) rectBorderService.clearAll();
+        if (flyMiningService != null) flyMiningService.clearAll();
         var messenger = getServer().getMessenger();
         messenger.unregisterIncomingPluginChannel(
                 this, GuiConstants.HANDSHAKE_CHANNEL, capabilityService);
@@ -181,6 +189,16 @@ public final class HELCore extends JavaPlugin {
         var c = border.getCenter();
         sender.sendMessage("Your square: center " + fmt(c.getX()) + ", " + fmt(c.getZ())
                 + ", size " + fmt(border.getSize()) + ".");
+    }
+
+    /** Floodgate says Bedrock; false when Floodgate isn't installed/enabled or its API fails. */
+    private static boolean isBedrockPlayer(Player player) {
+        if (!org.bukkit.Bukkit.getPluginManager().isPluginEnabled("floodgate")) return false;
+        try {
+            return org.geysermc.floodgate.api.FloodgateApi.getInstance().isFloodgatePlayer(player.getUniqueId());
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static String fmt(double v) {
