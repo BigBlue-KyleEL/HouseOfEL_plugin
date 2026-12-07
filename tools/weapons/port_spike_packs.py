@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 20]   # 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 21]   # 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -647,8 +647,8 @@ def skill_button(out: dict[str, bytes]):
     # get a dim cover that takes the tap and does nothing. It copies the touch hotbar's own frame (vanilla hud
     # hotbar_panel_pocket: anchored at #hotbar_offset_x/y, sized #hotbar_size_x/y, 1 px cap, 10% ellipsis on the left
     # when shown, then the 9 slots in 90%), so it lands on slots 7 and 8 wherever the game puts the hotbar.
-    def cover_cell(name: str) -> dict:
-        return {name: {"type": "button", "size": ["11.111%", "100%"], "layer": 1,
+    def cover_cell(name: str, width: str = "11.111%") -> dict:
+        return {name: {"type": "button", "size": [width, "100%"], "layer": 1,
                        "default_control": "default", "hover_control": "default", "pressed_control": "default",
                        "focus_enabled": False,
                        "button_mappings": [{"from_button_id": "button.menu_select", "to_button_id": "button.hel_reserved_slot",
@@ -673,6 +673,19 @@ def skill_button(out: dict[str, bytes]):
                                                       "grid_item_template": "hud.gui_hotbar_grid_item_pocket"}},
                      {"hel_vis_cover@hel_umbra.data_control": {}},
                      {"hel_cover@hel_skill.hotbar_cover": {}}]}}
+    # 1.0.21 (Kyle 2026-12-07: "the dim squares are now missing"): 1.0.20 gave the replace modification a LIST as its
+    # value, which the game ignores (replace takes one control), so nothing changed. Now one control. The classic
+    # hotbar (hud hotbar_panel -> hotbar_grid_frame, used when the touch HUD isn't the customizable one) gets the
+    # cover too: its slots are a fixed 20 x 22 units each, so slots 7 and 8 are x 120..160 of the grid.
+    ui["hotbar_cover_frame"] = {
+        "type": "panel", "size": [40, 22], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [120, 0],
+        "layer": 60,
+        "controls": [{"hel_vis_cover@hel_umbra.data_control": {}},
+                     {"cells": {"type": "stack_panel", "orientation": "horizontal", "size": ["100%", "100%"],
+                                "controls": [cover_cell("slot_7", "50%"), cover_cell("slot_8", "50%")],
+                                "bindings": [{"binding_type": "view", "source_control_name": "hel_vis_cover",
+                                              "resolve_sibling_scope": True, "source_property_name": shown,
+                                              "target_property_name": "#visible"}]}}]}
     out["ui/hel_weapons/skill_bar.json"] = dumps(ui)
     defs = json.loads(out["ui/_ui_defs.json"])
     defs["ui_defs"].append("ui/hel_weapons/skill_bar.json")
@@ -681,7 +694,9 @@ def skill_button(out: dict[str, bytes]):
     hud["root_panel"] = {"modifications": [{"array_name": "controls", "operation": "insert_back",
                                             "value": [{"hel_skill_bar@hel_skill.skill_bar": {}}]}]}
     hud["hotbar_panel_pocket"] = {"modifications": [{"array_name": "controls", "operation": "replace",
-                                                     "control_name": "hotbar_grid", "value": [pocket_grid]}]}
+                                                     "control_name": "hotbar_grid", "value": pocket_grid}]}
+    hud["hotbar_grid_frame"] = {"modifications": [{"array_name": "controls", "operation": "insert_back",
+                                                   "value": [{"hel_cover_frame@hel_skill.hotbar_cover_frame": {}}]}]}
     out["ui/hud_screen.json"] = dumps(hud)
 
 
