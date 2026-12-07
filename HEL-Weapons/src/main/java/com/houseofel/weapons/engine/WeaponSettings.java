@@ -251,7 +251,7 @@ public final class WeaponSettings {
         hookDragSpeed = c.getDouble("reapers-hook.drag-speed", 1.2);
         hookDragHoldDistance = c.getDouble("reapers-hook.drag-hold-distance", 1.8);
         hookDragMaxTicks = Math.max(1, c.getInt("reapers-hook.drag-max-ticks", 40));
-        hookEclipseClusterRadius = c.getDouble("reapers-hook.eclipse-cluster-radius", 2.0);
+        hookEclipseClusterRadius = c.getDouble("reapers-hook.eclipse-cluster-radius", 4.0);
         hookEclipseClusterMax = Math.max(0, c.getInt("reapers-hook.eclipse-cluster-max", 6));
         hookChainSpacing = Math.max(0.5, c.getDouble("reapers-hook.chain-segment", 2.0));
         hookLedgeForward = c.getDouble("reapers-hook.ledge-forward", 0.3);

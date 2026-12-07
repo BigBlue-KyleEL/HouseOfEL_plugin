@@ -161,7 +161,7 @@ reapers-hook:
   drag-speed: 1.2             # blocks/tick a caught mob / ally is dragged
   drag-hold-distance: 1.8     # it ends this far in front of her
   drag-max-ticks: 40
-  eclipse-cluster-radius: 2.0 # Eclipse Form: mobs this close to the caught one come along too
+  eclipse-cluster-radius: 4.0 # Eclipse Form: mobs this close to the caught one come along too (Kyle 2026-12-07: 2 -> 4)
   eclipse-cluster-max: 6      # at most this many extra
   chain-segment: 2.0          # the chain is drawn in streak bursts this long (blocks), each filled by the pack
   deny-sound: true            # a soft click when pressed on cooldown
