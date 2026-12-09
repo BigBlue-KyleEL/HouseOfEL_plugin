@@ -9,7 +9,12 @@ import java.util.UUID;
  * classes). Unknown or malformed orders parse to null and are ignored.
  */
 sealed interface FxMessage {
-    record Carrier(UUID uuid, String entity) implements FxMessage {}
+    /** scale: the drawn entity's size (1 = as modelled), e.g. Cleaving Crescent's flying ribbon at half size. */
+    record Carrier(UUID uuid, String entity, float scale) implements FxMessage {
+        Carrier(UUID uuid, String entity) {
+            this(uuid, entity, 1f);
+        }
+    }
 
     record CarrierEnd(UUID uuid) implements FxMessage {}
 
@@ -60,14 +65,16 @@ sealed interface FxMessage {
             // Pact link marker (pack 1.0.9): 1..6 orbiting void cubes, Normal and Eclipse
             "hel_weapons:pact_link_1", "hel_weapons:pact_link_1e", "hel_weapons:pact_link_2", "hel_weapons:pact_link_2e",
             "hel_weapons:pact_link_3", "hel_weapons:pact_link_3e", "hel_weapons:pact_link_4", "hel_weapons:pact_link_4e",
-            "hel_weapons:pact_link_5", "hel_weapons:pact_link_5e", "hel_weapons:pact_link_6", "hel_weapons:pact_link_6e");
+            "hel_weapons:pact_link_5", "hel_weapons:pact_link_5e", "hel_weapons:pact_link_6", "hel_weapons:pact_link_6e",
+            // Cleaving Crescent's flying slash ribbon and its crumble (pack 1.0.23)
+            "hel_weapons:crescent", "hel_weapons:crescent_e", "hel_weapons:crescent_fade", "hel_weapons:crescent_fade_e");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;
         try {
             return switch (type) {
                 case "carrier" -> ENTITIES.contains(str(m, "entity"))
-                        ? new Carrier((UUID) m.get("uuid"), str(m, "entity")) : null;
+                        ? new Carrier((UUID) m.get("uuid"), str(m, "entity"), scale(m.get("scale"))) : null;
                 case "carrier_end" -> new CarrierEnd((UUID) m.get("uuid"));
                 case "animate" -> new Animate((UUID) m.get("target"), str(m, "animation"), str(m, "controller"),
                         str(m, "stop"), ((Number) m.getOrDefault("blend", 0.15f)).floatValue());
@@ -97,6 +104,13 @@ sealed interface FxMessage {
             if (k instanceof String s && v instanceof Number n) out.put(s, n.doubleValue());
         });
         return Map.copyOf(out);
+    }
+
+    /** A sane drawing scale: 1 when missing or out of 0.05..8. */
+    static float scale(Object o) {
+        if (!(o instanceof Number n)) return 1f;
+        double v = n.doubleValue();
+        return Double.isFinite(v) && v >= 0.05 && v <= 8 ? (float) v : 1f;
     }
 
     private static double num(Map<String, Object> m, String k) {

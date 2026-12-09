@@ -3,9 +3,11 @@
 **Branch `dev`.** Dev server only (`Local Dev Server 26.3`). Nothing on `main` or live, nothing merged or pushed. No
 client mod change.
 
-## Status: BUILT AND DEPLOYED ON DEV. NOT SEEN IN-GAME YET
+## Status: ROUND 2 (pack 1.0.23) DEPLOYED ON DEV. NOT CONFIRMED YET
 
-Nothing here counts as seen until Kyle plays it.
+Round 1 was played by Kyle on 2026-12-09: all three skills work, the crescent works. His two notes, both fixed in
+round 2 (below): "the hotbar on bedrock is messed up", and the crescent's effects were "not the same as our standard
+style", the style of the normal attacks.
 
 | Part | Built | Checked without playing | Seen in-game |
 |---|---|---|---|
@@ -17,9 +19,12 @@ Nothing here counts as seen until Kyle plays it.
 | Umbra once per mob per throw | ✅ | `CrescentRulesTest` (Hits) | ❓ |
 | Eclipse Void Coil (radius, bosses, never upward) | ✅ | `CrescentRulesTest` (coil) | ❓ |
 | 7 s cooldown + countdown on the button | ✅ | `CrescentRulesTest` (digit) | ❓ |
-| Effects (Bedrock particles, Java dust) | ✅ | Pack built (13 files) | ❓ |
+| Effects: round 1 particles / dust | ✅ | | ❌ Kyle: not the standard style |
+| Effects round 2: the slash ribbon itself | ✅ | `CrescentFxTest`, pack built | ❓ |
+| Classic hotbar not widened by the cover (1.0.23) | ✅ | Pack built, frame cover 0 wide | ❓ |
 
-HEL-Weapons: 83 tests, 0 failures. Root build and HEL-WeaponsExt build green. Dev server restarted 16:39 with 0 players:
+Round 2: HEL-Weapons 85 tests, HEL-WeaponsExt 9 tests, 0 failures; dev restarted 22:08 with 0 players, extension
+"Registered 28 custom entities", same startup errors as before. Round 1: HEL-Weapons: 83 tests, 0 failures. Root build and HEL-WeaponsExt build green. Dev server restarted 16:39 with 0 players:
 "6 skill(s)", HEL-WeaponsExt enabled; the only ERROR lines are the same 4 as the previous boot (oshi performance
 counters, MythicMobs, Denizen x2 on 26.3).
 
@@ -54,25 +59,32 @@ counters, MythicMobs, Denizen x2 on 26.3).
 - **Cooldown:** 7 s from the throw. Pressing during it: a soft click and a log line.
 - **Button countdown:** hidden tip `helcres:c<digit>`, heartbeat on tick 15 (Umbra 0, Reaper's Hook 5, Veil Step 10).
 
-## Effects (Weapon Effects Style Guide)
-- **Flying crescent: particles, not a custom entity.** Each tick the server draws the crescent as an arc of 9 chunky
-  pixel bursts lying across her aim and bulging forward (radius 0.9): the middle third `crescent_edge` (white-hot ->
-  crimson -> near-black), the ends `crescent_body` (crimson -> near-black). They darken as they age, so the arc leaves
-  a short near-black tail. Why particles: the arc can turn to face any throw direction (including straight up or
-  down) with no new model or animation, uses the proven particle path, and stops cleanly the tick the crescent stops,
-  where a custom entity would need a new geometry, a rotation per throw and a carrier lifecycle.
-  Eclipse `_e`: near-black crimson, the leading edge flecked void violet.
-- **Split:** `crescent_split[_e]`, a hard pixel burst crumbling in 3 steps (~0.3 s).
-- **Shards:** `crescent_shard[_e]`, a blade with a short streak, aimed along its fall with Molang variables
-  (`variable.dx/dy/dz/len`, like the hook chain), redrawn each tick, living just over a tick, so nothing hangs.
-- **Landing (a hit):** `crescent_land[_e]`, a small burst crumbling in hard chunks, gone in ~1/3 s.
-- **Void Coil:** `crescent_coil`, void streaks shooting in from the coil's edge to the stop point every other tick
-  (the Eclipse transform's pull-in style).
-- **Java viewers:** crimson dust (dark wine in Eclipse) on the arc, split, shards and landings. Hit sparks as usual.
-- **Effect cap:** each throw takes one slot of the shared effect cap; without one, the throw still works without its
-  particles (and a log line).
-- **Sounds:** throw sweep + trident throw; split respawn-anchor deplete + crit; landings pointed-dripstone land;
-  coil illusioner cast.
+## Effects (round 2, pack 1.0.23: the normal attacks' slash style)
+Kyle 2026-12-09 on round 1's particle arc: "not the same as our standard style, which is the style of the normal
+attacks". The standard is the approved slash ribbon (`SlashFx`), so the crescent now IS that ribbon (`fx/CrescentFx`):
+- **Flying crescent:** the forehand slash ribbon (slash_1 geometry and blood-pixel textures, Eclipse slash_1e), at
+  `effects.ribbon-scale` 0.5 of a normal slash (about 2.2 blocks across, Eclipse about 3.7), grows in (r1, r2) and
+  holds the full ribbon while it flies, moved every tick along the throw, facing her aim. The ribbon is a band curved
+  around a point behind it, so its entity stands that radius behind the crescent. Bedrock: hidden text_display carrier
+  -> pack entity `hel_weapons:crescent[_e]`, its size sent with the carrier (HEL-WeaponsExt now accepts a `scale`).
+  Java: item_display with the slash ribbon model, teleported each tick with a 1-tick glide.
+- **Stop / split:** the ribbon crumbles where it stopped in the slash's own decay (full, d1, d2, d3, one stage a tick):
+  Bedrock `hel_weapons:crescent_fade[_e]`, Java the same item stages. The standard hit sparks (Bedrock spark particle,
+  client-mod sparks for Java) at the stop point when it didn't stop on a target (a target already sparks). Eclipse:
+  the ribbon hangs at the stop point through Void Coil and crumbles when the shards fall.
+- **Shard landing:** a small forehand slash (`effects.shard-mark-scale` 0.3, full r1..d3 like a normal slash) cut at
+  a random angle where it lands, plus the standard hit sparks. Falling shards keep the Bedrock streaks
+  `crescent_shard[_e]` (the hook chain's streak style); Java sees no falling streak.
+- **Void Coil:** Bedrock `crescent_coil` void streaks, as round 1.
+- Gone: round 1's `crescent_edge/body/split/land` particles and all Java dust.
+- **Effect cap / sounds:** as round 1.
+
+## Hotbar fix (pack 1.0.23)
+Kyle 2026-12-09: "the hotbar on bedrock is messed up" (screenshot: items, slot frames and the "..." drifted apart, the
+dim squares half a slot off). Cause: in the classic hotbar (`hotbar_panel` -> `hotbar_grid_frame`), the frame is
+`"100%c"` wide, which is the SUM of its children's widths. Round 1 made the slot cover 60 wide (slots 7-9), so the frame
+grew by 3 slots. Vanilla's own `hotbar_slots_renderer` is 0 wide for exactly this reason. Now the cover panel is 0 wide
+and draws its 60 x 22 cells (offset 120) outside itself. (1.0.21's 40-wide cover had the same flaw, 2 slots.)
 
 ## Button placement (pack 1.0.22)
 Right column, as before: Veil Step (bottom, 26% of screen height up) and Reaper's Hook above it. The Crescent sits on
@@ -97,12 +109,12 @@ Not seen on a tablet yet.
 | `void-coil.radius` / `ticks` / `max-speed` / `arrive` | 5.0 / 10 / 0.8 / 0.8 | |
 | `void-coil.cliff-drop` | 3 | not pulled over a deeper drop |
 | `void-coil.not-pulled` | WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN | still damaged |
-| `effects.arc-radius` / `arc-points` | 0.9 / 9 | |
+| `effects.ribbon-scale` / `shard-mark-scale` | 0.5 / 0.3 | flying ribbon / shard landing slash, 1 = a normal slash |
 | `deny-sound` / `bedrock-cooldown-on-button` | true / true | |
 
 ## Identifiers
-Skill `cleaving_crescent` (tag DAMAGE). Pack particles `hel_weapons:crescent_edge`, `crescent_body`, `crescent_split`,
-`crescent_land`, `crescent_shard` (each with `_e`), `crescent_coil`. Button textures `textures/ui/hel_weapons/
+Skill `cleaving_crescent` (tag DAMAGE). Pack entities `hel_weapons:crescent`, `crescent_fade` (each with `_e`); pack
+particles `crescent_shard[_e]`, `crescent_coil`; shard marks reuse `hel_weapons:slash_1[e]`. Button textures `textures/ui/hel_weapons/
 skill_crescent[_pressed].png`. HUD tip prefix `helcres:`. Log prefix `[cleaving_crescent]`.
 
 ## Files changed (commit 6399289)
@@ -114,7 +126,25 @@ skill_crescent[_pressed].png`. HUD tip prefix `helcres:`. Log prefix `[cleaving_
 - Not changed: Reaping Arc, Pact, Veil Step, Reaper's Hook, Umbra, the Eclipse drain, HEL-WeaponsExt, the Geyser
   mapping, the Java pack, client mods.
 
-## Dev server changes (backups: `plugin-backups/cleaving-crescent-20261209/`)
+## Round 2 files and server changes
+- Code: new `fx/CrescentFx.java` + `CrescentFxTest`; `CleavingCrescent` (ribbon, sparks, marks; no dust),
+  `HELWeapons` (passes the client channel), `engine/WeaponSettings` + `config.yml` (`effects.ribbon-scale`,
+  `shard-mark-scale` replace `arc-radius`, `arc-points`); HEL-WeaponsExt `FxMessage` (4 entities, carrier `scale`) +
+  `HelWeaponsExtension` (applies it) + test; `port_spike_packs.py` (`crescent_ribbon_fx`, frame cover 0 wide, old
+  crescent particles removed, BEDROCK_VERSION 1.0.23).
+- Backups: `plugin-backups/crescent-ribbon-20261209/`.
+
+| File | Before | After |
+|---|---|---|
+| `plugins/HEL-Weapons-0.1.0-SNAPSHOT.jar` | `751aa32f23c4...` | `2e97137d8519...` |
+| `plugins/Geyser-Spigot/extensions/HEL-WeaponsExt-0.1.0-SNAPSHOT.jar` | `bbf70c9506d7...` | `f4b02a69e062...` |
+| `plugins/Geyser-Spigot/packs/HEL-Weapons.mcpack` | 1.0.22 `e38e19c97459...` | **1.0.23** `acd14e3b9068...` |
+| `plugins/HEL-Weapons/config.yml` | backup `HEL-Weapons-config.yml` | `effects.arc-radius/arc-points` -> `ribbon-scale/shard-mark-scale` |
+
+Rollback of round 2: `rcon.py stop`, copy the four backups back (extension into `plugins/Geyser-Spigot/extensions/`),
+start hidden.
+
+## Round 1 dev server changes (backups: `plugin-backups/cleaving-crescent-20261209/`)
 | File | Before | After |
 |---|---|---|
 | `plugins/HEL-Weapons-0.1.0-SNAPSHOT.jar` | `d5999f75e4a6...` | `751aa32f23c4...` |
@@ -126,6 +156,8 @@ as `plugins/HEL-Weapons/config.yml`), start the server hidden. Or set `cleaving-
 (the button then only shows a chat line; the slot 9 cover and the scythe move-out stay).
 
 ## Unknowns to watch in testing
-- The arc's look at 1.2 b/t: 9 bursts a tick may read as a dotted arc rather than a solid blade.
+- The ribbon's size (0.5) and its fixed level tilt: it doesn't pitch with steep throws (it stays a level, slightly
+  tilted slash flying up or down).
+- Bedrock smoothness of a moving carrier at 1.2 b/t (the Pact links ride players; this one is teleported each tick).
 - Void Coil on Bedrock: server velocity each tick, like the hook's drag.
 - The button's spot on a tablet.

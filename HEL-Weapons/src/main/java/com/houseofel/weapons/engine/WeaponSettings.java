@@ -118,8 +118,8 @@ public final class WeaponSettings {
     public final double crescentCoilRadius, crescentCoilMaxSpeed, crescentCoilArrive;
     public final int crescentCoilTicks, crescentCoilCliffDrop;
     public final Set<String> crescentCoilBosses;
-    public final double crescentArcRadius;
-    public final int crescentArcPoints;
+    /** Size of the flying slash ribbon (1 = a normal attack's slash) and of each shard's landing slash. */
+    public final double crescentRibbonScale, crescentMarkScale;
 
     // modpack check
     public final boolean modCheckEnabled;
@@ -294,8 +294,8 @@ public final class WeaponSettings {
         crescentCoilBosses = Set.copyOf(c.getStringList("cleaving-crescent.void-coil.not-pulled",
                 List.of("WITHER", "ENDER_DRAGON", "WARDEN", "ELDER_GUARDIAN")).stream()
                 .map(s -> s.toUpperCase(java.util.Locale.ROOT)).toList());
-        crescentArcRadius = c.getDouble("cleaving-crescent.effects.arc-radius", 0.9);
-        crescentArcPoints = Math.max(3, c.getInt("cleaving-crescent.effects.arc-points", 9));
+        crescentRibbonScale = Math.max(0.1, Math.min(2.0, c.getDouble("cleaving-crescent.effects.ribbon-scale", 0.5)));
+        crescentMarkScale = Math.max(0.1, Math.min(2.0, c.getDouble("cleaving-crescent.effects.shard-mark-scale", 0.3)));
         crescentDenySound = c.getBoolean("cleaving-crescent.deny-sound", true);
         crescentBedrockHud = c.getBoolean("cleaving-crescent.bedrock-cooldown-on-button", true);
         hookDenySound = c.getBoolean("reapers-hook.deny-sound", true);

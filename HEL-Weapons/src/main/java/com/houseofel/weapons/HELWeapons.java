@@ -125,7 +125,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
             veilStep.press(p);
         });
         skillBar.bind("Reaper's Hook", settings.skillBarReapersHookSlot, () -> settings.hookEnabled, reapersHook::press);
-        crescent = new CleavingCrescent(this, settings, items, platforms, sweep, reapingArc, this::state, effectCap,
+        crescent = new CleavingCrescent(this, settings, items, platforms, sweep, reapingArc, channel, this::state, effectCap,
                 MIRIYOKU_SCYTHE);
         crescent.onUmbraChange(forms::afterUmbraChange);
         pm.registerEvents(crescent, this);

@@ -57,7 +57,9 @@ public class HelWeaponsExtension implements Extension {
 
     private final Map<String, CustomEntityDefinition> defs = new ConcurrentHashMap<>();
     /** Carrier UUID -> what Bedrock should draw. Filled on the main thread BEFORE the carrier is shown to anyone. */
-    private final Map<UUID, CustomEntityDefinition> carriers = new ConcurrentHashMap<>();
+    private final Map<UUID, Drawn> carriers = new ConcurrentHashMap<>();
+
+    private record Drawn(CustomEntityDefinition def, float scale) {}
     private Plugin host;
     private Listener hook;
     private long animations, particles, swapped;
@@ -69,7 +71,7 @@ public class HelWeaponsExtension implements Extension {
             event.register(def);
             defs.put(id, def);
         }
-        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*)");
+        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*)");
     }
 
     @Subscribe
@@ -114,7 +116,7 @@ public class HelWeaponsExtension implements Extension {
         if (msg == null) return;
         try {
             switch (msg) {
-                case FxMessage.Carrier c -> carriers.put(c.uuid(), defs.get(c.entity()));
+                case FxMessage.Carrier c -> carriers.put(c.uuid(), new Drawn(defs.get(c.entity()), c.scale()));
                 case FxMessage.CarrierEnd c -> carriers.remove(c.uuid());
                 case FxMessage.Animate a -> animate(a);
                 case FxMessage.Particle p -> particle(p);
@@ -218,13 +220,14 @@ public class HelWeaponsExtension implements Extension {
      */
     @Subscribe(ignoreCancelled = true)
     public void onSpawn(ServerSpawnEntityEvent event) {
-        CustomEntityDefinition def = carriers.get(event.uuid());
-        if (def == null) return;
+        Drawn drawn = carriers.get(event.uuid());
+        if (drawn == null) return;
+        CustomEntityDefinition def = drawn.def();
         event.definition(def);
         event.preSpawnConsumer(entity -> {
             // Geyser shows text_display as a scale-0 armor stand: undo that, and keep the hitbox tiny so the slash
             // never catches attack clicks (the geometry's visible_bounds keep it from being culled)
-            entity.override(GeyserEntityDataTypes.SCALE, 1.0f);
+            entity.override(GeyserEntityDataTypes.SCALE, drawn.scale());
             entity.override(GeyserEntityDataTypes.WIDTH, 0.1f);
             entity.override(GeyserEntityDataTypes.HEIGHT, 0.1f);
         });

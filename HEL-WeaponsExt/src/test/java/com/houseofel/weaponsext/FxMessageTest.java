@@ -21,6 +21,18 @@ class FxMessageTest {
     }
 
     @Test
+    void crescentCarriersAndScale() {
+        assertEquals(new FxMessage.Carrier(id, "hel_weapons:crescent_e", 0.5f),
+                FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:crescent_e", "scale", 0.5)));
+        assertEquals(new FxMessage.Carrier(id, "hel_weapons:crescent_fade", 1f),
+                FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:crescent_fade")));
+        assertEquals(1f, FxMessage.scale(Double.NaN));
+        assertEquals(1f, FxMessage.scale(0.0));
+        assertEquals(1f, FxMessage.scale(50));
+        assertEquals(0.3f, FxMessage.scale(0.3f));
+    }
+
+    @Test
     void pactLinkCarriers() {
         for (int n = 1; n <= 6; n++) {
             for (String form : new String[]{"", "e"}) {
@@ -29,7 +41,7 @@ class FxMessageTest {
             }
         }
         assertNull(FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:pact_link_7")));
-        assertEquals(24, FxMessage.ENTITIES.size(), "12 slash/smear + 12 Pact link entities");
+        assertEquals(28, FxMessage.ENTITIES.size(), "12 slash/smear + 12 Pact link + 4 crescent entities");
         assertEquals(FxMessage.ENTITIES.size(), new java.util.HashSet<>(FxMessage.ENTITIES).size());
     }
 

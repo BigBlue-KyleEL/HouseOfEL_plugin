@@ -7,11 +7,11 @@ import com.houseofel.weapons.engine.SkillDefinition;
 import com.houseofel.weapons.engine.SkillTag;
 import com.houseofel.weapons.engine.WeaponSettings;
 import com.houseofel.weapons.fx.BedrockFx;
+import com.houseofel.weapons.fx.ClientChannel;
+import com.houseofel.weapons.fx.CrescentFx;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -50,16 +50,15 @@ import java.util.function.Function;
  *   <li>7 s cooldown from the throw. Umbra: like Reaping Arc, once per throw, counting each mob hit once.</li>
  * </ul>
  * Targets: the shared weapon filter ({@link Sweep}); damage through {@link Sweep#damage}, so region protection applies.
- * Effects (Weapon Effects Style Guide): Bedrock pack particles {@code hel_weapons:crescent_*[_e]}; Java viewers get
- * crimson dust (dark wine in Eclipse). Effects need a slot from the shared {@link EffectCap}; without one the skill
- * still works, just without its particles.
+ * Effects (Weapon Effects Style Guide, the normal attacks' look): the flying crescent is the slash ribbon itself
+ * ({@link CrescentFx}), crumbling where it stops; hits and the split throw the standard hit sparks; each landing shard
+ * cuts a small slash. Bedrock also gets falling-shard streaks and Void Coil's void streaks. Effects need a slot from the
+ * shared {@link EffectCap}; without one the skill still works, just without its effects.
  */
 public final class CleavingCrescent implements Listener {
     public static final SkillDefinition DEFINITION =
             new SkillDefinition("cleaving_crescent", "Cleaving Crescent", Set.of(SkillTag.DAMAGE));
     private static final String COOLDOWN = DEFINITION.id();
-    private static final Color CRIMSON = Color.fromRGB(0xC8102E), WINE = Color.fromRGB(0x5A0F3C),
-            WHITE_HOT = Color.fromRGB(0xFFF3EE);
 
     private final Plugin plugin;
     private final WeaponSettings settings;
@@ -67,6 +66,8 @@ public final class CleavingCrescent implements Listener {
     private final PlatformService platforms;
     private final Sweep sweep;
     private final ReapingArc reapingArc;
+    private final ClientChannel channel;
+    private final CrescentFx ribbons;
     private final Function<Player, PlayerWeaponState> states;
     private final EffectCap cap;
     private final String weaponId;
@@ -100,6 +101,8 @@ public final class CleavingCrescent implements Listener {
         final World world;
         final Vector origin, dir, right;
         final boolean eclipse, fx;
+        final float yaw;                  // the ribbon faces along her aim
+        CrescentFx.Ribbon ribbon;
         final CrescentRules.Hits hits = new CrescentRules.Hits();
         Phase phase = Phase.FLY;
         int flightTicks, phaseTicks;
@@ -120,19 +123,22 @@ public final class CleavingCrescent implements Listener {
             this.right = r.lengthSquared() < 1e-6 ? new Vector(1, 0, 0) : r.normalize();
             this.eclipse = eclipse;
             this.fx = fx;
+            this.yaw = p.getLocation().getYaw();
             this.tip = origin.clone();
         }
     }
 
     public CleavingCrescent(Plugin plugin, WeaponSettings settings, WeaponItems items, PlatformService platforms,
-                            Sweep sweep, ReapingArc reapingArc, Function<Player, PlayerWeaponState> states, EffectCap cap,
-                            String weaponId) {
+                            Sweep sweep, ReapingArc reapingArc, ClientChannel channel, Function<Player, PlayerWeaponState> states,
+                            EffectCap cap, String weaponId) {
         this.plugin = plugin;
         this.settings = settings;
         this.items = items;
         this.platforms = platforms;
         this.sweep = sweep;
         this.reapingArc = reapingArc;
+        this.channel = channel;
+        this.ribbons = new CrescentFx(plugin, platforms, settings);
         this.states = states;
         this.cap = cap;
         this.weaponId = weaponId;
@@ -256,10 +262,7 @@ public final class CleavingCrescent implements Listener {
     private void stop(Player p, Throw t) {
         t.stop = t.tip.toLocation(t.world);
         t.phaseTicks = 0;
-        if (t.fx) {
-            BedrockFx.particle(t.stop, t.eclipse ? "hel_weapons:crescent_split_e" : "hel_weapons:crescent_split", settings.viewRange);
-            javaDust(t.stop, t.eclipse, 16, 0.4, 1.4f, null);
-        }
+        if (t.fx && t.hits.hits() == 0) spark(t.stop, t.eclipse);   // a target hit already sparked on the target
         t.world.playSound(t.stop, "block.respawn_anchor.deplete", 0.8f, t.eclipse ? 0.7f : 1.2f);
         t.world.playSound(t.stop, "entity.player.attack.crit", 0.8f, 0.7f);
         int pulled = 0;
@@ -321,6 +324,7 @@ public final class CleavingCrescent implements Listener {
     // ---- shards ----
 
     private void startShards(Throw t) {
+        if (t.ribbon != null) t.ribbon.crumble();   // Eclipse: it hung at the stop point through the coil
         t.phase = Phase.SHARDS;
         t.phaseTicks = 0;
         List<CrescentRules.Shard> plan = CrescentRules.shards(settings.crescentShardCount, settings.crescentShardRadius,
@@ -362,7 +366,6 @@ public final class CleavingCrescent implements Listener {
                     BedrockFx.particleVars(at, t.eclipse ? "hel_weapons:crescent_shard_e" : "hel_weapons:crescent_shard",
                             settings.viewRange, Map.of("dx", d.getX(), "dy", d.getY(), "dz", d.getZ(), "len", Math.min(len, 1.5)));
                 }
-                javaDust(at, t.eclipse, 2, 0.05, 1.0f, null);
             }
             s.last = at;
             if (u >= 1.0) {
@@ -375,9 +378,9 @@ public final class CleavingCrescent implements Listener {
     }
 
     private void land(Player p, Throw t, Location at) {
-        if (t.fx) {
-            BedrockFx.particle(at, t.eclipse ? "hel_weapons:crescent_land_e" : "hel_weapons:crescent_land", settings.viewRange);
-            javaDust(at.clone().add(0, 0.2, 0), t.eclipse, 8, 0.25, 1.3f, null);
+        if (t.fx) {   // the shard cuts a small slash where it lands, at its own angle
+            ribbons.mark(t.world, at.toVector().add(new Vector(0, 0.45, 0)), (float) (t.yaw + rnd.nextInt(360)), t.eclipse);
+            spark(at.clone().add(0, 0.3, 0), t.eclipse);
         }
         t.world.playSound(at, "block.pointed_dripstone.land", 0.6f, t.eclipse ? 0.7f : 1.1f);
         double r = settings.crescentShardHitRadius;
@@ -398,6 +401,7 @@ public final class CleavingCrescent implements Listener {
     }
 
     private void finish(Player p, Throw t) {
+        if (t.ribbon != null) t.ribbon.crumble();   // no-op if it already crumbled (e.g. thrower left mid-flight)
         if (t.fx) Bukkit.getScheduler().runTaskLater(plugin, () -> cap.release(t.player), 8L);
         int mobs = t.hits.mobs();
         if (p != null && p.isOnline() && mobs > 0) {
@@ -412,30 +416,18 @@ public final class CleavingCrescent implements Listener {
 
     // ---- effects ----
 
-    /**
-     * The flying crescent: a flat arc of pixel bursts lying across her aim, bulging forward, its middle the white-hot
-     * leading edge, its ends crimson; the pack particles darken as they age, so the arc leaves a short near-black tail.
-     */
+    /** The flying crescent: the slash ribbon, launched on the first tick of the flight and moved with it after. */
     private void drawArc(Throw t) {
         if (!t.fx) return;
-        int n = settings.crescentArcPoints;
-        double r = settings.crescentArcRadius;
-        Vector up = t.right.clone().crossProduct(t.dir).normalize();
-        String edge = t.eclipse ? "hel_weapons:crescent_edge_e" : "hel_weapons:crescent_edge";
-        String body = t.eclipse ? "hel_weapons:crescent_body_e" : "hel_weapons:crescent_body";
-        List<Player> java = javaViewers(t.tip.toLocation(t.world));
-        Particle.DustOptions dust = new Particle.DustOptions(t.eclipse ? WINE : CRIMSON, 1.3f);
-        Particle.DustOptions hot = new Particle.DustOptions(t.eclipse ? WINE : WHITE_HOT, 1.1f);
-        for (int i = 0; i < n; i++) {
-            double a = Math.toRadians(-75 + 150.0 * i / (n - 1));
-            // the arc: forward bulge cos(a), across her aim sin(a); tilted a little so it reads in first person
-            Vector off = t.dir.clone().multiply(r * (Math.cos(a) - 1)).add(t.right.clone().multiply(r * Math.sin(a)))
-                    .add(up.clone().multiply(r * 0.15 * Math.sin(a)));
-            Location at = t.tip.clone().add(off).toLocation(t.world);
-            boolean lead = Math.abs(a) < Math.toRadians(30);
-            BedrockFx.particle(at, lead ? edge : body, settings.viewRange);
-            for (Player v : java) v.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, lead ? hot : dust);
-        }
+        if (t.ribbon == null) t.ribbon = ribbons.launch(t.world, t.tip, t.yaw, t.eclipse);
+        else t.ribbon.move(t.tip);
+    }
+
+    /** The standard hit sparks at a point (Bedrock pack particle; the client mod draws them for Java viewers). */
+    private void spark(Location at, boolean eclipse) {
+        if (!settings.hitSparks) return;
+        BedrockFx.particle(at, settings.bedrockSparkId(eclipse), settings.viewRange);
+        channel.spark(at, eclipse, settings.viewRange);
     }
 
     /** Void Coil: void streaks rushing in from the coil's edge to the stop point (the Eclipse transform's pull-in). */
@@ -449,25 +441,7 @@ public final class CleavingCrescent implements Listener {
             in.multiply(1 / len);
             BedrockFx.particleVars(at, "hel_weapons:crescent_coil", settings.viewRange,
                     Map.of("dx", in.getX(), "dy", in.getY(), "dz", in.getZ(), "len", len));
-            javaDust(at, true, 3, 0.1, 1.2f, null);
         }
-    }
-
-    private void javaDust(Location at, boolean eclipse, int count, double spread, float size, Color color) {
-        List<Player> viewers = javaViewers(at);
-        if (viewers.isEmpty()) return;
-        Particle.DustOptions dust = new Particle.DustOptions(color != null ? color : eclipse ? WINE : CRIMSON, size);
-        for (Player v : viewers) v.spawnParticle(Particle.DUST, at, count, spread, spread, spread, 0, dust);
-    }
-
-    /** Java viewers only (Bedrock viewers get the pack particles, so no doubles through Geyser). */
-    private List<Player> javaViewers(Location at) {
-        double range2 = settings.viewRange * settings.viewRange;
-        List<Player> out = new ArrayList<>();
-        for (Player viewer : at.getWorld().getPlayers()) {
-            if (!platforms.isBedrock(viewer) && viewer.getLocation().distanceSquared(at) <= range2) out.add(viewer);
-        }
-        return out;
     }
 
     // ---- Bedrock button cooldown ----
@@ -489,7 +463,10 @@ public final class CleavingCrescent implements Listener {
 
     /** Clears every per-player trace (plugin disable). */
     public void clear() {
-        for (Throw t : throwsActive) if (t.fx) cap.release(t.player);
+        for (Throw t : throwsActive) {
+            if (t.ribbon != null) t.ribbon.remove();
+            if (t.fx) cap.release(t.player);
+        }
         throwsActive.clear();
         hudSent.clear();
     }

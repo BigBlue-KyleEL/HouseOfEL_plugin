@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 22]   # 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 23]   # 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -463,19 +463,7 @@ VEIL_FX = {
     # Reaper's Hook tip (Kyle 2026-11-21); the chain itself is HOOK_CHAIN below
     "hook_tip": (3, 0.11, 0.09, 0.11, (0.0, 0.1), 0.05, {"0.0": [1, 0.95, 0.93, 1], "0.6": [0.86, 0.1, 0.16, 1], "1.0": [0.45, 0.02, 0.08, 1]}),
     "hook_tip_e": (3, 0.115, 0.09, 0.11, (0.0, 0.1), 0.05, {"0.0": [0.55, 0.24, 0.78, 1], "0.6": [0.45, 0.04, 0.2, 1], "1.0": [0.07, 0.0, 0.07, 1]}),
-    # Cleaving Crescent (Kyle 2026-12-09). The flying crescent is redrawn every tick as an arc of these: its middle
-    # (edge) white-hot, its ends (body) crimson; they darken as they age, leaving a short near-black tail behind it.
-    # Eclipse: near-black crimson, the leading edge flecked void violet. Chunky pixels (phone-safe, no thin specks).
-    "crescent_edge": (2, 0.13, 0.11, 0.15, (0.0, 0.15), 0.03, {"0.0": [1, 0.95, 0.93, 1], "0.35": [0.86, 0.1, 0.16, 1], "0.7": [0.45, 0.02, 0.08, 1], "1.0": [0.1, 0.0, 0.03, 1]}),
-    "crescent_body": (2, 0.12, 0.12, 0.18, (0.0, 0.15), 0.04, {"0.0": [0.86, 0.1, 0.16, 1], "0.5": [0.45, 0.02, 0.08, 1], "1.0": [0.1, 0.0, 0.03, 1]}),
-    "crescent_edge_e": (2, 0.13, 0.11, 0.15, (0.0, 0.15), 0.03, {"0.0": [0.55, 0.24, 0.78, 1], "0.3": [0.35, 0.03, 0.12, 1], "0.7": [0.16, 0.01, 0.07, 1], "1.0": [0.05, 0.0, 0.04, 1]}),
-    "crescent_body_e": (2, 0.12, 0.12, 0.18, (0.0, 0.15), 0.04, {"0.0": [0.35, 0.03, 0.12, 1], "0.5": [0.16, 0.01, 0.07, 1], "1.0": [0.05, 0.0, 0.04, 1]}),
-    # the split: a hard pixel burst at the stop point that crumbles in 3 steps
-    "crescent_split": (16, 0.15, 0.2, 0.32, (2.0, 4.2), 0.2, {"0.0": [1, 0.95, 0.93, 1], "0.3": [0.86, 0.1, 0.16, 1], "0.65": [0.45, 0.02, 0.08, 1], "1.0": [0.1, 0.0, 0.03, 1]}),
-    "crescent_split_e": (18, 0.15, 0.2, 0.32, (2.0, 4.2), 0.2, {"0.0": [0.55, 0.24, 0.78, 1], "0.3": [0.35, 0.03, 0.12, 1], "0.65": [0.16, 0.01, 0.07, 1], "1.0": [0.05, 0.0, 0.04, 1]}),
-    # a shard landing (a hit): a small burst crumbling in hard chunks, gone in about 1/3 s
-    "crescent_land": (9, 0.13, 0.2, 0.32, (1.2, 2.8), 0.15, {"0.0": [1, 0.95, 0.93, 1], "0.3": [0.86, 0.1, 0.16, 1], "0.65": [0.45, 0.02, 0.08, 1], "1.0": [0.1, 0.0, 0.03, 1]}),
-    "crescent_land_e": (10, 0.13, 0.2, 0.32, (1.2, 2.8), 0.15, {"0.0": [0.55, 0.24, 0.78, 1], "0.3": [0.35, 0.03, 0.12, 1], "0.65": [0.16, 0.01, 0.07, 1], "1.0": [0.05, 0.0, 0.04, 1]}),
+    # (Cleaving Crescent's arc / split / land bursts of 1.0.22 are gone in 1.0.23: it is drawn as the slash ribbon now)
 }
 
 # The temporary countdown readout (SKILL_DEBUG, 1.0.15) is gone in 1.0.16: Kyle confirmed the countdown works (2026-11-21).
@@ -555,6 +543,37 @@ def crescent_streak_fx(out: dict[str, bytes]):
             "description": {"identifier": f"hel_weapons:{pid}", "basic_render_parameters": {
                 "material": "particles_alpha", "texture": "textures/particle/hel_weapons_pix"}},
             "components": comps}})
+
+
+# Cleaving Crescent's flying slash (pack 1.0.23, Kyle 2026-12-09: the crescent's effects were "not the same as our
+# standard style", the normal attacks' slash ribbon). The thrown crescent IS that ribbon: the same geometry and blood
+# pixel textures as hel_weapons:slash_1[e], drawn on a carrier HEL-Weapons moves along the flight (the extension sets
+# its size). hel_weapons:crescent[_e] grows in (r1, r2) then holds the full ribbon while it flies; at the stop
+# hel_weapons:crescent_fade[_e] crumbles it (full, d1, d2, d3, one stage a tick, like the slash's own decay).
+CRESCENT_RIBBON = {
+    # id: (source slash entity, texture stages in order)
+    "crescent": ("slash_1", ("r1", "r2", "full")),
+    "crescent_e": ("slash_1e", ("r1", "r2", "full")),
+    "crescent_fade": ("slash_1", ("full", "d1", "d2", "d3")),
+    "crescent_fade_e": ("slash_1e", ("full", "d1", "d2", "d3")),
+}
+
+
+def crescent_ribbon_fx(out: dict[str, bytes]):
+    for eid, (src, stages) in CRESCENT_RIBBON.items():
+        base = json.loads(out[f"entity/hel_weapons/{src}.entity.json"])["minecraft:client_entity"]["description"]
+        rc = f"controller.render.hel_weapons.{eid}"
+        # stage index = ticks alive, held on the last stage
+        index = " + ".join(f"(math.floor(q.life_time * 20) >= {k})" for k in range(1, len(stages)))
+        out[f"render_controllers/hel_weapons_{eid}.render_controllers.json"] = dumps({
+            "format_version": "1.8.0", "render_controllers": {rc: {
+                "arrays": {"textures": {"Array.stages": [f"Texture.{st}" for st in stages]}},
+                "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
+                "textures": [f"Array.stages[{index}]"], "ignore_lighting": True}}})
+        out[f"entity/hel_weapons/{eid}.entity.json"] = dumps({"format_version": "1.10.0", "minecraft:client_entity": {
+            "description": {"identifier": f"hel_weapons:{eid}", "materials": base["materials"],
+                            "textures": {st: base["textures"][st] for st in stages},
+                            "geometry": base["geometry"], "render_controllers": [rc]}}})
 
 
 def veil_fx(out: dict[str, bytes]):
@@ -751,11 +770,15 @@ def skill_button(out: dict[str, bytes]):
     # value, which the game ignores (replace takes one control), so nothing changed. Now one control. The classic
     # hotbar (hud hotbar_panel -> hotbar_grid_frame, used when the touch HUD isn't the customizable one) gets the
     # cover too: its slots are a fixed 20 x 22 units each, so slots 7 and 8 are x 120..160 of the grid.
+    # 1.0.23 (Kyle 2026-12-09: "the hotbar on bedrock is messed up"): hotbar_grid_frame is "100%c" wide, which is the
+    # SUM of its children's widths, so a 60-wide cover made the frame 3 slots wider (items, frame and ellipsis drifted
+    # apart). Like vanilla's own hotbar_slots_renderer the cover is now 0 wide and draws its cells outside itself.
     ui["hotbar_cover_frame"] = {
-        "type": "panel", "size": [60, 22], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [120, 0],
+        "type": "panel", "size": [0, 22], "anchor_from": "top_left", "anchor_to": "top_left",
         "layer": 60,
         "controls": [{"hel_vis_cover@hel_umbra.data_control": {}},
-                     {"cells": {"type": "stack_panel", "orientation": "horizontal", "size": ["100%", "100%"],
+                     {"cells": {"type": "stack_panel", "orientation": "horizontal", "size": [60, 22],
+                                "anchor_from": "top_left", "anchor_to": "top_left", "offset": [120, 0],
                                 "controls": [cover_cell("slot_7", "33.333%"), cover_cell("slot_8", "33.333%"),
                                              cover_cell("slot_9", "33.334%")],
                                 "bindings": [{"binding_type": "view", "source_control_name": "hel_vis_cover",
@@ -950,6 +973,7 @@ def main(argv=None):
     veil_fx(bedrock)
     hook_chain_fx(bedrock)
     crescent_streak_fx(bedrock)
+    crescent_ribbon_fx(bedrock)
     java = port_java(a.java_src)
     narashi_staff(bedrock, java)
     b_problems, defined = validate_bedrock(bedrock)
