@@ -2,7 +2,7 @@
 
 **Branch `dev`.** Dev server only (`Local Dev Server 26.3`). Nothing on `main` or live, nothing merged or pushed.
 
-## Status: BUILT AND DEPLOYED ON DEV. NOT SEEN IN-GAME YET
+## Status: DONE ON DEV, TESTED IN-GAME BY KYLE (2026-12-09)
 
 Kyle's picks (2026-11-21): 25 blocks, 8 s cooldown; mobs are always dragged to her (any size); the button sits above
 Veil Step's; Eclipse Form catches every mob within 2 blocks of the first one too.
@@ -76,3 +76,32 @@ hidden. Or set `reapers-hook.enabled: false` and restart.
 - **To check:** the dim squares sit exactly on slots 7 and 8.
 - Deploy: jar + pack `1e82faec...` (1.0.17 and the previous jar kept in `plugin-backups/reapers-hook-20261121/`).
   Restarted 18:52 with 0 players.
+
+## Round 3 (2026-11-22): ledge hop, passive mobs, slash-style chain (pack 1.0.19)
+- **Ground pulls stuck:** a hook on the top face put her feet target a block underground. The drop now depends on the
+  hit face (top: on the block; wall: a body-height below; ceiling: hang below).
+- **Cows and pigs passed through:** the hook used Reaping Arc's enemy filter. Now any mob (never NPCs, armor stands or
+  protected entities) plus other players.
+- **Chain look:** "same style as our slash effect". One burst per ~2-block segment; HEL-WeaponsExt particle messages
+  now carry Molang variables (`vars`), so the pack gets the segment's direction and length and fills it with crisp
+  streaks along it (white-hot / crimson / near-black) plus dropping blood pixels that crumble in ~0.3 s. Kyle: okay.
+
+## Round 4 (2026-12-02): ledge hop sized to the real ledge
+- A fixed 2.5-block hop missed a 2-block lip (she can stop up to ~3 blocks below the top). On a wall hit the hop finds
+  the cliff top above the hooked block (first solid block with 2 free above, up to 4 up), jumps that high plus a
+  margin (`ReapersHookRules.hopVelocity`, Minecraft player physics), then pushes her forward once she is above it.
+- Margin 0.4 still missed a few 3.5-4 block ledges on Bedrock, so 0.8 (max hop 0.95, about 5.4 blocks). Passed.
+
+## Round 5 (2026-12-07): Eclipse multi-hook radius; slot covers placed by the game
+- Multi-hook stays Eclipse-only (Kyle); radius 2 -> 4 blocks, up to 6 extra mobs.
+- Slot 7-8 covers sat half a slot too high (they copied the hotbar's frame). Now they live inside the game's own
+  hotbar: pack 1.0.21 replaces the grid in vanilla `hotbar_panel_pocket` with a same-size panel holding the grid plus
+  the cover row (a `replace` modification takes ONE control as its value; 1.0.20 gave a list and nothing changed),
+  and adds a fixed-size cover to the classic `hotbar_grid_frame` (slots 20 x 22 units, 7-8 = x 120..160).
+  Kyle (2026-12-09): "perfectly dimmed".
+- `.KyleEL9084` made operator on the dev server for testing (Kyle's request).
+
+## Tested in-game (Kyle)
+Button above Veil Step; block grapple; ledge hop; mob drag incl. passive mobs; ally pull; Eclipse multi-hook (at 2 b;
+4 b not separately tried); let go by tapping again and by sneaking; miss cooldown; scythe auto-moved out of 7/8;
+real slots 7/8 covered.
