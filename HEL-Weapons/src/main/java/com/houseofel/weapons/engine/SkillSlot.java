@@ -35,6 +35,25 @@ public final class SkillSlot {
     }
 
     /**
+     * Where to move the scythe when it sits in a reserved slot (Kyle 2026-11-21 / 12-09: slots 7, 8 and 9 belong to the
+     * skill buttons): the first EMPTY hotbar slot that isn't reserved; if there is none (slots 1-6 all full), the last
+     * slot that isn't reserved, whose item is then swapped into the reserved slot, so nothing is ever dropped or lost.
+     *
+     * @param empty    for each Bukkit hotbar index 0-8, whether it is empty
+     * @param reserved reserved Bukkit indices (0-8)
+     * @return the Bukkit index to move the scythe to, or -1 when every slot is reserved
+     */
+    public static int relocateTarget(boolean[] empty, java.util.Set<Integer> reserved) {
+        for (int i = 0; i < 9; i++) {
+            if (!reserved.contains(i) && i < empty.length && empty[i]) return i;
+        }
+        for (int i = 8; i >= 0; i--) {
+            if (!reserved.contains(i)) return i;
+        }
+        return -1;
+    }
+
+    /**
      * One tap counts once: presses closer than {@code debounceMs} to the last COUNTED press are the same tap (the
      * switch is still cancelled). Remembers when the last counted press was, for the log.
      */

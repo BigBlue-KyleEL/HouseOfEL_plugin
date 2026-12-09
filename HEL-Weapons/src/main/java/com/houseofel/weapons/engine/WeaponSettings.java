@@ -79,7 +79,7 @@ public final class WeaponSettings {
     // Bedrock skill bar (PREVIEW, Kyle 2026-11-06): a drawn button selects a reserved hotbar slot
     public final boolean skillBarPreview;
     public final int skillBarVeilStepSlot;
-    public final int skillBarReapersHookSlot;
+    public final int skillBarReapersHookSlot, skillBarCrescentSlot;
     public final long skillBarDebounceMs;
     public final String skillBarVeilStepMessage;
     public final boolean bedrockScytheNoMining;
@@ -107,6 +107,19 @@ public final class WeaponSettings {
     public final int hookPullMaxTicks, hookDragMaxTicks, hookEclipseClusterMax;
     public final double hookDragSpeed, hookDragHoldDistance, hookEclipseClusterRadius;
     public final double hookChainSpacing, hookLedgeForward;
+
+    // Cleaving Crescent (miriyoku's thrown crescent; Kyle 2026-12-09 "Balanced" starting values)
+    public final boolean crescentEnabled, crescentDenySound, crescentBedrockHud;
+    public final double crescentRange, crescentSpeed, crescentHitSize, crescentDamage, crescentEclipseMultiplier;
+    public final long crescentCooldownMs;
+    public final int crescentShardCount, crescentShardWindowTicks, crescentShardFallTicks, crescentGroundMaxDown;
+    public final double crescentShardRadius, crescentShardJitter, crescentShardDamage, crescentShardHitRadius,
+            crescentShardDropHeight;
+    public final double crescentCoilRadius, crescentCoilMaxSpeed, crescentCoilArrive;
+    public final int crescentCoilTicks, crescentCoilCliffDrop;
+    public final Set<String> crescentCoilBosses;
+    public final double crescentArcRadius;
+    public final int crescentArcPoints;
 
     // modpack check
     public final boolean modCheckEnabled;
@@ -212,6 +225,7 @@ public final class WeaponSettings {
         skillBarPreview = c.getBoolean("skill-bar.preview", true);
         skillBarVeilStepSlot = c.getInt("skill-bar.veil-step-slot", 8);
         skillBarReapersHookSlot = c.getInt("skill-bar.reapers-hook-slot", 7);
+        skillBarCrescentSlot = c.getInt("skill-bar.cleaving-crescent-slot", 9);
         skillBarDebounceMs = c.getLong("skill-bar.press-debounce-ms", 250);
         skillBarVeilStepMessage = c.getString("skill-bar.veil-step-message", "Veil Step button pressed");
         bedrockScytheNoMining = c.getBoolean("bedrock.scythe-no-mining", true);
@@ -255,6 +269,35 @@ public final class WeaponSettings {
         hookEclipseClusterMax = Math.max(0, c.getInt("reapers-hook.eclipse-cluster-max", 6));
         hookChainSpacing = Math.max(0.5, c.getDouble("reapers-hook.chain-segment", 2.0));
         hookLedgeForward = c.getDouble("reapers-hook.ledge-forward", 0.3);
+
+        crescentEnabled = c.getBoolean("cleaving-crescent.enabled", true);
+        crescentRange = c.getDouble("cleaving-crescent.range", 20);
+        crescentSpeed = Math.max(0.2, c.getDouble("cleaving-crescent.speed", 1.2));
+        crescentHitSize = Math.max(0, c.getDouble("cleaving-crescent.hit-size", 0.4));
+        crescentDamage = c.getDouble("cleaving-crescent.damage", 8);
+        crescentCooldownMs = c.getLong("cleaving-crescent.cooldown-ms", 7000);
+        crescentEclipseMultiplier = c.getDouble("cleaving-crescent.eclipse-damage-multiplier", 1.0);
+        crescentShardCount = Math.max(0, c.getInt("cleaving-crescent.shards.count", 5));
+        crescentShardRadius = c.getDouble("cleaving-crescent.shards.radius", 3);
+        crescentShardJitter = c.getDouble("cleaving-crescent.shards.jitter", 0.3);
+        crescentShardWindowTicks = Math.max(0, c.getInt("cleaving-crescent.shards.window-ticks", 6));
+        crescentShardFallTicks = Math.max(1, c.getInt("cleaving-crescent.shards.fall-ticks", 3));
+        crescentShardDropHeight = c.getDouble("cleaving-crescent.shards.drop-height", 2.0);
+        crescentShardDamage = c.getDouble("cleaving-crescent.shards.damage", 3);
+        crescentShardHitRadius = c.getDouble("cleaving-crescent.shards.hit-radius", 1.0);
+        crescentGroundMaxDown = Math.max(0, c.getInt("cleaving-crescent.shards.ground-max-down", 6));
+        crescentCoilRadius = c.getDouble("cleaving-crescent.void-coil.radius", 5);
+        crescentCoilTicks = Math.max(1, c.getInt("cleaving-crescent.void-coil.ticks", 10));
+        crescentCoilMaxSpeed = c.getDouble("cleaving-crescent.void-coil.max-speed", 0.8);
+        crescentCoilArrive = c.getDouble("cleaving-crescent.void-coil.arrive", 0.8);
+        crescentCoilCliffDrop = Math.max(1, c.getInt("cleaving-crescent.void-coil.cliff-drop", 3));
+        crescentCoilBosses = Set.copyOf(c.getStringList("cleaving-crescent.void-coil.not-pulled",
+                List.of("WITHER", "ENDER_DRAGON", "WARDEN", "ELDER_GUARDIAN")).stream()
+                .map(s -> s.toUpperCase(java.util.Locale.ROOT)).toList());
+        crescentArcRadius = c.getDouble("cleaving-crescent.effects.arc-radius", 0.9);
+        crescentArcPoints = Math.max(3, c.getInt("cleaving-crescent.effects.arc-points", 9));
+        crescentDenySound = c.getBoolean("cleaving-crescent.deny-sound", true);
+        crescentBedrockHud = c.getBoolean("cleaving-crescent.bedrock-cooldown-on-button", true);
         hookDenySound = c.getBoolean("reapers-hook.deny-sound", true);
         hookBedrockHud = c.getBoolean("reapers-hook.bedrock-cooldown-on-button", true);
 

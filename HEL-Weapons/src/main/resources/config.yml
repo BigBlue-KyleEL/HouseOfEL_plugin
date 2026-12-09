@@ -112,6 +112,7 @@ skill-bar:
   preview: true
   veil-step-slot: 8           # as the player sees it (1-9); the pack's button selects slot 8, so change both together
   reapers-hook-slot: 7        # the button above Veil Step's selects slot 7; change both together
+  cleaving-crescent-slot: 9   # the button left of Reaper's Hook selects slot 9; change both together
   press-debounce-ms: 250      # one tap counts once (a second switch report closer than this is the same tap)
   veil-step-message: "Veil Step button pressed"
 
@@ -164,6 +165,41 @@ reapers-hook:
   eclipse-cluster-radius: 4.0 # Eclipse Form: mobs this close to the caught one come along too (Kyle 2026-12-07: 2 -> 4)
   eclipse-cluster-max: 6      # at most this many extra
   chain-segment: 2.0          # the chain is drawn in streak bursts this long (blocks), each filled by the pack
+  deny-sound: true            # a soft click when pressed on cooldown
+  bedrock-cooldown-on-button: true   # the button dims and counts down the seconds left
+
+# Cleaving Crescent (miriyoku's thrown crescent; Kyle 2026-12-09 "Balanced"). Bedrock: the skill button left of
+# Reaper's Hook (reserved slot skill-bar.cleaving-crescent-slot). Flies where she looks; stops at the first target, solid
+# block or the end of its range; splits into shards that land around the stop point. Eclipse Form: Void Coil pulls the
+# targets around the stop point together first.
+cleaving-crescent:
+  enabled: true               # false = the button only shows a "pressed" chat line
+  range: 20                   # blocks
+  speed: 1.2                  # blocks per tick (20 blocks = 0.85 s)
+  hit-size: 0.4               # how wide the crescent's path is for catching a target (blocks)
+  damage: 8                   # to the target it stops on
+  cooldown-ms: 7000           # from the throw
+  eclipse-damage-multiplier: 1.0   # crescent + shard damage in Eclipse Form
+  shards:
+    count: 5
+    radius: 3.0               # blocks from the stop point
+    jitter: 0.3               # 0 = perfectly even around the circle, 1 = loose
+    window-ticks: 6           # all shards land within this (6 = 0.3 s)
+    fall-ticks: 3             # each shard's fall
+    drop-height: 2.0          # how high above its landing point a shard starts falling
+    damage: 3                 # per shard, to every target in its hit radius (a target can take several)
+    hit-radius: 1.0           # blocks around the landing point
+    ground-max-down: 6        # a shard lands on the highest solid block this far below; none = it fades, no hit
+  void-coil:                  # Eclipse Form
+    radius: 5.0               # targets this close to the stop point are pulled to it
+    ticks: 10                 # over 0.5 s, then the shards fall
+    max-speed: 0.8            # blocks/tick, horizontal only (never thrown upward)
+    arrive: 0.8               # stops pulling this close
+    cliff-drop: 3             # a target on the ground isn't pulled over a drop deeper than this
+    not-pulled: [WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN]   # bosses: still damaged
+  effects:
+    arc-radius: 0.9           # size of the flying crescent
+    arc-points: 9             # pixel bursts drawing its arc each tick (phone-safe)
   deny-sound: true            # a soft click when pressed on cooldown
   bedrock-cooldown-on-button: true   # the button dims and counts down the seconds left
 

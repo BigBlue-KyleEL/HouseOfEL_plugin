@@ -26,7 +26,8 @@ import java.util.function.Consumer;
 /**
  * Bedrock skill buttons (Kyle 2026-11-06). The HEL-Weapons Bedrock pack draws one button per skill on the right of the
  * HUD, each selecting a reserved hotbar slot: Veil Step slot 8 ({@code skill-bar.veil-step-slot}), Reaper's Hook slot 7
- * ({@code skill-bar.reapers-hook-slot}, the button above it, 2026-11-21). With the scythe in hand that switch is
+ * ({@code skill-bar.reapers-hook-slot}, the button above it, 2026-11-21), Cleaving Crescent slot 9
+ * ({@code skill-bar.cleaving-crescent-slot}, 2026-12-09). With the scythe in hand that switch is
  * cancelled, so the scythe stays in her hand, and it counts as a press of that skill. Tapping the real slot does the
  * same. A skill that is switched off in its config shows a "pressed" chat line instead.
  * <p>
@@ -125,20 +126,22 @@ public final class SkillBar implements Listener {
             PlayerInventory inv = p.getInventory();
             int held = inv.getHeldItemSlot();
             if (!reserved.contains(held) || !platforms.isBedrock(p) || !isScythe(inv.getItem(held))) continue;
-            int target = -1;
-            for (int i = 0; i < 9 && target < 0; i++) {
+            boolean[] empty = new boolean[9];
+            for (int i = 0; i < 9; i++) {
                 ItemStack it = inv.getItem(i);
-                if (!reserved.contains(i) && (it == null || it.getType().isAir())) target = i;
+                empty[i] = it == null || it.getType().isAir();
             }
-            if (target < 0) target = 8;                           // no empty slot: swap with slot 9
-            if (reserved.contains(target)) continue;              // (slot 9 reserved by config: leave it)
+            // first empty slot outside 7-9; with slots 1-6 all full, a swap with slot 6 (its item goes into the
+            // reserved slot), so nothing is dropped or lost (SkillSlot.relocateTarget)
+            int target = SkillSlot.relocateTarget(empty, reserved);
+            if (target < 0) continue;
             ItemStack scythe = inv.getItem(held), other = inv.getItem(target);
             inv.setItem(target, scythe);
             inv.setItem(held, other);
             inv.setHeldItemSlot(target);
             plugin.getLogger().info("[skill-bar] " + p.getName() + ": scythe moved from slot " + (held + 1) + " to slot "
-                    + (target + 1) + " (slots 7-8 are the skill buttons')");
-            p.sendMessage(Component.text("Slots 7 and 8 belong to the skill buttons, so your scythe moved to slot "
+                    + (target + 1) + (empty[target] ? "" : ", swapped with its item") + " (slots 7-9 are the skill buttons')");
+            p.sendMessage(Component.text("Slots 7, 8 and 9 belong to the skill buttons, so your scythe moved to slot "
                     + (target + 1) + ".", COLOR));
         }
     }

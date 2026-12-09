@@ -15,7 +15,8 @@ import zlib
 from pathlib import Path
 
 SCALE = 4
-COLORS = {"K": (0x14, 0x08, 0x0C), "B": (0xB3, 0x12, 0x2A), "W": (0xFF, 0xF3, 0xEE), "C": (0xC8, 0x10, 0x2E)}
+COLORS = {"K": (0x14, 0x08, 0x0C), "B": (0xB3, 0x12, 0x2A), "W": (0xFF, 0xF3, 0xEE), "C": (0xC8, 0x10, 0x2E),
+          "D": (0x4A, 0x06, 0x12)}
 
 # 20x20: B border (2 px), K background, W chevron, C streaks
 VEIL_STEP = [
@@ -67,6 +68,32 @@ def _hook_grid() -> list[str]:
 REAPERS_HOOK = _hook_grid()
 
 
+# Cleaving Crescent (Kyle 2026-12-09): a crescent blade opening to the lower left: white-hot outer edge, crimson body,
+# near-black-crimson depths along the inner curve (Style Guide palette; no gold, glow or gradients).
+def _crescent_grid() -> list[str]:
+    g = [list("BB" + "K" * 16 + "BB") for _ in range(20)]
+    g[0] = g[1] = g[18] = g[19] = list("B" * 20)
+    cx, cy, r_out = 9.5, 9.5, 7.3         # outer circle
+    ix, iy, r_in = 5.9, 13.1, 6.6         # inner circle, offset toward the lower left: what is cut away
+    for y in range(2, 18):
+        for x in range(2, 18):
+            px, py = x + 0.5, y + 0.5
+            d_out = ((px - cx) ** 2 + (py - cy) ** 2) ** 0.5
+            d_in = ((px - ix) ** 2 + (py - iy) ** 2) ** 0.5
+            if d_out > r_out or d_in < r_in:
+                continue
+            if d_out > r_out - 1.2:
+                g[y][x] = "W"                 # the cutting edge
+            elif d_in < r_in + 1.1:
+                g[y][x] = "D"                 # depths along the inner curve
+            else:
+                g[y][x] = "C"
+    return ["".join(row) for row in g]
+
+
+CLEAVING_CRESCENT = _crescent_grid()
+
+
 def png(rows: list[list[tuple[int, int, int]]]) -> bytes:
     h, w = len(rows), len(rows[0])
     raw = b"".join(b"\x00" + b"".join(bytes((r, g, b, 255)) for r, g, b in row) for row in rows)
@@ -92,7 +119,9 @@ def picture(grid: list[str], border: str = "B") -> bytes:
 def build() -> dict[str, bytes]:
     """file name (under textures/ui/hel_weapons/) -> PNG"""
     return {"skill_veil.png": picture(VEIL_STEP), "skill_veil_pressed.png": picture(VEIL_STEP, border="W"),
-            "skill_hook.png": picture(REAPERS_HOOK), "skill_hook_pressed.png": picture(REAPERS_HOOK, border="W")}
+            "skill_hook.png": picture(REAPERS_HOOK), "skill_hook_pressed.png": picture(REAPERS_HOOK, border="W"),
+            "skill_crescent.png": picture(CLEAVING_CRESCENT),
+            "skill_crescent_pressed.png": picture(CLEAVING_CRESCENT, border="W")}
 
 
 if __name__ == "__main__":

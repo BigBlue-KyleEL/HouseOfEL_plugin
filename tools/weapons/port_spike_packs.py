@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 21]   # 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 22]   # 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -463,6 +463,19 @@ VEIL_FX = {
     # Reaper's Hook tip (Kyle 2026-11-21); the chain itself is HOOK_CHAIN below
     "hook_tip": (3, 0.11, 0.09, 0.11, (0.0, 0.1), 0.05, {"0.0": [1, 0.95, 0.93, 1], "0.6": [0.86, 0.1, 0.16, 1], "1.0": [0.45, 0.02, 0.08, 1]}),
     "hook_tip_e": (3, 0.115, 0.09, 0.11, (0.0, 0.1), 0.05, {"0.0": [0.55, 0.24, 0.78, 1], "0.6": [0.45, 0.04, 0.2, 1], "1.0": [0.07, 0.0, 0.07, 1]}),
+    # Cleaving Crescent (Kyle 2026-12-09). The flying crescent is redrawn every tick as an arc of these: its middle
+    # (edge) white-hot, its ends (body) crimson; they darken as they age, leaving a short near-black tail behind it.
+    # Eclipse: near-black crimson, the leading edge flecked void violet. Chunky pixels (phone-safe, no thin specks).
+    "crescent_edge": (2, 0.13, 0.11, 0.15, (0.0, 0.15), 0.03, {"0.0": [1, 0.95, 0.93, 1], "0.35": [0.86, 0.1, 0.16, 1], "0.7": [0.45, 0.02, 0.08, 1], "1.0": [0.1, 0.0, 0.03, 1]}),
+    "crescent_body": (2, 0.12, 0.12, 0.18, (0.0, 0.15), 0.04, {"0.0": [0.86, 0.1, 0.16, 1], "0.5": [0.45, 0.02, 0.08, 1], "1.0": [0.1, 0.0, 0.03, 1]}),
+    "crescent_edge_e": (2, 0.13, 0.11, 0.15, (0.0, 0.15), 0.03, {"0.0": [0.55, 0.24, 0.78, 1], "0.3": [0.35, 0.03, 0.12, 1], "0.7": [0.16, 0.01, 0.07, 1], "1.0": [0.05, 0.0, 0.04, 1]}),
+    "crescent_body_e": (2, 0.12, 0.12, 0.18, (0.0, 0.15), 0.04, {"0.0": [0.35, 0.03, 0.12, 1], "0.5": [0.16, 0.01, 0.07, 1], "1.0": [0.05, 0.0, 0.04, 1]}),
+    # the split: a hard pixel burst at the stop point that crumbles in 3 steps
+    "crescent_split": (16, 0.15, 0.2, 0.32, (2.0, 4.2), 0.2, {"0.0": [1, 0.95, 0.93, 1], "0.3": [0.86, 0.1, 0.16, 1], "0.65": [0.45, 0.02, 0.08, 1], "1.0": [0.1, 0.0, 0.03, 1]}),
+    "crescent_split_e": (18, 0.15, 0.2, 0.32, (2.0, 4.2), 0.2, {"0.0": [0.55, 0.24, 0.78, 1], "0.3": [0.35, 0.03, 0.12, 1], "0.65": [0.16, 0.01, 0.07, 1], "1.0": [0.05, 0.0, 0.04, 1]}),
+    # a shard landing (a hit): a small burst crumbling in hard chunks, gone in about 1/3 s
+    "crescent_land": (9, 0.13, 0.2, 0.32, (1.2, 2.8), 0.15, {"0.0": [1, 0.95, 0.93, 1], "0.3": [0.86, 0.1, 0.16, 1], "0.65": [0.45, 0.02, 0.08, 1], "1.0": [0.1, 0.0, 0.03, 1]}),
+    "crescent_land_e": (10, 0.13, 0.2, 0.32, (1.2, 2.8), 0.15, {"0.0": [0.55, 0.24, 0.78, 1], "0.3": [0.35, 0.03, 0.12, 1], "0.65": [0.16, 0.01, 0.07, 1], "1.0": [0.05, 0.0, 0.04, 1]}),
 }
 
 # The temporary countdown readout (SKILL_DEBUG, 1.0.15) is gone in 1.0.16: Kyle confirmed the countdown works (2026-11-21).
@@ -507,6 +520,43 @@ def hook_chain_fx(out: dict[str, bytes]):
                     "gradient": ramp}}}}})
 
 
+# Cleaving Crescent streaks, aimed with Molang variables like the hook chain (variable.dx/dy/dz = direction,
+# variable.len = length). crescent_shard: a falling shard blade with a short streak, redrawn every tick while it falls
+# (each lives just over a tick, so nothing hangs in the air). crescent_coil: Void Coil's void streaks shooting in from
+# the coil's edge to the stop point in ~0.25 s (the Eclipse transform's pull-in style).
+CRESCENT_STREAKS = {
+    # id: (particles, width, length, lifetime, travels (False = stays put), ramp)
+    "crescent_shard": (1, 0.1, 0.45, 0.07, False, {"0.0": [1, 0.95, 0.93, 1], "0.5": [0.86, 0.1, 0.16, 1], "1.0": [0.45, 0.02, 0.08, 1]}),
+    "crescent_shard_e": (1, 0.1, 0.45, 0.07, False, {"0.0": [0.55, 0.24, 0.78, 1], "0.5": [0.35, 0.03, 0.12, 1], "1.0": [0.16, 0.01, 0.07, 1]}),
+    "crescent_coil": (2, 0.08, 0.55, 0.25, True, {"0.0": [0.55, 0.24, 0.78, 1], "0.4": [0.3, 0.03, 0.25, 1], "1.0": [0.06, 0.0, 0.06, 1]}),
+}
+
+
+def crescent_streak_fx(out: dict[str, bytes]):
+    for pid, (n, width, length, life, travels, ramp) in CRESCENT_STREAKS.items():
+        shrink = "(1-math.floor(v.particle_age/v.particle_lifetime*3)/3)"
+        comps = {
+            "minecraft:emitter_local_space": {"position": False, "rotation": False},
+            "minecraft:emitter_rate_instant": {"num_particles": n},
+            "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+            "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": life},
+            # travelling streaks cover variable.len in their lifetime (a little spread between the two)
+            "minecraft:particle_initial_speed": f"variable.len / {life} * math.random(0.8, 1.0)" if travels else 0.0,
+            "minecraft:particle_motion_dynamic": {},
+            "minecraft:particle_appearance_billboard": {
+                "size": [f"{width}*{shrink}", f"{length}*{shrink}"],
+                "facing_camera_mode": "lookat_direction",
+                "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
+                "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
+            "minecraft:particle_appearance_tinting": {"color": {
+                "interpolant": "v.particle_age/v.particle_lifetime", "gradient": ramp}}}
+        out[f"particles/hel_weapons/{pid}.particle.json"] = dumps({"format_version": "1.10.0", "particle_effect": {
+            "description": {"identifier": f"hel_weapons:{pid}", "basic_render_parameters": {
+                "material": "particles_alpha", "texture": "textures/particle/hel_weapons_pix"}},
+            "components": comps}})
+
+
 def veil_fx(out: dict[str, bytes]):
     """Veil Step particles hel_weapons:veil_burst / veil_trail [_e], placed by HEL-Weapons (VeilStep) through the
     extension's particle event. Same pixel texture and stepped shrink as the Pact pulse."""
@@ -546,6 +596,12 @@ SKILL_SLOT_BUTTON = "button.hotbar_select"
 SKILL_SLOT_INDEX = 7
 # Reaper's Hook (Kyle 2026-11-21: "Above Veil Step"): same size, stacked over it with a small gap; slot 7 (index 6).
 HOOK_SLOT_INDEX = 6
+# Cleaving Crescent (Kyle 2026-12-09): third button, slot 9 (index 8), in the thumb arc LEFT of Reaper's Hook, same
+# row and size: right column = Veil Step (bottom) + Reaper's Hook (above it); Crescent one button + gap further left,
+# toward the screen centre, so it stays above the jump button. Its column's x offset is a share of the skill bar's
+# width (SKILL_COLUMN_W = 22% of the screen height): -(9.75% + 1.5%) / 22% = -51.1%.
+CRESCENT_SLOT_INDEX = 8
+CRESCENT_COLUMN_OFFSET = "-51.1%"
 SKILL_GAP = "1.5%"   # between the two buttons (share of screen height)
 
 
@@ -611,6 +667,9 @@ def skill_button(out: dict[str, bytes]):
     ui["hook_cooldown"] = cooldown_overlay("hook_cd", "helhook:", "h", SKILL_LIFT)
     ui["veil_button"] = skill_button_control("skill_veil", SKILL_SLOT_INDEX)
     ui["hook_button"] = skill_button_control("skill_hook", HOOK_SLOT_INDEX)
+    # Cleaving Crescent: hidden tip "helcres:c<digit>" (CrescentRules)
+    ui["crescent_cooldown"] = cooldown_overlay("crescent_cd", "helcres:", "c", SKILL_LIFT)
+    ui["crescent_button"] = skill_button_control("skill_crescent", CRESCENT_SLOT_INDEX)
 
     # 1.0.17 (Kyle 2026-11-21: "both skill buttons just select the 1st item in my hotbar"): the buttons sat loose in a
     # plain panel with collection_index set in their template, so the game took index 0 (slot 1) for both, and only the
@@ -627,6 +686,18 @@ def skill_button(out: dict[str, bytes]):
         if collection:
             col["collection_name"] = "hotbar_items"
         return col
+
+    def left_column(child: dict, collection: bool) -> dict:
+        """The Crescent's column: one button on the Reaper's Hook row, one button + gap left of the right column."""
+        below = f"{float(SKILL_LIFT.strip('-%')) + float(SKILL_SIZE.rstrip('%')) + float(SKILL_GAP.rstrip('%')):.2f}%"
+        col = {"type": "stack_panel", "orientation": "vertical", "size": [SKILL_SIZE + "y", "100%"],
+               "anchor_from": "bottom_middle", "anchor_to": "bottom_middle", "offset": [CRESCENT_COLUMN_OFFSET, 0],
+               "layer": 40 if collection else 45,
+               "controls": [{"top_fill": {"type": "panel", "size": ["100%", "fill"]}}, child,
+                            {"bottom_space": {"type": "panel", "size": ["100%", below]}}]}
+        if collection:
+            col["collection_name"] = "hotbar_items"
+        return col
     ui["skill_bar"] = {
         "type": "panel", "size": [SKILL_COLUMN_W, "100%"], "anchor_from": "bottom_right",
         "anchor_to": "bottom_right", "layer": 40,
@@ -638,7 +709,10 @@ def skill_button(out: dict[str, bytes]):
                                                    {"veil@hel_skill.veil_button": {"collection_index": SKILL_SLOT_INDEX}}],
                                                   True)},
                              {"cd_col": column([{"hook_cd@hel_skill.hook_cooldown": {}},
-                                                {"veil_cd@hel_skill.veil_cooldown": {}}], False)}],
+                                                {"veil_cd@hel_skill.veil_cooldown": {}}], False)},
+                             {"press_col_left": left_column(
+                                 {"crescent@hel_skill.crescent_button": {"collection_index": CRESCENT_SLOT_INDEX}}, True)},
+                             {"cd_col_left": left_column({"crescent_cd@hel_skill.crescent_cooldown": {}}, False)}],
                          "bindings": [{"binding_type": "view", "source_control_name": "hel_vis",
                                        "resolve_sibling_scope": True, "source_property_name": shown,
                                        "target_property_name": "#visible"}]}}]}
@@ -663,7 +737,7 @@ def skill_button(out: dict[str, bytes]):
     ui["hotbar_cover"] = {
         "type": "stack_panel", "orientation": "horizontal", "size": ["100%", "100%"], "layer": 60,
         "controls": [{"first_six": {"type": "panel", "size": ["66.667%", "100%"]}},
-                     cover_cell("slot_7"), cover_cell("slot_8")],
+                     cover_cell("slot_7"), cover_cell("slot_8"), cover_cell("slot_9")],
         "bindings": [{"binding_type": "view", "source_control_name": "hel_vis_cover", "resolve_sibling_scope": True,
                       "source_property_name": shown, "target_property_name": "#visible"}]}
     # what replaces the pocket hotbar's grid: same size as before (90% of the hotbar, after the ellipsis)
@@ -678,11 +752,12 @@ def skill_button(out: dict[str, bytes]):
     # hotbar (hud hotbar_panel -> hotbar_grid_frame, used when the touch HUD isn't the customizable one) gets the
     # cover too: its slots are a fixed 20 x 22 units each, so slots 7 and 8 are x 120..160 of the grid.
     ui["hotbar_cover_frame"] = {
-        "type": "panel", "size": [40, 22], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [120, 0],
+        "type": "panel", "size": [60, 22], "anchor_from": "top_left", "anchor_to": "top_left", "offset": [120, 0],
         "layer": 60,
         "controls": [{"hel_vis_cover@hel_umbra.data_control": {}},
                      {"cells": {"type": "stack_panel", "orientation": "horizontal", "size": ["100%", "100%"],
-                                "controls": [cover_cell("slot_7", "50%"), cover_cell("slot_8", "50%")],
+                                "controls": [cover_cell("slot_7", "33.333%"), cover_cell("slot_8", "33.333%"),
+                                             cover_cell("slot_9", "33.334%")],
                                 "bindings": [{"binding_type": "view", "source_control_name": "hel_vis_cover",
                                               "resolve_sibling_scope": True, "source_property_name": shown,
                                               "target_property_name": "#visible"}]}}]}
@@ -874,6 +949,7 @@ def main(argv=None):
     skill_button(bedrock)
     veil_fx(bedrock)
     hook_chain_fx(bedrock)
+    crescent_streak_fx(bedrock)
     java = port_java(a.java_src)
     narashi_staff(bedrock, java)
     b_problems, defined = validate_bedrock(bedrock)

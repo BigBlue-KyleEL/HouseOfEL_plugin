@@ -47,6 +47,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private ScytheNoMining noMining;
     private VeilStep veilStep;
     private ReapersHook reapersHook;
+    private CleavingCrescent crescent;
     private PactFx pactFx;
     private PactMenu pactMenu;
     /** Who held a weapon on the last tick (a full Umbra bar earned off-hand transforms once she takes it out). */
@@ -72,6 +73,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         skills.register(BubbleStream.DEFINITION);
         skills.register(VeilStep.DEFINITION);
         skills.register(ReapersHook.DEFINITION);
+        skills.register(CleavingCrescent.DEFINITION);
         WeaponRegistry weapons = new WeaponRegistry();
         String w = "weapons." + MIRIYOKU_SCYTHE + ".";
         weapons.register(new WeaponDefinition(MIRIYOKU_SCYTHE, cfg.getString(w + "owner", "miriyoku"),
@@ -80,7 +82,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 List.of(new WeaponForm("normal", "hel_weapons:miriyoku_scythe_normal"),
                         new WeaponForm("eclipse", "hel_weapons:miriyoku_scythe_eclipse")),
                 List.of(ReapingArc.DEFINITION.id(), PactService.DEFINITION.id(), VeilStep.DEFINITION.id(),
-                        ReapersHook.DEFINITION.id())));
+                        ReapersHook.DEFINITION.id(), CleavingCrescent.DEFINITION.id())));
         // Narashi's Sunset Bubbler (2026-11-07): Bubble Stream first; placeholder look until the staff model is in
         String n = "weapons." + NARASHI_STAFF + ".";
         weapons.register(new WeaponDefinition(NARASHI_STAFF, cfg.getString(n + "owner", "Narashi"),
@@ -123,6 +125,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
             veilStep.press(p);
         });
         skillBar.bind("Reaper's Hook", settings.skillBarReapersHookSlot, () -> settings.hookEnabled, reapersHook::press);
+        crescent = new CleavingCrescent(this, settings, items, platforms, sweep, reapingArc, this::state, effectCap,
+                MIRIYOKU_SCYTHE);
+        crescent.onUmbraChange(forms::afterUmbraChange);
+        pm.registerEvents(crescent, this);
+        skillBar.bind("Cleaving Crescent", settings.skillBarCrescentSlot, () -> settings.crescentEnabled, crescent::press);
         noMining = new ScytheNoMining(this, settings, items, platforms, java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF));
         pm.registerEvents(noMining, this);
         pm.registerEvents(new ScytheHold(this, settings, items, platforms, reapingArc, this::state, MIRIYOKU_SCYTHE), this);
@@ -153,6 +160,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (noMining != null) noMining.clearAll();
         if (veilStep != null) veilStep.clear();
         if (reapersHook != null) reapersHook.clear();
+        if (crescent != null) crescent.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();
