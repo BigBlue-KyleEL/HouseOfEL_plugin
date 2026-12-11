@@ -156,4 +156,17 @@ final class NarashiChecks {
         ally.damage(10);
         ctx.check(shield.shieldOf(ally) == 0 && ally.getHealth() < hp, "used up: popped, the rest went through");
     }
+
+    /** Bubble Lift: Levitation inside the column, Slow Falling (no Levitation) at the top, column ends on time. */
+    static void lift(NarashiTest.Ctx ctx, BubbleLift lift) {
+        LivingEntity rider = ctx.mob(EntityType.ZOMBIE, 0, 0, 0);   // stand-in rider (players in play)
+        UUID owner = UUID.randomUUID();
+        lift.open(owner, ctx.at.clone());
+        ctx.later(3, () -> ctx.check(rider.hasPotionEffect(PotionEffectType.LEVITATION), "Levitation inside the column"));
+        ctx.later(5, () -> rider.teleport(ctx.at.clone().add(0, lift.settings().height() - 0.3, 0)));
+        ctx.later(8, () -> ctx.check(rider.hasPotionEffect(PotionEffectType.SLOW_FALLING)
+                && !rider.hasPotionEffect(PotionEffectType.LEVITATION), "at the top: Slow Falling, no Levitation"));
+        ctx.later(lift.settings().ms() / 50 + 4, () -> ctx.check(!lift.columns.containsKey(owner), "column ended after "
+                + lift.settings().ms() / 1000.0 + " s"));
+    }
 }
