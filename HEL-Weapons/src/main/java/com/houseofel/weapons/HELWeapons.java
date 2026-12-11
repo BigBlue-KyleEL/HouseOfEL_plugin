@@ -142,6 +142,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         bubbleStream.addHooks(bubbleFeeding);
         narashiTest.add("feeding", ctx -> NarashiChecks.feeding(ctx, bigBubble, bubbleFeeding, bubbleStream));
         narashiTest.add("barrage", ctx -> NarashiChecks.barrage(ctx, bigBubble, bubbleFeeding));
+        BloomPop bloomPop = new BloomPop(this, BloomPop.Settings.from(section(nar, "bloom-pop")), bubbleFx);
+        bubbleFeeding.onFeed((bubble, at) -> bloomPop.onFeed(bubble));
+        narashiTest.add("bloom-pop", ctx -> NarashiChecks.bloomPop(ctx, bloomPop));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);

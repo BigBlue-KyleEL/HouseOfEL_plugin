@@ -105,4 +105,37 @@ final class NarashiChecks {
             else ctx.ok("no drop happened to land on a test zombie this run (random spots; not a failure)");
         });
     }
+
+    /** Bloom Pop: flowers only on grass / dirt with air above; never on stone; never replacing a block. */
+    static void bloomPop(NarashiTest.Ctx ctx, BloomPop bloom) {
+        org.bukkit.World w = ctx.at.getWorld();
+        int bx = ctx.at.getBlockX(), by = ctx.at.getBlockY() - 6, bz = ctx.at.getBlockZ();
+        java.util.List<org.bukkit.block.Block> touched = new java.util.ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                org.bukkit.block.Block g = w.getBlockAt(bx + dx, by, bz + dz);
+                g.setType((dx + dz) % 2 == 0 ? org.bukkit.Material.GRASS_BLOCK : org.bukkit.Material.STONE, false);
+                touched.add(g);
+                touched.add(g.getRelative(org.bukkit.block.BlockFace.UP));
+            }
+        }
+        org.bukkit.block.Block kept = w.getBlockAt(bx, by + 1, bz);   // a grass block that already has a fern on it
+        kept.setType(org.bukkit.Material.FERN, false);
+        org.bukkit.util.Vector above = new org.bukkit.util.Vector(bx + 0.5, by + 5, bz + 0.5);
+        int grown = 0;
+        for (int i = 0; i < 40; i++) if (bloom.bloom(w, above, null)) grown++;
+        int onGrass = 0, wrong = 0;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                org.bukkit.block.Block up = w.getBlockAt(bx + dx, by + 1, bz + dz);
+                boolean flower = bloom.settings().flowers().contains(up.getType());
+                if (flower && w.getBlockAt(bx + dx, by, bz + dz).getType() == org.bukkit.Material.GRASS_BLOCK) onGrass++;
+                else if (flower) wrong++;
+            }
+        }
+        ctx.check(grown > 0 && onGrass == grown, grown + " flowers grown, all on grass");
+        ctx.check(wrong == 0, "none on stone");
+        ctx.check(kept.getType() == org.bukkit.Material.FERN, "the fern already there was not replaced");
+        ctx.later(200, () -> touched.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));   // leave the sky clean
+    }
 }

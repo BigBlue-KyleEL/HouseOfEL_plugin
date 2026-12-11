@@ -83,6 +83,15 @@ narashi:
     heal: 2                     # health points (1 heart)
     hit-radius: 0.8
     max-drops: 60
+  bloom-pop:                    # real, permanent vanilla flowers grow under the Big Bubble as it rises (each feed)
+    enabled: true
+    per-feed: 1                 # tries per feed
+    max-per-bubble: 12
+    radius: 1.5                 # around the spot under the bubble
+    max-depth: 12               # how far down it looks for the ground
+    # ONLY on these blocks, ONLY with air above, never replacing anything; placed as Narashi (protection + CoreProtect see it)
+    ground: [GRASS_BLOCK, DIRT, COARSE_DIRT, PODZOL, ROOTED_DIRT]
+    flowers: [POPPY, DANDELION, ORANGE_TULIP, PINK_TULIP, RED_TULIP, ALLIUM, OXEYE_DAISY, CORNFLOWER]
   lather:                       # soaping the same enemy stacks; each stack makes its chain pop hit harder
     max-stacks: 3
     stack-interval-ms: 750      # at most one new stack this often (a machine-gun burst is not an instant 3)
