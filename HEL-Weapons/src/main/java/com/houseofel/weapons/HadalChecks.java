@@ -69,4 +69,13 @@ final class HadalChecks {
             floor.forEach(b -> b.setType(org.bukkit.Material.AIR, false));
         });
     }
+
+    static void drowned(NarashiTest.Ctx ctx, DrownedFear fear) {
+        org.bukkit.entity.Drowned d = (org.bukkit.entity.Drowned) ctx.mobAi(EntityType.DROWNED, 3, 0, 0);
+        LivingEntity bait = ctx.mob(EntityType.ZOMBIE, 0, 0, 0);
+        ctx.later(4, () -> {
+            d.setTarget(bait);
+            ctx.check(fear.keepAway(ctx.at) == 1 && d.getTarget() == null, "drowned near him dropped its target and backs off");
+        });
+    }
 }

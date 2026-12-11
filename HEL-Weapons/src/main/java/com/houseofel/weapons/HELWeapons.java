@@ -269,6 +269,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 bubbleFx, platforms, settings.viewRange);
         pm.registerEvents(krakensMaw, this);
         narashiTest.add("krakens-maw", ctx -> HadalChecks.maw(ctx, krakensMaw));
+        DrownedFear drownedFear = new DrownedFear(this, had == null || had.getBoolean("drowned-fear.enabled", true),
+                had == null ? 10 : had.getDouble("drowned-fear.radius", 10), items, HADAL_KNELL);
+        pm.registerEvents(drownedFear, this);
+        narashiTest.add("drowned-fear", ctx -> HadalChecks.drowned(ctx, drownedFear));
         // [hadal end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);

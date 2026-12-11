@@ -291,6 +291,8 @@ hadal:
     undertow: 0.14              # inward pull a tick (with a swirl), + Slowness II
     ally-damage-reduction: 0.3  # players inside (Breakwater's)
     crash: {damage: 9, radius: 4.5}
+  # ---- hidden features (Kyle, 2026-10-13) ----
+  drowned-fear: {enabled: true, radius: 10}   # Drowned keep their distance while he carries the anchor
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
