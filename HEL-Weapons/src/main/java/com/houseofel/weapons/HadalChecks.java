@@ -87,8 +87,12 @@ final class HadalChecks {
     }
 
     static void skip(NarashiTest.Ctx ctx, HadalKnell hadal, SkippingStone stone) {
-        org.bukkit.block.Block w = ctx.at.clone().add(0, -1, 0).getBlock();
-        w.setType(org.bukkit.Material.WATER, false);
+        java.util.List<org.bukkit.block.Block> pool = new java.util.ArrayList<>();
+        for (int dx = -1; dx <= 2; dx++) {
+            org.bukkit.block.Block b = ctx.at.clone().add(dx, -1, 0).getBlock();
+            b.setType(org.bukkit.Material.WATER, false);
+            pool.add(b);
+        }
         HadalKnell.Anchor a = hadal.testStuck(UUID.randomUUID(), ctx.at.getWorld(), ctx.at.toVector().add(new Vector(0, 0.2, 0)));
         a.state = HadalKnell.State.FLYING;
         a.vel = new Vector(0.8, -0.4, 0);
@@ -97,7 +101,7 @@ final class HadalChecks {
         a.vel = new Vector(0.1, -0.4, 0);
         a.pos = ctx.at.toVector().add(new Vector(0, 0.2, 0));
         ctx.check(!stone.skip(a), "too slow: no skip");
-        ctx.later(2, () -> w.setType(org.bukkit.Material.AIR, false));
+        ctx.later(2, () -> pool.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
     }
 
     static void boat(NarashiTest.Ctx ctx, HadalKnell hadal, AnchorBoat boat) {
