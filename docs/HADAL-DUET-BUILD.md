@@ -1,0 +1,112 @@
+# Kyle's Hadal Knell: the Duet build (2026-12-12)
+
+**Branch `hadal-duet`**, stacked on `ducky-duet` → `miriyoku-duet` → `narashi-duet`, so dev runs all four untested
+builds. Worktree `D:\Projects\House of EL\Plugin-Source-Hadal`. Not merged, not pushed; dev server only.
+**Merge order:** narashi → miriyoku → ducky → hadal.
+
+## Status: BUILT ON A PLACEHOLDER ANCHOR + HEADLESS-CHECKED. NOTHING SEEN IN-GAME
+No code or asset existed before; everything is new on a **placeholder 16x16 pixel anchor**. Build green (HEL-Weapons
+100 tests, 0 failures); dev restarted headless after each piece with nobody online; boot clean (usual MythicMobs /
+Denizen / FAWE-update lines); `/hel weapon duet-test all`: **110 checks across all four weapons, 0 failures**. The
+throw / pull feel (arcs, ramp, slingshot, drags, wrapping) can only be judged by playing.
+
+## What was built (one commit each)
+| Commit | Piece |
+|---|---|
+| `ae8c92c` | Throw & Pull core: item, throw / charge, pull ramp, stuck → snare → tension → rip free, sneak-pull haul, hook (normal / heavy), chain wrapping, drags, safety, snap-back; pack **1.0.28** |
+| `dfa647c` | Team chain: Mooring Line, catch / pick up, one throw, tug-of-war |
+| `fa43b0c` | Heavy Bash / Wrecking Swing (left click) + Ballast |
+| `e36bc89` | Breakwater / Ship's Bell (F) |
+| `fe11e41` | Pressure meter + Kraken's Maw (sneak + F) |
+| `6fa1308` `1b848ac` `91a8372` `2d77673` | Hidden: Drowned Fear, Tide Call, Skipping Stone, Anchor Boat |
+| `8113f84` | duet-test fix |
+
+## How it works (config `hadal:`; item `/hel weapon give BigBlue0527 hadal_knell`)
+- **Right click.** Anchor in hand: tap (< 0.25 s) = short throw (0.8 b/t); hold + release = charged (up to 1.8 b/t at 1 s),
+  pearl-style arc (gravity 0.05). Anchor out: hold = pull, 0.3 → 1.6 b/t over 1.5 s, always toward where he is now
+  (step aside = slingshot), along the chain's bends.
+- **Stuck** (any solid block, no damage to it): normal pull → **snare** (everything within 0.9 of any chain segment:
+  rooted + 4 damage) → 1.5 s **tension** (1.5 crush damage twice a second, nudged toward the anchor) → rips free and
+  flies back as a **Return Strike** (2 → 9 damage with speed, once per mob per pass). **Sneak-pull** = haul him to it.
+- **Hooked:** normal mobs are dragged to him (unhooked within 2.5); **heavy** list (Ravager, Iron Golem, Warden, Elder
+  Guardian, Wither, Ender Dragon) = a moving stuck anchor (snare / tension / tear, or sneak-pull haul). A **boat** is
+  hooked and towed like a mob.
+- **Impact** on landing / hitting: 3 + 4 × charge + 0.4 × blocks fallen, capped at 9, within 1.5.
+- **Chain:** 16 blocks; bend points where a block cuts the line (max 6), removed when the line is clear again; pulled
+  anchors come back around them; snares test every segment. **Momentum + chain out = drag** (him + holders) unless he
+  is pulling; a fleeing heavy drags him too; he stops at a wall (the anchor drops there).
+- **Safety:** no fall damage for 3 s after any drag / haul / tug; the chain snaps and the anchor recalls before a drag
+  toward lava or the void; it snaps home on logout, death, world change, a teleport > 24 blocks, or its chunk unloading.
+- **Team chain:** a teammate sneaking within 1.3 of the chain holds on and moves with him when he's dragged / hauled
+  (a normal pull doesn't reel them: Lifeline), no fall damage; a sneaking teammate catches it mid-flight or picks it up
+  off the ground; their right click throws it once; Kyle pulling while they carry it yanks them to him.
+- **Left click:** in hand = **Heavy Bash** (9 in a 120° 3.5-block front, knockback, 1.2 s); out = **Wrecking Swing**
+  (yanked to a 5-block radius, one full circle in 0.6 s, 7 + knockback outward, rips a stuck anchor free; 2.5 s).
+- **Ballast:** anchor in hand = knockback immunity + 15% less damage, no slowdown.
+- **F:** in hand = **Breakwater** (anchor slammed into the ground at his feet and left planted; 4-block dome 8 s:
+  players inside take 30% less, mob projectiles entering stop dead; 15 s); out = **Ship's Bell** (every mob within 12
+  targets him 5 s; 10 s).
+- **Pressure + Kraken's Maw:** Pressure 0–100 from snares (10 a mob), crush ticks (2), hooks (5), the Bell (5) and damage
+  soaked behind Breakwater; drains 2/s after 15 s without a feed; Java boss bar. Full → **sneak + F**: 8 s whirlpool,
+  radius 7, at the anchor (or planted at his feet): swirling undertow + Slowness II on enemies, players inside take 30%
+  less; ends with a crash: 9 within 4.5 + knockback.
+- **Hidden:** **Drowned Fear** (Drowned within 10 back off and can't target him while he carries it) · **Tide Call**
+  (thunderstorm: lightning *effect* on the held anchor, 3%/s, harmless; max-charge landing calls one down + 2 damage) ·
+  **Skipping Stone** (low tap throws within 20° of level skip on water up to 4 times) · **Anchor Boat** (a thrown anchor
+  landing in water floats; jump on it to ride, W / S sail where he looks, sneak off).
+
+## Effects (placeholder art `tools/weapons/make_anchor_fx.py`)
+Deep-sea palette on the Style Guide structure (sea-foam highlight, iron + abyss-blue body, near-black depths), crisp
+pixels. Bedrock viewers: `hel_weapons:anchor` (anchor sprite re-sent each tick), `anchor_chain` (textured chain-link
+quads per ≤ 2-block segment), `maw_swirl`, `breakwater`, shared `pop_abyss` chunks. Java: the anchor as an item_display,
+dust chains / domes / spirals, item-crumb chunks.
+
+## Shared files touched
+`HELWeapons.java` (weapon + skill registration), `config.yml` (`hadal:`), `tools/weapons/port_spike_packs.py`
+(`hadal_fx`, `hadal_mapping`, BEDROCK_VERSION **1.0.28**), `tools/weapons/make_bubble_fx.py` (abyss chunk sheet).
+New Geyser mapping `custom_mappings/hadal_knell.json`. Uses ducky's `CombatListener.ROUTES` hook (no further change).
+
+## Dev server (backups `plugin-backups/hadal-duet-20261212/`)
+| File | Before (ducky build) | After |
+|---|---|---|
+| `HEL-Weapons-0.1.0-SNAPSHOT.jar` | `6bb5c66eac82` | `9ce34597d5ef` |
+| `HEL-Weapons.mcpack` | 1.0.27 `89e6a7d7b9b0` | **1.0.28** `6b806493a585` |
+| `HEL-Weapons-Java.zip` | `6e666b13aafc` | `ca6bbe29072f` |
+| `custom_mappings/hadal_knell.json` | — | new |
+| `HEL-Weapons/config.yml` | `HEL-Weapons-config.before-hadal-block.yml` | `hadal:` block appended |
+
+## Decisions Duet made (24)
+1. Placeholder 16x16 pixel anchor on a stick base until the real model exists.
+2. Tap = held < 0.25 s; full charge at 1 s; throw speeds 0.8 / 1.8 b/t; gravity 0.05.
+3. Pull ramp 0.3 → 1.6 b/t over 1.5 s.
+4. Impact 3 + 4 × charge + 0.4 per block fallen; Return Strike 2 → 9 with speed; both capped at 9 (Narashi's top: 10).
+5. Snare 4 damage + root; crush 1.5 twice a second; snare reach 0.9 from the chain.
+6. A pulled anchor meeting a wall drops there (LYING).
+7. Boats are hooked and towed like mobs (first step of "Tow Line"; a boat someone steers is moved by their client).
+8. Chain wrapping: up to 6 bend points, straight line between them; no physics rope.
+9. Drag speed = 80% of the anchor's speed (0.5 for a fleeing heavy); the anchor loses 15% a tick while dragging.
+10. No fall damage for 3 s after any chain movement.
+11. Lava / void check 5 blocks ahead of a drag or haul.
+12. Teleports farther than 24 blocks snap the anchor home.
+13. Mooring Line reach 1.3 blocks; catch / pick-up reach 1.3; carrier's throw 1.2 b/t; tug-of-war 0.8 b/t.
+14. Heavy Bash 9 / 3.5 / 120° / 1.2 s; Wrecking Swing radius 5, 0.6 s, 7 damage, 2.5 s.
+15. Ballast 15% damage reduction.
+16. Breakwater: radius 4, 8 s, 30% reduction, stops mob (not player) projectiles, 15 s cooldown; plants the anchor.
+17. Ship's Bell: 12 blocks, 5 s forced target, 10 s cooldown.
+18. Pressure: max 100; snare 10 / crush 2 / hook 5 / bell 5 / soaked damage 1:1; drains 2/s after 15 s idle.
+19. Pressure shown as a boss bar (Kyle is on Java).
+20. Kraken's Maw: 8 s, radius 7, undertow 0.14 with a swirl, Slowness II, 30% ally reduction, crash 9 within 4.5.
+21. Drowned Fear radius 10.
+22. Tide Call: 3% a second for the held-anchor strike (only under open sky); landing trickle 2 damage within 2.
+23. Skipping Stone: low = within 20° of level, ≥ 0.5 b/t horizontal, up to 4 skips.
+24. Anchor Boat: invisible armor-stand seat, 0.25 b/t, W / S only (where he looks), stays on water.
+
+## Not built / known gaps
+- **Coil trap** (a full loop of chain around mobs) — not built (needs the swept-angle tracking; logged for later).
+- **Threat tags** (Control / Tank raise threat) — no shared threat system yet; the Bell's taunt is built directly.
+- **Slack chain look** (lying loose on the ground) — the chain is always drawn straight between points.
+- **Pendulum swing** (parked by Kyle) — not built.
+- The chain wraps on blocks only, not trees as special shapes; at most 6 bends.
+- A boat that someone is steering ignores the tow (its driver's client moves it).
+- Anchor Boat: Bedrock viewers see him sitting on nothing but the anchor sprite (the seat is invisible).
+- Real anchor model, animations, item rules: out of scope.
