@@ -117,5 +117,5 @@ Not touched: WeaponItems, ScytheNoMining, FormService, HEL-WeaponsExt, client mo
   not been seen together in-game.
 - The Chop's stance uses `isHandRaised` (held right click); a very short click may start and end it at once (tiny slam).
 - Notes x Big Bubble's "spread includes notes": the spread counts notes but shows only bubbles.
-- Glowing Elytra is Java-only; if the server crashes during Aura Mode, the worn elytra keeps teal wings until he next
-  takes it off with Aura Mode off (the 10-tick check resets it).
+- Glowing Elytra is Java-only; after a crash during Aura Mode the worn elytra is reset by the half-second check the next
+  time he is online outside Aura Mode.
