@@ -212,6 +212,11 @@ ducky:
     recoil:                     # firing at a wall this close pushes him back
       wall-range: 3.9
       push: 0.39
+  return-39:                    # Aura Mode: a killing hit (or the void) -> back where he was 39 s ago
+    enabled: true
+    seconds: 39
+    full-returns: 3             # "3.9 per day": 3 full returns ...
+    last-share: 0.9             # ... and the 4th at 90% of the saved health; then none until the next real day
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)

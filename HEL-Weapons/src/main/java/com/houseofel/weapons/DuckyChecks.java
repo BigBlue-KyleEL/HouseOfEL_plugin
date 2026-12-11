@@ -33,4 +33,14 @@ final class DuckyChecks {
         ctx.check(!b.popped, "notes feed, never detonate");
         ctx.later(2, () -> b.popped = true);
     }
+
+    /** Return to 39 s Ago: the safety check on saved spots (air over ground = safe; in a block / over the void = not). */
+    static void return39(NarashiTest.Ctx ctx) {
+        org.bukkit.block.Block floor = ctx.at.clone().add(0, -1, 0).getBlock();
+        floor.setType(org.bukkit.Material.STONE, false);
+        ctx.check(ReturnTo39.safe(ctx.at), "standing on a block: safe");
+        ctx.check(!ReturnTo39.safe(ctx.at.clone().add(0, -1, 0)), "inside a block: not safe");
+        ctx.check(!ReturnTo39.safe(ctx.at.clone().add(5, 0, 5)), "over 40+ blocks of air: not safe");
+        ctx.later(2, () -> floor.setType(org.bukkit.Material.AIR, false));
+    }
 }

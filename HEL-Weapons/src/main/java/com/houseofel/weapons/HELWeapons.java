@@ -220,6 +220,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         noteBullets = new NoteBullets(this, NoteBullets.Settings.from(section(duc, "note-bullets")), sweep, duckyFx, duckyLeek,
                 () -> bubbleFeeding);
         narashiTest.add("note-bullets", ctx -> DuckyChecks.noteFeed(ctx, bigBubble, bubbleFeeding));
+        ReturnTo39 return39 = new ReturnTo39(this, ReturnTo39.Settings.from(section(duc, "return-39")), duckyLeek, duckyFx);
+        pm.registerEvents(return39, this);
+        narashiTest.add("return-39", ctx -> DuckyChecks.return39(ctx));
         // [ducky end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
