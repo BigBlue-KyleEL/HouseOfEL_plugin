@@ -89,4 +89,24 @@ final class MiriyokuChecks {
         ctx.check(ReapersTally.withBonus(1, 0.5) == 2 && ReapersTally.withBonus(0, 0.5) == 1, "always at least +1");
         ctx.ok("night now: " + tally.night(ctx.at.getWorld()));
     }
+
+    /** Axolotl Friend: an axolotl near her targets the (underwater) mob she hit; one far away is not called. */
+    static void axolotlFriend(NarashiTest.Ctx ctx, AxolotlFriend friend) {
+        java.util.List<org.bukkit.block.Block> water = new java.util.ArrayList<>();
+        for (int dx = -1; dx <= 4; dx++) for (int dy = 0; dy <= 1; dy++) {
+            org.bukkit.block.Block b = ctx.at.clone().add(dx, dy, 0).getBlock();
+            b.setType(org.bukkit.Material.WATER, false);
+            water.add(b);
+        }
+        org.bukkit.entity.Axolotl ax = (org.bukkit.entity.Axolotl) ctx.mobAi(EntityType.AXOLOTL, 0, 0, 0);
+        org.bukkit.entity.Axolotl farAx = (org.bukkit.entity.Axolotl) ctx.mobAi(EntityType.AXOLOTL, 0, 0, friend.settings().radius() + 8);
+        LivingEntity prey = ctx.mob(EntityType.DROWNED, 3, 0, 0);
+        ctx.later(2, () -> {
+            int n = friend.rally(ctx.at, prey);
+            ctx.check(n == 1, "one axolotl in range called (" + n + ")");
+            ctx.check(prey.equals(ax.getTarget()), "it goes for the mob she hit");
+            ctx.check(farAx.getTarget() == null, "the far one is left alone");
+        });
+        ctx.later(6, () -> water.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
+    }
 }

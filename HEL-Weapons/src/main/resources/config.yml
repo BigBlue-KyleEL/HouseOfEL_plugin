@@ -183,6 +183,12 @@ miriyoku:
     bonus: 0.5                  # +50% XP, at least +1
     night-from: 13000
     night-to: 23000
+  axolotl-friend:               # in water with the scythe: axolotls follow her and attack what she hits
+    enabled: true
+    radius: 16
+    keep-distance: 3
+    speed: 1.3
+    help-seconds: 6             # they go for the mob she hit within this long
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)

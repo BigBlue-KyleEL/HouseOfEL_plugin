@@ -195,6 +195,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 MIRIYOKU_SCYTHE, settings.viewRange);
         pm.registerEvents(reapersTally, this);
         narashiTest.add("reapers-tally", ctx -> MiriyokuChecks.reapersTally(ctx, reapersTally));
+        AxolotlFriend axolotlFriend = new AxolotlFriend(this, AxolotlFriend.Settings.from(section(miri, "axolotl-friend")),
+                items, sweep, MIRIYOKU_SCYTHE);
+        pm.registerEvents(axolotlFriend, this);
+        narashiTest.add("axolotl-friend", ctx -> MiriyokuChecks.axolotlFriend(ctx, axolotlFriend));
         // [miriyoku hidden features end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
