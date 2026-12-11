@@ -302,7 +302,9 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         long heldMs = 0;
         if (!kind.equals("swing") || holding(p, now)) {   // a tap (swing) on its own is never a hold
             long[] h = holds.computeIfAbsent(p.getUniqueId(), k -> new long[]{now, now});
-            if (!kind.equals("swing") && !kind.equals("held")) h[1] = now;   // only real inputs extend a hold
+            // only a real hold extends it: the hand raised (hold-to-use item) or a held block hit. Taps on blocks arrive
+            // as single "use" inputs; machine-gun tapping must never add up to a Big Bubble.
+            if (kind.equals("hold") || kind.equals("block-hit")) h[1] = now;
             heldMs = now - h[0];
         }
         // Kyle 2026-12-11: tap / short hold = Stream, longer hold = Big Bubble, crouch + hold = Lift, crouched = no stream
