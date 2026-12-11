@@ -167,6 +167,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 NARASHI_STAFF);
         pm.registerEvents(creeperScare, this);
         narashiTest.add("creeper-scare", ctx -> NarashiChecks.creeperScare(ctx, creeperScare));
+        FireFizz fireFizz = new FireFizz(FireFizz.Settings.from(section(nar, "fire-fizz")), bubbleFx);
+        bubbleStream.addHooks(fireFizz);
+        narashiTest.add("fire-fizz", ctx -> NarashiChecks.fireFizz(ctx, fireFizz));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);

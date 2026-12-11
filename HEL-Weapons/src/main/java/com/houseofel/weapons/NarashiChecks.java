@@ -241,4 +241,25 @@ final class NarashiChecks {
             far.remove();
         });
     }
+
+    /** Fire Fizz: a bubble through a fire block puts it out; a campfire is left alone; a burning ally is put out. */
+    static void fireFizz(NarashiTest.Ctx ctx, FireFizz fizz) {
+        org.bukkit.World w = ctx.at.getWorld();
+        org.bukkit.block.Block floor = ctx.at.clone().add(0, -1, 0).getBlock(), fire = ctx.at.getBlock();
+        org.bukkit.block.Block floor2 = ctx.at.clone().add(2, -1, 0).getBlock(), camp = ctx.at.clone().add(2, 0, 0).getBlock();
+        floor.setType(org.bukkit.Material.NETHERRACK, false);
+        fire.setType(org.bukkit.Material.FIRE, false);
+        floor2.setType(org.bukkit.Material.STONE, false);
+        camp.setType(org.bukkit.Material.CAMPFIRE, false);
+        boolean popped = fizz.touch(null, w, ctx.at.toVector().add(new org.bukkit.util.Vector(0, 0.6, 0)));
+        ctx.check(popped && fire.getType() == org.bukkit.Material.AIR, "fire block put out, bubble popped");
+        boolean campHit = fizz.touch(null, w, camp.getLocation().add(0.5, 0.5, 0.5).toVector());
+        ctx.check(!campHit && camp.getType() == org.bukkit.Material.CAMPFIRE, "campfire left alone");
+        LivingEntity ally = ctx.mob(EntityType.ZOMBIE, -3, 0, 0);   // stand-in for a burning ally player
+        ally.setFireTicks(200);
+        ctx.check(fizz.fizz(ally) && ally.getFireTicks() <= 0, "burning ally put out");
+        ctx.later(2, () -> {
+            for (org.bukkit.block.Block b : java.util.List.of(fire, camp, floor, floor2)) b.setType(org.bukkit.Material.AIR, false);
+        });
+    }
 }
