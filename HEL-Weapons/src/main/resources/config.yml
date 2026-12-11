@@ -293,6 +293,10 @@ hadal:
     crash: {damage: 9, radius: 4.5}
   # ---- hidden features (Kyle, 2026-10-13) ----
   drowned-fear: {enabled: true, radius: 10}   # Drowned keep their distance while he carries the anchor
+  tide-call:                    # thunderstorm: lightning (effect only) strikes the held anchor; a max-charge throw's landing calls one down
+    enabled: true
+    held-strike-chance-per-second: 0.03   # out in the open, anchor in hand; no damage to him
+    landing-damage: 2           # the small trickle at a max-charge landing
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)

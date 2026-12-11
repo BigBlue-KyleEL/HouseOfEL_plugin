@@ -78,4 +78,11 @@ final class HadalChecks {
             ctx.check(fear.keepAway(ctx.at) == 1 && d.getTarget() == null, "drowned near him dropped its target and backs off");
         });
     }
+
+    static void tide(NarashiTest.Ctx ctx, TideCall tide) {
+        LivingEntity husk = ctx.mob(EntityType.HUSK, 1, 0, 0);
+        double hp = husk.getHealth();
+        ctx.check(tide.strike(ctx.at, null) == 1 && husk.getHealth() < hp, "landing strike: lightning effect + a small trickle");
+        ctx.check(husk.getFireTicks() <= 0, "no fire from it");
+    }
 }

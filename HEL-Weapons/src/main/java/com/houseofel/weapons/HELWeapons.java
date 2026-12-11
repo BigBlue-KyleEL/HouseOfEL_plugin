@@ -273,6 +273,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 had == null ? 10 : had.getDouble("drowned-fear.radius", 10), items, HADAL_KNELL);
         pm.registerEvents(drownedFear, this);
         narashiTest.add("drowned-fear", ctx -> HadalChecks.drowned(ctx, drownedFear));
+        TideCall tideCall = new TideCall(this, had == null || had.getBoolean("tide-call.enabled", true),
+                had == null ? 0.03 : had.getDouble("tide-call.held-strike-chance-per-second", 0.03),
+                had == null ? 2 : had.getDouble("tide-call.landing-damage", 2), hadal, sweep);
+        narashiTest.add("tide-call", ctx -> HadalChecks.tide(ctx, tideCall));
         // [hadal end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
