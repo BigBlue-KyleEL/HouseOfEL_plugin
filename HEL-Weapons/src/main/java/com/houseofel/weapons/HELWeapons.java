@@ -258,6 +258,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(hadal, this);
         narashiTest.add("hadal-snare", ctx -> HadalChecks.snare(ctx, hadal));
         pm.registerEvents(new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal), this);
+        pm.registerEvents(new HadalMelee(this, HadalMelee.Settings.from(section(had, "melee")), hadal, sweep, bubbleFx), this);
         // [hadal end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);

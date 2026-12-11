@@ -274,6 +274,10 @@ hadal:
     catch-radius: 1.3
     tug-speed: 0.8              # Kyle pulling while a teammate carries it yanks them to him
     carrier-throw-speed: 1.2
+  melee:                        # left click: Heavy Bash (in hand) / Wrecking Swing (anchor out); Ballast passive
+    heavy-bash: {damage: 9, reach: 3.5, arc-degrees: 120, cooldown-ms: 1200, knockback: 0.8}
+    wrecking-swing: {radius: 5, ticks: 12, damage: 7, knockback: 0.9, cooldown-ms: 2500}
+    ballast: {enabled: true, damage-reduction: 0.15}   # anchor in hand: knockback immunity + 15% less damage
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
