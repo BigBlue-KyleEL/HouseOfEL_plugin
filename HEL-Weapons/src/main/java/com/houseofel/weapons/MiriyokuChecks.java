@@ -71,4 +71,15 @@ final class MiriyokuChecks {
             ctx.at.getWorld().getNearbyEntities(ctx.at, 6, 6, 6).forEach(e -> { if (e instanceof org.bukkit.entity.Item) e.remove(); });
         });
     }
+
+    /** Shadow Stroll: the rule (night + sneaking + carrying, not a boss, not recently hit). */
+    static void shadowStroll(NarashiTest.Ctx ctx, ShadowStroll stroll) {
+        long b = stroll.settings().brokenMs();
+        ctx.check(ShadowStroll.hidden(true, true, true, false, Long.MAX_VALUE, b), "night + sneaking + scythe: hidden");
+        ctx.check(!ShadowStroll.hidden(false, true, true, false, Long.MAX_VALUE, b), "day: seen");
+        ctx.check(!ShadowStroll.hidden(true, false, true, false, Long.MAX_VALUE, b), "not sneaking: seen");
+        ctx.check(!ShadowStroll.hidden(true, true, true, false, 1000, b), "a mob she just hit: seen");
+        ctx.check(!ShadowStroll.hidden(true, true, true, true, Long.MAX_VALUE, b), "bosses: seen");
+        ctx.ok("night now: " + stroll.night(ctx.at.getWorld()) + " (world time " + ctx.at.getWorld().getTime() + ")");
+    }
 }

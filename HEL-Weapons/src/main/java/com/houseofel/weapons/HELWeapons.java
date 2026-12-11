@@ -187,6 +187,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 MIRIYOKU_SCYTHE, settings.viewRange);
         pm.registerEvents(galeHarvest, this);
         narashiTest.add("gale-harvest", ctx -> MiriyokuChecks.galeHarvest(ctx, galeHarvest));
+        ShadowStroll shadowStroll = new ShadowStroll(this, ShadowStroll.Settings.from(section(miri, "shadow-stroll")), items,
+                MIRIYOKU_SCYTHE);
+        pm.registerEvents(shadowStroll, this);
+        narashiTest.add("shadow-stroll", ctx -> MiriyokuChecks.shadowStroll(ctx, shadowStroll));
         // [miriyoku hidden features end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);

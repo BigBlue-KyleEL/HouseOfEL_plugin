@@ -172,6 +172,12 @@ miriyoku:
     reach: 3.5                  # the swing's half-circle in front of her
     max-per-swing: 12
     crops: [WHEAT, CARROTS, POTATOES, BEETROOTS, NETHER_WART]
+  shadow-stroll:                # sneaking at night with the scythe: hostile mobs don't notice her
+    enabled: true
+    night-from: 13000           # world time
+    night-to: 23000
+    broken-seconds: 6           # a mob she hit in the last 6 s still sees her
+    radius: 24                  # mobs that already had her lose her within this
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
