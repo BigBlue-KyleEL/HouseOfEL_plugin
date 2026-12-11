@@ -236,6 +236,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         Concert concert = new Concert(duc == null || duc.getBoolean("concert.enabled", true));
         noteBullets.listen(concert);
         narashiTest.add("concert", ctx -> DuckyChecks.concert(ctx, concert));
+        Encore encore = new Encore(this, Encore.Settings.from(section(duc, "encore")), sweep, duckyFx);
+        noteBullets.listen(encore);
+        narashiTest.add("encore", ctx -> DuckyChecks.encore(ctx, encore));
         // [ducky end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);

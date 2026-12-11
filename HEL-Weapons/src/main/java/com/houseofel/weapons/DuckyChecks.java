@@ -75,4 +75,13 @@ final class DuckyChecks {
         ctx.check(!concert.hitBlock(null, stone), "stone: nothing");
         ctx.later(2, () -> { nb.setType(org.bukkit.Material.AIR, false); stone.setType(org.bukkit.Material.AIR, false); });
     }
+
+    /** Encore: the 39th hit in a row completes it, and the count starts over. */
+    static void encore(NarashiTest.Ctx ctx, Encore encore) {
+        java.util.UUID who = java.util.UUID.randomUUID();
+        boolean early = false;
+        for (int i = 1; i < encore.settings().hits(); i++) early |= encore.count(who);
+        ctx.check(!early && encore.count(who), "fires on hit " + encore.settings().hits() + ", not before");
+        ctx.check(!encore.count(who), "then counts from zero again");
+    }
 }
