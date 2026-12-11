@@ -180,6 +180,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 MIRIYOKU_SCYTHE, settings.viewRange);
         pm.registerEvents(twinRifts, this);
         narashiTest.add("twin-rifts", ctx -> MiriyokuChecks.twinRifts(ctx, twinRifts));
+        Exhale exhale = new Exhale(this, Exhale.Settings.from(section(miri, "exhale")), sweep, platforms, settings.viewRange);
+        forms.onExitEclipse(exhale::exhale);
+        narashiTest.add("exhale", ctx -> MiriyokuChecks.exhale(ctx, exhale));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);

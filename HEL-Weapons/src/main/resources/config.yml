@@ -160,6 +160,12 @@ miriyoku:
     max-link-distance: 160      # blocks between the two (same world only)
     radius: 1.1                 # rift size; what touches it passes
     reentry-ms: 2000            # the same one can't go back for this long
+  exhale:                       # Eclipse Form ends -> the scythe plants at her feet and detonates
+    enabled: true
+    plant-ticks: 15             # void pulls in for this long first (0.75 s)
+    radius: 5
+    damage: 8                   # enemies only; no blocks; players never hurt
+    knockback: 0.7
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)

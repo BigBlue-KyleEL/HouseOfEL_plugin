@@ -28,4 +28,19 @@ final class MiriyokuChecks {
         ctx.later(rifts.settings().openMs() / 50 + 4, () -> ctx.check(!rifts.pairs.containsKey(owner), "pair closed after "
                 + rifts.settings().openMs() / 1000.0 + " s"));
     }
+
+    /** Exhale: the planted scythe detonates after plant-ticks; enemies within the radius are hit, one outside is not. */
+    static void exhale(NarashiTest.Ctx ctx, Exhale exhale) {
+        // husks: zombies burn in daylight at the sky test spot, which spoils the health check
+        LivingEntity near = ctx.mob(EntityType.HUSK, 2, 0, 0), far = ctx.mob(EntityType.HUSK, exhale.settings().radius() + 4, 0, 0);
+        double nearHp = near.getHealth(), farHp = far.getHealth();
+        long before = exhale.hits();
+        exhale.plant(ctx.at, null);
+        ctx.later(exhale.settings().plantTicks() - 2, () -> ctx.check(near.getHealth() == nearHp, "nothing yet while planted"));
+        ctx.later(exhale.settings().plantTicks() + 3, () -> {
+            ctx.check(exhale.hits() - before == 1, "detonation hit 1 enemy (" + (exhale.hits() - before) + ")");
+            ctx.check((!near.isValid() || near.getHealth() < nearHp) && far.getHealth() == farHp, "near zombie hurt, far one not (near " + nearHp + " -> "
+                    + (near.isValid() ? near.getHealth() : -1) + ", far " + farHp + " -> " + far.getHealth() + ")");
+        });
+    }
 }
