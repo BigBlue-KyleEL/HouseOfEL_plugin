@@ -63,7 +63,7 @@ public final class WeaponCommand implements TabExecutor {
 
     private void give(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            sender.sendMessage("Usage: /hel weapon give <player> <weapon_id>");
+            sender.sendMessage("Usage: /hel weapon give <player> <weapon_id> [form]");
             return;
         }
         Player target = Bukkit.getPlayerExact(args[1]);
@@ -76,9 +76,22 @@ public final class WeaponCommand implements TabExecutor {
             sender.sendMessage("Unknown weapon " + args[2] + ". Known: " + weapons.all().stream().map(WeaponDefinition::id).toList());
             return;
         }
-        var leftover = target.getInventory().addItem(items.create(weapon.get(), weapon.get().defaultForm()));
+        // optional form (Kyle 2026-12-11: an Eclipse scythe as its own item for testing, no typing on mobile)
+        WeaponForm form = weapon.get().defaultForm();
+        if (args.length >= 4) {
+            Optional<WeaponForm> f = weapon.get().form(args[3].toLowerCase(Locale.ROOT));
+            if (f.isEmpty()) {
+                sender.sendMessage(weapon.get().id() + " has no form " + args[3] + ".");
+                return;
+            }
+            form = f.get();
+        }
+        // like the form command: an Eclipse weapon comes with full Umbra, or the empty bar would turn it back at once
+        if (form.id().equals("eclipse")) states.apply(target).umbra.set(settings.umbraMax, settings.umbraMax);
+        var leftover = target.getInventory().addItem(items.create(weapon.get(), form));
         leftover.values().forEach(s -> target.getWorld().dropItemNaturally(target.getLocation(), s));
-        sender.sendMessage("Gave " + weapon.get().displayName() + " (" + weapon.get().id() + ") to " + target.getName() + ".");
+        sender.sendMessage("Gave " + weapon.get().displayName() + " (" + weapon.get().id() + ", " + form.id() + ") to "
+                + target.getName() + ".");
     }
 
     private Player targetOf(CommandSender sender, String[] args, int index) {
@@ -203,6 +216,7 @@ public final class WeaponCommand implements TabExecutor {
         } else if (args[0].equalsIgnoreCase("pact") && args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         else if (args[0].equalsIgnoreCase("give") && args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         else if (args[0].equalsIgnoreCase("give") && args.length == 3) weapons.all().forEach(w -> out.add(w.id()));
+        else if (args[0].equalsIgnoreCase("give") && args.length == 4) out.addAll(List.of("normal", "eclipse"));
         else if (args[0].equalsIgnoreCase("form") && args.length == 2) out.addAll(List.of("normal", "eclipse"));
         else if (args.length == 3 || (args[0].equalsIgnoreCase("info") && args.length == 2)) {
             Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
