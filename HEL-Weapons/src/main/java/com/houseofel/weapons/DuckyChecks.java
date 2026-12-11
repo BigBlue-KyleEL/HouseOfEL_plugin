@@ -43,4 +43,14 @@ final class DuckyChecks {
         ctx.check(!ReturnTo39.safe(ctx.at.clone().add(5, 0, 5)), "over 40+ blocks of air: not safe");
         ctx.later(2, () -> floor.setType(org.bukkit.Material.AIR, false));
     }
+
+    /** Sparkly Molotov: the cap-size boom hits a husk 3 blocks away; the first small fizz doesn't reach it. */
+    static void molotov(NarashiTest.Ctx ctx, SonicSpeed sonic) {
+        org.bukkit.entity.LivingEntity near = ctx.mob(org.bukkit.entity.EntityType.HUSK, 3, 0, 0);
+        double hp = near.getHealth();
+        int small = sonic.molotov(ctx.at, null, sonic.settings().step());
+        ctx.check(small == 0 && near.getHealth() == hp, "first-hop fizz: small, doesn't reach 3 blocks");
+        int big = sonic.molotov(ctx.at, null, sonic.settings().cap());
+        ctx.check(big == 1 && near.getHealth() < hp, "at the cap: big boom hits it (" + hp + " -> " + near.getHealth() + ")");
+    }
 }

@@ -217,6 +217,16 @@ ducky:
     seconds: 39
     full-returns: 3             # "3.9 per day": 3 full returns ...
     last-share: 0.9             # ... and the 4th at 90% of the saved health; then none until the next real day
+  sonic-speed:                  # Aura Mode: chained sprint-jumps stack speed; stacked landings set off Sparkly Molotovs
+    enabled: true
+    step: 0.039                 # +3.9% a landing from the 3rd hop ...
+    cap: 0.59                   # ... up to +59% (just under Speed III)
+    reset-ms: 600               # on the ground longer than this: the stack is gone (also when hurt)
+    molotov:                    # scales with the stack: small fizz -> big boom at the cap; enemies only, no blocks
+      min-radius: 1.0
+      max-radius: 3.9
+      min-damage: 1.0
+      max-damage: 9.0
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)

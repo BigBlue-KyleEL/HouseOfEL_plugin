@@ -64,6 +64,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private TwinRifts twinRifts;
     private DuckyLeek duckyLeek;
     private NoteBullets noteBullets;
+    private SonicSpeed sonicSpeed;
 
     /** Narashi's Big Bubble feeding; ducky's weapon calls {@link BubbleFeeding#feedFromNotes} on it (Notes x Big Bubble). */
     public BubbleFeeding narashiFeeding() {
@@ -223,6 +224,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         ReturnTo39 return39 = new ReturnTo39(this, ReturnTo39.Settings.from(section(duc, "return-39")), duckyLeek, duckyFx);
         pm.registerEvents(return39, this);
         narashiTest.add("return-39", ctx -> DuckyChecks.return39(ctx));
+        sonicSpeed = new SonicSpeed(this, SonicSpeed.Settings.from(section(duc, "sonic-speed")), duckyLeek, sweep, duckyFx);
+        pm.registerEvents(sonicSpeed, this);
+        narashiTest.add("sonic-speed", ctx -> DuckyChecks.molotov(ctx, sonicSpeed));
         // [ducky end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
@@ -278,6 +282,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bubbleLift != null) bubbleLift.clear();
         if (bubbleCarry != null) bubbleCarry.clear();
         if (twinRifts != null) twinRifts.clear();
+        if (sonicSpeed != null) sonicSpeed.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();
