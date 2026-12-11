@@ -128,6 +128,10 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         default void decorate(World w, Vector at) {
         }
 
+        /** Extra look around a big bubble of radius r (Sunset Shimmer sparks on its edge). */
+        default void decorateBig(World w, Vector at, double r) {
+        }
+
         /** Hooks that ask every hook in turn. */
         static Hooks all(java.util.List<Hooks> hooks) {
             return new Hooks() {
@@ -182,6 +186,10 @@ public final class BubbleStream implements org.bukkit.event.Listener {
 
                 public void decorate(World w, Vector at) {
                     hooks.forEach(h -> h.decorate(w, at));
+                }
+
+                public void decorateBig(World w, Vector at, double r) {
+                    hooks.forEach(h -> h.decorateBig(w, at, r));
                 }
             };
         }

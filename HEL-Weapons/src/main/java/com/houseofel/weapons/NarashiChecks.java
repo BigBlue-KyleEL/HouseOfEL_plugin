@@ -262,4 +262,17 @@ final class NarashiChecks {
             for (org.bukkit.block.Block b : java.util.List.of(fire, camp, floor, floor2)) b.setType(org.bukkit.Material.AIR, false);
         });
     }
+
+    /** Sunset Shimmer: the stream palette is the warmer ramp at sunset and normal otherwise. */
+    static void sunsetShimmer(NarashiTest.Ctx ctx, SunsetShimmer shimmer, BubbleStream stream) {
+        org.bukkit.World w = ctx.at.getWorld();
+        shimmer.forced = true;
+        ctx.check(stream.palette(w) == com.houseofel.weapons.fx.BubbleFx.Pal.S, "sunset: warmer bands");
+        shimmer.decorate(w, ctx.at.toVector());
+        shimmer.decorateBig(w, ctx.at.toVector(), 1.2);
+        shimmer.forced = false;
+        ctx.check(stream.palette(w) == com.houseofel.weapons.fx.BubbleFx.Pal.N, "otherwise: normal bands");
+        shimmer.forced = null;
+        ctx.ok("world time now " + w.getTime() + " -> " + stream.palette(w));
+    }
 }

@@ -170,6 +170,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         FireFizz fireFizz = new FireFizz(FireFizz.Settings.from(section(nar, "fire-fizz")), bubbleFx);
         bubbleStream.addHooks(fireFizz);
         narashiTest.add("fire-fizz", ctx -> NarashiChecks.fireFizz(ctx, fireFizz));
+        SunsetShimmer shimmer = new SunsetShimmer(SunsetShimmer.Settings.from(section(nar, "sunset-shimmer")), bubbleFx);
+        bubbleStream.addHooks(shimmer);
+        narashiTest.add("sunset-shimmer", ctx -> NarashiChecks.sunsetShimmer(ctx, shimmer, bubbleStream));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);

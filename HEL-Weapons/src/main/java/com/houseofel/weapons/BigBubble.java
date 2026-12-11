@@ -260,6 +260,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
         b.orb.move(next, v, b.radius, bubblePal(b));
         b.pos = next;
         b.vel = v;
+        if ((now / 50) % 8 == 0 && !b.purple) stream.hooks().decorateBig(b.world, b.pos, b.radius);   // Sunset Shimmer
         if (touchesEnemy(b)) {
             pop(b, "touched an enemy");
             return;
