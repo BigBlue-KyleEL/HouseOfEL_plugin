@@ -56,6 +56,20 @@ public final class BedrockFx {
                 "x", at.getX(), "y", at.getY(), "z", at.getZ(), "id", id, "range", range, "vars", vars));
     }
 
+    /**
+     * {@link #particleVars} for every Bedrock player in range except {@code except} (Narashi's shield bubble around a
+     * player: that player's own camera sits inside it, 2026-12-11). Needs HEL-WeaponsExt with the "except" field.
+     */
+    public static void particleVarsExcept(Location at, String id, double range, Map<String, Double> vars,
+                                          java.util.UUID except) {
+        if (except == null) {
+            particleVars(at, id, range, vars);
+            return;
+        }
+        WeaponFxEvent.fire(Map.of("type", "particle", "world", at.getWorld().getUID(),
+                "x", at.getX(), "y", at.getY(), "z", at.getZ(), "id", id, "range", range, "vars", vars, "except", except));
+    }
+
     public static void particle(Location at, String id, double range) {
         WeaponFxEvent.fire(Map.of("type", "particle", "world", at.getWorld().getUID(),
                 "x", at.getX(), "y", at.getY(), "z", at.getZ(), "id", id, "range", range));

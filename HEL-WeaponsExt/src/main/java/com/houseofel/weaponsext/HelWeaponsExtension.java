@@ -71,7 +71,7 @@ public class HelWeaponsExtension implements Extension {
             event.register(def);
             defs.put(id, def);
         }
-        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*)");
+        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*, gold_dust)");
     }
 
     @Subscribe
@@ -198,6 +198,7 @@ public class HelWeaponsExtension implements Extension {
         for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
             if (conn.javaUuid() == null) continue;
             if (p.viewer() != null && !p.viewer().equals(conn.javaUuid())) continue;
+            if (p.except() != null && p.except().equals(conn.javaUuid())) continue;
             Player viewer = Bukkit.getPlayer(conn.javaUuid());
             if (viewer == null || viewer.getWorld() != world) continue;
             Location v = viewer.getLocation();

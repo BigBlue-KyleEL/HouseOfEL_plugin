@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 24]   # 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 25]   # 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -79,6 +79,9 @@ BEDROCK_ROOTS = (["attachables/hel_miriyoku/normal_scythe.json", "attachables/he
                   "animations/hel_tp_scythe.animation.json"]
                  + [f"entity/hel_slash_{k}_{h}{e}.entity.json" for k in ("one", "smear") for h in (1, 2, 3) for e in ("", "e")]
                  + [f"particles/hel_eclipse_fx/srv_tf_{n}.particle.json" for n in ("implode", "streaks", "burst", "ring", "fade")])
+
+# Java resource format the weapon pack must accept: 97 = Minecraft 26.3 (pack_version.resource_major in its version.json).
+JAVA_MAX_FORMAT = 97
 
 JAVA_ITEMS = {"assets/hel_miriyoku/items/normal_scythe.json": "assets/hel_weapons/items/miriyoku_scythe_normal.json",
               "assets/hel_miriyoku/items/eclipse_scythe.json": "assets/hel_weapons/items/miriyoku_scythe_eclipse.json"}
@@ -903,6 +906,10 @@ def port_java(src: Path):
     meta = load_json(z.read("pack.mcmeta"))
     meta["pack"]["description"] = "House of EL - Weapons"
     meta.pop("overlays", None)
+    # 26.3 (2026-11-17): resource format 97. The item/model JSON this pack uses is unchanged from 84, so just widen the
+    # accepted range (pack_format stays for older clients).
+    meta["pack"]["max_format"] = max(int(meta["pack"].get("max_format", 0)), JAVA_MAX_FORMAT)
+    meta["pack"]["supported_formats"] = [meta["pack"].get("min_format", 46), meta["pack"]["max_format"]]
     out["pack.mcmeta"] = dumps(meta)
     if "pack.png" in names:
         out["pack.png"] = z.read("pack.png")
@@ -926,6 +933,191 @@ def validate_java(out: dict[str, bytes]):
                 if f"assets/{ns}/textures/{path}.png" not in out:
                     problems.append(f"{p}: missing texture {ref}")
     return problems
+
+
+# ------------------------------------------------------------------ Narashi: Sunset Bubbler effects (pack 1.0.25)
+# Art: tools/weapons/make_bubble_fx.py (Style Guide -> Narashi: hard sheen bands on the outline, clear inside, plum edge,
+# pale-gold highlight, cute shine; pops crumble in hard chunks; gold dust = 3D gold cubes). HEL-Weapons (fx/BubbleFx)
+# places every particle through HEL-WeaponsExt's particle event and ALWAYS sends every Molang variable a particle reads
+# (a missing variable reads as 0). Bubbles are billboards re-sent each tick by the server simulation (no entity per
+# bubble); each copy moves with the bubble's own velocity (variable.dx/dy/dz + spd) for its short life, so copies line up.
+# Particle sizes are HALF sizes (Bedrock billboard convention, see hook_chain).
+BUBBLE_PX = {"bubble": 10, "big": 32}
+BUBBLE_HALF = 0.35        # stream bubble: 10 px across 0.7 blocks
+NARASHI_POP_SHEETS = ("n", "s", "p", "steam", "gold", "foam")
+
+
+def _bb_particle(pid: str, texture: str, comps: dict) -> bytes:
+    return dumps({"format_version": "1.10.0", "particle_effect": {
+        "description": {"identifier": f"hel_weapons:{pid}", "basic_render_parameters": {
+            "material": "particles_alpha", "texture": texture}},
+        "components": {"minecraft:emitter_local_space": {"position": False, "rotation": False}, **comps}}})
+
+
+def narashi_fx(out: dict[str, bytes]):
+    import make_bubble_fx as art
+    sheets = art.all_sheets()
+    for name, im in sheets.items():
+        out[f"textures/particle/hel_weapons_narashi_{name}.png"] = art.png(im)
+    moving = {
+        "minecraft:emitter_rate_instant": {"num_particles": 1},
+        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+        "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
+        "minecraft:particle_initial_speed": "variable.spd",
+        "minecraft:particle_motion_dynamic": {},
+    }
+    # stream bubble (and Barrage drops): bubble_<n|s|p>, frame = sheen step (variable.frame)
+    for pal in ("n", "s", "p"):
+        px = BUBBLE_PX["bubble"]
+        out[f"particles/hel_weapons/narashi_bubble_{pal}.particle.json"] = _bb_particle(
+            f"bubble_{pal}", f"textures/particle/hel_weapons_narashi_bubble_{pal}", {**moving,
+                "minecraft:particle_lifetime_expression": {"max_lifetime": 0.075},
+                "minecraft:particle_appearance_billboard": {"size": [BUBBLE_HALF, BUBBLE_HALF], "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": px * 4, "texture_height": px,
+                           "uv": [f"math.mod(math.floor(variable.frame), 4) * {px}", 0], "uv_size": [px, px]}}})
+        # Big Bubble / shield + carry shell: big_<n|s|p>, radius variable.size
+        px = BUBBLE_PX["big"]
+        out[f"particles/hel_weapons/narashi_big_{pal}.particle.json"] = _bb_particle(
+            f"big_{pal}", f"textures/particle/hel_weapons_narashi_big_{pal}", {**moving,
+                "minecraft:particle_lifetime_expression": {"max_lifetime": 0.1},
+                "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": px * 4, "texture_height": px,
+                           "uv": [f"math.mod(math.floor(variable.frame), 4) * {px}", 0], "uv_size": [px, px]}}})
+    # pops: hard chunks crumbling in 3 steps (full, eroded, one pixel), one chunk shape/colour per particle.
+    # vars: n (count), r (shell radius), spd (outward speed), px (half size), life (s), g (gravity, negative = falls)
+    for sheet in NARASHI_POP_SHEETS:
+        out[f"particles/hel_weapons/narashi_pop_{sheet}.particle.json"] = _bb_particle(
+            f"pop_{sheet}", f"textures/particle/hel_weapons_narashi_chunks_{sheet}", {
+                "minecraft:emitter_rate_instant": {"num_particles": "variable.n"},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+                "minecraft:emitter_shape_sphere": {"radius": "variable.r", "surface_only": True, "direction": "outwards"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life * math.random(0.75, 1.0)"},
+                "minecraft:particle_initial_speed": "variable.spd * math.random(0.6, 1.0)",
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, "variable.g", 0], "linear_drag_coefficient": 2.5},
+                "minecraft:particle_appearance_billboard": {"size": ["variable.px", "variable.px"], "facing_camera_mode": "rotate_xyz",
+                    "uv": {"texture_width": 16, "texture_height": 12,
+                           "uv": ["math.floor(variable.particle_random_1 * 3.999) * 4",
+                                  "math.min(2, math.floor(variable.particle_age / variable.particle_lifetime * 3)) * 4"],
+                           "uv_size": [4, 4]}}})
+    # small foam bubbles: soap marker (clinging, rising a little), Bubble Lift column (rising), Deep Breath.
+    # vars: n, r (disc radius), spd (up), g, life. Whole for the first half of its life, then crumbles in two steps.
+    out["particles/hel_weapons/narashi_mini.particle.json"] = _bb_particle(
+        "mini", "textures/particle/hel_weapons_narashi_mini", {
+            "minecraft:emitter_rate_instant": {"num_particles": "variable.n"},
+            "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+            "minecraft:emitter_shape_disc": {"radius": "variable.r", "plane_normal": [0, 1, 0], "surface_only": False,
+                                             "direction": [0, 1, 0]},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life * math.random(0.8, 1.0)"},
+            "minecraft:particle_initial_speed": "variable.spd * math.random(0.7, 1.0)",
+            "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, "variable.g", 0]},
+            "minecraft:particle_appearance_billboard": {"size": [0.15, 0.15], "facing_camera_mode": "rotate_xyz",
+                "uv": {"texture_width": 18, "texture_height": 6,
+                       "uv": ["math.clamp(math.floor((variable.particle_age / variable.particle_lifetime - 0.5) * 4) + 1, 0, 2) * 6", 0],
+                       "uv_size": [6, 6]}}})
+    # Sunset Shimmer: a few sparks blinking on / off around the bubble's edge (no glow). vars: n, r
+    out["particles/hel_weapons/narashi_spark.particle.json"] = _bb_particle(
+        "spark", "textures/particle/hel_weapons_narashi_spark", {
+            "minecraft:emitter_rate_instant": {"num_particles": "variable.n"},
+            "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+            "minecraft:emitter_shape_sphere": {"radius": "variable.r", "surface_only": True, "direction": "outwards"},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": 0.4},
+            "minecraft:particle_initial_speed": 0.0,
+            "minecraft:particle_motion_dynamic": {},
+            "minecraft:particle_appearance_billboard": {"size": [0.16, 0.16], "facing_camera_mode": "rotate_xyz",
+                "uv": {"texture_width": 16, "texture_height": 4,
+                       "uv": ["math.min(3, math.floor(variable.particle_age / variable.particle_lifetime * 4)) * 4", 0],
+                       "uv_size": [4, 4]}}})
+    # gold dust: 6 chunky 3D gold cubes on two counter-turning tilted rings (Pact link recipe), drawn on a carrier that
+    # follows the purple bubble; the carrier's scale = ring radius in blocks (1 = 16 px ring, 4 px = 1/4-block cubes)
+    out["textures/entity/hel_weapons/narashi/gold_cube.png"] = art.png(sheets["gold_cube"])
+    import math
+    bones = [{"name": "root", "pivot": [0, 0, 0]},
+             {"name": "ring_a", "parent": "root", "pivot": [0, 0, 0], "rotation": [16, 0, 0]},
+             {"name": "ring_b", "parent": "root", "pivot": [0, 0, 0], "rotation": [-22, 0, 0]}]
+    faces = {"north": 1, "south": 2, "east": 1, "west": 2, "up": 0, "down": 3}
+    for k in range(6):
+        a = math.radians(k * 60 + (15 if k % 2 else 0))
+        cx, cz, y, h = round(16 * math.cos(a), 3), round(16 * math.sin(a), 3), (2, -3, 4, -2, 1, -4)[k], 2
+        bones.append({"name": f"c{k}", "parent": "ring_a" if k % 2 == 0 else "ring_b", "pivot": [cx, y, cz],
+                      "cubes": [{"origin": [cx - h, y - h, cz - h], "size": [4, 4, 4],
+                                 "uv": {f: {"uv": [i * 4, 0], "uv_size": [4, 4]} for f, i in faces.items()}}]})
+    out["models/entity/hel_weapons/narashi/gold_dust.geo.json"] = dumps({"format_version": "1.12.0",
+        "minecraft:geometry": [{"description": {"identifier": "geometry.hel_weapons.gold_dust", "texture_width": 16,
+                                                "texture_height": 4, "visible_bounds_width": 6, "visible_bounds_height": 6,
+                                                "visible_bounds_offset": [0, 0, 0]}, "bones": bones}]})
+    spin = {"ring_a": {"rotation": [0, "q.life_time * 110", 0]}, "ring_b": {"rotation": [0, "-q.life_time * 85", 0]}}
+    for k in range(6):
+        spin[f"c{k}"] = {"rotation": [f"q.life_time * 90 + {k * 40}", f"q.life_time * 130 + {k * 25}", 0],
+                         "position": [0, f"math.sin(q.life_time * 160 + {k * 60}) * 1.5", 0]}
+    out["animations/hel_weapons_gold_dust.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
+        "animation.hel_weapons.gold_dust": {"loop": True, "bones": spin}}})
+    out["render_controllers/hel_weapons_gold_dust.render_controllers.json"] = dumps({"format_version": "1.8.0",
+        "render_controllers": {"controller.render.hel_weapons.gold_dust": {
+            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"],
+            "ignore_lighting": True}}})
+    out["entity/hel_weapons/gold_dust.entity.json"] = dumps({"format_version": "1.10.0", "minecraft:client_entity": {
+        "description": {"identifier": "hel_weapons:gold_dust", "materials": {"default": "entity_alphatest"},
+                        "textures": {"default": "textures/entity/hel_weapons/narashi/gold_cube"},
+                        "geometry": {"default": "geometry.hel_weapons.gold_dust"},
+                        "animations": {"spin": "animation.hel_weapons.gold_dust"}, "scripts": {"animate": ["spin"]},
+                        "render_controllers": ["controller.render.hel_weapons.gold_dust"]}}})
+
+
+def narashi_java_fx(java: dict[str, bytes]):
+    """Java side of the same art (HEL-Weapons fx/BubbleFx): billboard item_displays for the Big Bubble and the shield /
+    carry shells (one flat quad, both faces, the 4 sheen frames as an animated texture stepping every 4 ticks), a ring
+    of six 3D gold cubes for the gold dust, and chunk items whose texture Java's item-crumb particle samples (pops)."""
+    import make_bubble_fx as art
+    from PIL import Image
+
+    def add(name: str, model: dict, image, mcmeta: dict | None = None):
+        java[f"assets/hel_weapons/textures/item/fx/{name}.png"] = art.png(image)
+        if mcmeta:
+            java[f"assets/hel_weapons/textures/item/fx/{name}.png.mcmeta"] = dumps(mcmeta)
+        java[f"assets/hel_weapons/models/item/fx/{name}.json"] = dumps(model)
+        java[f"assets/hel_weapons/items/fx/{name}.json"] = dumps(
+            {"model": {"type": "minecraft:model", "model": f"hel_weapons:item/fx/{name}"}})
+
+    for pal in ("n", "s", "p"):
+        sheet = art.big(pal)
+        strip = Image.new("RGBA", (32, 32 * 4), (0, 0, 0, 0))      # Java animations are vertical strips
+        for f in range(4):
+            strip.paste(sheet.crop((f * 32, 0, f * 32 + 32, 32)), (0, f * 32))
+        tex = f"hel_weapons:item/fx/narashi_big_{pal}"
+        add(f"narashi_big_{pal}", {"textures": {"b": tex, "particle": tex}, "elements": [
+            {"from": [0, 0, 8], "to": [16, 16, 8], "shade": False,
+             "faces": {"south": {"uv": [0, 0, 16, 16], "texture": "#b"}, "north": {"uv": [16, 0, 0, 16], "texture": "#b"}}}]},
+            strip, {"animation": {"frametime": 4}})
+    # gold dust: 16 x 16 texture, the four swatches tiled in rows (top highlight, sides, bottom)
+    cube = art.gold_cube()
+    gold = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for i in range(4):
+        for j in range(4):
+            gold.paste(cube.crop((i * 4, 0, i * 4 + 4, 4)), (j * 4, i * 4))
+    import math
+    els = []
+    for k in range(6):
+        a = math.radians(k * 60)
+        cx, cz, y = 8 + 7.5 * math.cos(a), 8 + 7.5 * math.sin(a), 8 + (1, -1.5, 2, -1, 0.5, -2)[k]
+        uv = lambda row: {"uv": [0, row * 4, 4, row * 4 + 4], "texture": "#g"}
+        els.append({"from": [round(cx - 1.5, 3), round(y - 1.5, 3), round(cz - 1.5, 3)],
+                    "to": [round(cx + 1.5, 3), round(y + 1.5, 3), round(cz + 1.5, 3)], "shade": False,
+                    "faces": {"up": uv(0), "north": uv(1), "south": uv(2), "east": uv(1), "west": uv(2), "down": uv(3)}})
+    add("narashi_gold_dust", {"textures": {"g": "hel_weapons:item/fx/narashi_gold_dust",
+                                           "particle": "hel_weapons:item/fx/narashi_gold_dust"}, "elements": els}, gold)
+    # chunk items: 16 x 16 of 4 x 4 solid blocks in the sheet's colours (each crumb Java draws is one hard block)
+    for sheet in NARASHI_POP_SHEETS:
+        src = art.all_sheets()[f"chunks_{sheet}"]
+        cols = [src.getpixel((i * 4 + 1, 1)) for i in range(4)]
+        im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        for i in range(4):
+            for j in range(4):
+                c = cols[(i + j * 3) % 4]
+                for x in range(4):
+                    for y in range(4):
+                        im.putpixel((i * 4 + x, j * 4 + y), c)
+        tex = f"hel_weapons:item/fx/narashi_chunk_{sheet}"
+        add(f"narashi_chunk_{sheet}", {"parent": "minecraft:item/generated", "textures": {"layer0": tex}}, im)
 
 
 # Narashi's Sunset Bubbler, PLACEHOLDER item (2026-11-07): a pixel staff icon on Bedrock, the vanilla blaze rod model on
@@ -1018,6 +1210,8 @@ def main(argv=None):
     java = port_java(a.java_src)
     java_blood_fx(java)
     narashi_staff(bedrock, java)
+    narashi_fx(bedrock)
+    narashi_java_fx(java)
     b_problems, defined = validate_bedrock(bedrock)
     j_problems = validate_java(java)
     problems = b_problems + j_problems

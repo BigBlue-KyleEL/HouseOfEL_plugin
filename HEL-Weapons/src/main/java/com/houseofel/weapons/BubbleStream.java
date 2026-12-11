@@ -3,10 +3,8 @@ package com.houseofel.weapons;
 import com.houseofel.weapons.engine.SkillDefinition;
 import com.houseofel.weapons.engine.SkillTag;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
@@ -30,15 +28,11 @@ import java.util.concurrent.ThreadLocalRandom;
  * at (touch aim help), deal light damage and SOAP what they hit (soap is what Big Bubble chain-pops later).
  *
  * <p>Built as server-side simulated bubbles (no entities): each live bubble moves every tick and ray-traces blocks and
- * entities. Visuals are PLACEHOLDER vanilla dust particles in the sunset colours; the crisp pixel bubbles come with
- * the Effects stage. A bubble hitting an ally player just pops for now (Bubble Shield builds on that later).
+ * entities. Visuals: crisp pixel bubbles from the pack (fx/BubbleFx; placeholder dust replaced 2026-12-11). A bubble hitting an ally player just pops for now (Bubble Shield builds on that later).
  */
 public final class BubbleStream implements org.bukkit.event.Listener {
     public static final SkillDefinition DEFINITION = new SkillDefinition("bubble_stream", "Bubble Stream", java.util.Set.of(SkillTag.DAMAGE));
 
-    /** Sunset band colours (Style Guide, Narashi): amber, coral, pink, violet. */
-    private static final Color[] SUNSET = {Color.fromRGB(0xF2A33A), Color.fromRGB(0xEE6A4D), Color.fromRGB(0xE0508F), Color.fromRGB(0x9A4CC8)};
-    private static final Color FOAM = Color.fromRGB(0xF4EEF8);
 
     /** All Bubble Stream numbers (config section bubble-stream). */
     public record Settings(int minBubbles, int maxBubbles, int releaseGapTicks, long minTapMs, double speed, double range,
@@ -90,7 +84,11 @@ public final class BubbleStream implements org.bukkit.event.Listener {
     private final WeaponItems items;
     private final String weaponId;
 
-    public BubbleStream(Plugin plugin, ConfigurationSection section, Sweep sweep, WeaponItems items, String weaponId) {
+    private final com.houseofel.weapons.fx.BubbleFx fx;
+
+    public BubbleStream(Plugin plugin, ConfigurationSection section, Sweep sweep, WeaponItems items, String weaponId,
+                        com.houseofel.weapons.fx.BubbleFx fx) {
+        this.fx = fx;
         this.items = items;
         this.weaponId = weaponId;
         this.plugin = plugin;
@@ -238,8 +236,8 @@ public final class BubbleStream implements org.bukkit.event.Listener {
             lastDamage.entrySet().removeIf(e -> now - e.getValue() > 10_000);
             for (UUID id : soaped.keySet()) {
                 if (Bukkit.getEntity(id) instanceof LivingEntity le && le.isValid()) {
-                    Location c = le.getLocation().add(0, le.getHeight() * 0.6, 0);
-                    dust(c, FOAM, 0.7f, 3, le.getWidth() * 0.35);
+                    Location c = le.getLocation().add(0, le.getHeight() * 0.55, 0);
+                    fx.mini(le.getWorld(), c.toVector(), 3, le.getWidth() * 0.45, 0.4, 0.2, 0.55);
                 }
             }
         }
@@ -304,25 +302,20 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         return until != null && until > System.currentTimeMillis();
     }
 
-    // ------------------------------------------------------------- placeholder visuals (vanilla dust, both platforms)
+    // ------------------------------------------------------------- visuals (fx/BubbleFx: pack art, both platforms)
 
     private void trail(Bubble b, Vector next) {
-        Color c = SUNSET[(b.age / 2) % SUNSET.length];
-        Location at = next.toLocation(b.world);
-        b.world.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, new Particle.DustOptions(c, s.particleSize()), true);
-        // a second, paler dot half a step back so fast bubbles read as one line
-        Location mid = b.pos.clone().add(next).multiply(0.5).toLocation(b.world);
-        b.world.spawnParticle(Particle.DUST, mid, 1, 0, 0, 0, 0, new Particle.DustOptions(FOAM, s.particleSize() * 0.6f), true);
+        fx.streamBubble(b.world, next, b.dir, s.speed(), palette(b.world));
     }
 
     private void pop(World w, Vector at, boolean loud) {
-        Location l = at.toLocation(w);
-        for (Color c : SUNSET) dust(l, c, s.particleSize() * 0.8f, 2, 0.18);
-        if (loud) w.playSound(l, "block.bubble_column.bubble_pop", 0.7f, 1.3f + ThreadLocalRandom.current().nextFloat() * 0.4f);
+        fx.hitPop(w, at, palette(w));
+        if (loud) w.playSound(at.toLocation(w), "block.bubble_column.bubble_pop", 0.7f, 1.3f + ThreadLocalRandom.current().nextFloat() * 0.4f);
     }
 
-    private void dust(Location l, Color c, float size, int count, double spread) {
-        l.getWorld().spawnParticle(Particle.DUST, l, count, spread, spread, spread, 0, new Particle.DustOptions(c, size), true);
+    /** The palette her bubbles use right now (Sunset Shimmer swaps in the warmer ramp at in-game sunset). */
+    com.houseofel.weapons.fx.BubbleFx.Pal palette(World w) {
+        return com.houseofel.weapons.fx.BubbleFx.Pal.N;
     }
 
     public void forget(UUID player) {

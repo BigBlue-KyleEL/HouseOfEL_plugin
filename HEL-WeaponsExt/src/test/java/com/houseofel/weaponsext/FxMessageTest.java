@@ -41,7 +41,7 @@ class FxMessageTest {
             }
         }
         assertNull(FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:pact_link_7")));
-        assertEquals(30, FxMessage.ENTITIES.size(), "12 slash/smear + 12 Pact link + 6 crescent entities");
+        assertEquals(31, FxMessage.ENTITIES.size(), "12 slash/smear + 12 Pact link + 6 crescent entities + gold dust");
         assertEquals(FxMessage.ENTITIES.size(), new java.util.HashSet<>(FxMessage.ENTITIES).size());
     }
 
@@ -71,6 +71,19 @@ class FxMessageTest {
         var mine = (FxMessage.Particle) FxMessage.parse(Map.of("type", "particle", "world", id, "x", 1.0, "y", 2.0,
                 "z", 3.0, "id", "hel_weapons:veil_streak", "range", 48.0, "viewer", id));
         assertEquals(id, mine.viewer());
+        assertNull(mine.except());
+        var notMe = (FxMessage.Particle) FxMessage.parse(Map.of("type", "particle", "world", id, "x", 1.0, "y", 2.0,
+                "z", 3.0, "id", "hel_weapons:big_n", "range", 48.0, "except", id));
+        assertEquals(id, notMe.except(), "shield bubble: everyone but the shielded player");
+        assertNull(notMe.viewer());
+    }
+
+    @Test
+    void goldDustCarrier() {
+        var c = (FxMessage.Carrier) FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:gold_dust",
+                "scale", 1.6));
+        assertEquals("hel_weapons:gold_dust", c.entity());
+        assertEquals(1.6f, c.scale(), 1e-6);
     }
 
     @Test

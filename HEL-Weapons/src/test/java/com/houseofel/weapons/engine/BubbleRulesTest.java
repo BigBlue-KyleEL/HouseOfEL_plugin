@@ -1,0 +1,101 @@
+package com.houseofel.weapons.engine;
+
+import com.houseofel.weapons.engine.BubbleRules.Action;
+import com.houseofel.weapons.engine.BubbleRules.Stage;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class BubbleRulesTest {
+    private static final double E = 1e-9;
+
+    @Test
+    void controls() {
+        // tap / short hold = Stream; longer hold = Big Bubble (1.5 s); crouch + hold = Lift; crouched never streams
+        assertEquals(Action.STREAM, BubbleRules.action(false, 0, 1500, 250, true));
+        assertEquals(Action.STREAM, BubbleRules.action(false, 1499, 1500, 250, true));
+        assertEquals(Action.BIG_BUBBLE, BubbleRules.action(false, 1500, 1500, 250, true));
+        assertEquals(Action.STREAM, BubbleRules.action(false, 5000, 1500, 250, false), "one Big Bubble at a time: keep streaming");
+        assertEquals(Action.NOTHING, BubbleRules.action(true, 0, 1500, 250, true), "crouch + tap: nothing");
+        assertEquals(Action.NOTHING, BubbleRules.action(true, 200, 1500, 250, true));
+        assertEquals(Action.LIFT, BubbleRules.action(true, 250, 1500, 250, true));
+        assertEquals(Action.LIFT, BubbleRules.action(true, 4000, 1500, 250, true), "crouched: never a Big Bubble");
+    }
+
+    @Test
+    void lather() {
+        assertEquals(4, BubbleRules.popDamage(1, 3, 4, 2), E);
+        assertEquals(6, BubbleRules.popDamage(2, 3, 4, 2), E);
+        assertEquals(8, BubbleRules.popDamage(3, 3, 4, 2), E);
+        assertEquals(8, BubbleRules.popDamage(9, 3, 4, 2), E, "capped at 3 stacks");
+        assertEquals(1, BubbleRules.addStack(0, 0, 1000, 750, 3));
+        assertEquals(1, BubbleRules.addStack(1, 1000, 1500, 750, 3), "machine-gun hits don't stack instantly");
+        assertEquals(2, BubbleRules.addStack(1, 1000, 1750, 750, 3));
+        assertEquals(3, BubbleRules.addStack(3, 0, 99999, 750, 3));
+    }
+
+    @Test
+    void slipperyIsCappedAndFlat() {
+        assertEquals(1.0, BubbleRules.slipperyExtra(5, 0.2, 3), E);
+        assertEquals(3.0, BubbleRules.slipperyExtra(40, 0.2, 3), E, "ducky's Chop doesn't get multiplied");
+        assertEquals(0.0, BubbleRules.slipperyExtra(0, 0.2, 3), E);
+    }
+
+    @Test
+    void bigBubbleStages() {
+        assertEquals(0.5, BubbleRules.radius(0, 1500, 0.5, 1.4), E);
+        assertEquals(1.4, BubbleRules.radius(5000, 1500, 0.5, 1.4), E);
+        assertEquals(Stage.UNFED, BubbleRules.stage(0, 24));
+        assertEquals(Stage.PARTLY_FED, BubbleRules.stage(1, 24));
+        assertEquals(Stage.FULL, BubbleRules.stage(24, 24));
+        assertEquals(0, BubbleRules.spreadCount(0, 24, 6, 24));
+        assertEquals(6, BubbleRules.spreadCount(0.0001, 24, 6, 24));
+        assertEquals(15, BubbleRules.spreadCount(12, 24, 6, 24));
+        assertEquals(24, BubbleRules.spreadCount(30, 24, 6, 24));
+    }
+
+    @Test
+    void spreadIsAllAround() {
+        double[][] d = BubbleRules.spreadDirections(16, 0.5);
+        assertEquals(16, d.length);
+        double sx = 0, sz = 0;
+        for (double[] v : d) {
+            assertEquals(1, Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), 1e-6);
+            assertTrue(Math.abs(v[1]) <= 0.5 + E, "flattened toward the horizon");
+            sx += v[0];
+            sz += v[2];
+        }
+        assertTrue(Math.abs(sx) < 2 && Math.abs(sz) < 2, "balanced around 360 degrees");
+    }
+
+    @Test
+    void geometry() {
+        assertTrue(BubbleRules.segmentHitsSphere(0, 0, 0, 1, 0, 0, 2, 1.5, 0.5, 0, 0.6));
+        assertFalse(BubbleRules.segmentHitsSphere(0, 0, 0, 1, 0, 0, 2, 3.5, 0, 0, 0.6), "beyond the segment's end");
+        assertEquals(0, BubbleRules.distanceToBox(0.5, 0.5, 0.5, 0, 0, 0, 1, 1, 1), E);
+        assertEquals(1, BubbleRules.distanceToBox(2, 0.5, 0.5, 0, 0, 0, 1, 1, 1), E);
+    }
+
+    @Test
+    void shield() {
+        assertEquals(8, BubbleRules.shieldAfterBubble(7.5, 1, 8), E);
+        double[] a = BubbleRules.absorb(3, 5);
+        assertEquals(3, a[0], E);
+        assertEquals(0, a[1], E);
+        a = BubbleRules.absorb(6, 2);
+        assertEquals(2, a[0], E);
+        assertEquals(4, a[1], E);
+    }
+
+    @Test
+    void sunsetAndLift() {
+        assertTrue(BubbleRules.sunset(12500, 11800, 13800));
+        assertFalse(BubbleRules.sunset(6000, 11800, 13800));
+        assertTrue(BubbleRules.sunset(24000 * 3 + 12000, 11800, 13800), "full time keeps counting days");
+        assertTrue(BubbleRules.inColumn(1, 0, 3, 1.5, 8));
+        assertFalse(BubbleRules.inColumn(2, 0, 3, 1.5, 8));
+        assertFalse(BubbleRules.inColumn(0, 0, 8.5, 1.5, 8));
+    }
+}

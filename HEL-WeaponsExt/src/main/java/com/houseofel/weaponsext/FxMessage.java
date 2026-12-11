@@ -23,12 +23,17 @@ sealed interface FxMessage {
     /**
      * viewer null = every Bedrock player in range; else only that player (e.g. first-person dash streaks). vars: Molang
      * variables for the emitter ({@code variable.<name>}), e.g. a segment's direction and length (Reaper's Hook chain,
-     * 2026-11-22); empty = none.
+     * 2026-11-22); empty = none. except: a player who must NOT get it (Narashi's shield bubble around a player is
+     * drawn for everyone but that player, whose camera sits inside it; 2026-12-11); null = nobody excluded.
      */
     record Particle(UUID world, double x, double y, double z, String id, double range, UUID viewer,
-                    Map<String, Double> vars) implements FxMessage {
+                    Map<String, Double> vars, UUID except) implements FxMessage {
         Particle(UUID world, double x, double y, double z, String id, double range, UUID viewer) {
-            this(world, x, y, z, id, range, viewer, Map.of());
+            this(world, x, y, z, id, range, viewer, Map.of(), null);
+        }
+
+        Particle(UUID world, double x, double y, double z, String id, double range, UUID viewer, Map<String, Double> vars) {
+            this(world, x, y, z, id, range, viewer, vars, null);
         }
     }
 
@@ -69,7 +74,9 @@ sealed interface FxMessage {
             // Cleaving Crescent's flying slash ribbon and its crumble (pack 1.0.23)
             "hel_weapons:crescent", "hel_weapons:crescent_e", "hel_weapons:crescent_fade", "hel_weapons:crescent_fade_e",
             // its crumbling trail (pack 1.0.24)
-            "hel_weapons:crescent_trail", "hel_weapons:crescent_trail_e");
+            "hel_weapons:crescent_trail", "hel_weapons:crescent_trail_e",
+            // Narashi's purple Big Bubble: 3D gold cubes orbiting it (pack 1.0.25)
+            "hel_weapons:gold_dust");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;
@@ -83,7 +90,8 @@ sealed interface FxMessage {
                 case "hurt" -> m.get("target") instanceof UUID t ? new Hurt(t) : null;
                 case "hud" -> new Hud((UUID) m.get("target"), str(m, "text"));
                 case "particle" -> new Particle((UUID) m.get("world"), num(m, "x"), num(m, "y"), num(m, "z"),
-                        str(m, "id"), num(m, "range"), m.get("viewer") instanceof UUID v ? v : null, vars(m.get("vars")));
+                        str(m, "id"), num(m, "range"), m.get("viewer") instanceof UUID v ? v : null, vars(m.get("vars")),
+                        m.get("except") instanceof UUID x ? x : null);
                 case "shake" -> new Shake((UUID) m.get("target"), (float) num(m, "intensity"), (float) num(m, "seconds"),
                         Boolean.TRUE.equals(m.get("rotational")));
                 default -> null;

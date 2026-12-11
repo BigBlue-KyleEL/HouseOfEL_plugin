@@ -54,6 +54,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private final java.util.Set<UUID> heldLastTick = ConcurrentHashMap.newKeySet();
     private PlatformService platforms;
     private BubbleStream bubbleStream;
+    private com.houseofel.weapons.fx.BubbleFx bubbleFx;
     private HELCore core;
     private long ticks;
 
@@ -110,7 +111,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
 
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
-        bubbleStream = new BubbleStream(this, cfg.getConfigurationSection("bubble-stream"), sweep, items, NARASHI_STAFF);
+        bubbleFx = new com.houseofel.weapons.fx.BubbleFx(this, platforms, cfg.getDouble("narashi.effects.view-range", 64));
+        bubbleStream = new BubbleStream(this, cfg.getConfigurationSection("bubble-stream"), sweep, items, NARASHI_STAFF, bubbleFx);
         pm.registerEvents(bubbleStream, this);
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
