@@ -46,4 +46,27 @@ final class HadalChecks {
                     + " " + BigBubble.round(skel.getLocation().distance(ctx.at)) + ", zombie " + near.isValid() + ", far " + far.isValid() + ")");
         });
     }
+
+    /** Kraken's Maw: Pressure fills to full from role actions; the whirlpool drags a husk inward; the crash hits it. */
+    static void maw(NarashiTest.Ctx ctx, KrakensMaw maw) {
+        UUID kyle = UUID.randomUUID();
+        for (int i = 0; i < 12; i++) maw.feed(kyle, 10);
+        ctx.check(maw.pressure.get(kyle) == maw.settings().max(), "Pressure fills to full and stops there");
+        LivingEntity husk = ctx.mobAi(EntityType.HUSK, 5, 0, 0);
+        java.util.List<org.bukkit.block.Block> floor = new java.util.ArrayList<>();
+        for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) {
+            org.bukkit.block.Block b = ctx.at.clone().add(dx, -1, dz).getBlock();
+            if (b.getType().isAir()) { b.setType(org.bukkit.Material.STONE, false); floor.add(b); }
+        }
+        maw.start(kyle, ctx.at);
+        ctx.check(maw.pressure.get(kyle) == 0, "Pressure spent on the Maw");
+        double d0 = husk.getLocation().distance(ctx.at);
+        ctx.later(30, () -> ctx.check(husk.getLocation().distance(ctx.at) < d0 - 1, "undertow dragged it in ("
+                + BigBubble.round(d0) + " -> " + BigBubble.round(husk.getLocation().distance(ctx.at)) + ")"));
+        double hp = husk.getHealth();
+        ctx.later(maw.settings().ms() / 50 + 5, () -> {
+            ctx.check(!maw.maws.containsKey(kyle) && husk.getHealth() < hp, "ended with the crash hitting it");
+            floor.forEach(b -> b.setType(org.bukkit.Material.AIR, false));
+        });
+    }
 }

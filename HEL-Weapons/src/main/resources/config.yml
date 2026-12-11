@@ -281,6 +281,16 @@ hadal:
   f-key:                        # F: Breakwater (anchor in hand, plants it) / Ship's Bell (anchor out); sneak + F = Kraken's Maw
     breakwater: {radius: 4, seconds: 8, damage-reduction: 0.3, cooldown-ms: 15000}
     ships-bell: {range: 12, taunt-seconds: 5, cooldown-ms: 10000}
+  krakens-maw:                  # big moment: sneak + F at full Pressure
+    pressure:                   # filled by the role: snare 10 a mob, crush 2, hook 5, Ship's Bell 5, damage soaked behind Breakwater
+      max: 100
+      idle-seconds: 15          # nothing fed it this long: it drains
+      drain-per-second: 2
+    seconds: 8
+    radius: 7
+    undertow: 0.14              # inward pull a tick (with a swirl), + Slowness II
+    ally-damage-reduction: 0.3  # players inside (Breakwater's)
+    crash: {damage: 9, radius: 4.5}
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)

@@ -66,6 +66,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private DuckyLeek duckyLeek;
     private HadalKnell hadal;
     private HadalShield hadalShield;
+    private KrakensMaw krakensMaw;
     private NoteBullets noteBullets;
     private SonicSpeed sonicSpeed;
     private AllMightChop allMightChop;
@@ -264,6 +265,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 settings.viewRange);
         pm.registerEvents(hadalShield, this);
         narashiTest.add("hadal-shield", ctx -> HadalChecks.shield(ctx, hadalShield));
+        krakensMaw = new KrakensMaw(this, KrakensMaw.Settings.from(section(had, "krakens-maw")), hadal, hadalShield, sweep,
+                bubbleFx, platforms, settings.viewRange);
+        pm.registerEvents(krakensMaw, this);
+        narashiTest.add("krakens-maw", ctx -> HadalChecks.maw(ctx, krakensMaw));
         // [hadal end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
@@ -320,6 +325,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bubbleCarry != null) bubbleCarry.clear();
         if (twinRifts != null) twinRifts.clear();
         if (hadal != null) hadal.clear();
+        if (krakensMaw != null) krakensMaw.clear();
         if (sonicSpeed != null) sonicSpeed.clear();
         if (allMightChop != null) allMightChop.clear();
         getServer().getOnlinePlayers().forEach(this::save);
