@@ -40,7 +40,7 @@ final class DuckyChecks {
         floor.setType(org.bukkit.Material.STONE, false);
         ctx.check(ReturnTo39.safe(ctx.at), "standing on a block: safe");
         ctx.check(!ReturnTo39.safe(ctx.at.clone().add(0, -1, 0)), "inside a block: not safe");
-        ctx.check(!ReturnTo39.safe(ctx.at.clone().add(5, 0, 5)), "over 40+ blocks of air: not safe");
+        ctx.check(!ReturnTo39.safe(ctx.at.clone().add(5, 40, 5)), "over 40+ blocks of air: not safe");
         ctx.later(2, () -> floor.setType(org.bukkit.Material.AIR, false));
     }
 
