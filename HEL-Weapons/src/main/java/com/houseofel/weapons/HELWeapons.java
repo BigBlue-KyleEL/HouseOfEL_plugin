@@ -154,6 +154,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         bubbleLift = new BubbleLift(this, BubbleLift.Settings.from(section(nar, "lift")), bubbleFx);
         bubbleStream.addHooks(bubbleLift);
         narashiTest.add("lift", ctx -> NarashiChecks.lift(ctx, bubbleLift));
+        DeepBreath deepBreath = new DeepBreath(this, DeepBreath.Settings.from(section(nar, "deep-breath")), bubbleFx, items,
+                NARASHI_STAFF);
+        narashiTest.add("deep-breath", ctx -> NarashiChecks.deepBreath(ctx, deepBreath));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);

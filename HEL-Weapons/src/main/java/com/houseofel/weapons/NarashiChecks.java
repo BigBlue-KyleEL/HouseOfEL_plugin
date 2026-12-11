@@ -169,4 +169,20 @@ final class NarashiChecks {
         ctx.later(lift.settings().ms() / 50 + 4, () -> ctx.check(!lift.columns.containsKey(owner), "column ended after "
                 + lift.settings().ms() / 1000.0 + " s"));
     }
+
+    /** Deep Breath: an underwater ally near her gets air back; one out of range does not. */
+    static void deepBreath(NarashiTest.Ctx ctx, DeepBreath breath) {
+        LivingEntity near = ctx.mob(EntityType.ZOMBIE, 2, 0, 0), far = ctx.mob(EntityType.ZOMBIE, breath.settings().radius() + 6, 0, 0);
+        java.util.List<org.bukkit.block.Block> water = new java.util.ArrayList<>();
+        for (LivingEntity z : java.util.List.of(near, far)) {
+            org.bukkit.block.Block b = z.getEyeLocation().getBlock();
+            b.setType(org.bukkit.Material.WATER, false);
+            water.add(b);
+            z.setRemainingAir(60);
+        }
+        int helped = breath.around(ctx.at);
+        ctx.check(helped == 1, "one underwater ally helped (" + helped + ")");
+        ctx.check(near.getRemainingAir() > 60 && far.getRemainingAir() == 60, "air: near " + near.getRemainingAir() + ", far " + far.getRemainingAir());
+        ctx.later(2, () -> water.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
+    }
 }
