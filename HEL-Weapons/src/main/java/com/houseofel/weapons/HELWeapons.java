@@ -67,6 +67,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private HadalKnell hadal;
     private HadalShield hadalShield;
     private KrakensMaw krakensMaw;
+    private AnchorBoat anchorBoat;
     private NoteBullets noteBullets;
     private SonicSpeed sonicSpeed;
     private AllMightChop allMightChop;
@@ -281,6 +282,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 had == null ? 4 : had.getInt("skipping-stone.max-skips", 4), had == null ? 0.5 : had.getDouble("skipping-stone.min-speed", 0.5),
                 had == null ? 20 : had.getDouble("skipping-stone.max-pitch", 20), hadal, bubbleFx);
         narashiTest.add("skipping-stone", ctx -> HadalChecks.skip(ctx, hadal, skippingStone));
+        anchorBoat = new AnchorBoat(this, had == null || had.getBoolean("anchor-boat.enabled", true),
+                had == null ? 0.25 : had.getDouble("anchor-boat.speed", 0.25), hadal);
+        pm.registerEvents(anchorBoat, this);
+        narashiTest.add("anchor-boat", ctx -> HadalChecks.boat(ctx, hadal, anchorBoat));
         // [hadal end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
@@ -338,6 +343,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (twinRifts != null) twinRifts.clear();
         if (hadal != null) hadal.clear();
         if (krakensMaw != null) krakensMaw.clear();
+        if (anchorBoat != null) anchorBoat.clear();
         if (sonicSpeed != null) sonicSpeed.clear();
         if (allMightChop != null) allMightChop.clear();
         getServer().getOnlinePlayers().forEach(this::save);

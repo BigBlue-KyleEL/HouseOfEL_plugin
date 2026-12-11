@@ -99,4 +99,15 @@ final class HadalChecks {
         ctx.check(!stone.skip(a), "too slow: no skip");
         ctx.later(2, () -> w.setType(org.bukkit.Material.AIR, false));
     }
+
+    static void boat(NarashiTest.Ctx ctx, HadalKnell hadal, AnchorBoat boat) {
+        org.bukkit.block.Block w = ctx.at.clone().add(0, -1, 0).getBlock();
+        w.setType(org.bukkit.Material.WATER, false);
+        HadalKnell.Anchor a = hadal.testStuck(UUID.randomUUID(), ctx.at.getWorld(), ctx.at.toVector().add(new Vector(0, 0.3, 0)));
+        a.state = HadalKnell.State.FLYING;
+        a.vel = new Vector(0, -0.6, 0);
+        ctx.check(boat.floatOn(a) && a.state == HadalKnell.State.LYING && Math.abs(a.pos.getY() - (w.getY() + 1.05)) < 1e-6,
+                "a thrown anchor floats on the water surface");
+        ctx.later(2, () -> w.setType(org.bukkit.Material.AIR, false));
+    }
 }
