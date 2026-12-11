@@ -268,6 +268,12 @@ hadal:
     heavy: [RAVAGER, IRON_GOLEM, WARDEN, ELDER_GUARDIAN, WITHER, ENDER_DRAGON]   # act as a moving stuck anchor
     max-bends: 6                # chain wrap points
     teleport-snap-distance: 24  # a teleport farther than this snaps the anchor home
+  team:                         # Mooring Line (sneak near the chain = hold on), catch / pick up, one throw, tug-of-war
+    enabled: true
+    hold-radius: 1.3
+    catch-radius: 1.3
+    tug-speed: 0.8              # Kyle pulling while a teammate carries it yanks them to him
+    carrier-throw-speed: 1.2
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)

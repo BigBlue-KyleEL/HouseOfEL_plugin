@@ -1,0 +1,142 @@
+package com.houseofel.weapons;
+
+import com.houseofel.weapons.engine.HadalRules;
+import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.MemoryConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.util.Vector;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Hadal Knell's team chain (kit 2026-10-13):
+ * <ul>
+ *   <li><b>Mooring Line:</b> a teammate who sneaks near the chain holds on; holders move with Kyle (dragged when he's
+ *       dragged, hauled when he sneak-pulls) and take no fall damage while holding. A normal pull does NOT reel holders
+ *       in (Lifeline). Stop sneaking = let go.</li>
+ *   <li><b>Catch / pick up:</b> a sneaking teammate catches the thrown anchor mid-flight, or picks up one lying on the
+ *       ground. Not sneaking: it passes through them, no shove.</li>
+ *   <li><b>Carry + one throw:</b> while carrying, their right click throws it once (then it is Kyle's again; they can
+ *       pick it up again).</li>
+ *   <li><b>Tug-of-war:</b> Kyle pulling while a teammate carries it yanks the carrier to him (rescue).</li>
+ * </ul>
+ */
+public final class HadalTeam implements Listener {
+    public record Settings(boolean enabled, double holdRadius, double catchRadius, double tugSpeed, double carrierThrow) {
+        static Settings from(ConfigurationSection c) {
+            if (c == null) c = new MemoryConfiguration();
+            return new Settings(c.getBoolean("enabled", true), c.getDouble("hold-radius", 1.3), c.getDouble("catch-radius", 1.3),
+                    c.getDouble("tug-speed", 0.8), c.getDouble("carrier-throw-speed", 1.2));
+        }
+    }
+
+    private final Settings s;
+    private final HadalKnell hadal;
+    /** Kyle -> who holds his chain. */
+    final Map<UUID, Set<UUID>> holders = new HashMap<>();
+
+    public HadalTeam(Plugin plugin, Settings settings, HadalKnell hadal) {
+        this.s = settings;
+        this.hadal = hadal;
+        hadal.onMoved(this::moveHolders);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+    }
+
+    private void tick() {
+        if (!s.enabled()) return;
+        for (HadalKnell.Anchor a : List.copyOf(hadal.anchors.values())) {
+            Player kyle = Bukkit.getPlayer(a.owner);
+            Set<UUID> held = holders.computeIfAbsent(a.owner, k -> new HashSet<>());
+            if (kyle == null || a.state == HadalKnell.State.HAND) {
+                held.clear();
+                continue;
+            }
+            List<Vector> pts = hadal.points(a, kyle);
+            held.clear();
+            for (Player p : a.world.getPlayers()) {
+                if (p.equals(kyle) || !p.isSneaking() || p.hasMetadata("NPC")) continue;
+                Vector c = p.getLocation().add(0, 1, 0).toVector();
+                // catch mid-flight / pick up from the ground
+                if (a.carrier == null && (a.state == HadalKnell.State.FLYING && !a.returning || a.state == HadalKnell.State.LYING)
+                        && c.distance(a.pos) <= s.catchRadius()) {
+                    a.carrier = p.getUniqueId();
+                    a.state = HadalKnell.State.CARRIED;
+                    a.vel = new Vector();
+                    p.getWorld().playSound(p.getLocation(), "block.chain.place", 1f, 1f);
+                    p.sendActionBar(net.kyori.adventure.text.Component.text("You caught the anchor - right click to throw it once",
+                            net.kyori.adventure.text.format.TextColor.color(0x4696DC)));
+                    continue;
+                }
+                for (int i = 1; i < pts.size(); i++) {
+                    if (HadalRules.toSegment(HadalKnell.xyz(c), HadalKnell.xyz(pts.get(i - 1)), HadalKnell.xyz(pts.get(i))) <= s.holdRadius()) {
+                        held.add(p.getUniqueId());
+                        hadal.safe(p);
+                        break;
+                    }
+                }
+            }
+            if (a.state == HadalKnell.State.CARRIED) carry(a, kyle);
+        }
+    }
+
+    private void carry(HadalKnell.Anchor a, Player kyle) {
+        Player carrier = a.carrier == null ? null : Bukkit.getPlayer(a.carrier);
+        if (carrier == null || carrier.isDead() || carrier.getWorld() != kyle.getWorld()) {
+            a.carrier = null;
+            a.state = HadalKnell.State.LYING;
+            return;
+        }
+        a.pos = carrier.getLocation().add(carrier.getLocation().getDirection().setY(0).normalize().multiply(0.4)).add(0, 0.9, 0).toVector();
+        if (kyle.isHandRaised() && hadal.holdsWeapon(kyle)) {   // tug-of-war: the carrier comes to Kyle
+            Vector to = kyle.getLocation().toVector().subtract(carrier.getLocation().toVector());
+            if (to.length() < 2) {
+                hadal.home(a, kyle, null);
+                return;
+            }
+            carrier.setVelocity(to.normalize().multiply(s.tugSpeed()).setY(0.2));
+            hadal.safe(carrier);
+        }
+    }
+
+    /** The carrier's one throw. */
+    @EventHandler
+    public void onCarrierThrow(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK)) return;
+        Player p = event.getPlayer();
+        for (HadalKnell.Anchor a : hadal.anchors.values()) {
+            if (a.state != HadalKnell.State.CARRIED || !p.getUniqueId().equals(a.carrier)) continue;
+            a.carrier = null;
+            a.state = HadalKnell.State.FLYING;
+            a.returning = false;
+            a.charge = 0.5;
+            a.fallFrom = a.pos.getY();
+            a.vel = p.getEyeLocation().getDirection().normalize().multiply(s.carrierThrow());
+            a.struck.clear();
+            p.getWorld().playSound(p.getLocation(), "entity.player.attack.sweep", 0.8f, 0.7f);
+            event.setCancelled(true);
+            return;
+        }
+    }
+
+    /** Kyle was dragged / hauled: holders come along. */
+    private void moveHolders(Player kyle, Vector v) {
+        for (UUID id : holders.getOrDefault(kyle.getUniqueId(), Set.of())) {
+            Player h = Bukkit.getPlayer(id);
+            if (h == null) continue;
+            h.setVelocity(v);
+            hadal.safe(h);
+        }
+    }
+}
