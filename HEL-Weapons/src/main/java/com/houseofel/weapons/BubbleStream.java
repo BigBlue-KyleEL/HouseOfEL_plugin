@@ -77,8 +77,8 @@ public final class BubbleStream implements org.bukkit.event.Listener {
     private final Map<UUID, Long> lastTap = new HashMap<>();
     /** (shooter, target) -> when that target last took this shooter's stream damage. */
     private final Map<String, Long> lastDamage = new HashMap<>();
-    /** Soaped mobs -> soap expiry (ms). Read by Big Bubble's chain pop later. */
-    private final Map<UUID, Long> soaped = new HashMap<>();
+    /** Soap, Lather and Slippery (shared with Big Bubble's chain pop). */
+    private Soap soap;
     private long taps, hits, ticks;
 
     private final WeaponItems items;
@@ -231,16 +231,7 @@ public final class BubbleStream implements org.bukkit.event.Listener {
                 if (!h.stack().hasData(io.papermc.paper.datacomponent.DataComponentTypes.USE_EFFECTS)) items.refresh(h);
             });
         }
-        if (ticks % 10 == 0) {   // twice a second: foam on soaped mobs, forget old entries
-            soaped.entrySet().removeIf(e -> e.getValue() < now);
-            lastDamage.entrySet().removeIf(e -> now - e.getValue() > 10_000);
-            for (UUID id : soaped.keySet()) {
-                if (Bukkit.getEntity(id) instanceof LivingEntity le && le.isValid()) {
-                    Location c = le.getLocation().add(0, le.getHeight() * 0.55, 0);
-                    fx.mini(le.getWorld(), c.toVector(), 3, le.getWidth() * 0.45, 0.4, 0.2, 0.55);
-                }
-            }
-        }
+        if (ticks % 10 == 0) lastDamage.entrySet().removeIf(e -> now - e.getValue() > 10_000);
     }
 
     /** Moves one bubble one tick. @return false when it popped or ran out of range. */
@@ -289,17 +280,20 @@ public final class BubbleStream implements org.bukkit.event.Listener {
                 hits++;
             }
         }
-        if (mob.isValid() && !mob.isDead()) {
-            boolean fresh = !soaped.containsKey(mob.getUniqueId());
-            soaped.put(mob.getUniqueId(), now + s.soapMs());
-            if (fresh) mob.getWorld().playSound(mob.getLocation(), "block.honey_block.slide", 0.6f, 1.6f);
-        }
+        if (mob.isValid() && !mob.isDead()) soap.soap(mob, shooter.getUniqueId(), now);   // Lather stacks + Slippery
     }
 
     /** True while {@code e} carries Narashi's soap (for Big Bubble's chain pop). */
     public boolean isSoaped(Entity e) {
-        Long until = soaped.get(e.getUniqueId());
-        return until != null && until > System.currentTimeMillis();
+        return soap.isSoaped(e);
+    }
+
+    public Soap soap() {
+        return soap;
+    }
+
+    void soap(Soap soap) {
+        this.soap = soap;
     }
 
     // ------------------------------------------------------------- visuals (fx/BubbleFx: pack art, both platforms)

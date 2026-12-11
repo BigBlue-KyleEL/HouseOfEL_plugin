@@ -114,6 +114,15 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         bubbleFx = new com.houseofel.weapons.fx.BubbleFx(this, platforms, cfg.getDouble("narashi.effects.view-range", 64));
         bubbleStream = new BubbleStream(this, cfg.getConfigurationSection("bubble-stream"), sweep, items, NARASHI_STAFF, bubbleFx);
         pm.registerEvents(bubbleStream, this);
+        // Narashi's kit around the stream (2026-12-11, Claude Duet): soap (Lather + Slippery), ...
+        var nar = cfg.getConfigurationSection("narashi");
+        Soap soap = new Soap(this, Soap.Settings.from(section(nar, "lather"), section(nar, "slippery"),
+                bubbleStream.settings().soapMs()), bubbleFx);
+        pm.registerEvents(soap, this);
+        bubbleStream.soap(soap);
+        NarashiTest narashiTest = new NarashiTest(this);
+        WeaponCommand.narashiTest = narashiTest;
+        narashiTest.add("lather", ctx -> NarashiChecks.lather(ctx, soap, sweep));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);
@@ -166,6 +175,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();
+    }
+
+    private static org.bukkit.configuration.ConfigurationSection section(org.bukkit.configuration.ConfigurationSection parent,
+                                                                     String path) {
+        return parent == null ? null : parent.getConfigurationSection(path);
     }
 
     private java.util.Optional<WeaponItems.Held> scythe(Player p) {
