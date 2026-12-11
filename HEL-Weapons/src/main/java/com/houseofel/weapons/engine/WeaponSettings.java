@@ -267,7 +267,7 @@ public final class WeaponSettings {
         hookDragMaxTicks = Math.max(1, c.getInt("reapers-hook.drag-max-ticks", 40));
         hookEclipseClusterRadius = c.getDouble("reapers-hook.eclipse-cluster-radius", 4.0);
         hookEclipseClusterMax = Math.max(0, c.getInt("reapers-hook.eclipse-cluster-max", 6));
-        hookChainSpacing = Math.max(0.5, c.getDouble("reapers-hook.chain-segment", 2.0));
+        hookChainSpacing = Math.max(0.5, Math.min(2.0, c.getDouble("reapers-hook.chain-segment", 2.0)));   // the chain art tiles 2 blocks
         hookLedgeForward = c.getDouble("reapers-hook.ledge-forward", 0.3);
 
         crescentEnabled = c.getBoolean("cleaving-crescent.enabled", true);
@@ -294,8 +294,8 @@ public final class WeaponSettings {
         crescentCoilBosses = Set.copyOf(c.getStringList("cleaving-crescent.void-coil.not-pulled",
                 List.of("WITHER", "ENDER_DRAGON", "WARDEN", "ELDER_GUARDIAN")).stream()
                 .map(s -> s.toUpperCase(java.util.Locale.ROOT)).toList());
-        crescentRibbonScale = Math.max(0.1, Math.min(2.0, c.getDouble("cleaving-crescent.effects.ribbon-scale", 0.5)));
-        crescentMarkScale = Math.max(0.1, Math.min(2.0, c.getDouble("cleaving-crescent.effects.shard-mark-scale", 0.3)));
+        crescentRibbonScale = Math.max(0.1, Math.min(2.0, c.getDouble("cleaving-crescent.effects.ribbon-scale", 0.85)));
+        crescentMarkScale = Math.max(0.1, Math.min(2.0, c.getDouble("cleaving-crescent.effects.shard-mark-scale", 0.35)));
         crescentDenySound = c.getBoolean("cleaving-crescent.deny-sound", true);
         crescentBedrockHud = c.getBoolean("cleaving-crescent.bedrock-cooldown-on-button", true);
         hookDenySound = c.getBoolean("reapers-hook.deny-sound", true);

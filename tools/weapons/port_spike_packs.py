@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 23]   # 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 24]   # 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -478,35 +478,40 @@ HOOK_CHAIN = {
     "hook_chain": {"0.0": [1, 0.95, 0.93, 1], "0.3": [0.86, 0.1, 0.16, 1], "0.65": [0.5, 0.02, 0.08, 1], "1.0": [0.16, 0.0, 0.03, 1]},
     "hook_chain_e": {"0.0": [0.55, 0.24, 0.78, 1], "0.3": [0.45, 0.04, 0.2, 1], "0.65": [0.22, 0.03, 0.25, 1], "1.0": [0.07, 0.0, 0.07, 1]},
 }
-HOOK_STREAKS_PER_BLOCK = 4
+HOOK_STREAKS_PER_BLOCK = 4   # (1.0.18-1.0.23 streak chain; unused since 1.0.24)
 
 
+# 1.0.24 (Kyle 2026-12-11: the hook was "still the particle effects only. Not the standard style we have"): the chain is
+# now textured blood-style chain links (tools/weapons/make_blood_fx.py), one quad per segment laid along it
+# (lookat_direction on the segment's direction), 16 px per block like the slash art. Re-sent every tick and each copy
+# lives 4 ticks crumbling (full, d1, d2, d3 flipbook), so while the chain moves the older copies crumble behind it.
 def hook_chain_fx(out: dict[str, bytes]):
-    drip = "(v.particle_random_3 > 0.8)"
-    for pid, ramp in HOOK_CHAIN.items():
-        shrink = "(1-math.floor(v.particle_age/v.particle_lifetime*3)/3)"
+    import make_blood_fx as blood
+    cols = len(blood.CHAIN_STAGES)
+    for pid, form in (("hook_chain", "n"), ("hook_chain_e", "e")):
+        tex = f"textures/particle/hel_weapons_chain_{form}"
+        out[tex + ".png"] = blood.png(blood.chain_sheet(form))
         out[f"particles/hel_weapons/{pid}.particle.json"] = dumps({"format_version": "1.10.0", "particle_effect": {
             "description": {"identifier": f"hel_weapons:{pid}", "basic_render_parameters": {
-                "material": "particles_alpha", "texture": "textures/particle/hel_weapons_pix"}},
+                "material": "particles_alpha", "texture": tex}},
             "components": {
                 "minecraft:emitter_local_space": {"position": False, "rotation": False},
-                "minecraft:emitter_rate_instant": {"num_particles": f"math.ceil(variable.len*{HOOK_STREAKS_PER_BLOCK})+1"},
+                "minecraft:emitter_rate_instant": {"num_particles": 1},
                 "minecraft:emitter_lifetime_once": {"active_time": 0.05},
-                "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
-                "minecraft:particle_lifetime_expression": {"max_lifetime": f"{drip} ? 0.3 : 0.14"},
-                # distance travelled = speed / drag, so each stops at a random point along the segment
-                "minecraft:particle_initial_speed": f"math.random(0, variable.len) * ({drip} ? 6 : 40)",
-                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, f"{drip} ? -9 : 0", 0],
-                                                      "linear_drag_coefficient": f"{drip} ? 6 : 40"},
+                # the emitter sits at the segment's start; the quad's centre is half a segment along it
+                "minecraft:emitter_shape_point": {
+                    "offset": ["variable.dx*variable.len*0.5", "variable.dy*variable.len*0.5", "variable.dz*variable.len*0.5"],
+                    "direction": ["variable.dx", "variable.dy", "variable.dz"]},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": 0.2},
+                "minecraft:particle_initial_speed": 0.0,
+                "minecraft:particle_motion_dynamic": {},
                 "minecraft:particle_appearance_billboard": {
-                    "size": [f"({drip} ? 0.06 : 0.055)*{shrink}", f"({drip} ? 0.06 : 0.2+0.16*v.particle_random_2)*{shrink}"],
+                    "size": [0.16, "variable.len*0.5"],
                     "facing_camera_mode": "lookat_direction",
                     "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
-                    "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
-                "minecraft:particle_appearance_tinting": {"color": {
-                    "interpolant": "math.min(1, v.particle_age/v.particle_lifetime*0.7 + v.particle_random_4*0.45)",
-                    "gradient": ramp}}}}})
-
+                    "uv": {"texture_width": blood.CHAIN_W * cols, "texture_height": blood.CHAIN_H,
+                           "uv": [f"math.min({cols - 1}, math.floor(v.particle_age/v.particle_lifetime*{cols}))*{blood.CHAIN_W}", 0],
+                           "uv_size": [blood.CHAIN_W, f"math.min({blood.CHAIN_H}, variable.len*16)"]}}}}})
 
 # Cleaving Crescent streaks, aimed with Molang variables like the hook chain (variable.dx/dy/dz = direction,
 # variable.len = length). crescent_shard: a falling shard blade with a short streak, redrawn every tick while it falls
@@ -545,22 +550,30 @@ def crescent_streak_fx(out: dict[str, bytes]):
             "components": comps}})
 
 
-# Cleaving Crescent's flying slash (pack 1.0.23, Kyle 2026-12-09: the crescent's effects were "not the same as our
-# standard style", the normal attacks' slash ribbon). The thrown crescent IS that ribbon: the same geometry and blood
-# pixel textures as hel_weapons:slash_1[e], drawn on a carrier HEL-Weapons moves along the flight (the extension sets
-# its size). hel_weapons:crescent[_e] grows in (r1, r2) then holds the full ribbon while it flies; at the stop
-# hel_weapons:crescent_fade[_e] crumbles it (full, d1, d2, d3, one stage a tick, like the slash's own decay).
+# Cleaving Crescent's wave (pack 1.0.24; 1.0.23 used the normal slash's own textures and Kyle 2026-12-11 found it "way
+# too much like the normal attack. I just want the same style not the exact one. Let's make it bigger and messier. Add
+# trail effects"). Its own blood-style art (tools/weapons/make_blood_fx.py: a ragged crescent, horns up, torn underside,
+# echo cut, splatter) wrapped on the slash_1[e] geometry, drawn on a carrier HEL-Weapons moves along the flight (the
+# extension sets its size). hel_weapons:crescent[_e] forms from the middle out (r1, r2) and holds the full wave;
+# crescent_fade[_e] crumbles it at the stop (full, d1, d2, d3); crescent_trail[_e] is the afterimage it leaves every
+# tick (t1, t2, t3: eroded, darker, gone in 3 ticks), so a crumbling trail follows it.
 CRESCENT_RIBBON = {
-    # id: (source slash entity, texture stages in order)
-    "crescent": ("slash_1", ("r1", "r2", "full")),
-    "crescent_e": ("slash_1e", ("r1", "r2", "full")),
-    "crescent_fade": ("slash_1", ("full", "d1", "d2", "d3")),
-    "crescent_fade_e": ("slash_1e", ("full", "d1", "d2", "d3")),
+    # id: (geometry source slash entity, form, texture stages in order)
+    "crescent": ("slash_1", "n", ("r1", "r2", "full")),
+    "crescent_e": ("slash_1e", "e", ("r1", "r2", "full")),
+    "crescent_fade": ("slash_1", "n", ("full", "d1", "d2", "d3")),
+    "crescent_fade_e": ("slash_1e", "e", ("full", "d1", "d2", "d3")),
+    "crescent_trail": ("slash_1", "n", ("t1", "t2", "t3")),
+    "crescent_trail_e": ("slash_1e", "e", ("t1", "t2", "t3")),
 }
 
 
 def crescent_ribbon_fx(out: dict[str, bytes]):
-    for eid, (src, stages) in CRESCENT_RIBBON.items():
+    import make_blood_fx as blood
+    for form in ("n", "e"):
+        for stage in blood.WAVE_STAGES:
+            out[f"textures/entity/hel_weapons/crescent/wave_{form}_{stage}.png"] = blood.png(blood.wave(form, stage))
+    for eid, (src, form, stages) in CRESCENT_RIBBON.items():
         base = json.loads(out[f"entity/hel_weapons/{src}.entity.json"])["minecraft:client_entity"]["description"]
         rc = f"controller.render.hel_weapons.{eid}"
         # stage index = ticks alive, held on the last stage
@@ -572,8 +585,36 @@ def crescent_ribbon_fx(out: dict[str, bytes]):
                 "textures": [f"Array.stages[{index}]"], "ignore_lighting": True}}})
         out[f"entity/hel_weapons/{eid}.entity.json"] = dumps({"format_version": "1.10.0", "minecraft:client_entity": {
             "description": {"identifier": f"hel_weapons:{eid}", "materials": base["materials"],
-                            "textures": {st: base["textures"][st] for st in stages},
+                            "textures": {st: f"textures/entity/hel_weapons/crescent/wave_{form}_{st}" for st in stages},
                             "geometry": base["geometry"], "render_controllers": [rc]}}})
+
+
+def java_blood_fx(java: dict[str, bytes]):
+    """Java models for the crescent wave (every stage, the slash ribbon's own 5-panel element layout) and the hook chain
+    (two crossed 8 x 32 planes along +Y, so it reads from every side; HEL-Weapons turns it along the chain)."""
+    import make_blood_fx as blood
+    arc = json.loads(java["assets/hel_weapons/models/item/fx/slash_arc_n_full.json"])
+
+    def add(name: str, model: dict, image):
+        java[f"assets/hel_weapons/textures/item/fx/{name}.png"] = blood.png(image)
+        java[f"assets/hel_weapons/models/item/fx/{name}.json"] = dumps(model)
+        java[f"assets/hel_weapons/items/fx/{name}.json"] = dumps(
+            {"model": {"type": "minecraft:model", "model": f"hel_weapons:item/fx/{name}"}})
+
+    for form in ("n", "e"):
+        for stage in blood.WAVE_STAGES:
+            name = f"crescent_wave_{form}_{stage}"
+            model = json.loads(json.dumps(arc))
+            model["textures"] = {"arc": f"hel_weapons:item/fx/{name}", "particle": f"hel_weapons:item/fx/{name}"}
+            add(name, model, blood.wave(form, stage))
+        for stage in blood.CHAIN_STAGES:
+            name = f"hook_chain_{form}_{stage}"
+            tex = f"hel_weapons:item/fx/{name}"
+            faces = lambda a, b: {a: {"uv": [0, 0, 16, 16], "texture": "#c"}, b: {"uv": [16, 0, 0, 16], "texture": "#c"}}
+            model = {"textures": {"c": tex, "particle": tex}, "elements": [
+                {"from": [4, -8, 8], "to": [12, 24, 8], "shade": False, "faces": faces("north", "south")},
+                {"from": [8, -8, 4], "to": [8, 24, 12], "shade": False, "faces": faces("east", "west")}]}
+            add(name, model, blood.chain(form, stage))
 
 
 def veil_fx(out: dict[str, bytes]):
@@ -975,6 +1016,7 @@ def main(argv=None):
     crescent_streak_fx(bedrock)
     crescent_ribbon_fx(bedrock)
     java = port_java(a.java_src)
+    java_blood_fx(java)
     narashi_staff(bedrock, java)
     b_problems, defined = validate_bedrock(bedrock)
     j_problems = validate_java(java)

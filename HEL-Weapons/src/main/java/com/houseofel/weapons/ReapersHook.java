@@ -55,7 +55,6 @@ import java.util.function.Function;
 public final class ReapersHook implements Listener {
     public static final SkillDefinition DEFINITION = new SkillDefinition("reapers_hook", "Reaper's Hook", Set.of(SkillTag.UTILITY));
     private static final String COOLDOWN = DEFINITION.id();
-    private static final int MAX_CHAIN_POINTS = 45;
     private static final int RETRACT_TICKS = 4;
 
     private final Plugin plugin;
@@ -65,6 +64,7 @@ public final class ReapersHook implements Listener {
     private final Sweep sweep;
     private final Function<Player, PlayerWeaponState> states;
     private final String weaponId;
+    private final com.houseofel.weapons.fx.ChainFx javaChain;
 
     private final Map<UUID, Hook> hooks = new HashMap<>();
     private final Map<UUID, String> hudSent = new HashMap<>();
@@ -99,6 +99,7 @@ public final class ReapersHook implements Listener {
                        Function<Player, PlayerWeaponState> states, String weaponId) {
         this.plugin = plugin;
         this.settings = settings;
+        this.javaChain = new com.houseofel.weapons.fx.ChainFx(plugin, platforms, settings);
         this.items = items;
         this.platforms = platforms;
         this.sweep = sweep;
@@ -440,7 +441,9 @@ public final class ReapersHook implements Listener {
      * The chain from her hand to the tip, plus the hook at the tip, in the slash style (Kyle 2026-11-22: "same style as
      * our slash effect"): Bedrock gets one burst per segment ({@code hel_weapons:hook_chain[_e]}); the pack fills the
      * segment with crisp streaks laid along it (white-hot / crimson / near-black) and a few blood pixels that drop and
-     * crumble in ~0.3 s. The segment's direction and length go to the emitter as Molang variables. Java: crimson dust.
+     * crumble in ~0.3 s. The segment's direction and length go to the emitter as Molang variables. Pack 1.0.24 (Kyle
+     * 2026-12-11: "still the particle effects only"): the particle is now textured blood-pixel chain links, one quad
+     * per segment; Java gets the same art as chain-link models ({@link com.houseofel.weapons.fx.ChainFx}).
      */
     private void chain(Player p, Hook hook) {
         World w = p.getWorld();
@@ -459,14 +462,7 @@ public final class ReapersHook implements Listener {
                 BedrockFx.particleVars(from.clone().add(unit.clone().multiply(i * seg)).toLocation(w), linkId,
                         settings.viewRange, vars);
             }
-            if (!javaViewers.isEmpty()) {
-                Particle.DustOptions dust = new Particle.DustOptions(hook.eclipse ? Color.fromRGB(0x5A0F3C) : Color.fromRGB(0xC8102E), 0.8f);
-                int n = Math.min(MAX_CHAIN_POINTS, Math.max(1, (int) Math.round(len / 0.5)));
-                for (int i = 1; i < n; i++) {
-                    Location at = from.clone().add(d.clone().multiply((double) i / n)).toLocation(w);
-                    for (Player v : javaViewers) v.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, dust);
-                }
-            }
+            if (!javaViewers.isEmpty()) javaChain.draw(p.getUniqueId(), w, from, hook.tip, hook.eclipse, settings.hookChainSpacing);
         }
         Location tip = hook.tip.toLocation(w);
         BedrockFx.particle(tip, tipId, settings.viewRange);
@@ -511,6 +507,7 @@ public final class ReapersHook implements Listener {
 
     /** Clears every per-player trace (plugin disable). */
     public void clear() {
+        javaChain.clear();
         hooks.clear();
         hudSent.clear();
         ledgeAssist.clear();

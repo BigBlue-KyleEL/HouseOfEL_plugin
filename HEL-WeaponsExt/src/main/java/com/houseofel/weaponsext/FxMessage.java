@@ -67,7 +67,9 @@ sealed interface FxMessage {
             "hel_weapons:pact_link_3", "hel_weapons:pact_link_3e", "hel_weapons:pact_link_4", "hel_weapons:pact_link_4e",
             "hel_weapons:pact_link_5", "hel_weapons:pact_link_5e", "hel_weapons:pact_link_6", "hel_weapons:pact_link_6e",
             // Cleaving Crescent's flying slash ribbon and its crumble (pack 1.0.23)
-            "hel_weapons:crescent", "hel_weapons:crescent_e", "hel_weapons:crescent_fade", "hel_weapons:crescent_fade_e");
+            "hel_weapons:crescent", "hel_weapons:crescent_e", "hel_weapons:crescent_fade", "hel_weapons:crescent_fade_e",
+            // its crumbling trail (pack 1.0.24)
+            "hel_weapons:crescent_trail", "hel_weapons:crescent_trail_e");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;

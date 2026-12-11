@@ -3,7 +3,35 @@
 **Branch `dev`.** Dev server only (`Local Dev Server 26.3`). Nothing on `main` or live, nothing merged or pushed. No
 client mod change.
 
-## Status: ROUND 2 (pack 1.0.23) DEPLOYED ON DEV. NOT CONFIRMED YET
+## Status: ROUND 3 (pack 1.0.24) DEPLOYED ON DEV. NOT CONFIRMED YET
+
+### Round 3 (2026-12-11)
+Kyle on round 2: the hotbar is correct now; the flying crescent "looks way too much like the normal attack. I just want
+the same style not the exact one. Let's make it bigger and messier. Add trail effects"; the hook "is still the particle
+effects only. Not the standard style we have"; and "remove cooldowns as of now" while the skills are worked on.
+- **Cooldowns off on dev only:** `veil-step.cooldown-ms`, `reapers-hook.cooldown-ms` + `miss-cooldown-ms` and
+  `cleaving-crescent.cooldown-ms` set to 0 in the dev server's config (each line marked `TESTING 2026-12-11 ... was N`).
+  Code defaults and the repo's config.yml are unchanged; put the numbers back before anything ships.
+- **Crescent wave art:** its own texture set (`tools/weapons/make_blood_fx.py`, built on the slash generator's palette,
+  noise, hatching and droplets): a ragged crescent with its horns swept up, a jagged white-hot edge, a torn underside
+  with hanging streaks, a second echo cut and splatter. Still wrapped on the slash geometry, now at `ribbon-scale` 0.85
+  (about 3.7 blocks across, Eclipse about 6). Stages r1 r2 (forms from the middle out), full, d1-d3 (horns crumble
+  first) and t1-t3 for the trail.
+- **Trail:** every tick of the flight an afterimage stays behind (Bedrock `hel_weapons:crescent_trail[_e]`, Java a
+  wave display on t1-t3), already eroded and darker, gone in 3 ticks: a crumbling wake.
+- **Shard marks:** a small (0.35) copy of the wave crumbling where each shard lands (was the normal slash).
+- **Reaper's Hook chain:** textured blood-pixel chain links (face-on rings, edge-on bars, flecks) instead of streaks.
+  Bedrock: `hel_weapons:hook_chain[_e]` is one textured quad per segment laid along it, re-sent every tick, each copy
+  crumbling over 4 ticks (flipbook), so a moving chain leaves crumbling links behind. Java: `fx/ChainFx`, one
+  chain-link item_display per segment turned along it, gliding with the chain, crumbling when the hook ends. Segment
+  length capped at 2 blocks (the art tiles 2 blocks). The hook tip is unchanged (pixel burst).
+- Builds: HEL-Weapons 86 tests, HEL-WeaponsExt 8 tests, 0 failures. Dev restarted 19:41 at 0 players: "Registered 30
+  custom entities", Java pack `096067b4...`, Bedrock pack 1.0.24 `c3275d82...`; same 3 startup errors as always.
+  Backups: `plugin-backups/crescent-wave-hookchain-20261211/` (jar, extension, both packs, config before the cooldown
+  change). Geyser on dev was also updated 2.12.1 -> 2.12.2-b1333 for Bedrock 26.70 (backup
+  `plugin-backups/geyser-update-20261211/`); live still runs the old Geyser.
+
+### Round 2
 
 Round 1 was played by Kyle on 2026-12-09: all three skills work, the crescent works. His two notes, both fixed in
 round 2 (below): "the hotbar on bedrock is messed up", and the crescent's effects were "not the same as our standard

@@ -198,8 +198,8 @@ cleaving-crescent:
     cliff-drop: 3             # a target on the ground isn't pulled over a drop deeper than this
     not-pulled: [WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN]   # bosses: still damaged
   effects:
-    ribbon-scale: 0.5         # the flying crescent is the normal attacks' slash ribbon at this size (1 = full slash)
-    shard-mark-scale: 0.3     # each landing shard cuts a small slash ribbon of this size
+    ribbon-scale: 0.85        # size of the flying crescent wave (1 = as wide as a normal slash, ~4.3 blocks)
+    shard-mark-scale: 0.35    # each landing shard leaves a small crumbling copy of the wave
   deny-sound: true            # a soft click when pressed on cooldown
   bedrock-cooldown-on-button: true   # the button dims and counts down the seconds left
 

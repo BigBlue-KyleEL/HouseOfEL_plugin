@@ -26,15 +26,17 @@ import java.util.Map;
 import java.util.logging.Level;
 
 /**
- * Cleaving Crescent drawn in the standard weapon style (Kyle 2026-12-09: its effects were "not the same as our
- * standard style", the normal attacks' slash): the thrown crescent IS the approved blood-style slash ribbon of
- * {@link SlashFx} (pose 1, forehand tilt), at a smaller size, travelling along the throw.
+ * Cleaving Crescent drawn in the standard weapon style: its own blood-pixel wave (tools/weapons/make_blood_fx.py: a
+ * ragged crescent, horns up, torn underside; Kyle 2026-12-11 "same style not the exact one ... bigger and messier")
+ * wrapped on the slash ribbon's geometry (pose 1, forehand tilt), travelling along the throw, leaving a crumbling trail
+ * of afterimages (one a tick, gone in 3 ticks).
  * <ul>
  *   <li>Bedrock viewers: a hidden text_display carrier HEL-WeaponsExt swaps for the pack's hel_weapons:crescent[_e]
- *       (the slash_1[e] geometry and textures: grows in, then holds the full ribbon) at the given size; it is moved
- *       every tick. At the stop, hel_weapons:crescent_fade[_e] crumbles it (full, d1, d2, d3).</li>
- *   <li>Java viewers: an item_display holding the slash ribbon model (r1, r2, full, then d1..d3 when it crumbles),
- *       teleported every tick with a one-tick client glide.</li>
+ *       (forms from the middle out, then holds the full wave) at the given size; it is moved every tick, and each tick
+ *       a hel_weapons:crescent_trail[_e] afterimage is left where it was. At the stop, hel_weapons:crescent_fade[_e]
+ *       crumbles it (full, d1, d2, d3).</li>
+ *   <li>Java viewers: item_displays holding the wave models (hel_weapons:fx/crescent_wave_*: r1, r2, full, d1..d3, and
+ *       t1..t3 for the trail), the flying one teleported every tick with a one-tick client glide.</li>
  * </ul>
  * The ribbon is a band curved around a point behind it (the slash's own centre, where the player stands for a normal
  * slash), so each entity sits that radius behind the crescent's centre, facing along the throw.
@@ -46,7 +48,7 @@ public final class CrescentFx {
     private static final double JAVA_MODEL_RADIUS = 20.0 / 16.0;
     private static final float ROLL = 18.0f, LEAN = 6.0f, JAVA_SCALE_N = 2.08f, JAVA_SCALE_E = 3.52f;
     private static final String[] FLY = {"r1", "r2", "full"}, CRUMBLE = {"full", "d1", "d2", "d3"},
-            MARK = {"r1", "r2", "full", "d1", "d2", "d3"};
+            TRAIL = {"t1", "t2", "t3"};
 
     private final Plugin plugin;
     private final PlatformService platforms;
@@ -93,7 +95,7 @@ public final class CrescentFx {
         return r;
     }
 
-    /** A shard's landing: a small full slash (grow, full, crumble) cut at {@code centre}. */
+    /** A shard's landing: a small copy of the wave crumbling where it hit (full, d1, d2, d3). */
     public void mark(World world, Vector centre, float yaw, boolean eclipse) {
         try {
             double size = settings.crescentMarkScale;
@@ -101,19 +103,13 @@ public final class CrescentFx {
             List<Player> bedrock = viewers(at, true), java = viewers(at, false);
             if (!bedrock.isEmpty() && WeaponFxEvent.listened()) {
                 Vector o = origin(centre, yaw, bedrockRadius(eclipse, size), bedrockHeight(eclipse, size));
-                TextDisplay c = carrier(world, o, yaw, SlashFx.bedrockEntity(1, eclipse, SlashFx.Kind.SLASH), size, bedrock);
-                later(MARK.length, () -> endCarrier(c));
+                TextDisplay c = carrier(world, o, yaw, "hel_weapons:crescent_fade" + (eclipse ? "_e" : ""), size, bedrock);
+                later(CRUMBLE.length, () -> endCarrier(c));
             }
             if (!java.isEmpty()) {
                 Vector o = origin(centre, yaw, javaRadius(eclipse, size), 0);
-                ItemDisplay d = javaDisplay(world, o, yaw, eclipse, size, MARK[0], java);
-                for (int k = 1; k < MARK.length; k++) {
-                    String stage = MARK[k];
-                    later(k, () -> {
-                        if (d.isValid()) d.setItemStack(item(eclipse, stage));
-                    });
-                }
-                later(MARK.length, d::remove);
+                ItemDisplay d = javaDisplay(world, o, yaw, eclipse, size, CRUMBLE[0], java);
+                stages(d, eclipse, CRUMBLE, 1);
             }
         } catch (RuntimeException e) {
             plugin.getLogger().log(Level.WARNING, "[fx] crescent shard mark failed", e);
@@ -151,11 +147,12 @@ public final class CrescentFx {
             }
         }
 
-        /** Next tick of the flight: the band's middle is now at {@code centre}. */
+        /** Next tick of the flight: the band's middle is now at {@code centre}; an afterimage stays where it was. */
         public void move(Vector centre) {
             if (over) return;
             age++;
             try {
+                trail();
                 if (bedrock != null && bedrock.isValid()) {
                     bedrock.teleport(origin(centre, yaw, bedrockRadius(eclipse, size), bedrockHeight(eclipse, size))
                             .toLocation(world, yaw, 0));
@@ -170,7 +167,24 @@ public final class CrescentFx {
             }
         }
 
-        /** The crescent splits: the ribbon crumbles where it is, in the slash's own decay (one stage a tick). */
+        /** An afterimage of the wave where it is now: already eroded and darker, crumbling away in 3 ticks. */
+        private void trail() {
+            if (bedrock != null && bedrock.isValid()) {
+                Location at = bedrock.getLocation();
+                List<Player> b = viewers(at, true);
+                if (!b.isEmpty()) {
+                    TextDisplay ghost = carrier(world, at.toVector(), yaw, "hel_weapons:crescent_trail" + (eclipse ? "_e" : ""), size, b);
+                    later(TRAIL.length, () -> endCarrier(ghost));
+                }
+            }
+            if (java != null && java.isValid()) {
+                Location at = java.getLocation();
+                List<Player> j = viewers(at, false);
+                if (!j.isEmpty()) stages(javaDisplay(world, at.toVector(), yaw, eclipse, size, TRAIL[0], j), eclipse, TRAIL, 1);
+            }
+        }
+
+        /** The crescent splits: the wave crumbles where it is, in the slash's own decay (one stage a tick). */
         public void crumble() {
             if (over) return;
             over = true;
@@ -188,13 +202,7 @@ public final class CrescentFx {
                 if (java != null) {
                     ItemDisplay d = java;
                     java = null;
-                    for (int k = 0; k < CRUMBLE.length; k++) {
-                        String stage = CRUMBLE[k];
-                        later(k, () -> {
-                            if (d.isValid()) d.setItemStack(item(eclipse, stage));
-                        });
-                    }
-                    later(CRUMBLE.length, d::remove);
+                    stages(d, eclipse, CRUMBLE, 0);
                 }
             } catch (RuntimeException e) {
                 plugin.getLogger().log(Level.WARNING, "[fx] crescent ribbon crumble failed", e);
@@ -228,6 +236,17 @@ public final class CrescentFx {
         return carrier;
     }
 
+    /** Shows {@code stages[from..]} on a display one a tick, then removes it. */
+    private void stages(ItemDisplay d, boolean eclipse, String[] stages, int from) {
+        for (int k = from; k < stages.length; k++) {
+            String stage = stages[k];
+            later(k - from + (from > 0 ? 1 : 0), () -> {
+                if (d.isValid()) d.setItemStack(item(eclipse, stage));
+            });
+        }
+        later(stages.length - from + (from > 0 ? 1 : 0), d::remove);
+    }
+
     private static void endCarrier(Entity carrier) {
         carrier.remove();
         WeaponFxEvent.fire(Map.of("type", "carrier_end", "uuid", carrier.getUniqueId()));
@@ -253,7 +272,7 @@ public final class CrescentFx {
     private static ItemStack item(boolean eclipse, String stage) {
         ItemStack stack = new ItemStack(org.bukkit.Material.PAPER);
         ItemMeta meta = stack.getItemMeta();
-        meta.setItemModel(NamespacedKey.fromString("hel_weapons:fx/slash_arc_" + (eclipse ? "e" : "n") + "_" + stage));
+        meta.setItemModel(NamespacedKey.fromString("hel_weapons:fx/crescent_wave_" + (eclipse ? "e" : "n") + "_" + stage));
         stack.setItemMeta(meta);
         return stack;
     }
