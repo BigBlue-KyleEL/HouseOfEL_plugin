@@ -35,6 +35,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     public static final String MIRIYOKU_SCYTHE = "miriyoku_scythe";
     public static final String NARASHI_STAFF = "narashi_staff";
     public static final String DUCKY_LEEK = "ducky_leek";
+    public static final String HADAL_KNELL = "hadal_knell";
     private static final NamespacedKey UMBRA_KEY = new NamespacedKey(WeaponItems.NAMESPACE, "umbra");
 
     private final Map<UUID, PlayerWeaponState> states = new ConcurrentHashMap<>();
@@ -63,6 +64,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleCarry bubbleCarry;
     private TwinRifts twinRifts;
     private DuckyLeek duckyLeek;
+    private HadalKnell hadal;
     private NoteBullets noteBullets;
     private SonicSpeed sonicSpeed;
     private AllMightChop allMightChop;
@@ -92,6 +94,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         skills.register(ReapersHook.DEFINITION);
         skills.register(CleavingCrescent.DEFINITION);
         skills.register(DuckyLeek.DEFINITION);
+        skills.register(HadalKnell.DEFINITION);
         WeaponRegistry weapons = new WeaponRegistry();
         String w = "weapons." + MIRIYOKU_SCYTHE + ".";
         weapons.register(new WeaponDefinition(MIRIYOKU_SCYTHE, cfg.getString(w + "owner", "miriyoku"),
@@ -115,6 +118,12 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 cfg.getString(d + "tagline", "Mi-Ku: thirty-nine, always."), cfg.getString(d + "base-item", "STICK"),
                 List.of(new WeaponForm(DuckyLeek.LEEK, "hel_weapons:ducky_leek"), new WeaponForm(DuckyLeek.AURA, "hel_weapons:ducky_aura")),
                 List.of(DuckyLeek.DEFINITION.id())));
+        // Kyle's Hadal Knell (Claude Duet 2026-12-12): placeholder pixel anchor
+        String h = "weapons." + HADAL_KNELL + ".";
+        weapons.register(new WeaponDefinition(HADAL_KNELL, cfg.getString(h + "owner", "Kyle"),
+                cfg.getString(h + "display-name", "Hadal Knell"),
+                cfg.getString(h + "tagline", "The funeral bell of the deepest sea."), cfg.getString(h + "base-item", "STICK"),
+                List.of(new WeaponForm("normal", "hel_weapons:hadal_knell")), List.of(HadalKnell.DEFINITION.id())));
 
         platforms = new PlatformService();
         items = new WeaponItems(weapons);
@@ -242,6 +251,13 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(new GlowingElytra(this, duc == null || duc.getBoolean("glowing-elytra.enabled", true), duckyLeek), this);
         narashiTest.add("glowing-elytra", ctx -> DuckyChecks.elytra(ctx));
         // [ducky end]
+        // Kyle's Hadal Knell (Claude Duet 2026-12-12; docs/HADAL-DUET-BUILD.md)
+        var had = cfg.getConfigurationSection("hadal");
+        hadal = new HadalKnell(this, HadalKnell.Settings.from(section(had, "anchor")), items, sweep, platforms, bubbleFx,
+                HADAL_KNELL, settings.viewRange);
+        pm.registerEvents(hadal, this);
+        narashiTest.add("hadal-snare", ctx -> HadalChecks.snare(ctx, hadal));
+        // [hadal end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);
@@ -296,6 +312,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bubbleLift != null) bubbleLift.clear();
         if (bubbleCarry != null) bubbleCarry.clear();
         if (twinRifts != null) twinRifts.clear();
+        if (hadal != null) hadal.clear();
         if (sonicSpeed != null) sonicSpeed.clear();
         if (allMightChop != null) allMightChop.clear();
         getServer().getOnlinePlayers().forEach(this::save);

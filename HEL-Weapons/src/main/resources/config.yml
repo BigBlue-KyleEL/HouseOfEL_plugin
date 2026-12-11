@@ -250,6 +250,25 @@ ducky:
   glowing-elytra:               # Aura Mode: his worn elytra shows turquoise wings (Java)
     enabled: true
 
+# Kyle's Hadal Knell (built by Claude Duet 2026-12-12; docs/HADAL-DUET-BUILD.md). Numbers picked by Duet where the kit
+# left them open; decided ones (16-block chain, ~1.5 s tension, heavy list) as the kit says.
+hadal:
+  anchor:                       # Throw & Pull, all on right click
+    tap-ms: 250                 # held shorter = a short tap throw
+    charge-ms: 1000             # held this long = full charge
+    throw: {min-speed: 0.8, max-speed: 1.8}
+    gravity: 0.05               # pearl-style arc
+    chain-length: 16            # Kyle 2026-10-13; wrapping uses it up
+    pull: {ramp-ticks: 30, min-speed: 0.3, max-speed: 1.6}   # pull speed ramps up over 1.5 s of holding
+    impact: {base: 3, per-charge: 4, per-block-fallen: 0.4}
+    return-strike: {base: 2}    # up to damage-cap at full speed
+    damage-cap: 9               # below Narashi's top burst (Big Bubble explosion 10)
+    snare: {damage: 4, tension-seconds: 1.5, crush-damage: 1.5, radius: 0.9}
+    hit-radius: 0.5
+    heavy: [RAVAGER, IRON_GOLEM, WARDEN, ELDER_GUARDIAN, WITHER, ENDER_DRAGON]   # act as a moving stuck anchor
+    max-bends: 6                # chain wrap points
+    teleport-snap-distance: 24  # a teleport farther than this snaps the anchor home
+
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
 #   bedrock-clip  = Blockbench clip animation.hel_weapons.tp.<clip> for Bedrock viewers: "swing" is Kyle's right->left,
