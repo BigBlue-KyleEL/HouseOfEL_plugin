@@ -34,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class HELWeapons extends JavaPlugin implements Listener {
     public static final String MIRIYOKU_SCYTHE = "miriyoku_scythe";
     public static final String NARASHI_STAFF = "narashi_staff";
+    public static final String DUCKY_LEEK = "ducky_leek";
     private static final NamespacedKey UMBRA_KEY = new NamespacedKey(WeaponItems.NAMESPACE, "umbra");
 
     private final Map<UUID, PlayerWeaponState> states = new ConcurrentHashMap<>();
@@ -61,6 +62,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleLift bubbleLift;
     private BubbleCarry bubbleCarry;
     private TwinRifts twinRifts;
+    private DuckyLeek duckyLeek;
 
     /** Narashi's Big Bubble feeding; ducky's weapon calls {@link BubbleFeeding#feedFromNotes} on it (Notes x Big Bubble). */
     public BubbleFeeding narashiFeeding() {
@@ -86,6 +88,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         skills.register(VeilStep.DEFINITION);
         skills.register(ReapersHook.DEFINITION);
         skills.register(CleavingCrescent.DEFINITION);
+        skills.register(DuckyLeek.DEFINITION);
         WeaponRegistry weapons = new WeaponRegistry();
         String w = "weapons." + MIRIYOKU_SCYTHE + ".";
         weapons.register(new WeaponDefinition(MIRIYOKU_SCYTHE, cfg.getString(w + "owner", "miriyoku"),
@@ -102,6 +105,13 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 cfg.getString(n + "tagline", "Bubbles that never run dry."), cfg.getString(n + "base-item", "BLAZE_ROD"),
                 List.of(new WeaponForm("normal", cfg.getString(n + "item-model", "hel_weapons:narashi_staff"))),
                 List.of(BubbleStream.DEFINITION.id())));
+        // ducky's Electric Angel's Blessing (Claude Duet 2026-12-11): placeholder pixel leek, Leek / Aura Mode as forms
+        String d = "weapons." + DUCKY_LEEK + ".";
+        weapons.register(new WeaponDefinition(DUCKY_LEEK, cfg.getString(d + "owner", "ducky"),
+                cfg.getString(d + "display-name", "Electric Angel's Blessing"),
+                cfg.getString(d + "tagline", "Mi-Ku: thirty-nine, always."), cfg.getString(d + "base-item", "STICK"),
+                List.of(new WeaponForm(DuckyLeek.LEEK, "hel_weapons:ducky_leek"), new WeaponForm(DuckyLeek.AURA, "hel_weapons:ducky_aura")),
+                List.of(DuckyLeek.DEFINITION.id())));
 
         platforms = new PlatformService();
         items = new WeaponItems(weapons);
@@ -200,6 +210,13 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(axolotlFriend, this);
         narashiTest.add("axolotl-friend", ctx -> MiriyokuChecks.axolotlFriend(ctx, axolotlFriend));
         // [miriyoku hidden features end]
+        // ducky's kit (Claude Duet 2026-12-11; docs/DUCKY-DUET-BUILD.md)
+        var duc = cfg.getConfigurationSection("ducky");
+        com.houseofel.weapons.fx.DuckyFx duckyFx = new com.houseofel.weapons.fx.DuckyFx(platforms, bubbleFx, settings.viewRange);
+        duckyLeek = new DuckyLeek(this, DuckyLeek.Settings.from(section(duc, "modes")), items, duckyFx, DUCKY_LEEK);
+        pm.registerEvents(duckyLeek, this);
+        narashiTest.add("ducky-item", ctx -> DuckyChecks.item(ctx, weapons, items));
+        // [ducky end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);

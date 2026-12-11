@@ -192,6 +192,13 @@ miriyoku:
     bite: 2                     # damage a second when close (axolotls' own AI won't take orders)
     bite-range: 2
 
+# ducky's Electric Angel's Blessing (built by Claude Duet 2026-12-11; docs/DUCKY-DUET-BUILD.md). Numbers picked by Duet
+# from the kit (39-flavoured where possible, as the kit asks).
+ducky:
+  modes:                        # Leek Mode <-> Aura Mode on the F (swap-hand) key
+    channel-seconds: 1.5        # the glow builds, then the light-blue flash and the switch
+    cooldown-ms: 10000
+
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
 #   bedrock-clip  = Blockbench clip animation.hel_weapons.tp.<clip> for Bedrock viewers: "swing" is Kyle's right->left,

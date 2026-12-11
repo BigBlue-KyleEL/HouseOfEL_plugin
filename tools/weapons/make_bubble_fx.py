@@ -204,6 +204,8 @@ def all_sheets() -> dict[str, Image.Image]:
         "chunks_n": chunks(chunk_colours("n")), "chunks_s": chunks(chunk_colours("s")), "chunks_p": chunks(chunk_colours("p")),
         "chunks_steam": chunks(STEAM), "chunks_gold": chunks(GOLD),
         "chunks_foam": chunks([FOAM["hi"], FOAM["ring"], FOAM["shade"], (230, 210, 240)]),
+        # ducky's Miku teal (make_leek_fx.teal_chunks), shared pop sheet so his effects use the same chunk particle
+        "chunks_teal": chunks([(250, 255, 254), (134, 238, 226), (57, 197, 187), (18, 120, 120)]),
         "spark": spark(), "gold_cube": gold_cube(),
     }
 

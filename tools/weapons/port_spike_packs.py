@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 26]   # 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 27]   # 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -978,7 +978,7 @@ def rift_fx(out: dict[str, bytes]):
 # Particle sizes are HALF sizes (Bedrock billboard convention, see hook_chain).
 BUBBLE_PX = {"bubble": 10, "big": 32}
 BUBBLE_HALF = 0.35        # stream bubble: 10 px across 0.7 blocks
-NARASHI_POP_SHEETS = ("n", "s", "p", "steam", "gold", "foam")
+NARASHI_POP_SHEETS = ("n", "s", "p", "steam", "gold", "foam", "teal")   # teal = ducky (shared chunk particle)
 
 
 def _bb_particle(pid: str, texture: str, comps: dict) -> bytes:
@@ -1154,6 +1154,63 @@ def narashi_java_fx(java: dict[str, bytes]):
         add(f"narashi_chunk_{sheet}", {"parent": "minecraft:item/generated", "textures": {"layer0": tex}}, im)
 
 
+# ducky's Electric Angel's Blessing (pack 1.0.27, Claude Duet 2026-12-11). PLACEHOLDER leek art (make_leek_fx.py) until a
+# real model exists: a 16 x 16 icon on Bedrock and Java (Leek Mode / Aura Mode), the Note Bullet sprite (Bedrock
+# particle hel_weapons:note, moving like the bubbles, size = variable.size), the All Might Chop shockwave ring
+# (hel_weapons:chop_ring, teal pixels racing outward on the ground, variable.r) and, Java only, the Glowing Elytra
+# equipment asset (wings texture swapped while Aura Mode is on).
+DUCKY_FORMS = ("leek", "aura")
+
+
+def ducky_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
+    import make_leek_fx as art
+    it = json.loads(bedrock["textures/item_texture.json"])
+    for form in DUCKY_FORMS:
+        icon = art.png(art.leek(form == "aura"))
+        bedrock[f"textures/items/hel_weapons/ducky/{form}.png"] = icon
+        it["texture_data"][f"hel_weapons.ducky_{form}"] = {"textures": f"textures/items/hel_weapons/ducky/{form}"}
+        java[f"assets/hel_weapons/textures/item/ducky/{form}.png"] = icon
+        java[f"assets/hel_weapons/models/item/ducky/{form}.json"] = dumps(
+            {"parent": "minecraft:item/handheld", "textures": {"layer0": f"hel_weapons:item/ducky/{form}"}})
+        java[f"assets/hel_weapons/items/ducky_{form}.json"] = dumps(
+            {"model": {"type": "minecraft:model", "model": f"hel_weapons:item/ducky/{form}"}})
+    bedrock["textures/item_texture.json"] = dumps(it)
+    bedrock["textures/particle/hel_weapons_note.png"] = art.png(art.note())
+    bedrock["particles/hel_weapons/note.particle.json"] = _bb_particle("note", "textures/particle/hel_weapons_note", {
+        "minecraft:emitter_rate_instant": {"num_particles": 1},
+        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+        "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
+        "minecraft:particle_initial_speed": "variable.spd",
+        "minecraft:particle_motion_dynamic": {},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(0.075, variable.life)"},
+        "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz",
+            "uv": {"texture_width": 8, "texture_height": 8, "uv": [0, 0], "uv_size": [8, 8]}}})
+    step = "math.floor(v.particle_age/v.particle_lifetime*3)/3"
+    bedrock["particles/hel_weapons/chop_ring.particle.json"] = _bb_particle("chop_ring", "textures/particle/hel_weapons_pix", {
+        "minecraft:emitter_rate_instant": {"num_particles": 36},
+        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+        "minecraft:emitter_shape_disc": {"radius": 0.4, "plane_normal": [0, 1, 0], "surface_only": True, "direction": "outwards"},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": 0.35},
+        "minecraft:particle_initial_speed": "variable.r / 0.35",
+        "minecraft:particle_motion_dynamic": {},
+        "minecraft:particle_appearance_billboard": {"size": [f"0.16*(1-{step}*0.5)", f"0.16*(1-{step}*0.5)"], "facing_camera_mode": "rotate_xyz",
+            "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
+        "minecraft:particle_appearance_tinting": {"color": {"interpolant": step, "gradient": {
+            "0.0": [0.98, 1, 1, 1], "0.34": [0.53, 0.93, 0.89, 1], "0.67": [0.22, 0.77, 0.73, 1], "1.0": [0.07, 0.47, 0.47, 1]}}}})
+    java["assets/hel_weapons/textures/entity/equipment/wings/glowing_elytra.png"] = art.png(art.wings())
+    java["assets/hel_weapons/equipment/glowing_elytra.json"] = dumps({"layers": {"wings": [{"texture": "hel_weapons:glowing_elytra"}]}})
+
+
+def ducky_mapping():
+    return {"format_version": 2, "items": {"minecraft:stick": [
+        {"type": "definition", "model": f"hel_weapons:ducky_{f}", "bedrock_identifier": f"hel_weapons:ducky_{f}",
+         "display_name": "Electric Angel's Blessing",
+         "bedrock_options": {"icon": f"hel_weapons.ducky_{f}", "display_handheld": True, "allow_offhand": False},
+         "components": {"minecraft:consumable": {"consume_seconds": 3600, "animation": "none"},
+                        "minecraft:use_effects": {"speed_multiplier": 1.0}, "minecraft:max_stack_size": 1}}
+        for f in DUCKY_FORMS]}}
+
+
 # Narashi's Sunset Bubbler, PLACEHOLDER item (2026-11-07): a pixel staff icon on Bedrock, the vanilla blaze rod model on
 # Java, until the real staff model is ported. The mapping declares the staff's hold-to-use component so Bedrock touch
 # reports press AND release (HEL-Weapons BubbleStream#holdToUse; consume_seconds must match HOLD_SECONDS there).
@@ -1247,6 +1304,7 @@ def main(argv=None):
     narashi_fx(bedrock)
     narashi_java_fx(java)
     rift_fx(bedrock)
+    ducky_fx(bedrock, java)
     b_problems, defined = validate_bedrock(bedrock)
     j_problems = validate_java(java)
     problems = b_problems + j_problems
@@ -1263,6 +1321,7 @@ def main(argv=None):
     report["java"] = {"file": "HEL-Weapons-Java.zip", "sha1": write_zip(a.out / "HEL-Weapons-Java.zip", java),
                       "files": len(java), "items": sorted(p for p in java if p.startswith("assets/hel_weapons/items/"))}
     (a.out / "hel_weapons.json").write_text(json.dumps(geyser_mapping(a.display_name), indent=1), encoding="utf-8")
+    (a.out / "ducky_leek.json").write_text(json.dumps(ducky_mapping(), indent=1), encoding="utf-8")
     (a.out / "narashi_staff.json").write_text(json.dumps(narashi_mapping(), indent=1), encoding="utf-8")
     (a.out / "port-validation.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     print(f"Bedrock {report['bedrock']['sha1']} ({len(bedrock)} files), Java {report['java']['sha1']} ({len(java)} files) -> {a.out}")

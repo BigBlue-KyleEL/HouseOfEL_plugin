@@ -32,6 +32,22 @@ public final class CombatListener implements Listener {
     private final PactMenu pactMenu;
     private final BubbleStream bubbleStream;
 
+    /**
+     * Other weapons' own inputs (Claude Duet 2026-12-11, ducky's leek): skill id -> handler(player, kind), kind "swing"
+     * (left click / tap) or "use" (right click / long-press). A held weapon with that skill sends its inputs there
+     * instead of Reaping Arc, and keeps its item use (hold-to-use items).
+     */
+    public static final java.util.Map<String, java.util.function.BiConsumer<Player, String>> ROUTES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static java.util.function.BiConsumer<Player, String> route(WeaponItems.Held held) {
+        for (String skill : held.weapon().skillIds()) {
+            var r = ROUTES.get(skill);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
     public CombatListener(WeaponItems items, PlatformService platforms, WeaponSettings settings, Sweep sweep,
                           ReapingArc reapingArc, Function<Player, PlayerWeaponState> states, PactMenu pactMenu,
                           BubbleStream bubbleStream) {
@@ -63,6 +79,11 @@ public final class CombatListener implements Listener {
             bubbleStream.input(p, "swing");   // Narashi: tap = Bubble Stream
             return;
         }
+        var routed = route(held.get());
+        if (routed != null) {
+            routed.accept(p, "swing");
+            return;
+        }
         reapingArc.click(p, held.get(), now);
     }
 
@@ -81,6 +102,12 @@ public final class CombatListener implements Listener {
             event.setUseInteractedBlock(Event.Result.DENY);   // no doors/chests; the item use itself is allowed:
             // the staff is a hold-to-use item, and holding it fires continuously (BubbleStream#holdToUse)
             bubbleStream.input(event.getPlayer(), a == Action.RIGHT_CLICK_BLOCK ? "use-block" : "use-air");
+            return;
+        }
+        var routed = route(held.get());
+        if (routed != null) {
+            event.setUseInteractedBlock(Event.Result.DENY);
+            routed.accept(event.getPlayer(), "use");
             return;
         }
         if (scytheHoldOnBedrock(event.getPlayer())) {
