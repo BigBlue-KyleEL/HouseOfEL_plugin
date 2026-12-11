@@ -84,6 +84,7 @@ public final class NarashiTest {
 
     private final Plugin plugin;
     private final Map<String, Check> checks = new LinkedHashMap<>();
+    private int runs;
 
     public NarashiTest(Plugin plugin) {
         this.plugin = plugin;
@@ -97,7 +98,7 @@ public final class NarashiTest {
         String which = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "all";
         World w = Bukkit.getWorlds().get(0);
         // a sealed test spot: 40 blocks above spawn, away from anything built; chunk kept loaded while testing
-        Location base = w.getSpawnLocation().clone().add(0.5, 40, 0.5);
+        Location base = w.getSpawnLocation().clone().add(0.5, 40, 0.5 + 48 * (runs++ % 6));   // each run its own row
         base.getChunk().addPluginChunkTicket(plugin);
         int n = 0;
         long delay = 0;

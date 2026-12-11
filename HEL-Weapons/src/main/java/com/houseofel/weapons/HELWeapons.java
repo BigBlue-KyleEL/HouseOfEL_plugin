@@ -56,6 +56,12 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleStream bubbleStream;
     private com.houseofel.weapons.fx.BubbleFx bubbleFx;
     private BigBubble bigBubble;
+    private BubbleFeeding bubbleFeeding;
+
+    /** Narashi's Big Bubble feeding; ducky's weapon calls {@link BubbleFeeding#feedFromNotes} on it (Notes x Big Bubble). */
+    public BubbleFeeding narashiFeeding() {
+        return bubbleFeeding;
+    }
     private HELCore core;
     private long ticks;
 
@@ -131,6 +137,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(bigBubble, this);
         bubbleStream.addHooks(bigBubble);
         narashiTest.add("big-bubble", ctx -> NarashiChecks.bigBubble(ctx, bigBubble, soap));
+        bubbleFeeding = new BubbleFeeding(this, BubbleFeeding.Settings.from(section(nar, "feeding"), section(nar, "purple"),
+                section(nar, "barrage")), bigBubble, bubbleStream, sweep, bubbleFx);
+        bubbleStream.addHooks(bubbleFeeding);
+        narashiTest.add("feeding", ctx -> NarashiChecks.feeding(ctx, bigBubble, bubbleFeeding, bubbleStream));
+        narashiTest.add("barrage", ctx -> NarashiChecks.barrage(ctx, bigBubble, bubbleFeeding));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);

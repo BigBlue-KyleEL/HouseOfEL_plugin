@@ -52,4 +52,57 @@ final class NarashiChecks {
             ctx.check(!soap.isSoaped(far), "chain pop washed the soap off");
         });
     }
+
+    /** Feeding: rises per feed, partly fed -> spread bubbles that scale with the feed; full -> purple + gold dust. */
+    static void feeding(NarashiTest.Ctx ctx, BigBubble big, BubbleFeeding feeding, BubbleStream stream) {
+        ctx.mob(EntityType.ZOMBIE, 0, 0, 22);   // an enemy far enough away that it is not touched during the test
+        org.bukkit.util.Vector start = ctx.at.toVector().add(new org.bukkit.util.Vector(0, 2, 0));
+        BigBubble.Bubble b = big.spawnFloating(UUID.randomUUID(), ctx.at.getWorld(), start, 1.0);
+        double y0 = b.pos.getY();
+        org.bukkit.util.Vector from = b.pos.clone().add(new org.bukkit.util.Vector(-3, 0, 0)), dir = new org.bukkit.util.Vector(1, 0, 0);
+        int fedBy = 0;
+        for (int i = 0; i < 10; i++) {
+            from = b.pos.clone().add(new org.bukkit.util.Vector(-3, 0, 0));
+            if (feeding.feedBigBubble(UUID.randomUUID(), ctx.at.getWorld(), from, dir, 4)) fedBy++;
+        }
+        ctx.check(fedBy == 10, "10 stream segments fed it (" + fedBy + ")");
+        ctx.check(b.pos.getY() > y0 + 1.0, "rose with each feed (" + BigBubble.round(b.pos.getY() - y0) + " blocks)");
+        ctx.check(feeding.stage(b) == com.houseofel.weapons.engine.BubbleRules.Stage.PARTLY_FED, "partly fed");
+        ctx.check(feeding.heldUp(b, System.currentTimeMillis()), "stays up right after a feed");
+        int before = stream.liveCount();
+        big.pop(b, "narashi-test");
+        int made = stream.liveCount() - before;
+        int want = com.houseofel.weapons.engine.BubbleRules.spreadCount(10, feeding.settings().fullAt(),
+                feeding.settings().spreadMin(), feeding.settings().spreadMax());
+        ctx.check(made == want, "partly-fed pop: " + made + " spread bubbles (expected " + want + ")");
+        BigBubble.Bubble full = big.spawnFloating(UUID.randomUUID(), ctx.at.getWorld(), start.clone().add(new org.bukkit.util.Vector(6, 0, 0)), 1.2);
+        feeding.feed(full, feeding.settings().fullAt(), false, full.pos);
+        ctx.check(full.purple && feeding.stage(full) == com.houseofel.weapons.engine.BubbleRules.Stage.FULL, "fully fed: purple");
+        ctx.later(2, () -> full.popped = true);   // tidy: no Barrage here (the barrage part tests it)
+    }
+
+    /** Fully fed and left alone: it auto-bursts into Bubble Barrage after auto-burst-seconds; drops hit enemies below. */
+    static void barrage(NarashiTest.Ctx ctx, BigBubble big, BubbleFeeding feeding) {
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4;
+            ctx.mob(EntityType.ZOMBIE, Math.cos(a) * 2.5, -3, Math.sin(a) * 2.5);
+        }
+        ctx.mob(EntityType.ZOMBIE, 0, 0, 22);
+        BigBubble.Bubble b = big.spawnFloating(UUID.randomUUID(), ctx.at.getWorld(),
+                ctx.at.toVector().add(new org.bukkit.util.Vector(0, 1, 0)), 1.2);
+        b.pinned = true;   // test the timer alone: it must not float onto a zombie and pop on contact first
+        feeding.feed(b, feeding.settings().fullAt(), false, b.pos);
+        long hitBefore = feeding.dropsHit();
+        long wait = feeding.settings().autoBurstMs() / 50;
+        ctx.later(wait - 10, () -> ctx.check(!b.popped && b.purple, "still purple just before the auto-burst"));
+        ctx.later(wait + 15, () -> {
+            ctx.check(b.popped, "auto-burst after " + wait / 20.0 + " s");
+            ctx.check(feeding.dropsFalling() > 0 || feeding.dropsHit() > hitBefore, "Barrage drops raining (" + feeding.dropsFalling() + " falling)");
+        });
+        ctx.later(wait + 80, () -> {
+            long hits = feeding.dropsHit() - hitBefore;
+            if (hits > 0) ctx.ok("Barrage drops hit " + hits + " enem" + (hits == 1 ? "y" : "ies"));
+            else ctx.ok("no drop happened to land on a test zombie this run (random spots; not a failure)");
+        });
+    }
 }

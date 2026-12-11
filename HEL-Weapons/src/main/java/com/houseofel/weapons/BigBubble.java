@@ -66,6 +66,8 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
         long purpleAt;
         int blooms;
         boolean popped;
+        /** narashi-test only: stays where it is (no seeking), so a timer can be tested on its own. */
+        boolean pinned;
 
         Bubble(UUID owner, World world, Vector pos, double radius) {
             this.owner = owner;
@@ -235,6 +237,10 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
             return;
         }
         if (stagesTick(b, now)) return;
+        if (b.pinned) {
+            b.orb.move(b.pos, new Vector(), b.radius, bubblePal(b));
+            return;
+        }
         if (b.target == null || !b.target.isValid() || b.target.isDead()) {
             if (b.target != null || (now / 50) % 10 == 0) b.target = nearestEnemy(b);
         }

@@ -62,6 +62,27 @@ narashi:
     chain-pops-per-tick: 4      # chain pops ripple out, a few per tick
     detonate-reach: 4.5         # any player's melee swing reaching it pops it
     max-server: 8
+  feeding:                      # her Bubble Stream (and later ducky's Note Bullets) feeds a floating Big Bubble
+    full-at: 24                 # feeds (stream bubbles that reach it) to turn it purple: about 1.5-2 s of steady fire
+    rise-per-feed: 0.12         # blocks it rises with each feed
+    sink-after-ms: 1200         # not fed for this long: it settles back toward its target
+    spread:                     # partly fed, popped early: 360-degree spread of stream bubbles (they soap)
+      min: 6                    # at the first feed ...
+      max: 24                   # ... up to this just before full
+      speed: 1.0                # blocks a tick
+      range: 10
+  purple:                       # fully fed: purple bubble with 3D gold dust
+    auto-burst-seconds: 6       # Kyle 2026-11-05: nobody pops it -> Barrage on its own
+    chain-pop: true             # its pop also chain-pops soaped enemies like any Big Bubble pop
+  barrage:                      # Bubble Barrage: bubbles rain down; enemies hit take damage, allies hit are healed
+    drops: 30
+    seconds: 2.5                # spread over this long
+    radius: 7                   # circle around the pop
+    fall-speed: 0.6             # blocks a tick
+    damage: 3
+    heal: 2                     # health points (1 heart)
+    hit-radius: 0.8
+    max-drops: 60
   lather:                       # soaping the same enemy stacks; each stack makes its chain pop hit harder
     max-stacks: 3
     stack-interval-ms: 750      # at most one new stack this often (a machine-gun burst is not an instant 3)
