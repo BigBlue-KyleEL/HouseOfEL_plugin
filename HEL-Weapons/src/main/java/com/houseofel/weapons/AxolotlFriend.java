@@ -21,15 +21,18 @@ import java.util.UUID;
 
 /**
  * Hidden feature: <b>Axolotl Friend</b> (kit 2026-10-12, her animal pick): while she is in water carrying the scythe,
- * axolotls near her swim after her (staying a few blocks away), and attack the mob she last hit underwater. Leashed
+ * axolotls near her swim after her (staying a few blocks away), and attack the mob she last hit underwater (they swim
+ * at it and bite it: bite damage a second within bite-range, credited to the axolotl). Leashed
  * axolotls are left to their owner.
  */
 public final class AxolotlFriend implements Listener {
-    public record Settings(boolean enabled, double radius, double keep, double speed, long helpMs) {
+    public record Settings(boolean enabled, double radius, double keep, double speed, long helpMs, double bite,
+                           double biteRange) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getBoolean("enabled", true), c.getDouble("radius", 16), c.getDouble("keep-distance", 3),
-                    c.getDouble("speed", 1.3), Math.round(c.getDouble("help-seconds", 6) * 1000));
+                    c.getDouble("speed", 1.3), Math.round(c.getDouble("help-seconds", 6) * 1000), c.getDouble("bite", 2),
+                    c.getDouble("bite-range", 2));
         }
     }
 
@@ -39,7 +42,11 @@ public final class AxolotlFriend implements Listener {
     private final String scytheId;
     /** Her last hit: player -> (mob, when). */
     private final Map<UUID, Object[]> lastHit = new HashMap<>();
-    private long rallied;
+    private long rallied, bites;
+
+    long bites() {
+        return bites;
+    }
 
     public AxolotlFriend(Plugin plugin, Settings settings, WeaponItems items, Sweep sweep, String scytheId) {
         this.s = settings;
@@ -84,7 +91,13 @@ public final class AxolotlFriend implements Listener {
         for (Entity e : her.getWorld().getNearbyEntities(her, r, r, r)) {
             if (!(e instanceof Axolotl a) || a.isLeashed() || a.isDead()) continue;
             if (prey != null && prey.isValid() && !prey.isDead() && prey.isInWater() && prey.getLocation().distanceSquared(her) <= r * r) {
+                // axolotls run on the "brain" AI, where setTarget doesn't stick: swim at it and bite it ourselves
                 a.setTarget(prey);
+                a.getPathfinder().moveTo(prey, s.speed());
+                if (a.getLocation().distanceSquared(prey.getLocation()) <= s.biteRange() * s.biteRange()) {
+                    prey.damage(s.bite(), a);
+                    bites++;
+                }
             } else if (a.getLocation().distanceSquared(her) > s.keep() * s.keep()) {
                 a.getPathfinder().moveTo(her, s.speed());
             }

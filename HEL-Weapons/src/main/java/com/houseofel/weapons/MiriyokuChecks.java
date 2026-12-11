@@ -100,13 +100,18 @@ final class MiriyokuChecks {
         }
         org.bukkit.entity.Axolotl ax = (org.bukkit.entity.Axolotl) ctx.mobAi(EntityType.AXOLOTL, 0, 0, 0);
         org.bukkit.entity.Axolotl farAx = (org.bukkit.entity.Axolotl) ctx.mobAi(EntityType.AXOLOTL, 0, 0, friend.settings().radius() + 8);
-        LivingEntity prey = ctx.mob(EntityType.DROWNED, 3, 0, 0);
+        LivingEntity prey = ctx.mob(EntityType.DROWNED, 1.5, 0, 0);
         ctx.later(2, () -> {
             int n = friend.rally(ctx.at, prey);
             ctx.check(n == 1, "one axolotl in range called (" + n + ")");
-            ctx.check(prey.equals(ax.getTarget()), "it goes for the mob she hit");
+            ctx.check(ax.getPathfinder().hasPath() || friend.bites() > 0, "it goes for the mob she hit");
             ctx.check(farAx.getTarget() == null, "the far one is left alone");
         });
-        ctx.later(6, () -> water.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
+        double hp = prey.getHealth();
+        ctx.later(4, () -> {
+            friend.rally(ctx.at, prey);
+            ctx.check(prey.getHealth() < hp, "bitten (" + hp + " -> " + prey.getHealth() + ")");
+        });
+        ctx.later(8, () -> water.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
     }
 }
