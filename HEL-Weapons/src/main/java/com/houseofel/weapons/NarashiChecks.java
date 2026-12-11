@@ -138,4 +138,22 @@ final class NarashiChecks {
         ctx.check(kept.getType() == org.bukkit.Material.FERN, "the fern already there was not replaced");
         ctx.later(200, () -> touched.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));   // leave the sky clean
     }
+
+    /** Bubble Shield: tops up per bubble to max, soaks a hit, cancels fall damage, pops when used up. */
+    static void shield(NarashiTest.Ctx ctx, BubbleShield shield) {
+        LivingEntity ally = ctx.mob(EntityType.ZOMBIE, 0, 0, 0);   // stand-in for an ally player (same code path)
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < 12; i++) shield.give(ally, now);
+        ctx.check(shield.shieldOf(ally) == shield.settings().max(), "12 bubbles -> capped at " + shield.settings().max());
+        double hp = ally.getHealth();
+        ally.setNoDamageTicks(0);
+        ally.damage(5);
+        ctx.check(ally.getHealth() == hp && shield.shieldOf(ally) == shield.settings().max() - 5, "a 5-damage hit landed on the shield");
+        ally.setNoDamageTicks(0);
+        ally.damage(6, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.FALL).build());
+        ctx.check(ally.getHealth() == hp, "no fall damage while shielded");
+        ally.setNoDamageTicks(0);
+        ally.damage(10);
+        ctx.check(shield.shieldOf(ally) == 0 && ally.getHealth() < hp, "used up: popped, the rest went through");
+    }
 }

@@ -57,6 +57,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private com.houseofel.weapons.fx.BubbleFx bubbleFx;
     private BigBubble bigBubble;
     private BubbleFeeding bubbleFeeding;
+    private BubbleShield bubbleShield;
 
     /** Narashi's Big Bubble feeding; ducky's weapon calls {@link BubbleFeeding#feedFromNotes} on it (Notes x Big Bubble). */
     public BubbleFeeding narashiFeeding() {
@@ -145,6 +146,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         BloomPop bloomPop = new BloomPop(this, BloomPop.Settings.from(section(nar, "bloom-pop")), bubbleFx);
         bubbleFeeding.onFeed((bubble, at) -> bloomPop.onFeed(bubble));
         narashiTest.add("bloom-pop", ctx -> NarashiChecks.bloomPop(ctx, bloomPop));
+        bubbleShield = new BubbleShield(this, BubbleShield.Settings.from(section(nar, "shield")), bubbleFx, bubbleStream);
+        pm.registerEvents(bubbleShield, this);
+        bubbleStream.addHooks(bubbleShield);
+        narashiTest.add("shield", ctx -> NarashiChecks.shield(ctx, bubbleShield));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);
@@ -195,6 +200,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (reapersHook != null) reapersHook.clear();
         if (crescent != null) crescent.clear();
         if (bigBubble != null) bigBubble.clear();
+        if (bubbleShield != null) bubbleShield.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();
