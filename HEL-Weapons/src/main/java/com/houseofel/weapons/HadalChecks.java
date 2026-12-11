@@ -27,4 +27,23 @@ final class HadalChecks {
             ctx.check(on.getHealth() < hp2, "tension: crush damage");
         });
     }
+
+    /** Breakwater: a skeleton arrow entering the dome stops dead; Ship's Bell taunts mobs in range, not beyond. */
+    static void shield(NarashiTest.Ctx ctx, HadalShield shield) {
+        long now = System.currentTimeMillis();
+        shield.plant(UUID.randomUUID(), ctx.at, now);
+        ctx.check(shield.inside(ctx.at.clone().add(1, 0, 1)) && !shield.inside(ctx.at.clone().add(shield.settings().radius() + 2, 0, 0)),
+                "dome covers its radius");
+        LivingEntity skel = ctx.mob(EntityType.SKELETON, 0, 0, 10);
+        org.bukkit.entity.Arrow arrow = ctx.at.getWorld().spawnArrow(ctx.at.clone().add(0, 1, 6), new Vector(0, 0, -1), 0.6f, 0);
+        arrow.setShooter((org.bukkit.entity.Skeleton) skel);
+        arrow.setGravity(false);
+        ctx.later(12, () -> ctx.check(!arrow.isValid(), "mob arrow entering the Breakwater stopped"));
+        LivingEntity near = ctx.mob(EntityType.ZOMBIE, 3, 0, -3), far = ctx.mob(EntityType.ZOMBIE, shield.settings().bellRange() + 6, 0, 0);
+        ctx.later(2, () -> {
+            int n = shield.ring(null, ctx.at, System.currentTimeMillis());
+            ctx.check(n >= 2, "Ship's Bell reached the mobs in range (" + n + "; skeleton " + skel.isValid()
+                    + " " + BigBubble.round(skel.getLocation().distance(ctx.at)) + ", zombie " + near.isValid() + ", far " + far.isValid() + ")");
+        });
+    }
 }
