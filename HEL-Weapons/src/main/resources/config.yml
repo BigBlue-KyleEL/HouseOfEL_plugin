@@ -227,6 +227,14 @@ ducky:
       max-radius: 3.9
       min-damage: 1.0
       max-damage: 9.0
+  chop:                         # Aura Mode, hold right click: stance (rooted), giant leek, slam
+    enabled: true
+    max-stance-seconds: 3.9     # proposed in the kit; slams on its own then
+    damage-cap: 39              # the Chop deals what he took in the stance (no base damage), at most this
+    radius: 3.9
+    slam-distance: 3            # impact point in front of him
+    knockback: 0.9
+    cooldown-ms: 9000
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)

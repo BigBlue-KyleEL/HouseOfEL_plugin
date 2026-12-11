@@ -53,4 +53,16 @@ final class DuckyChecks {
         int big = sonic.molotov(ctx.at, null, sonic.settings().cap());
         ctx.check(big == 1 && near.getHealth() < hp, "at the cap: big boom hits it (" + hp + " -> " + near.getHealth() + ")");
     }
+
+    /** All Might Chop: no damage taken = no damage dealt (only the push); 12 taken = 12 to every enemy in the radius. */
+    static void chop(NarashiTest.Ctx ctx, AllMightChop chop) {
+        org.bukkit.entity.LivingEntity a = ctx.mob(org.bukkit.entity.EntityType.HUSK, 1, 0, 0);
+        org.bukkit.entity.LivingEntity far = ctx.mob(org.bukkit.entity.EntityType.HUSK, chop.settings().radius() + 4, 0, 0);
+        double hp = a.getHealth();
+        int n0 = chop.slamAt(ctx.at, null, 0);
+        ctx.check(n0 == 1 && a.getHealth() == hp, "zero taken: zero damage (no base damage)");
+        int n = chop.slamAt(ctx.at, null, 12);
+        ctx.check(n == 1 && hp - a.getHealth() >= 11.9, "12 taken in the stance -> 12 to the husk in range (" + (hp - a.getHealth()) + ")");
+        ctx.check(far.getHealth() == far.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue(), "the far one untouched");
+    }
 }
