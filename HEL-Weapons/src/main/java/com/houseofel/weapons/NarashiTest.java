@@ -65,6 +65,13 @@ public final class NarashiTest {
             return e;
         }
 
+        /** A test mob that keeps its AI (needed where it must move, e.g. towed by Bubble Carry). */
+        public LivingEntity mobAi(EntityType type, double dx, double dy, double dz) {
+            LivingEntity e = mob(type, dx, dy, dz);
+            if (e instanceof Mob m) m.setAI(true);
+            return e;
+        }
+
         public void later(long ticks, Runnable r) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 try {

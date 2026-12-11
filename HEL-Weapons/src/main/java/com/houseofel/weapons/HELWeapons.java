@@ -59,6 +59,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleFeeding bubbleFeeding;
     private BubbleShield bubbleShield;
     private BubbleLift bubbleLift;
+    private BubbleCarry bubbleCarry;
 
     /** Narashi's Big Bubble feeding; ducky's weapon calls {@link BubbleFeeding#feedFromNotes} on it (Notes x Big Bubble). */
     public BubbleFeeding narashiFeeding() {
@@ -157,6 +158,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         DeepBreath deepBreath = new DeepBreath(this, DeepBreath.Settings.from(section(nar, "deep-breath")), bubbleFx, items,
                 NARASHI_STAFF);
         narashiTest.add("deep-breath", ctx -> NarashiChecks.deepBreath(ctx, deepBreath));
+        // hidden features (kit 2026-10-12)
+        bubbleCarry = new BubbleCarry(this, BubbleCarry.Settings.from(section(nar, "carry")), bubbleFx, bubbleStream);
+        pm.registerEvents(bubbleCarry, this);
+        bubbleStream.addHooks(bubbleCarry);
+        narashiTest.add("carry", ctx -> NarashiChecks.carry(ctx, bubbleCarry));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);
@@ -209,6 +215,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bigBubble != null) bigBubble.clear();
         if (bubbleShield != null) bubbleShield.clear();
         if (bubbleLift != null) bubbleLift.clear();
+        if (bubbleCarry != null) bubbleCarry.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();

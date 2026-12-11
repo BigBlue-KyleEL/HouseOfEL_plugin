@@ -185,4 +185,29 @@ final class NarashiChecks {
         ctx.check(near.getRemainingAir() > 60 && far.getRemainingAir() == 60, "air: near " + near.getRemainingAir() + ", far " + far.getRemainingAir());
         ctx.later(2, () -> water.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
     }
+
+    /** Bubble Carry tows a cow toward its anchor; pets are never carried; Bubble Trap floats a zombie, then lets go. */
+    static void carry(NarashiTest.Ctx ctx, BubbleCarry carry) {
+        LivingEntity cow = ctx.mobAi(EntityType.COW, 0, 0, 0);
+        LivingEntity zombie = ctx.mobAi(EntityType.ZOMBIE, 8, 0, 0);
+        org.bukkit.entity.Wolf pet = (org.bukkit.entity.Wolf) ctx.mob(EntityType.WOLF, -4, 0, 0);
+        pet.setTamed(true);
+        ctx.check(carry.carriable(cow) && !carry.carriable(pet) && !carry.carriable(zombie), "carriable: cow yes, tamed wolf no, zombie no");
+        org.bukkit.Location anchor = ctx.at.clone().add(0, 0, 5);
+        double d0 = cow.getLocation().distance(anchor);
+        BubbleCarry.Held h = carry.carry(cow, UUID.randomUUID(), anchor);
+        ctx.check(h != null && !cow.hasGravity(), "cow in a bubble (no gravity)");
+        BubbleCarry.Held t = carry.trap(zombie, UUID.randomUUID());
+        ctx.check(t != null && zombie instanceof org.bukkit.entity.Mob m && !m.isAware() && !zombie.hasGravity(), "zombie trapped: no AI, floating");
+        ctx.check(carry.trap(zombie, UUID.randomUUID()) == null, "no second trap while trapped");
+        ctx.later(30, () -> ctx.check(cow.getLocation().distance(anchor) < d0 - 1, "towed toward her ("
+                + BigBubble.round(d0) + " -> " + BigBubble.round(cow.getLocation().distance(anchor)) + " blocks)"));
+        ctx.later(carry.settings().trapMs() / 50 + 6, () -> ctx.check(zombie instanceof org.bukkit.entity.Mob m
+                && m.isAware() && zombie.hasGravity() && !zombie.getScoreboardTags().contains(BubbleCarry.TAG), "trap ended: AI and gravity back"));
+        ctx.later(carry.settings().trapMs() / 50 + 8, () -> {
+            carry.held.remove(cow.getUniqueId());   // end the carry early for the test
+            cow.setGravity(true);
+            cow.removeScoreboardTag(BubbleCarry.TAG);
+        });
+    }
 }
