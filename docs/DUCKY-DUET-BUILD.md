@@ -1,0 +1,121 @@
+# ducky's Electric Angel's Blessing: the Duet build (2026-12-12)
+
+**Branch `ducky-duet`**, stacked on `miriyoku-duet` (which is stacked on `narashi-duet`), so dev keeps all three untested
+builds at once. Worktree `D:\Projects\House of EL\Plugin-Source-Ducky`. Not merged, not pushed; dev server only.
+Kyle's queue (2026-12-11): Narashi → miriyoku → ducky → Hadal Knell. **Merge order:** narashi, miriyoku, then ducky.
+
+## Status: BUILT ON A PLACEHOLDER LEEK + HEADLESS-CHECKED. NOTHING SEEN IN-GAME
+His weapon had no asset and no code before this: everything here is new, on a **placeholder 16x16 pixel leek** (Leek
+and Aura forms). Build green (HEL-Weapons 97 tests, 0 failures); dev restarted headless after each piece with nobody
+online; boot clean (usual MythicMobs / Denizen lines); `/hel weapon duet-test all`: **94 checks for all three weapons,
+0 failures**. Most of his kit is driven by him moving / taking damage, so those parts are checked as rules (unit tests)
+and with test mobs; the feel is for ducky + Kyle.
+
+## What was built (one commit each)
+| Commit | Piece |
+|---|---|
+| `450b88a` | Item (placeholder leek, Geyser mapping `ducky_leek.json`) + Leek / Aura Mode on F; generic `CombatListener.ROUTES`; pack **1.0.27** |
+| `2697eab` | Note Bullets + jetpack / recoil + Notes x Big Bubble |
+| `a2d3a69` | Return to 39 s Ago (3.9 a day) + `DuckyRules` |
+| `57a47a6` | 0.39 m/s² speed ramp + Sparkly Molotovs |
+| `d3410c3` | All Might Chop + Three Nines |
+| `36a1183` | Hidden: Leek Pearl |
+| `a3f9a69` | Hidden: Concert |
+| `cfd9a77` | Hidden: Encore |
+| `039ff7f` | Hidden: Glowing Elytra |
+| `4d2b438` | duet-test probe fix |
+
+## How it works (config `ducky:` in `plugins/HEL-Weapons/config.yml`)
+- **Item:** `/hel weapon give <player> ducky_leek`. Stick underneath (never placeable), hold-to-use, item models
+  `hel_weapons:ducky_leek` / `ducky_aura`. No melee in either mode (vanilla hit cancelled as for every weapon).
+- **Modes (F):** with the leek in hand, F starts the channel: 1.5 s of teal pixels building around him, then a hard
+  light-blue flash (white / teal chunks) and the switch; 10 s cooldown. The mode is the item's form; Aura Mode counts
+  while the Aura leek is anywhere in his inventory.
+- **Note Bullets (Leek Mode):** left click = a note; holding right click keeps firing (130 ms cap). 39 b/s, 39 blocks,
+  1 chip damage, server-simulated. Firing at pitch ≥ 60° down lifts him (+0.39 a note, vertical speed ≤ 0.78, no fall
+  damage); firing at a wall within 3.9 pushes him back 0.39. A note reaching Narashi's Big Bubble **feeds** it (never pops it).
+- **Return to 39 s Ago (Aura passive):** a killing hit / the void → back where he was 39 s ago with that health; 3 full
+  returns a real-life day + the 4th at 90%, stored on him. Unsafe old spots skipped for the next newer safe one. A
+  Totem of Undying in a hand goes first.
+- **0.39 m/s² + Sparkly Molotovs (Aura):** chained sprint-jump landings: +3.9% speed a landing from the 3rd, cap +59%.
+  Every stacked landing: molotov radius 1 → 3.9 and damage 1 → 9 with the stack (ring at the bigger sizes); enemies only,
+  no blocks. Broken by any hit that actually hurts him (a fully soaked Bubble Shield hit keeps it), 0.6 s on the
+  ground, or leaving Aura Mode.
+- **All Might Chop + Three Nines (Aura, hold right click):** rooted stance up to 3.9 s; a giant Aura leek grows above
+  him; damage he takes in the stance is counted at the LOWEST priority (before Pact or anything else: Pact × Chop) and
+  still hurts him; release / timeout → the leek slams 3 blocks in front: that damage (no base, cap 39) to enemies within
+  3.9, ring + knockback. 9 s cooldown.
+- **Leek Pearl (hidden):** sneak + right click in Leek Mode throws an Ender Pearl that looks like his leek; 9 s cooldown.
+- **Concert (hidden):** a Note Bullet hitting a note block plays its instrument + pitch.
+- **Encore (hidden):** 39 hits in a row without a miss: note burst, a 7-note jingle, mobs within 6 stunned (no AI) 39 ticks.
+- **Glowing Elytra (hidden):** in Aura Mode his worn elytra uses the pack's turquoise wings (Java only).
+
+| Key | Default |
+|---|---|
+| `modes.channel-seconds` / `cooldown-ms` | 1.5 / 10000 |
+| `note-bullets.min-gap-ms` / `speed` / `range` / `damage` / `hit-radius` / `max-live` | 130 / 1.95 / 39 / 1.0 / 0.3 / 39 |
+| `note-bullets.jetpack.min-pitch` / `lift` / `max-vertical-speed` | 60 / 0.39 / 0.78 |
+| `note-bullets.recoil.wall-range` / `push` | 3.9 / 0.39 |
+| `return-39.enabled` / `seconds` / `full-returns` / `last-share` | true / 39 / 3 / 0.9 |
+| `sonic-speed.enabled` / `step` / `cap` / `reset-ms` | true / 0.039 / 0.59 / 600 |
+| `sonic-speed.molotov.min-radius` / `max-radius` / `min-damage` / `max-damage` | 1.0 / 3.9 / 1.0 / 9.0 |
+| `chop.enabled` / `max-stance-seconds` / `damage-cap` / `radius` / `slam-distance` / `knockback` / `cooldown-ms` | true / 3.9 / 39 / 3.9 / 3 / 0.9 / 9000 |
+| `leek-pearl.enabled` / `cooldown-ms` / `speed` | true / 9000 / 1.5 |
+| `concert.enabled` | true |
+| `encore.enabled` / `hits` / `radius` / `stun-ticks` | true / 39 / 6 / 39 |
+| `glowing-elytra.enabled` | true |
+
+## Effects
+Miku teal on the Style Guide structure (white-hot highlight, turquoise body, deep teal depth), crisp pixels, no glow.
+Art `tools/weapons/make_leek_fx.py` (leek icons, note sprite, elytra wings) + a teal chunk sheet in `make_bubble_fx.py`.
+Bedrock viewers: `hel_weapons:note` (moving note sprite), `chop_ring`, shared `pop_teal` chunks. Java (ducky himself):
+the vanilla note particle in turquoise + crisp dust, item crumbs for chunks, the giant leek as an item_display.
+
+## Shared files touched
+`CombatListener.java` (new generic `ROUTES` map: a weapon whose skills include a registered id gets its swings / uses
+there and keeps its item use; nothing else changed), `HELWeapons.java` (weapon + skill registration), `config.yml`,
+`tools/weapons/port_spike_packs.py` (`ducky_fx`, `ducky_mapping`, teal sheet, BEDROCK_VERSION **1.0.27**),
+`tools/weapons/make_bubble_fx.py` (teal chunk sheet). New Geyser mapping file `custom_mappings/ducky_leek.json`.
+Not touched: WeaponItems, ScytheNoMining, FormService, HEL-WeaponsExt, client mods.
+
+## Dev server (backups `plugin-backups/ducky-duet-20261212/`)
+| File | Before (miriyoku build) | After |
+|---|---|---|
+| `HEL-Weapons-0.1.0-SNAPSHOT.jar` | `ac3edac69677` | `6bb5c66eac82` |
+| `HEL-Weapons.mcpack` | 1.0.26 `116e35b11ec8` | **1.0.27** `89e6a7d7b9b0` |
+| `HEL-Weapons-Java.zip` | `b6db7ab10f08` | `6e666b13aafc` |
+| `custom_mappings/ducky_leek.json` | — | new |
+| `HEL-Weapons/config.yml` | `HEL-Weapons-config.before-ducky-block.yml` | `ducky:` block appended |
+
+## Decisions Duet made (22)
+1. Placeholder 16x16 pixel leek (Leek / Aura forms) on a stick base, until a real model exists.
+2. F starts a 1.5 s channel, then the switch; 10 s cooldown (kit: "keeping the channel glow + light-blue flash").
+3. Aura Mode counts while the Aura leek is anywhere in his inventory ("equipped as a buff").
+4. Leek Mode: left click fires one note; holding right click keeps firing (needed for a usable jetpack).
+5. Note numbers: 39 b/s, 39 blocks, 1 chip damage, 130 ms cap, 39 notes alive per player.
+6. Jetpack at pitch ≥ 60° down, +0.39 a note, vertical speed ≤ 0.78; recoil from a wall within 3.9, push 0.39.
+7. "Day" for the 3.9 limit = the server's calendar day (the PC's clock, UTC+8).
+8. Return safety: lava / fire / inside blocks / over 40+ blocks of air → use the next newer safe spot.
+9. A Totem of Undying in a hand is used first (vanilla); Return to 39 doesn't fire then.
+10. Speed stack resets after 0.6 s on the ground (stopped hopping) or leaving Aura Mode.
+11. Molotov scale: radius 1 → 3.9, damage 1 → 9 (Harming II's 6 sits in the middle).
+12. "Breaks when hit" = any hit that leaves damage after shields; fully soaked hits keep the stack.
+13. Chop stance: max 3.9 s (the kit's proposal), rooted with movement + jump modifiers.
+14. Chop damage cap 39 (kit: "cap deferred").
+15. Chop impact 3 blocks in front, radius 3.9, knockback 0.9, cooldown 9 s.
+16. Three Nines counts raw damage at the LOWEST priority (before Pact / Bubble Shield).
+17. Leek Pearl cooldown 9 s; the pearl flies as his leek.
+18. Concert plays the note itself (instrument + pitch) and a note particle.
+19. Encore miss = a note that ends without hitting a mob; stun = no AI for 39 ticks, radius 6.
+20. Encore jingle: 7 rising bell notes (original).
+21. Glowing Elytra = an equipment-asset swap on his worn elytra (Java); restored when Aura ends / he leaves.
+22. Bedrock viewers: notes as pack sprites, the giant leek as a rising chunk column (no Bedrock model of the leek).
+
+## Not built / known gaps
+- Real leek model, animations, item rules: out of scope. Bedrock viewers see the placeholder icon.
+- Threat tags: no shared system. Pact × Chop and Bubble Shield × Sonic Speed work through the priorities above but have
+  not been seen together in-game.
+- The Chop's stance uses `isHandRaised` (held right click); a very short click may start and end it at once (tiny slam).
+- Notes x Big Bubble's "spread includes notes": the spread counts notes but shows only bubbles.
+- Glowing Elytra is Java-only; if the server crashes during Aura Mode, the worn elytra keeps teal wings until he next
+  takes it off with Aura Mode off (the 10-tick check resets it).
