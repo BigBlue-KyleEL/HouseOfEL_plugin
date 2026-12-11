@@ -54,7 +54,7 @@ public final class DuckyLeek implements Listener {
     private final Map<UUID, Long> cooldown = new HashMap<>();
     private final Map<UUID, Integer> channel = new HashMap<>();
     /** mode + input ("leek:swing", "leek:use", "aura:use", ...) -> handler. */
-    private final Map<String, Handler> handlers = new HashMap<>();
+    private final Map<String, java.util.List<Handler>> handlers = new HashMap<>();
     private final java.util.List<BiConsumer<Player, String>> modeListeners = new java.util.ArrayList<>();
 
     public DuckyLeek(Plugin plugin, Settings settings, WeaponItems items, DuckyFx fx, String weaponId) {
@@ -73,7 +73,7 @@ public final class DuckyLeek implements Listener {
     }
 
     public void on(String mode, String input, Handler h) {
-        handlers.put(mode + ":" + input, h);
+        handlers.computeIfAbsent(mode + ":" + input, k -> new java.util.ArrayList<>()).add(h);
     }
 
     /** Called with (player, new mode) after every switch. */
@@ -96,8 +96,9 @@ public final class DuckyLeek implements Listener {
 
     private void input(Player p, String kind) {
         leek(p).ifPresent(h -> {
-            Handler handler = handlers.get(h.form().id() + ":" + kind);
-            if (handler != null) handler.accept(p, p.isSneaking());
+            for (Handler handler : handlers.getOrDefault(h.form().id() + ":" + kind, java.util.List.of())) {
+                handler.accept(p, p.isSneaking());
+            }
         });
     }
 

@@ -235,6 +235,11 @@ ducky:
     slam-distance: 3            # impact point in front of him
     knockback: 0.9
     cooldown-ms: 9000
+  # ---- hidden features (kit 2026-10-11) ----
+  leek-pearl:                   # sneak + right click in Leek Mode: throw the leek like an Ender Pearl
+    enabled: true
+    cooldown-ms: 9000
+    speed: 1.5
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)

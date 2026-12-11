@@ -232,6 +232,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 platforms, settings.viewRange);
         pm.registerEvents(allMightChop, this);
         narashiTest.add("chop", ctx -> DuckyChecks.chop(ctx, allMightChop));
+        new LeekPearl(LeekPearl.Settings.from(section(duc, "leek-pearl")), duckyLeek);
         // [ducky end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
