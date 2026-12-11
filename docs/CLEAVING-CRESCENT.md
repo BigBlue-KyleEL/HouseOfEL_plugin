@@ -5,6 +5,11 @@ client mod change.
 
 ## Status: ROUND 3 (pack 1.0.24) DEPLOYED ON DEV. NOT CONFIRMED YET
 
+### Round 3b (2026-12-11)
+Kyle: the wave, its trail and the hook chain are approved ("Crescent wave is perfect, the trail is okay. The chain is
+also perfect"); Void Coil works. One fix: the wave seemed "stuck" on the floor or a wall. It hung at the stop point
+through Void Coil (Eclipse, 0.5 s + shards); now it crumbles the moment it stops, in both forms.
+
 ### Round 3 (2026-12-11)
 Kyle on round 2: the hotbar is correct now; the flying crescent "looks way too much like the normal attack. I just want
 the same style not the exact one. Let's make it bigger and messier. Add trail effects"; the hook "is still the particle

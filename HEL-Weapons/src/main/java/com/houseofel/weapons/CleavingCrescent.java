@@ -261,6 +261,9 @@ public final class CleavingCrescent implements Listener {
 
     private void stop(Player p, Throw t) {
         t.stop = t.tip.toLocation(t.world);
+        // Kyle 2026-12-11: it "just stops without getting stuck": the wave crumbles the moment it stops, in both forms
+        // (round 2-3 kept it hanging through Void Coil, which read as stuck on the block)
+        if (t.ribbon != null) t.ribbon.crumble();
         t.phaseTicks = 0;
         if (t.fx && t.hits.hits() == 0) spark(t.stop, t.eclipse);   // a target hit already sparked on the target
         t.world.playSound(t.stop, "block.respawn_anchor.deplete", 0.8f, t.eclipse ? 0.7f : 1.2f);
@@ -324,7 +327,6 @@ public final class CleavingCrescent implements Listener {
     // ---- shards ----
 
     private void startShards(Throw t) {
-        if (t.ribbon != null) t.ribbon.crumble();   // Eclipse: it hung at the stop point through the coil
         t.phase = Phase.SHARDS;
         t.phaseTicks = 0;
         List<CrescentRules.Shard> plan = CrescentRules.shards(settings.crescentShardCount, settings.crescentShardRadius,
