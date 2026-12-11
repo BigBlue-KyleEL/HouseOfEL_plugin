@@ -21,4 +21,16 @@ final class DuckyChecks {
         ctx.check(items.read(stack).map(h -> h.isForm(DuckyLeek.AURA)).orElse(false)
                 && String.valueOf(stack.getItemMeta().getItemModel()).equals("hel_weapons:ducky_aura"), "Aura form + its model");
     }
+
+    /** Notes x Big Bubble: a note segment reaching a Big Bubble feeds it (counted as notes). */
+    static void noteFeed(NarashiTest.Ctx ctx, BigBubble big, BubbleFeeding feeding) {
+        org.bukkit.util.Vector c = ctx.at.toVector().add(new org.bukkit.util.Vector(0, 2, 0));
+        BigBubble.Bubble b = big.spawnFloating(java.util.UUID.randomUUID(), ctx.at.getWorld(), c, 1.0);
+        b.pinned = true;
+        boolean fed = feeding.feedFromNotes(java.util.UUID.randomUUID(), ctx.at.getWorld(), c.clone().add(new org.bukkit.util.Vector(-3, 0, 0)),
+                new org.bukkit.util.Vector(1, 0, 0), 4, 1.0);
+        ctx.check(fed && b.fed == 1 && b.notesFed == 1, "a note fed the Big Bubble (fed " + b.fed + ", notes " + b.notesFed + ")");
+        ctx.check(!b.popped, "notes feed, never detonate");
+        ctx.later(2, () -> b.popped = true);
+    }
 }

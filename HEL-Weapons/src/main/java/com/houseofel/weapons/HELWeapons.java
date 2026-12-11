@@ -63,6 +63,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleCarry bubbleCarry;
     private TwinRifts twinRifts;
     private DuckyLeek duckyLeek;
+    private NoteBullets noteBullets;
 
     /** Narashi's Big Bubble feeding; ducky's weapon calls {@link BubbleFeeding#feedFromNotes} on it (Notes x Big Bubble). */
     public BubbleFeeding narashiFeeding() {
@@ -216,6 +217,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         duckyLeek = new DuckyLeek(this, DuckyLeek.Settings.from(section(duc, "modes")), items, duckyFx, DUCKY_LEEK);
         pm.registerEvents(duckyLeek, this);
         narashiTest.add("ducky-item", ctx -> DuckyChecks.item(ctx, weapons, items));
+        noteBullets = new NoteBullets(this, NoteBullets.Settings.from(section(duc, "note-bullets")), sweep, duckyFx, duckyLeek,
+                () -> bubbleFeeding);
+        narashiTest.add("note-bullets", ctx -> DuckyChecks.noteFeed(ctx, bigBubble, bubbleFeeding));
         // [ducky end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);

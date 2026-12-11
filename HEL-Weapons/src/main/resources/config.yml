@@ -198,6 +198,20 @@ ducky:
   modes:                        # Leek Mode <-> Aura Mode on the F (swap-hand) key
     channel-seconds: 1.5        # the glow builds, then the light-blue flash and the switch
     cooldown-ms: 10000
+  note-bullets:                 # Leek Mode: left click = a note; hold right click = keep firing
+    min-gap-ms: 130             # fire-rate cap (~7.7 notes a second)
+    speed: 1.95                 # blocks a tick (39 a second)
+    range: 39
+    damage: 1.0                 # chip damage
+    hit-radius: 0.3
+    max-live: 39
+    jetpack:                    # firing down (pitch >= min-pitch) lifts him
+      min-pitch: 60
+      lift: 0.39
+      max-vertical-speed: 0.78
+    recoil:                     # firing at a wall this close pushes him back
+      wall-range: 3.9
+      push: 0.39
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
