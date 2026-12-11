@@ -84,4 +84,14 @@ final class DuckyChecks {
         ctx.check(!early && encore.count(who), "fires on hit " + encore.settings().hits() + ", not before");
         ctx.check(!encore.count(who), "then counts from zero again");
     }
+
+    /** Glowing Elytra: the asset swap on and back off. */
+    static void elytra(NarashiTest.Ctx ctx) {
+        org.bukkit.inventory.ItemStack e = new org.bukkit.inventory.ItemStack(org.bukkit.Material.ELYTRA);
+        GlowingElytra.set(e, true);
+        ctx.check(GlowingElytra.glowing(e), "turquoise wings asset on");
+        GlowingElytra.set(e, false);
+        ctx.check(!GlowingElytra.glowing(e) && e.getData(io.papermc.paper.datacomponent.DataComponentTypes.EQUIPPABLE) != null,
+                "back to the normal elytra");
+    }
 }
