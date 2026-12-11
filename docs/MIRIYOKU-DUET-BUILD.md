@@ -1,0 +1,111 @@
+# miriyoku's Eclipse Scythe: the Duet build (2026-12-11)
+
+**Branch `miriyoku-duet`**, stacked on `narashi-duet` (so the dev server can keep Narashi's untested build while this one
+is deployed; a branch from plain `dev` would have wiped Narashi off dev). Worktree `D:\Projects\House of EL\Plugin-Source-Miriyoku`.
+Not merged, not pushed. Dev server only. Kyle's request 2026-12-11: "Once Narashi's Sunset Bubbler work is done and all
+that's left is testing, proceed on Miriyoku."
+
+**Merge order:** `narashi-duet` first, then `miriyoku-duet` (it contains Narashi's commits underneath). To take
+miriyoku alone, cherry-pick its 7 commits onto dev.
+
+## Status: BUILT + HEADLESS-CHECKED. NOTHING SEEN IN-GAME YET
+Build green (HEL-Weapons 94 tests + HEL-WeaponsExt, 0 failures); dev restarted headless with nobody online after each
+piece, boot clean (usual MythicMobs / Denizen / FAWE-update-check lines only); `/hel weapon duet-test all` on the final
+build: **73 checks (Narashi's + miriyoku's), 0 failures**.
+
+## What was built (one commit each)
+| Commit | Piece |
+|---|---|
+| `be2ed09` | Twin Rifts (+ Bedrock pack **1.0.26**: rift particles) |
+| `af2c282` | Exhale |
+| `279fdbc` | Hidden: Gale Harvest |
+| `669e551` | Hidden: Shadow Stroll |
+| `9f035da` | Hidden: Reaper's Tally |
+| `86fa1cc` + `f0e0d2c` | Hidden: Axolotl Friend (+ fix: axolotls bite, brain AI ignores setTarget) |
+
+## How it works (config `miriyoku:` in `plugins/HEL-Weapons/config.yml`)
+- **Twin Rifts** (`TwinRifts`): **sneak + long-press in the air** (Java: sneak + right click). Press 1 opens rift A on the
+  first block she aims at within 24 (else 24 out), standing on the ground if near it; press 2 within 30 s opens rift B.
+  Linked 20 s: players, tamed pets, passive animals and dropped items touching one (radius 1.1) come out 1.3 blocks in
+  front of the other, facing out (2 s before the same one goes again). Hostiles, NPCs and anything riding / ridden never
+  pass. Same world, B at most 160 from A. Cooldown 60 s after it closes (8 s if A was never linked); pressing during it
+  shows the seconds left. Player teleports use PlayerTeleportEvent (PLUGIN), so protection can refuse. Look: Bedrock
+  `hel_weapons:rift_ring[_e]` (crisp crimson / void pixels on the rift's plane, swirling inward; Eclipse violet) +
+  `rift_core` (near-black pixels in the middle), re-sent every 2 ticks; Veil Step bursts on open / pass / close. Java:
+  a stepped dust ring in the same colours.
+- **Exhale** (`Exhale`): whenever a held scythe leaves Eclipse Form (Umbra ran out, or `/hel weapon form normal`), an
+  Eclipse scythe is planted at her feet; void pulls in for 15 ticks (Bedrock `tf_implode`; Java: the planted Eclipse
+  scythe model, blade down), then it detonates: 8 damage + knockback to every enemy within 5, no blocks, players never
+  hurt (Bedrock `tf_burst` + `tf_ring`, Java void dust).
+- **Gale Harvest** (`GaleHarvest`, hidden): a scythe swing (not sneaking) cuts every ripe wheat / carrot / potato /
+  beetroot / nether wart in the 3.5-block half-circle in front, max 12: drops fall, one seed replants it. Discovery: it
+  just happens. Crimson pixel puff + wind sound.
+- **Shadow Stroll** (`ShadowStroll`, hidden): night (13000-23000) + sneaking + scythe anywhere in her inventory: hostile
+  mobs can't target her and drop her within 24 blocks, except a mob she hit in the last 6 s; Wither / Dragon / Warden /
+  Elder Guardian still see her.
+- **Reaper's Tally** (`ReapersTally`, hidden): a hostile she kills at night with the scythe in hand drops +50% XP (at
+  least +1) and a small crimson burst.
+- **Axolotl Friend** (`AxolotlFriend`, hidden): in water with the scythe in her inventory, axolotls within 16 follow her
+  (keeping 3 blocks) and, for 6 s after she hits a mob that is in water, swim at it and bite (2 a second within 2).
+  Leashed axolotls are left alone.
+
+| Key | Default |
+|---|---|
+| `twin-rifts.enabled` / `aim-range` / `link-window-seconds` / `open-seconds` | true / 24 / 30 / 20 |
+| `twin-rifts.cooldown-ms` / `unlinked-cooldown-ms` / `max-link-distance` / `radius` / `reentry-ms` | 60000 / 8000 / 160 / 1.1 / 2000 |
+| `exhale.enabled` / `plant-ticks` / `radius` / `damage` / `knockback` | true / 15 / 5 / 8 / 0.7 |
+| `gale-harvest.enabled` / `reach` / `max-per-swing` / `crops` | true / 3.5 / 12 / WHEAT, CARROTS, POTATOES, BEETROOTS, NETHER_WART |
+| `shadow-stroll.enabled` / `night-from` / `night-to` / `broken-seconds` / `radius` | true / 13000 / 23000 / 6 / 24 |
+| `reapers-tally.enabled` / `bonus` / `night-from` / `night-to` | true / 0.5 / 13000 / 23000 |
+| `axolotl-friend.enabled` / `radius` / `keep-distance` / `speed` / `help-seconds` / `bite` / `bite-range` | true / 16 / 3 / 1.3 / 6 / 2 / 2 |
+
+**Dev config:** the block is appended with `twin-rifts.cooldown-ms: 0` marked `TESTING 2026-12-11 ... was 60000`
+(Kyle's "no cooldowns while we work on the skills"); put it back with the other TESTING lines before shipping.
+
+## Shared files touched
+`HELWeapons.java` (registration), `FormService.java` (new `onExitEclipse` listener, fired after a switch to Normal),
+`WeaponCommand.java` (`duet-test` alias), `config.yml` (`miriyoku:` block), `tools/weapons/port_spike_packs.py`
+(`rift_fx`, BEDROCK_VERSION **1.0.26**). Not touched: CombatListener (Twin Rifts listens on its own at LOWEST and never
+cancels), ScytheHold, SkillBar / skill buttons, Reaping Arc, Pact, Veil Step, Hook, Crescent, HEL-WeaponsExt, client mods.
+
+## Dev server (backups `plugin-backups/miriyoku-duet-20261211/`)
+| File | Before (Narashi build) | After |
+|---|---|---|
+| `HEL-Weapons-0.1.0-SNAPSHOT.jar` | `30eb2b096d7b` | `ac3edac69677` |
+| `Geyser-Spigot/packs/HEL-Weapons.mcpack` | 1.0.25 `ddf5e2cf9b79` | **1.0.26** `116e35b11ec8` |
+| Java pack, HEL-WeaponsExt | unchanged | unchanged |
+| `HEL-Weapons/config.yml` | `HEL-Weapons-config.before-miriyoku-block.yml` | `miriyoku:` block appended |
+
+## Decisions Duet made (17)
+1. Twin Rifts input = sneak + long-press in the air (no new skill button / slot; sneak + tap stays the Pact menu).
+2. Rift A then rift B by two presses; 30 s to place the twin.
+3. A rift opens on the first block she aims at within 24 blocks (else 24 out) and stands on the ground when near it.
+4. Linked pair open 20 s; 60 s cooldown after it closes; 8 s if never linked.
+5. Who passes: players, tamed pets, passive animals, dropped items; never hostiles, NPCs, riders / mounts.
+6. Same world only; max 160 blocks between the rifts; no Eclipse change (kit: "no-cooldown Rifts" was cut).
+7. 2 s re-entry pause per thing; out 1.3 blocks in front of the other rift, facing out.
+8. Claims: player teleports go through PlayerTeleportEvent so a protection plugin can refuse (no claim system yet).
+9. Rift look: round (not oval) pixel ring on the shared pixel texture, inward swirl, core pixels; Veil Step burst reused.
+10. Exhale fires on every Eclipse -> Normal switch of the held scythe (also the test command).
+11. Exhale: 0.75 s plant, 8 damage, 5 blocks, knockback 0.7, enemies only; reuses the approved transform particles.
+12. Gale Harvest discovery: it just happens on a swing at ripe crops (no lore hint); 3.5 reach, max 12, replants with
+    one of its own seeds.
+13. Shadow Stroll: night 13000-23000, scythe anywhere in the inventory, a mob she hit in the last 6 s still sees her,
+    bosses always see her.
+14. Reaper's Tally: +50% XP (at least +1), hostile mobs only, scythe in hand.
+15. Axolotl Friend: radius 16, follow at 3 blocks; they help for 6 s after she hits a mob in water.
+16. Axolotls bite for 2 a second within 2 blocks themselves (their brain AI ignores setTarget).
+17. Dev config Twin Rifts cooldown 0 (TESTING, per Kyle's 2026-12-11 "no cooldowns" for skills in progress).
+
+## Not built
+- **First-person motes** and **the Bedrock smear attached to the blade** (Effects list): need client-mod / scythe-model
+  work; the fabric module has another session's uncommitted changes and the model is out of scope.
+- **Threat tags** and **Pact × Chop**: no shared threat system; Chop is ducky's (his weapon doesn't exist yet).
+- Item rules, ship, tablet performance: out of scope.
+
+## Known gaps / risks
+- Nothing seen in-game. Feel, looks, tablet readability: Kyle.
+- Twin Rifts relies on Bedrock sending one "use" for a long-press on empty air while crouched (the same signal as the
+  hold-to-use scythe, input trace 2026-11-07). A crouched long-press while aiming at a block in reach may not trigger.
+- A rift opened at the edge of an unloaded area: teleports into it load the chunk (normal teleport behaviour).
+- Shadow Stroll / Reaper's Tally / Axolotl Friend were checked as rules and with test mobs, not with a real player.
