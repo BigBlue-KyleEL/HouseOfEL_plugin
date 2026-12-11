@@ -1,0 +1,202 @@
+# Narashi's Sunset Bubbler: the Duet build (2026-12-11)
+
+**Branch `narashi-duet`** (from `dev` at `1e73db3`), its own worktree `D:\Projects\House of EL\Plugin-Source-Narashi`.
+Not merged into dev, not pushed. Deployed on the dev server only (`Local Dev Server 26.3`). Live untouched.
+Staff = the placeholder (16x16 icon on Bedrock, blaze rod on Java).
+
+## Status: BUILT + HEADLESS-CHECKED. NOTHING SEEN IN-GAME YET
+Everything below is built and runs without errors on dev; nobody has played it. "Feel and looks" are Kyle's call in
+his test phase (vault: `Plugin/Weapons/House of EL — Narashi Test Script (Duet).md`).
+
+Checks per piece: build green (HEL-Weapons + HEL-WeaponsExt: 103 unit tests, 0 failures), dev server restarted headless
+with nobody online, boot clean (only the usual MythicMobs / Denizen errors on 26.3, plus other plugins' GitHub update
+checks), then `/hel weapon narashi-test <part>` over RCON: **50 checks, 0 failures** on the final build. `/hel weapon
+give` needs an online player, so with nobody online it was only checked to answer ("not online").
+
+## What was built (one commit each)
+| Commit | Piece |
+|---|---|
+| `d2b420f` | Effects kit: pixel-art generator, Bedrock pack **1.0.25**, Java pack art, `fx/BubbleFx`; Bubble Stream's placeholder dust + soap foam replaced; HEL-WeaponsExt: `gold_dust` entity + particle `except` |
+| `c78e61b` | Lather + Slippery (`Soap`) + the `narashi-test` command |
+| `37c7bfc` | Big Bubble: long-hold control, grow, float, pop (contact / any player's hit / projectile / lifetime), explosion, 50-block chain pop |
+| `9e37aed` | Feeding + 3 pop stages + Bubble Barrage + purple auto-burst; hook for ducky's Note Bullets |
+| `8de8945` | Bloom Pop |
+| `daa3256` | Bubble Shield |
+| `204b74e` | Bubble Lift |
+| `0799c60` | Deep Breath |
+| `927d8b1` | Hidden: Bubble Carry (+ Bubble Trap) |
+| `efd5ec5` | Hidden: Creeper Scare |
+| `3794920` | Hidden: Fire Fizz |
+| `904e0e0` | Hidden: Sunset Shimmer |
+| `8099009` | Fix: only a real hold counts toward Big Bubble (taps on blocks never add up) |
+
+Roll back one piece: `git revert <commit>`. Every skill plugs into Bubble Stream through `BubbleStream.Hooks` and has an
+`enabled` switch (or its own config block), so turning one off needs no code.
+
+## How it works
+- **Controls** (Kyle 2026-12-11): a tap / short hold fires Bubble Stream as before. Holding past
+  `controls.big-bubble-hold-seconds` (1.5 s) stops the stream and grows a Big Bubble at the staff head; letting go sends
+  it. Crouched: no stream, no Big Bubble; crouch + hold (250 ms) = Bubble Lift. A hold = the hand raised (the staff is a
+  hold-to-use item) or a held block hit; single taps (also taps on blocks) never add up to a hold.
+- **Lather / Slippery** (`Soap`): every stream hit soaps for 10 s; +1 Lather stack at most every 750 ms, max 3. Soaped
+  enemies get Slowness I and take +20% from any player's hit (capped at +3 a hit, never stacking). Foam marker: 2 / 4 / 6
+  small foam bubbles by stack.
+- **Big Bubble** (`BigBubble`): grows from radius 0.5 to 1.4 over 1.5 s; floats at 2.4 b/s toward her aim target (else
+  the nearest enemy within 24, else the way she looked). Pops on enemy contact, any player's melee swing reaching it,
+  any player's projectile, or after 15 s. Explosion: enemies within 4.5 + radius take 10 and are pushed; players are only
+  pushed; no blocks. Then every soaped enemy within 50 blocks of Narashi pops for its Lather damage (4 / 6 / 8),
+  rippling out 4 a tick. One floating Big Bubble per player; while it floats, a long hold keeps streaming (to feed it).
+- **Feeding** (`BubbleFeeding`): each of her stream bubbles that reaches a floating Big Bubble = 1 feed; it rises 0.12
+  a feed, holds that height 1.2 s, then settles back toward its target. Stage at the pop: unfed = explosion + chain pop;
+  partly fed = explosion + chain pop + a 360-degree spread of 6..24 stream bubbles (by feed; they soap and hurt, never
+  feed); fully fed (24) = purple + 3D gold dust; popping it = **Bubble Barrage** (30 drops over 2.5 s in a 7-block circle:
+  enemies -3, allies +2 HP) + chain pop; nobody pops it = auto-burst into Barrage after 6 s.
+- **ducky's Note Bullets** (hook only): `HELWeapons#narashiFeeding().feedFromNotes(shooter, world, from, dir, len, amount)`
+  feeds a Big Bubble a note segment reaches (returns true = remove the note). Counted separately (`notesFed`) for the
+  spread. Nothing calls it yet.
+- **Bloom Pop** (`BloomPop`): each feed tries one vanilla flower within 1.5 blocks under the bubble (max 12 a bubble).
+  Only on GRASS_BLOCK / DIRT / COARSE_DIRT / PODZOL / ROOTED_DIRT with AIR above; never replaces anything; placed as a
+  real placement by Narashi (BlockPlaceEvent after setting it; refused = undone), so protection plugins and CoreProtect
+  see it.
+- **Bubble Shield** (`BubbleShield`): her stream bubbles that hit another player: +1 shield a bubble, max 8, 6 s after
+  the last top-up; soaks damage until used up (pops in chunks); no fall damage while up. Drawn for everyone but that
+  player.
+- **Bubble Lift** (`BubbleLift`): crouch + hold: column at her feet, radius 1.5, 8 high, 6 s, one per player. Players
+  inside: Levitation IV; at the top / leaving mid-air / when it ends: Slow Falling 6 s.
+- **Deep Breath** (`DeepBreath`): while she carries the staff anywhere in her inventory, underwater players within 8 of
+  her (her too) get 40 air a second (drowning takes 20). Foam bubbles rise from helped heads; nothing on land.
+- **Bubble Carry / Trap** (`BubbleCarry`): stream bubbles on animals / water mobs / villagers (config) tow them 3 blocks
+  behind her for 10 s after the last bubble (max 3; let go beyond 24 blocks; set down with Slow Falling). Never tamed
+  pets or NPCs. A 3-stack-lathered hostile hit again floats helplessly (no AI, no gravity) 3 s, 12 s cooldown a mob,
+  bosses never. Tagged `hel_bubble_carried`; a crash mid-carry is undone when the chunk loads.
+- **Creeper Scare** (`CreeperScare`): while she carries the staff, creepers within 10 can't target her or anyone near
+  her, drop their target and run 10 blocks away.
+- **Fire Fizz** (`FireFizz`): her bubbles put out burning players they reach, and FIRE / SOUL_FIRE blocks they fly
+  through or just above (then pop). Campfires / candles untouched. Steam = rising pixel chunks.
+- **Sunset Shimmer** (`SunsetShimmer`): world time 11800-13800: all her bubbles use the warmer band sheets, sparks blink
+  on stream bubbles and on the Big Bubble's edge. Purple stays purple.
+- **Threat tags + synergies**: **not built, no shared system yet** (HEL-Weapons has `SkillTag` on skill definitions but
+  no threat service reads them; no synergy framework). Exceptions, both inside her own code: the Notes x Big Bubble feed
+  hook, and Shield absorbing hits (Bubble Shield x Sonic Speed needs ducky's weapon).
+
+## Effects (Style Guide -> Narashi; art `tools/weapons/make_bubble_fx.py`, packs `tools/weapons/port_spike_packs.py`)
+Crisp hard-alpha pixels; outline = plum edge + sunset bands (amber, coral, pink, violet) shifting one arc every 4 ticks;
+inside fully clear; cute shine (white arc + dot, top left) and a pale-gold glint; purple ramp for full feed; warmer
+ramp for Sunset Shimmer; pops = hard chunks crumbling in 3 steps (full, eroded, one pixel), no starbursts.
+- **Bedrock** (pack 1.0.25, through HEL-WeaponsExt): particles `hel_weapons:bubble_{n,s,p}` (stream bubble / Barrage
+  drop, 10 px, 0.7 blocks), `big_{n,s,p}` (Big Bubble, shield + carry shells; 32 px sheet at the bubble's radius),
+  `pop_{n,s,p,steam,gold,foam}` (chunks), `mini` (foam: soap marker, lift column, Deep Breath), `spark` (shimmer), and
+  entity `hel_weapons:gold_dust` (six 3D gold cubes on two tilted rings, on a carrier that follows the purple bubble).
+  Bubbles are billboards re-sent each tick by the server simulation, each copy moving with the bubble's velocity for its
+  1-2 tick life (no entity per bubble).
+- **Java** (weapons pack): `hel_weapons:fx/narashi_big_{n,s,p}` billboard item_displays (sheen as an animated texture),
+  `fx/narashi_gold_dust` (six 3D gold cubes, spun by interpolated transforms), chunk items `fx/narashi_chunk_*` for item
+  crumbs (pops). Stream bubbles / foam / sparks = crisp dust in the band colours, sent only to Java players (Bedrock
+  players never get the Java particles, and the other way round).
+- Caps: Bubble Stream's 32 / player, 160 / server (the spread counts against the server cap); 8 Big Bubbles a server;
+  60 Barrage drops; 24 soap markers; shells only on shielded / carried mobs.
+
+## Config (`narashi:` in `plugins/HEL-Weapons/config.yml`; also appended to the dev server's config)
+| Key | Default |
+|---|---|
+| `effects.view-range` | 64 |
+| `controls.big-bubble-hold-seconds` / `lift-hold-ms` / `hold-gap-ms` | 1.5 / 250 / 350 |
+| `lather.max-stacks` / `stack-interval-ms` / `pop-damage` / `pop-damage-per-stack` / `max-markers` | 3 / 750 / 4 / 2 / 24 |
+| `slippery.enabled` / `slowness-level` / `damage-bonus` / `max-extra-damage` | true / 1 / 0.2 / 3 |
+| `big-bubble.grow-seconds` / `start-radius` / `max-radius` / `max-hold-seconds` | 1.5 / 0.5 / 1.4 / 8 |
+| `big-bubble.float-speed` / `seek-range` / `lifetime-seconds` | 0.12 / 24 / 15 |
+| `big-bubble.explosion-radius` / `explosion-damage` / `knockback` | 4.5 / 10 / 0.6 |
+| `big-bubble.chain-pop-range` / `chain-pops-per-tick` / `detonate-reach` / `max-server` | 50 / 4 / 4.5 / 8 |
+| `feeding.full-at` / `rise-per-feed` / `sink-after-ms` | 24 / 0.12 / 1200 |
+| `feeding.spread.min` / `max` / `speed` / `range` | 6 / 24 / 1.0 / 10 |
+| `purple.auto-burst-seconds` / `chain-pop` | 6 / true |
+| `barrage.drops` / `seconds` / `radius` / `fall-speed` / `damage` / `heal` / `hit-radius` / `max-drops` | 30 / 2.5 / 7 / 0.6 / 3 / 2 / 0.8 / 60 |
+| `bloom-pop.enabled` / `per-feed` / `max-per-bubble` / `radius` / `max-depth` | true / 1 / 12 / 1.5 / 12 |
+| `bloom-pop.ground` | GRASS_BLOCK, DIRT, COARSE_DIRT, PODZOL, ROOTED_DIRT |
+| `bloom-pop.flowers` | POPPY, DANDELION, ORANGE_TULIP, PINK_TULIP, RED_TULIP, ALLIUM, OXEYE_DAISY, CORNFLOWER |
+| `shield.enabled` / `per-bubble` / `max` / `seconds` / `no-fall-damage` / `shell-radius` | true / 1.0 / 8 / 6 / true / 1.05 |
+| `lift.enabled` / `radius` / `height` / `seconds` / `levitation-level` / `slow-falling-seconds` | true / 1.5 / 8 / 6 / 4 / 6 |
+| `deep-breath.enabled` / `radius` / `air-per-second` | true / 8 / 40 |
+| `carry.enabled` / `seconds` / `max` / `follow-distance` / `max-distance` / `villagers` | true / 10 / 3 / 3 / 24 / true |
+| `carry.trap.enabled` / `stacks` / `seconds` / `cooldown-seconds` / `not-trapped` | true / 3 / 3 / 12 / WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN |
+| `creeper-scare.enabled` / `radius` / `flee-distance` / `flee-speed` | true / 10 / 10 / 1.3 |
+| `fire-fizz.enabled` | true |
+| `sunset-shimmer.enabled` / `from-time` / `to-time` / `spark-chance` | true / 11800 / 13800 / 0.35 |
+
+Bubble Stream's own block (`bubble-stream:`) is unchanged.
+
+## Shared files touched
+- `HELWeapons.java` (registration of every piece; `narashiFeeding()` getter; clears on disable)
+- `WeaponCommand.java` (`narashi-test` sub-command + tab completion)
+- `fx/BedrockFx.java` (new `particleVarsExcept`)
+- `config.yml` (new `narashi:` block after `bubble-stream:`)
+- `tools/weapons/port_spike_packs.py` (`narashi_fx`, `narashi_java_fx`, BEDROCK_VERSION 1.0.25, and the 26.3
+  `JAVA_MAX_FORMAT = 97` lines - **identical** to the uncommitted 26.3 hunk in the main `Plugin-Source` working tree;
+  needed so 26.3 Java clients accept the pack. When dev takes this branch, that uncommitted hunk is already in it.)
+- HEL-WeaponsExt `FxMessage.java`, `HelWeaponsExtension.java` (+ test): `gold_dust` entity, particle `except`.
+- **Not touched:** `CombatListener`, `WeaponItems`, `ScytheNoMining`, Sweep, the Geyser item mapping, client mods, any
+  miriyoku skill.
+- Narashi's own: `BubbleStream.java` (controls, hooks, real visuals, spread API).
+
+## Packs + dev server
+| File on dev | Before (backup `plugin-backups/narashi-duet-20261211/01-effects-kit/`) | After |
+|---|---|---|
+| `plugins/HEL-Weapons-0.1.0-SNAPSHOT.jar` | `b07240ef4476` | `30eb2b096d7b` |
+| `plugins/Geyser-Spigot/extensions/HEL-WeaponsExt-0.1.0-SNAPSHOT.jar` | `603bf0849e0d` | `95097905e64f` |
+| `plugins/Geyser-Spigot/packs/HEL-Weapons.mcpack` | 1.0.24 `c3275d82d271` | **1.0.25** `ddf5e2cf9b79` |
+| `plugins/HEL-Weapons/packs/HEL-Weapons-Java.zip` | `096067b4f939` | `b6db7ab10f08` |
+| `plugins/HEL-Weapons/config.yml` | `HEL-Weapons-config.before-narashi-block.yml` | `narashi:` block appended (miriyoku's TESTING values untouched) |
+
+Each deploy step has its own backup folder under `plugin-backups/narashi-duet-20261211/`.
+**Rollback (server empty):** `python rcon.py stop`, copy the four files + config from `01-effects-kit/` back, start the
+server hidden (`Start-Process java ... -WindowStyle Hidden`).
+
+## Decisions Duet made (31)
+Anything the kit / Style Guide / Kyle's notes did not pin down. All numbers are in config.
+1. Crouch + tap does nothing; only crouch + a hold of 250 ms starts Lift.
+2. A "hold" = the hand raised (hold-to-use staff) or a held block hit; taps (also on blocks) never count toward Big Bubble.
+3. One floating Big Bubble per player; while it floats, a long hold keeps streaming instead (so she can feed it).
+4. Big Bubble grows radius 0.5 -> 1.4 over 1.5 s; held 8 s it goes on its own.
+5. It floats at 2.4 b/s toward her aim-help target, else the nearest enemy within 24, else the way she looked.
+6. Lifetime 15 s, then it pops at whatever stage it is (so a solo, partly-fed bubble still pays off).
+7. After a feed it holds its height 1.2 s, then settles back toward its target (so a fed bubble can still touch an enemy).
+8. Explosion 4.5 + bubble radius, 10 damage, enemies only; players caught in it ("anyone who melees it") are pushed, not hurt.
+9. "Any player attacks it" = a melee swing reaching it (4.5) or a player's projectile; her own staff taps feed it instead.
+10. Chain pop measured from Narashi (from the bubble if she is offline / in another world); ripples out 4 pops a tick.
+11. Lather: +1 stack at most every 750 ms (machine-gun hits aren't an instant 3); pop damage 4 / 6 / 8.
+12. Slippery: +20% of any player's hit (projectiles too), capped +3 a hit; Slowness I.
+13. Feeding: 24 feeds to full (~1.5-2 s of steady fire), +0.12 blocks a feed; a growing bubble can't be fed.
+14. Spread: 6 -> 24 bubbles by feed, flattened toward the horizon, 1 b/tick, 10 blocks; spread bubbles never feed.
+15. The purple bubble's pop also chain-pops soaped enemies (config `purple.chain-pop`).
+16. Barrage: 30 drops over 2.5 s in a 7-block circle, 3 damage / +2 HP; allies = players.
+17. Bloom Pop: 1 try a feed, max 12 a bubble, 1.5-block radius; 8 small flowers; ground = grass + dirt family.
+18. Bloom Pop places as Narashi through a BlockPlaceEvent (protection can refuse, CoreProtect logs it).
+19. Shield: +1 a bubble, max 8, 6 s after the last top-up; she can't shield herself; drawn for everyone but the ally.
+20. Lift: at her feet, radius 1.5, 8 high, 6 s, Levitation IV, Slow Falling 6 s; one per player; players only.
+21. Deep Breath works while the staff is anywhere in her inventory, radius 8, +40 air a second, her included; only underwater.
+22. Carry: animals, water mobs and villagers (config off-switch); 10 s, max 3, 3 blocks behind, let go beyond 24.
+23. Bubble Trap trigger: a hostile with 3 Lather stacks hit again; 3 s; 12 s cooldown a mob; bosses never.
+24. Creeper Scare while she carries the staff: radius 10, creepers flee 10 blocks; they also can't target anyone next to her.
+25. Fire Fizz only FIRE / SOUL_FIRE blocks; campfires and candles are builds and stay lit.
+26. Sunset = world time 11800-13800 (overworld only).
+27. Sizes: stream bubble 10 px at 0.7 blocks; Big Bubble one 32 px sheet scaled to its radius (not a re-drawn sheet per size).
+28. Sheen moves one band arc every 4 ticks, the same step for all bubbles.
+29. Java look: stream bubbles / foam / sparks = crisp dust; pops = item crumbs of a chunk texture (Java's own particle
+    life); Big Bubble, shells and gold dust = item_displays.
+30. Note bullets in a partly-fed spread: counted only (no note visual until ducky's weapon exists).
+31. Added `/hel weapon narashi-test [part|all]` (admin / console) for headless checks at 40 blocks above spawn.
+
+## Known gaps / risks for the test phase
+- **Not seen in-game at all.** Looks, sizes, feel, phone readability, Bedrock smoothness of per-tick billboards: Kyle.
+- Big Bubble from a hold with the finger resting on a **block** (not sky) may not trigger: Bedrock may report mining, not
+  "using", there. Hold on sky / mobs is the tested input path (2026-11-08).
+- Java particle lifetimes are the game's own: pop crumbs and dust may linger past the 1/3 s rule. A client-mod version
+  could fix it (fabric has uncommitted work from another session, so it was not touched).
+- Big Bubble art is one sheet scaled to the size (Style Guide rule 6 prefers more detail at the same pixel size).
+- `gold_dust` is a new Bedrock entity through the carrier route (proven for slashes / Pact / crescent, not for this one).
+- Self-tests used stand-in mobs for players (shield, lift, fire fizz, deep breath) and an offline owner.
+- Threat tags and synergies: not built (no shared system yet). ducky's feed hook is not called by anything.
+- Bubble Carry catches animals / villagers in her line of fire (a farm or village in the way gets towed). Off-switch:
+  `carry.villagers` / `carry.enabled`.
+- Java players without the weapons pack see paper crumbs for pops and a paper item for the Big Bubble.
+- Phone performance not measured.
