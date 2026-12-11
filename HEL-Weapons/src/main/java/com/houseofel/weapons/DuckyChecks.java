@@ -65,4 +65,14 @@ final class DuckyChecks {
         ctx.check(n == 1 && hp - a.getHealth() >= 11.9, "12 taken in the stance -> 12 to the husk in range (" + (hp - a.getHealth()) + ")");
         ctx.check(far.getHealth() == far.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue(), "the far one untouched");
     }
+
+    /** Concert: a note bullet on a note block plays it (handled); on stone it isn't. */
+    static void concert(NarashiTest.Ctx ctx, Concert concert) {
+        org.bukkit.block.Block nb = ctx.at.getBlock(), stone = ctx.at.clone().add(1, 0, 0).getBlock();
+        nb.setType(org.bukkit.Material.NOTE_BLOCK, false);
+        stone.setType(org.bukkit.Material.STONE, false);
+        ctx.check(concert.hitBlock(null, nb) && concert.played() > 0, "note block played");
+        ctx.check(!concert.hitBlock(null, stone), "stone: nothing");
+        ctx.later(2, () -> { nb.setType(org.bukkit.Material.AIR, false); stone.setType(org.bukkit.Material.AIR, false); });
+    }
 }

@@ -240,6 +240,8 @@ ducky:
     enabled: true
     cooldown-ms: 9000
     speed: 1.5
+  concert:                      # a Note Bullet hitting a note block plays it
+    enabled: true
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
