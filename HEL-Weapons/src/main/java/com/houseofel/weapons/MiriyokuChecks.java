@@ -43,4 +43,32 @@ final class MiriyokuChecks {
                     + (near.isValid() ? near.getHealth() : -1) + ", far " + farHp + " -> " + far.getHealth() + ")");
         });
     }
+
+    /** Gale Harvest: ripe wheat in front is cut and replanted; unripe wheat and wheat behind her are left alone. */
+    static void galeHarvest(NarashiTest.Ctx ctx, GaleHarvest gale) {
+        java.util.List<org.bukkit.block.Block> touched = new java.util.ArrayList<>();
+        org.bukkit.Location feet = ctx.at.clone();
+        int[][] spots = {{0, 2, 7}, {1, 2, 7}, {-1, 2, 7}, {0, 3, 3}, {0, -2, 7}};   // dx, dz, age (z+ = in front)
+        for (int[] sp : spots) {
+            org.bukkit.block.Block soil = feet.clone().add(sp[0], -1, sp[1]).getBlock(), crop = soil.getRelative(0, 1, 0);
+            soil.setType(org.bukkit.Material.FARMLAND, false);
+            crop.setType(org.bukkit.Material.WHEAT, false);
+            org.bukkit.block.data.Ageable a = (org.bukkit.block.data.Ageable) crop.getBlockData();
+            a.setAge(sp[2]);
+            crop.setBlockData(a, false);
+            touched.add(soil);
+            touched.add(crop);
+        }
+        int n = gale.harvest(feet, new org.bukkit.util.Vector(0, 0, 1));
+        ctx.check(n == 3, "3 ripe crops in front harvested (" + n + ")");
+        int young = ((org.bukkit.block.data.Ageable) touched.get(7).getBlockData()).getAge();
+        int behind = ((org.bukkit.block.data.Ageable) touched.get(9).getBlockData()).getAge();
+        int cut = ((org.bukkit.block.data.Ageable) touched.get(1).getBlockData()).getAge();
+        ctx.check(cut == 0 && touched.get(1).getType() == org.bukkit.Material.WHEAT, "cut crop replanted (age 0)");
+        ctx.check(young == 3 && behind == 7, "unripe and behind-her crops untouched");
+        ctx.later(2, () -> {
+            for (int i = touched.size() - 1; i >= 0; i--) touched.get(i).setType(org.bukkit.Material.AIR, false);
+            ctx.at.getWorld().getNearbyEntities(ctx.at, 6, 6, 6).forEach(e -> { if (e instanceof org.bukkit.entity.Item) e.remove(); });
+        });
+    }
 }

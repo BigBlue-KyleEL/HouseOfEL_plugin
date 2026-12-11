@@ -166,6 +166,12 @@ miriyoku:
     radius: 5
     damage: 8                   # enemies only; no blocks; players never hurt
     knockback: 0.7
+  # ---- hidden features (kit 2026-10-12) ----
+  gale-harvest:                 # swinging the scythe at ripe crops cuts + replants them (a secret: no hint anywhere)
+    enabled: true
+    reach: 3.5                  # the swing's half-circle in front of her
+    max-per-swing: 12
+    crops: [WHEAT, CARROTS, POTATOES, BEETROOTS, NETHER_WART]
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)

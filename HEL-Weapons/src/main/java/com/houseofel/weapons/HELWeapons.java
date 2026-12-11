@@ -183,6 +183,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         Exhale exhale = new Exhale(this, Exhale.Settings.from(section(miri, "exhale")), sweep, platforms, settings.viewRange);
         forms.onExitEclipse(exhale::exhale);
         narashiTest.add("exhale", ctx -> MiriyokuChecks.exhale(ctx, exhale));
+        GaleHarvest galeHarvest = new GaleHarvest(GaleHarvest.Settings.from(section(miri, "gale-harvest")), items, platforms,
+                MIRIYOKU_SCYTHE, settings.viewRange);
+        pm.registerEvents(galeHarvest, this);
+        narashiTest.add("gale-harvest", ctx -> MiriyokuChecks.galeHarvest(ctx, galeHarvest));
+        // [miriyoku hidden features end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);
