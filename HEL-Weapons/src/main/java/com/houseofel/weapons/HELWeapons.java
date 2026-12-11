@@ -163,6 +163,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(bubbleCarry, this);
         bubbleStream.addHooks(bubbleCarry);
         narashiTest.add("carry", ctx -> NarashiChecks.carry(ctx, bubbleCarry));
+        CreeperScare creeperScare = new CreeperScare(this, CreeperScare.Settings.from(section(nar, "creeper-scare")), items,
+                NARASHI_STAFF);
+        pm.registerEvents(creeperScare, this);
+        narashiTest.add("creeper-scare", ctx -> NarashiChecks.creeperScare(ctx, creeperScare));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);

@@ -210,4 +210,35 @@ final class NarashiChecks {
             cow.removeScoreboardTag(BubbleCarry.TAG);
         });
     }
+
+    /** Creeper Scare: a creeper near her drops its target and runs away; one beyond the radius is left alone. */
+    static void creeperScare(NarashiTest.Ctx ctx, CreeperScare scare) {
+        java.util.List<org.bukkit.block.Block> floor = new java.util.ArrayList<>();   // pathing needs ground
+        for (int dx = -6; dx <= (int) scare.settings().radius() + 8; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                org.bukkit.block.Block b = ctx.at.clone().add(dx, -1, dz).getBlock();
+                if (b.getType().isAir()) {
+                    b.setType(org.bukkit.Material.STONE, false);
+                    floor.add(b);
+                }
+            }
+        }
+        ctx.later(40, () -> floor.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
+        org.bukkit.entity.Creeper near = (org.bukkit.entity.Creeper) ctx.mobAi(EntityType.CREEPER, 3, 0, 0);
+        org.bukkit.entity.Creeper far = (org.bukkit.entity.Creeper) ctx.mobAi(EntityType.CREEPER, scare.settings().radius() + 5, 0, 0);
+        LivingEntity bait = ctx.mob(EntityType.ZOMBIE, 0, 0, 0);
+        ctx.later(10, () -> {   // once they stand on the floor
+            near.setTarget(bait);
+            far.setTarget(bait);
+            int n = scare.scareAround(ctx.at);
+            ctx.check(n == 1, "one creeper in range scared (" + n + ")");
+            ctx.check(near.getTarget() == null, "it dropped its target");
+            ctx.check(near.getPathfinder().hasPath(), "it runs away (has a path)");
+            ctx.check(far.getTarget() == bait, "the one out of range kept its target");
+        });
+        ctx.later(14, () -> {   // no explosions in the test sky
+            near.remove();
+            far.remove();
+        });
+    }
 }

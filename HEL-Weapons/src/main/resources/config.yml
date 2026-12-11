@@ -124,6 +124,11 @@ narashi:
       seconds: 3
       cooldown-seconds: 12      # per mob, after it drops
       not-trapped: [WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN]
+  creeper-scare:                # creepers fear her (like cats): no targeting her, drop targets, run away
+    enabled: true
+    radius: 10                  # around her while she carries the staff
+    flee-distance: 10
+    flee-speed: 1.3
   lather:                       # soaping the same enemy stacks; each stack makes its chain pop hit harder
     max-stacks: 3
     stack-interval-ms: 750      # at most one new stack this often (a machine-gun burst is not an instant 3)
