@@ -60,6 +60,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleShield bubbleShield;
     private BubbleLift bubbleLift;
     private BubbleCarry bubbleCarry;
+    private TwinRifts twinRifts;
 
     /** Narashi's Big Bubble feeding; ducky's weapon calls {@link BubbleFeeding#feedFromNotes} on it (Notes x Big Bubble). */
     public BubbleFeeding narashiFeeding() {
@@ -173,6 +174,12 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         SunsetShimmer shimmer = new SunsetShimmer(SunsetShimmer.Settings.from(section(nar, "sunset-shimmer")), bubbleFx);
         bubbleStream.addHooks(shimmer);
         narashiTest.add("sunset-shimmer", ctx -> NarashiChecks.sunsetShimmer(ctx, shimmer, bubbleStream));
+        // miriyoku's remaining kit (Claude Duet 2026-12-11; docs/MIRIYOKU-DUET-BUILD.md)
+        var miri = cfg.getConfigurationSection("miriyoku");
+        twinRifts = new TwinRifts(this, TwinRifts.Settings.from(section(miri, "twin-rifts")), items, platforms,
+                MIRIYOKU_SCYTHE, settings.viewRange);
+        pm.registerEvents(twinRifts, this);
+        narashiTest.add("twin-rifts", ctx -> MiriyokuChecks.twinRifts(ctx, twinRifts));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);
@@ -226,6 +233,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bubbleShield != null) bubbleShield.clear();
         if (bubbleLift != null) bubbleLift.clear();
         if (bubbleCarry != null) bubbleCarry.clear();
+        if (twinRifts != null) twinRifts.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();

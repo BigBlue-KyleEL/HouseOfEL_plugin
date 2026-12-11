@@ -57,7 +57,7 @@ public final class WeaponCommand implements TabExecutor {
             case "form" -> form(sender, args);
             case "info" -> info(sender, args);
             case "fxtest" -> fxtest(sender, args);
-            case "narashi-test" -> {   // Narashi Duet 2026-12-11: headless code-path checks of the Sunset Bubbler kit
+            case "narashi-test", "duet-test" -> {   // Narashi Duet 2026-12-11: headless code-path checks of the Sunset Bubbler kit
                 if (narashiTest != null) narashiTest.run(sender, args);
             }
             case "pact" -> pact(sender, args);
@@ -214,7 +214,7 @@ public final class WeaponCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (sender instanceof Player && !sender.hasPermission(ADMIN)) return List.of();
         List<String> out = new ArrayList<>();
-        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test"));
+        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test"));
         else if (args[0].equalsIgnoreCase("pact") && args.length == 3) {
             out.add("none");
             Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));

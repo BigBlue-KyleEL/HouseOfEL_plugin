@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 25]   # 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 26]   # 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -935,6 +935,40 @@ def validate_java(out: dict[str, bytes]):
     return problems
 
 
+# miriyoku's Twin Rifts (pack 1.0.26, Claude Duet 2026-12-11): a round rift of crisp void / crimson pixels swirling in
+# toward its middle, drawn on the plane HEL-Weapons gives (variable.nx/ny/nz = the rift's facing, variable.r = radius),
+# re-sent every 2 ticks while it is open (it may stay on screen: Style Guide rule 4 names Twin Rifts). rift_core = a few
+# near-black pixels drifting in the middle. Colours step (floor) instead of blending.
+RIFT_FX = {
+    # id: (pixels, size, life, surface, speed, ramp)
+    "rift_ring": (7, 0.09, 0.3, True, 1.6, {"0.0": [1, 0.93, 0.9, 1], "0.34": [0.86, 0.1, 0.16, 1], "0.67": [0.5, 0.02, 0.08, 1], "1.0": [0.16, 0.0, 0.03, 1]}),
+    "rift_ring_e": (7, 0.09, 0.3, True, 1.6, {"0.0": [0.55, 0.24, 0.78, 1], "0.34": [0.45, 0.04, 0.2, 1], "0.67": [0.22, 0.03, 0.25, 1], "1.0": [0.07, 0.0, 0.07, 1]}),
+    "rift_core": (4, 0.12, 0.5, False, 0.3, {"0.0": [0.12, 0.0, 0.05, 1], "0.5": [0.06, 0.0, 0.03, 1], "1.0": [0.02, 0.0, 0.01, 1]}),
+}
+
+
+def rift_fx(out: dict[str, bytes]):
+    for pid, (n, size, life, surface, speed, ramp) in RIFT_FX.items():
+        step = "math.floor(v.particle_age/v.particle_lifetime*3)/3"
+        out[f"particles/hel_weapons/{pid}.particle.json"] = dumps({"format_version": "1.10.0", "particle_effect": {
+            "description": {"identifier": f"hel_weapons:{pid}", "basic_render_parameters": {
+                "material": "particles_alpha", "texture": "textures/particle/hel_weapons_pix"}},
+            "components": {
+                "minecraft:emitter_local_space": {"position": False, "rotation": False},
+                "minecraft:emitter_rate_instant": {"num_particles": n},
+                "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+                "minecraft:emitter_shape_disc": {"radius": "variable.r" if surface else "variable.r*0.5",
+                                                 "plane_normal": ["variable.nx", "variable.ny", "variable.nz"],
+                                                 "surface_only": surface, "direction": "inwards"},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": f"{life}*math.random(0.8,1.0)"},
+                "minecraft:particle_initial_speed": f"{speed}*math.random(0.6,1.0)",
+                "minecraft:particle_motion_dynamic": {"linear_drag_coefficient": 2},
+                "minecraft:particle_appearance_billboard": {"size": [f"{size}*(1-{step}*0.6)", f"{size}*(1-{step}*0.6)"],
+                                                            "facing_camera_mode": "rotate_xyz",
+                                                            "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
+                "minecraft:particle_appearance_tinting": {"color": {"interpolant": step, "gradient": ramp}}}}})
+
+
 # ------------------------------------------------------------------ Narashi: Sunset Bubbler effects (pack 1.0.25)
 # Art: tools/weapons/make_bubble_fx.py (Style Guide -> Narashi: hard sheen bands on the outline, clear inside, plum edge,
 # pale-gold highlight, cute shine; pops crumble in hard chunks; gold dust = 3D gold cubes). HEL-Weapons (fx/BubbleFx)
@@ -1212,6 +1246,7 @@ def main(argv=None):
     narashi_staff(bedrock, java)
     narashi_fx(bedrock)
     narashi_java_fx(java)
+    rift_fx(bedrock)
     b_problems, defined = validate_bedrock(bedrock)
     j_problems = validate_java(java)
     problems = b_problems + j_problems

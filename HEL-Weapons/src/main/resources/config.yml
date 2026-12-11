@@ -148,6 +148,19 @@ narashi:
     damage-bonus: 0.2           # +20% of each player hit ...
     max-extra-damage: 3         # ... but never more than +3 per hit, and it never stacks with itself
 
+# miriyoku's remaining kit (built by Claude Duet 2026-12-11; docs/MIRIYOKU-DUET-BUILD.md). Numbers picked by Duet.
+miriyoku:
+  twin-rifts:                   # paired portals; sneak + long-press in the air (Java: sneak + right click)
+    enabled: true
+    aim-range: 24               # each rift opens on the first block she aims at within this, else this far out
+    link-window-seconds: 30     # time to open the twin after the first
+    open-seconds: 20            # how long a linked pair stays open
+    cooldown-ms: 60000          # long cooldown, from when the pair closes
+    unlinked-cooldown-ms: 8000  # a first rift that was never linked
+    max-link-distance: 160      # blocks between the two (same world only)
+    radius: 1.1                 # rift size; what touches it passes
+    reentry-ms: 2000            # the same one can't go back for this long
+
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
 #   bedrock-clip  = Blockbench clip animation.hel_weapons.tp.<clip> for Bedrock viewers: "swing" is Kyle's right->left,
