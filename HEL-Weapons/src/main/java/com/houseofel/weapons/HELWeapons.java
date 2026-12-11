@@ -55,6 +55,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private PlatformService platforms;
     private BubbleStream bubbleStream;
     private com.houseofel.weapons.fx.BubbleFx bubbleFx;
+    private BigBubble bigBubble;
     private HELCore core;
     private long ticks;
 
@@ -123,6 +124,13 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         NarashiTest narashiTest = new NarashiTest(this);
         WeaponCommand.narashiTest = narashiTest;
         narashiTest.add("lather", ctx -> NarashiChecks.lather(ctx, soap, sweep));
+        bubbleStream.controls(BubbleStream.Controls.from(nar == null || nar.getConfigurationSection("controls") == null
+                ? new org.bukkit.configuration.MemoryConfiguration() : nar.getConfigurationSection("controls")));
+        bigBubble = new BigBubble(this, BigBubble.Settings.from(section(nar, "big-bubble")), sweep, soap, bubbleStream,
+                bubbleFx, items, NARASHI_STAFF);
+        pm.registerEvents(bigBubble, this);
+        bubbleStream.addHooks(bigBubble);
+        narashiTest.add("big-bubble", ctx -> NarashiChecks.bigBubble(ctx, bigBubble, soap));
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);
@@ -172,6 +180,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (veilStep != null) veilStep.clear();
         if (reapersHook != null) reapersHook.clear();
         if (crescent != null) crescent.clear();
+        if (bigBubble != null) bigBubble.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();

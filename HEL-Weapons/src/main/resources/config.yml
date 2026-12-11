@@ -43,6 +43,25 @@ bubble-stream:
 narashi:
   effects:
     view-range: 64              # blocks: who gets her bubble effects drawn
+  controls:                     # Kyle 2026-12-11: tap / short hold = Bubble Stream; longer hold = Big Bubble; crouch + hold = Lift
+    big-bubble-hold-seconds: 1.5  # holding this long turns the stream into a Big Bubble
+    lift-hold-ms: 250           # crouched: a hold this long starts Bubble Lift (crouch + tap does nothing)
+    hold-gap-ms: 350            # a hold on a block counts as unbroken while inputs keep coming this often
+  big-bubble:
+    grow-seconds: 1.5           # grows from start-radius to max-radius while the hold goes on
+    start-radius: 0.5
+    max-radius: 1.4             # blocks (about 3 blocks across fully grown)
+    max-hold-seconds: 8         # held longer than this (after it started growing): it goes on its own
+    float-speed: 0.12           # blocks a tick (2.4 blocks a second): floats, it is not a bomb
+    seek-range: 24              # floats toward her aim target, else the nearest enemy within this
+    lifetime-seconds: 15        # pops on its own after this
+    explosion-radius: 4.5       # + the bubble's radius
+    explosion-damage: 10        # to every enemy in range (players are only pushed); no block damage
+    knockback: 0.6
+    chain-pop-range: 50         # every soaped enemy within this of Narashi pops too (Lather damage)
+    chain-pops-per-tick: 4      # chain pops ripple out, a few per tick
+    detonate-reach: 4.5         # any player's melee swing reaching it pops it
+    max-server: 8
   lather:                       # soaping the same enemy stacks; each stack makes its chain pop hit harder
     max-stacks: 3
     stack-interval-ms: 750      # at most one new stack this often (a machine-gun burst is not an instant 3)

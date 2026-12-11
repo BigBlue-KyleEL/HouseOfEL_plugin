@@ -59,6 +59,9 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         final LivingEntity target;
         double travelled;
         int age;
+        double speed, range;
+        /** A partly-fed Big Bubble's spread bubble: it soaps and hurts like the stream, but never feeds a Big Bubble. */
+        boolean spread;
 
         Bubble(UUID shooter, World world, Vector pos, Vector dir, LivingEntity target) {
             this.shooter = shooter;
@@ -67,6 +70,149 @@ public final class BubbleStream implements org.bukkit.event.Listener {
             this.dir = dir;
             this.target = target;
         }
+    }
+
+    /**
+     * What the rest of Narashi's kit plugs into the stream (2026-12-11). Every method has a do-nothing default, so a
+     * piece can be switched off or rolled back on its own.
+     */
+    public interface Hooks {
+        /** Big Bubble: does this stream segment run into a Big Bubble? true = it fed it (the bubble is used up). */
+        default boolean feedBigBubble(UUID shooter, World w, Vector from, Vector dir, double len) {
+            return false;
+        }
+
+        /** The long hold: grow / keep her Big Bubble at the staff this tick. */
+        default void growBigBubble(Player p, long heldMs) {
+        }
+
+        /** The hold ended (or turned into something else): send a growing Big Bubble off. */
+        default void releaseBigBubble(Player p) {
+        }
+
+        /** True while one of her Big Bubbles is FLOATING (then a long hold keeps streaming, to feed it); a growing one
+         *  does not count. */
+        default boolean hasBigBubble(UUID owner) {
+            return false;
+        }
+
+        /** Crouch + hold: Bubble Lift. */
+        default void lift(Player p) {
+        }
+
+        /** A stream bubble reached an ally player (Bubble Shield, Fire Fizz). */
+        default void hitAlly(Player shooter, Player ally) {
+        }
+
+        /** A stream bubble reached a mob the weapon filter protects (Bubble Carry). @return true = it took the bubble.
+         *  Called with shooter null as a pure question ("would you take this mob?") by the ray filter: no side effects. */
+        default boolean hitOther(Player shooter, LivingEntity mob) {
+            return false;
+        }
+
+        /** A stream bubble hit an enemy (Bubble Trap on fully-lathered hostiles). */
+        default void hitEnemy(Player shooter, LivingEntity mob, int stacks) {
+        }
+
+        /** The bubble is at this spot this tick (Fire Fizz). @return true = it popped there. */
+        default boolean touch(Player shooter, World w, Vector at) {
+            return false;
+        }
+
+        /** The palette her bubbles use right now (Sunset Shimmer). */
+        default com.houseofel.weapons.fx.BubbleFx.Pal palette(World w) {
+            return com.houseofel.weapons.fx.BubbleFx.Pal.N;
+        }
+
+        /** Extra look on top of a moving bubble (Sunset Shimmer sparks). */
+        default void decorate(World w, Vector at) {
+        }
+
+        /** Hooks that ask every hook in turn. */
+        static Hooks all(java.util.List<Hooks> hooks) {
+            return new Hooks() {
+                public boolean feedBigBubble(UUID s, World w, Vector f, Vector d, double l) {
+                    for (Hooks h : hooks) if (h.feedBigBubble(s, w, f, d, l)) return true;
+                    return false;
+                }
+
+                public void growBigBubble(Player p, long ms) {
+                    hooks.forEach(h -> h.growBigBubble(p, ms));
+                }
+
+                public void releaseBigBubble(Player p) {
+                    hooks.forEach(h -> h.releaseBigBubble(p));
+                }
+
+                public boolean hasBigBubble(UUID o) {
+                    for (Hooks h : hooks) if (h.hasBigBubble(o)) return true;
+                    return false;
+                }
+
+                public void lift(Player p) {
+                    hooks.forEach(h -> h.lift(p));
+                }
+
+                public void hitAlly(Player s, Player a) {
+                    hooks.forEach(h -> h.hitAlly(s, a));
+                }
+
+                public boolean hitOther(Player s, LivingEntity m) {
+                    for (Hooks h : hooks) if (h.hitOther(s, m)) return true;
+                    return false;
+                }
+
+                public void hitEnemy(Player s, LivingEntity m, int st) {
+                    hooks.forEach(h -> h.hitEnemy(s, m, st));
+                }
+
+                public boolean touch(Player s, World w, Vector at) {
+                    for (Hooks h : hooks) if (h.touch(s, w, at)) return true;
+                    return false;
+                }
+
+                public com.houseofel.weapons.fx.BubbleFx.Pal palette(World w) {
+                    com.houseofel.weapons.fx.BubbleFx.Pal pal = com.houseofel.weapons.fx.BubbleFx.Pal.N;
+                    for (Hooks h : hooks) {
+                        com.houseofel.weapons.fx.BubbleFx.Pal q = h.palette(w);
+                        if (q != com.houseofel.weapons.fx.BubbleFx.Pal.N) pal = q;
+                    }
+                    return pal;
+                }
+
+                public void decorate(World w, Vector at) {
+                    hooks.forEach(h -> h.decorate(w, at));
+                }
+            };
+        }
+    }
+
+    private final java.util.List<Hooks> hookList = new java.util.ArrayList<>();
+    private Hooks hooks = new Hooks() { };
+
+    public void addHooks(Hooks h) {
+        hookList.add(h);
+        hooks = Hooks.all(java.util.List.copyOf(hookList));
+    }
+
+    public Hooks hooks() {
+        return hooks;
+    }
+
+    /** Controls (Kyle 2026-12-11): long hold = Big Bubble, crouch + hold = Lift. Config narashi.controls. */
+    public record Controls(long bigAfterMs, long liftAfterMs, long holdGapMs) {
+        static Controls from(ConfigurationSection c) {
+            return new Controls(Math.round(c.getDouble("big-bubble-hold-seconds", 1.5) * 1000),
+                    c.getLong("lift-hold-ms", 250), c.getLong("hold-gap-ms", 350));
+        }
+    }
+
+    private Controls controls = new Controls(1500, 250, 350);
+    /** Per player: when the current hold began (0 = not holding) and the last hold-type input. */
+    private final Map<UUID, long[]> holds = new HashMap<>();
+
+    public void controls(Controls c) {
+        this.controls = c;
     }
 
     private final Plugin plugin;
@@ -144,7 +290,39 @@ public final class BubbleStream implements org.bukkit.event.Listener {
             traced++;
             plugin.getLogger().info("[bubble_stream] input " + kind + " from " + p.getName() + " at " + (System.currentTimeMillis() % 100000));
         }
-        tap(p, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        long heldMs = 0;
+        if (!kind.equals("swing") || holding(p, now)) {   // a tap (swing) on its own is never a hold
+            long[] h = holds.computeIfAbsent(p.getUniqueId(), k -> new long[]{now, now});
+            if (!kind.equals("swing") && !kind.equals("held")) h[1] = now;   // only real inputs extend a hold
+            heldMs = now - h[0];
+        }
+        // Kyle 2026-12-11: tap / short hold = Stream, longer hold = Big Bubble, crouch + hold = Lift, crouched = no stream
+        switch (com.houseofel.weapons.engine.BubbleRules.action(p.isSneaking(), heldMs, controls.bigAfterMs(),
+                controls.liftAfterMs(), !hooks.hasBigBubble(p.getUniqueId()))) {
+            case STREAM -> tap(p, now);
+            case BIG_BUBBLE -> hooks.growBigBubble(p, heldMs - controls.bigAfterMs());
+            case LIFT -> hooks.lift(p);
+            case NOTHING -> { }
+        }
+    }
+
+    /** Is a hold going on: the hand raised (hold-to-use item), or a hold-type input within the gap. */
+    private boolean holding(Player p, long now) {
+        if (p.isHandRaised()) return true;
+        long[] h = holds.get(p.getUniqueId());
+        return h != null && now - h[1] <= controls.holdGapMs();
+    }
+
+    /** Drops the hold when the finger / button lets go; a growing Big Bubble is sent off then. */
+    private void endHolds(long now) {
+        for (Iterator<Map.Entry<UUID, long[]>> it = holds.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, long[]> e = it.next();
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (p != null && staff(p).isPresent() && holding(p, now)) continue;
+            it.remove();
+            if (p != null) hooks.releaseBigBubble(p);
+        }
     }
 
     private int traced;
@@ -178,13 +356,36 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         if (right.lengthSquared() < 1e-6) right = new Vector(1, 0, 0);
         right.normalize();
         Vector start = eye.toVector().add(dir.clone().multiply(0.6)).add(right.multiply(0.25)).add(new Vector(0, -0.15, 0));
-        live.add(new Bubble(id, p.getWorld(), start, dir, target));
+        Bubble b = new Bubble(id, p.getWorld(), start, dir, target);
+        b.speed = s.speed();
+        b.range = s.range();
+        live.add(b);
         livePerPlayer.merge(id, 1, Integer::sum);
         if (sound) p.getWorld().playSound(eye, "block.bubble_column.upwards_inside", 0.5f, 1.8f);
     }
 
+    /**
+     * One extra bubble from anywhere (a partly-fed Big Bubble's 360-degree spread): flies {@code range} blocks at
+     * {@code speed} blocks a tick, soaps and hurts like the stream, never feeds a Big Bubble. Only the server cap
+     * applies. @return false when the server cap is full.
+     */
+    public boolean spawnSpread(UUID shooter, World w, Vector start, Vector dir, double speed, double range) {
+        if (live.size() >= s.maxServer()) return false;
+        Bubble b = new Bubble(shooter, w, start.clone(), dir.clone().normalize(), null);
+        b.speed = speed;
+        b.range = range;
+        b.spread = true;
+        live.add(b);
+        livePerPlayer.merge(shooter, 1, Integer::sum);
+        return true;
+    }
+
+    public int liveCount() {
+        return live.size();
+    }
+
     /** The enemy closest to her aim inside the assist cone (touch aim help), or null. */
-    private LivingEntity assistTarget(Player p) {
+    public LivingEntity assistTarget(Player p) {
         if (s.assistDegrees() <= 0) return null;
         Location eye = p.getEyeLocation();
         Vector look = eye.getDirection().normalize();
@@ -227,10 +428,14 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         ticks++;
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.isHandRaised() && staff(p).isPresent()) input(p, "hold");   // held down: keep firing (rate-capped)
+            else if (holds.containsKey(p.getUniqueId()) && staff(p).isPresent() && holding(p, now)) {
+                input(p, "held");   // a hold on a block (repeated block hits): keep the hold clock running
+            }
             if (ticks % 20 == 0) staff(p).ifPresent(h -> {
                 if (!h.stack().hasData(io.papermc.paper.datacomponent.DataComponentTypes.USE_EFFECTS)) items.refresh(h);
             });
         }
+        endHolds(now);
         if (ticks % 10 == 0) lastDamage.entrySet().removeIf(e -> now - e.getValue() > 10_000);
     }
 
@@ -242,20 +447,26 @@ public final class BubbleStream implements org.bukkit.event.Listener {
                 b.dir = b.dir.clone().multiply(1 - s.assistTurn()).add(to.normalize().multiply(s.assistTurn())).normalize();
             }
         }
-        double len = Math.min(s.speed(), s.range() - b.travelled);
+        double len = Math.min(b.speed, b.range - b.travelled);
         if (len <= 0) {
             pop(b.world, b.pos, false);
             return false;
         }
+        if (hooks.touch(shooter, b.world, b.pos)) return false;   // e.g. Fire Fizz put a fire out here
         Location from = b.pos.toLocation(b.world);
         RayTraceResult hit = b.world.rayTrace(from, b.dir, len, FluidCollisionMode.NEVER, true, s.hitRadius(),
-                e -> e.getUniqueId() != b.shooter && (sweep.hittable(e) || isAllyPlayer(e)));
+                e -> e.getUniqueId() != b.shooter && (sweep.hittable(e) || isAllyPlayer(e) || carriable(e)));
+        double hitLen = hit == null ? len : hit.getHitPosition().clone().subtract(b.pos).length();
+        if (!b.spread && hooks.feedBigBubble(b.shooter, b.world, b.pos, b.dir, hitLen)) return false;   // fed her Big Bubble
         if (hit != null) {
             Vector at = hit.getHitPosition();
             if (hit.getHitEntity() instanceof LivingEntity le && sweep.hittable(le)) {
                 hitMob(shooter, le, now);
+            } else if (hit.getHitEntity() instanceof Player ally) {
+                hooks.hitAlly(shooter, ally);   // Bubble Shield, Fire Fizz
+            } else if (hit.getHitEntity() instanceof LivingEntity other && hooks.hitOther(shooter, other)) {
+                return false;   // Bubble Carry took it (its own look)
             }
-            // blocks and ally players: the bubble just pops (Bubble Shield on allies comes later)
             pop(b.world, at, true);
             return false;
         }
@@ -265,6 +476,12 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         b.travelled += len;
         b.age++;
         return true;
+    }
+
+    /** Passive / protected mobs a hook may want (Bubble Carry); the plain stream flies through them. */
+    private boolean carriable(Entity e) {
+        return e instanceof LivingEntity le && !(e instanceof Player) && !le.isDead() && !sweep.hittable(e)
+                && hooks.hitOther(null, le);
     }
 
     private static boolean isAllyPlayer(Entity e) {
@@ -280,7 +497,10 @@ public final class BubbleStream implements org.bukkit.event.Listener {
                 hits++;
             }
         }
-        if (mob.isValid() && !mob.isDead()) soap.soap(mob, shooter.getUniqueId(), now);   // Lather stacks + Slippery
+        if (mob.isValid() && !mob.isDead()) {
+            int stacks = soap.soap(mob, shooter.getUniqueId(), now);   // Lather stacks + Slippery
+            hooks.hitEnemy(shooter, mob, stacks);
+        }
     }
 
     /** True while {@code e} carries Narashi's soap (for Big Bubble's chain pop). */
@@ -299,7 +519,8 @@ public final class BubbleStream implements org.bukkit.event.Listener {
     // ------------------------------------------------------------- visuals (fx/BubbleFx: pack art, both platforms)
 
     private void trail(Bubble b, Vector next) {
-        fx.streamBubble(b.world, next, b.dir, s.speed(), palette(b.world));
+        fx.streamBubble(b.world, next, b.dir, b.speed, palette(b.world));
+        if (b.age % 3 == 0) hooks.decorate(b.world, next);
     }
 
     private void pop(World w, Vector at, boolean loud) {
@@ -308,11 +529,12 @@ public final class BubbleStream implements org.bukkit.event.Listener {
     }
 
     /** The palette her bubbles use right now (Sunset Shimmer swaps in the warmer ramp at in-game sunset). */
-    com.houseofel.weapons.fx.BubbleFx.Pal palette(World w) {
-        return com.houseofel.weapons.fx.BubbleFx.Pal.N;
+    public com.houseofel.weapons.fx.BubbleFx.Pal palette(World w) {
+        return hooks.palette(w);
     }
 
     public void forget(UUID player) {
         lastTap.remove(player);
+        holds.remove(player);
     }
 }

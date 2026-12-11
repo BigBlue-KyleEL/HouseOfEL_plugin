@@ -4,6 +4,8 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.potion.PotionEffectType;
 
+import java.util.UUID;
+
 /** The narashi-test checks, one method per Sunset Bubbler piece (see {@link NarashiTest}). */
 final class NarashiChecks {
     private NarashiChecks() {
@@ -30,6 +32,24 @@ final class NarashiChecks {
             ctx.check(z.hasPotionEffect(PotionEffectType.SLOWNESS), "Slippery slowness on the soaped mob");
             soap.clear(z);
             ctx.check(!soap.isSoaped(z), "soap washes off on clear (pop)");
+        });
+    }
+
+    /** A floating Big Bubble touches a zombie: explosion damage, and a soaped zombie 20 blocks away chain-pops. */
+    static void bigBubble(NarashiTest.Ctx ctx, BigBubble big, Soap soap) {
+        LivingEntity near = ctx.mob(EntityType.ZOMBIE, 3, 0, 0);
+        LivingEntity far = ctx.mob(EntityType.ZOMBIE, 0, 0, 20);
+        UUID owner = UUID.randomUUID();   // an owner who is not online: plain damage, chain pop around the bubble
+        soap.soap(far, owner, System.currentTimeMillis());
+        double nearHp = near.getHealth(), farHp = far.getHealth();
+        BigBubble.Bubble b = big.spawnFloating(owner, ctx.at.getWorld(), ctx.at.toVector().add(new org.bukkit.util.Vector(0, 1, 0)), 1.0);
+        ctx.check(b.target == near, "seeks the nearest enemy");
+        long chainBefore = big.chainPops();
+        ctx.later(60, () -> {
+            ctx.check(b.popped, "popped on contact within 3 s");
+            ctx.check(!near.isValid() || near.getHealth() < nearHp, "explosion hurt the zombie it touched");
+            ctx.check(big.chainPops() > chainBefore && (!far.isValid() || far.getHealth() < farHp), "soaped zombie 20 blocks away chain-popped");
+            ctx.check(!soap.isSoaped(far), "chain pop washed the soap off");
         });
     }
 }
