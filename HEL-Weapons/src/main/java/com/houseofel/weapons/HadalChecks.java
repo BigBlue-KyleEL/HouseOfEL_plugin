@@ -85,4 +85,18 @@ final class HadalChecks {
         ctx.check(tide.strike(ctx.at, null) == 1 && husk.getHealth() < hp, "landing strike: lightning effect + a small trickle");
         ctx.check(husk.getFireTicks() <= 0, "no fire from it");
     }
+
+    static void skip(NarashiTest.Ctx ctx, HadalKnell hadal, SkippingStone stone) {
+        org.bukkit.block.Block w = ctx.at.clone().add(0, -1, 0).getBlock();
+        w.setType(org.bukkit.Material.WATER, false);
+        HadalKnell.Anchor a = hadal.testStuck(UUID.randomUUID(), ctx.at.getWorld(), ctx.at.toVector().add(new Vector(0, 0.2, 0)));
+        a.state = HadalKnell.State.FLYING;
+        a.vel = new Vector(0.8, -0.4, 0);
+        stone.armForTest(a.owner);
+        ctx.check(stone.skip(a) && a.vel.getY() > 0, "low fast anchor bounced off the water");
+        a.vel = new Vector(0.1, -0.4, 0);
+        a.pos = ctx.at.toVector().add(new Vector(0, 0.2, 0));
+        ctx.check(!stone.skip(a), "too slow: no skip");
+        ctx.later(2, () -> w.setType(org.bukkit.Material.AIR, false));
+    }
 }

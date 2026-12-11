@@ -277,6 +277,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 had == null ? 0.03 : had.getDouble("tide-call.held-strike-chance-per-second", 0.03),
                 had == null ? 2 : had.getDouble("tide-call.landing-damage", 2), hadal, sweep);
         narashiTest.add("tide-call", ctx -> HadalChecks.tide(ctx, tideCall));
+        SkippingStone skippingStone = new SkippingStone(had == null || had.getBoolean("skipping-stone.enabled", true),
+                had == null ? 4 : had.getInt("skipping-stone.max-skips", 4), had == null ? 0.5 : had.getDouble("skipping-stone.min-speed", 0.5),
+                had == null ? 20 : had.getDouble("skipping-stone.max-pitch", 20), hadal, bubbleFx);
+        narashiTest.add("skipping-stone", ctx -> HadalChecks.skip(ctx, hadal, skippingStone));
         // [hadal end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);

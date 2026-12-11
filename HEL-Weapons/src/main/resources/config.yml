@@ -297,6 +297,7 @@ hadal:
     enabled: true
     held-strike-chance-per-second: 0.03   # out in the open, anchor in hand; no damage to him
     landing-damage: 2           # the small trickle at a max-charge landing
+  skipping-stone: {enabled: true, max-skips: 4, min-speed: 0.5, max-pitch: 20}   # low tap throws (aim within 20 degrees of level) skip on water
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
