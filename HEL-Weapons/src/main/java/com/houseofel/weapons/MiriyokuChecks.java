@@ -82,4 +82,11 @@ final class MiriyokuChecks {
         ctx.check(!ShadowStroll.hidden(true, true, true, true, Long.MAX_VALUE, b), "bosses: seen");
         ctx.ok("night now: " + stroll.night(ctx.at.getWorld()) + " (world time " + ctx.at.getWorld().getTime() + ")");
     }
+
+    /** Reaper's Tally: the XP rule. */
+    static void reapersTally(NarashiTest.Ctx ctx, ReapersTally tally) {
+        ctx.check(ReapersTally.withBonus(5, 0.5) == 8, "5 XP -> 8 at night");
+        ctx.check(ReapersTally.withBonus(1, 0.5) == 2 && ReapersTally.withBonus(0, 0.5) == 1, "always at least +1");
+        ctx.ok("night now: " + tally.night(ctx.at.getWorld()));
+    }
 }

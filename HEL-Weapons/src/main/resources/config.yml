@@ -178,6 +178,11 @@ miriyoku:
     night-to: 23000
     broken-seconds: 6           # a mob she hit in the last 6 s still sees her
     radius: 24                  # mobs that already had her lose her within this
+  reapers-tally:                # her night kills (scythe in hand, hostile mobs) drop bonus XP
+    enabled: true
+    bonus: 0.5                  # +50% XP, at least +1
+    night-from: 13000
+    night-to: 23000
 
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)

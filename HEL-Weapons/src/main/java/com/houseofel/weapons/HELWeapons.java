@@ -191,6 +191,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 MIRIYOKU_SCYTHE);
         pm.registerEvents(shadowStroll, this);
         narashiTest.add("shadow-stroll", ctx -> MiriyokuChecks.shadowStroll(ctx, shadowStroll));
+        ReapersTally reapersTally = new ReapersTally(ReapersTally.Settings.from(section(miri, "reapers-tally")), items,
+                MIRIYOKU_SCYTHE, settings.viewRange);
+        pm.registerEvents(reapersTally, this);
+        narashiTest.add("reapers-tally", ctx -> MiriyokuChecks.reapersTally(ctx, reapersTally));
         // [miriyoku hidden features end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
