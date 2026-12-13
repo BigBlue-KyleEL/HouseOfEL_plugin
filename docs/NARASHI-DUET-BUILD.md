@@ -259,3 +259,4 @@ Headless: `duet-test all` 117 OK / 0 FAIL (raft placed, stood on, removed, Slow 
 - Java: no more grey smoke (the steam crumbs are Bedrock-only now, and Java's cloud swirl became white pixels).
 - Round 6: Java's lift bubbles leaned toward a nearby viewer who looked up (their rise was a translation inside the
   face-the-viewer transform, so the billboard turned it); they now rise by a client-glided teleport (up stays up).
+- Round 7: round 6's long glided teleport blinked on Java ("looks cheap"). Back to the smooth in-transform rise, with the face-the-viewer billboard off for these small foam bubbles (that turn was what leaned them) and a slow spin while rising.
