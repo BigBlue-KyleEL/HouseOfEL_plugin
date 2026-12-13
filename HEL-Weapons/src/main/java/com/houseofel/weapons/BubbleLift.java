@@ -35,6 +35,8 @@ import java.util.logging.Level;
  * <ol>
  *   <li><b>Casting</b> (while she keeps crouch + hold, at most max-cast-seconds): a rising bubble column at her feet;
  *       everyone in it rises (Levitation) to the top (height, 12) and hovers there.</li>
+ *   <li><b>Rising on</b> (round 4, Kyle: "when I let go before the top I float down"): letting go doesn't stop the
+ *       lift; everyone still in it keeps rising until they are all at the top (at most finish-seconds), then:</li>
  *   <li><b>Raft</b> (when she lets go): the column stays hold-seconds (7) with a floor at the top that everyone can
  *       stand, walk, run and jump on, so they can step off onto the ledge they wanted. The floor is invisible barrier
  *       blocks placed ONLY in empty air, written to lift-rafts.yml first (so a crash can never leave them behind:
@@ -45,13 +47,14 @@ import java.util.logging.Level;
  */
 public final class BubbleLift implements BubbleStream.Hooks {
     public record Settings(boolean enabled, double radius, double height, long maxCastMs, long castGraceMs, long holdMs,
-                           double raftRadius, int levitationLevel, int slowFallingTicks) {
+                           double raftRadius, int levitationLevel, int slowFallingTicks, long finishMs) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getBoolean("enabled", true), c.getDouble("radius", 1.5), c.getDouble("height", 12),
                     Math.round(c.getDouble("max-cast-seconds", 20) * 1000), c.getLong("cast-grace-ms", 400),
                     Math.round(c.getDouble("hold-seconds", 7) * 1000), c.getDouble("raft-radius", 2.5),
-                    c.getInt("levitation-level", 4), (int) Math.round(c.getDouble("slow-falling-seconds", 6) * 20));
+                    c.getInt("levitation-level", 4), (int) Math.round(c.getDouble("slow-falling-seconds", 6) * 20),
+                    Math.round(c.getDouble("finish-seconds", 5) * 1000));
         }
     }
 
@@ -63,6 +66,8 @@ public final class BubbleLift implements BubbleStream.Hooks {
         long castUntil;
         /** 0 while casting; when the raft phase ends. */
         long holdUntil;
+        /** 0 while she holds; when she let go (riders keep rising until all are up, then the raft comes). */
+        long releasedAt;
         final Set<UUID> riding = new HashSet<>();
         final List<Block> raft = new ArrayList<>();
 
@@ -76,6 +81,10 @@ public final class BubbleLift implements BubbleStream.Hooks {
 
         boolean casting() {
             return holdUntil == 0;
+        }
+
+        boolean rising() {
+            return holdUntil == 0 && releasedAt != 0;
         }
 
         /** Feet height of someone standing on the raft. */
@@ -111,7 +120,7 @@ public final class BubbleLift implements BubbleStream.Hooks {
         Column c = columns.get(p.getUniqueId());
         long now = System.currentTimeMillis();
         if (c != null) {
-            if (c.casting()) c.castUntil = now + s.castGraceMs();
+            if (c.casting() && c.releasedAt == 0) c.castUntil = now + s.castGraceMs();
             return;
         }
         open(p.getUniqueId(), p.getLocation(), s.castGraceMs());
@@ -137,7 +146,10 @@ public final class BubbleLift implements BubbleStream.Hooks {
         for (Iterator<Column> it = columns.values().iterator(); it.hasNext(); ) {
             Column c = it.next();
             try {
-                if (c.casting() && (now > c.castUntil || now - c.started > s.maxCastMs())) startRaft(c, now);
+                if (c.casting() && c.releasedAt == 0 && (now > c.castUntil || now - c.started > s.maxCastMs())) {
+                    c.releasedAt = now;   // she let go: keep lifting until everyone is up
+                }
+                if (c.rising() && (allUp(c) || now - c.releasedAt > s.finishMs())) startRaft(c, now);
                 if (!c.casting() && now > c.holdUntil) {
                     it.remove();
                     end(c);
@@ -189,7 +201,16 @@ public final class BubbleLift implements BubbleStream.Hooks {
         }
     }
 
-    /** She let go: riders near the top are set on the raft, the raft appears, it holds for hold-seconds. */
+    /** Every rider still in the column is at the top (nobody left = true). */
+    private boolean allUp(Column c) {
+        double top = c.top();
+        for (UUID id : c.riding) {
+            if (Bukkit.getEntity(id) instanceof LivingEntity le && le.getLocation().getY() < top - 0.05) return false;
+        }
+        return true;
+    }
+
+    /** Everyone is up: riders near the top are set on the raft, the raft appears, it holds for hold-seconds. */
     void startRaft(Column c, long now) {
         c.holdUntil = now + s.holdMs();
         double top = c.top();
@@ -255,7 +276,7 @@ public final class BubbleLift implements BubbleStream.Hooks {
         if (ticks % 3 == 0) {   // small foam bubbles streaming up from its base (Java: real 3D bubbles too, round 3)
             double spd = 4;
             fx.mini(c.world, base.clone().add(new Vector(0, 0.1, 0)), 5, s.radius() * 0.9, spd, 0, h / spd);
-            fx.javaRisers(c.world, base.clone().add(new Vector(0, 0.2, 0)), s.radius() * 0.9, h, 2, (int) (h / spd * 20));
+            fx.javaRisers(c.world, base.clone().add(new Vector(0, 0.2, 0)), s.radius() * 0.9, h, 5, (int) (h / spd * 20));
         }
         if (ticks % 4 == 0) fx.wind(c.world, base.clone().add(new Vector(0, 0.1, 0)), s.radius() * 0.95, h, 4);
         if (ticks % 10 == 0) fx.chunks(c.world, base.clone().add(new Vector(0, 0.4, 0)), "steam", 5, s.radius() * 0.7, 1.2, 0.1, 0.8, 2.5);

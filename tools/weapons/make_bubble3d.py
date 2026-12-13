@@ -37,6 +37,9 @@ PALS = {
     # Sunset Shimmer (round 3, Kyle 2026-12-13: "add golden glitters"): warm bands + blinking gold glitter
     "s": {"bands": [(255, 186, 64), (250, 128, 48), (236, 78, 70), (214, 70, 118)], "hi": (255, 244, 205),
           "glint": (255, 214, 110), "glitter": (255, 222, 96), "glitter_rate": 0.07},
+    # foam white (round 4, Kyle 2026-12-13: Java's lift bubbles "white too, the same as the one on bedrock")
+    "w": {"bands": [(255, 255, 255), (240, 236, 250), (226, 220, 242), (208, 200, 232)], "hi": (255, 255, 255),
+          "glint": (214, 236, 255)},
     "g": {"bands": [(255, 232, 140), (248, 204, 84), (232, 168, 48), (196, 128, 30)], "hi": (255, 253, 232),
           "glint": (255, 255, 255), "glitter": (255, 251, 214)},
 }

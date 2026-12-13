@@ -287,7 +287,7 @@ public final class BubbleFx {
             double a = rnd.nextDouble(Math.PI * 2), d = r * Math.sqrt(rnd.nextDouble());
             Vector p = base.clone().add(new Vector(Math.cos(a) * d, 0, Math.sin(a) * d));
             double size = rnd.nextDouble(0.18, 0.3);
-            ItemDisplay disp = javaBall(w, p, "hel_weapons:fx/narashi_mote_n", size, java);
+            ItemDisplay disp = javaBall(w, p, "hel_weapons:fx/narashi_mote_w", size, java);   // foam white (round 4)
             float s = (float) size;
             float up = (float) (height * rnd.nextDouble(0.8, 1.0));
             later(1, () -> {
@@ -320,8 +320,13 @@ public final class BubbleFx {
                 v.spawnParticle(Particle.CLOUD, p, 0, -Math.sin(a) * 0.12, 0.35, Math.cos(a) * 0.12, 1, null, true);
             }
         }
-        for (Player v : java) v.spawnParticle(Particle.WHITE_SMOKE, at.clone().add(0, 0.3, 0), 3, r * 0.5, 0.2, r * 0.5, 0.02, null, true);
-        javaParticles += (n + 3) * java.size();
+        // round 4 (Kyle 2026-12-13: Java's grey smoke "doesn't look magical"): white sparkles drifting up instead
+        for (int i = 0; i < 2; i++) {
+            double a = rnd.nextDouble(Math.PI * 2), d = r * rnd.nextDouble(0.3, 1.0);
+            Location p = at.clone().add(Math.cos(a) * d, rnd.nextDouble(0.2, height * 0.8), Math.sin(a) * d);
+            for (Player v : java) v.spawnParticle(Particle.FIREWORK, p, 0, 0, 0.12, 0, 1, null, true);
+        }
+        javaParticles += (n + 2) * java.size();
     }
 
     // ------------------------------------------------------------------ big things (Big Bubble, shells)

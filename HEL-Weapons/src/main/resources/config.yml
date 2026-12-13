@@ -109,6 +109,7 @@ narashi:
     # round 3 (Kyle 2026-12-13): it lifts while she holds, then holds everyone up on a raft they can walk on
     max-cast-seconds: 20        # longest she can keep it lifting
     cast-grace-ms: 400          # a gap in her hold shorter than this doesn't count as letting go
+    finish-seconds: 5           # round 4: after she lets go, riders keep rising (at most this long) until all are up
     hold-seconds: 7             # after she lets go: a floor at the top (invisible barriers in empty air only)
     raft-radius: 2.5            # blocks: the floor's size (about 5 x 5)
     levitation-level: 4         # Levitation IV rises about 4 blocks a second

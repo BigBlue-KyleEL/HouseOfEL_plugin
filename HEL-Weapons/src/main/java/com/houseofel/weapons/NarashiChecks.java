@@ -173,14 +173,14 @@ final class NarashiChecks {
         ctx.later(3, () -> ctx.check(rider.hasPotionEffect(PotionEffectType.LEVITATION), "Levitation while casting"));
         ctx.later(5, () -> rider.teleport(ctx.at.clone().add(0, Math.floor(lift.settings().height()) + 0.2, 0)));
         ctx.later(8, () -> ctx.check(!rider.hasPotionEffect(PotionEffectType.LEVITATION), "at the top: hovering, no Levitation"));
-        ctx.later(cast / 50 + 4, () -> {
-            ctx.check(!col.casting() && !col.raft.isEmpty(), "cast over: a raft of " + col.raft.size() + " barrier blocks");
+        ctx.later(cast / 50 + 6, () -> {
+            ctx.check(!col.casting() && !col.raft.isEmpty(), "cast over, rider up: a raft of " + col.raft.size() + " barrier blocks");
             ctx.check(col.raft.stream().allMatch(b -> b.getType() == org.bukkit.Material.BARRIER), "raft blocks are barriers");
         });
         ctx.later(cast / 50 + 30, () -> ctx.check(rider.getLocation().getY() >= col.top() - 0.3,
                 "the rider stands on the raft (" + BigBubble.round(rider.getLocation().getY() - col.base.getY()) + " up)"));
         java.util.List<org.bukkit.block.Block> raft = new java.util.ArrayList<>(col.raft);
-        ctx.later(cast / 50 + lift.settings().holdMs() / 50 + 4, () -> {
+        ctx.later(cast / 50 + lift.settings().holdMs() / 50 + 8, () -> {
             ctx.check(!lift.columns.containsKey(owner), "gone after the " + lift.settings().holdMs() / 1000.0 + " s raft");
             ctx.check(raft.stream().allMatch(b -> b.getType().isAir()), "raft blocks back to air");
             ctx.check(rider.hasPotionEffect(PotionEffectType.SLOW_FALLING), "rider floats down (Slow Falling)");
