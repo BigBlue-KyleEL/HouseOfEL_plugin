@@ -109,3 +109,12 @@ cancels), ScytheHold, SkillBar / skill buttons, Reaping Arc, Pact, Veil Step, Ho
   hold-to-use scythe, input trace 2026-11-07). A crouched long-press while aiming at a block in reach may not trigger.
 - A rift opened at the edge of an unloaded area: teleports into it load the chunk (normal teleport behaviour).
 - Shadow Stroll / Reaper's Tally / Axolotl Friend were checked as rules and with test mobs, not with a real player.
+
+## Round 2 (2026-12-13, Kyle's test notes) - branch `narashi-round2` (stacked on `threat-duet`)
+| Note | Done |
+|---|---|
+| 1: Veil Step was particles only | **Void streaks** in the standard style (`tools/weapons/make_void_fx.py`, the slash palette): each tick of the dash leaves a 3D cluster of thin streak bars (white-hot middles, near-black ends) along the path at body height, crumbling full / d1 / d2 / d3 (2 ticks a stage). End bursts unchanged. Bedrock `hel_weapons:void_streak[_e]`, Java `fx/void_streak_*`. |
+| 2: Twin Rifts as a messy distorted diamond tear | **Rift tear**: a ragged diamond in 3 depth layers (void at the back, torn white-hot / crimson rim with hanging fibres, shards and sparks in front), jittering through 4 frames (3 ticks each), sized to the rift (~2.5 blocks tall). Open as long as the rift; the core swirl particles stay. Bedrock `rift_tear[_e]`, Java `fx/rift_tear_*`. Eclipse = violet ramp. |
+| 3: underwater taps on open water don't attack | Not reproducible headless. **Fallback**: a Bedrock scythe holder in water whose tap arrives as a left click / block damage instead of a swing attacks (a tick later, only if no real swing came; normal dedupe). **Trace**: `debug.trace-bedrock-input: true` on dev logs every input (`[input-trace]` in logs/latest.log) - one underwater try shows what the tablet sends; if it's nothing at all, it needs a Geyser-side fix. |
+
+Pack 1.0.30. Dev backups: `plugin-backups/narashi-round3-miri2-20261213/`. Turn the trace off when done.

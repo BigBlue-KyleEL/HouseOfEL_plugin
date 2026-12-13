@@ -233,3 +233,16 @@ Built from the 14 notes Kyle left on the test checklist after playing round 1. H
 Backups in `plugin-backups/narashi-round2-20261213/` (HEL-Weapons jar `before`, HEL-WeaponsExt jar, both packs, config).
 Deployed: HEL-Weapons `30ae0e6b6870`, Bedrock pack 1.0.29 `aba1d4880b5a`, Java pack `dcd215900af4`, config lines
 (barrage / lift / carry) edited in place. Rollback: `rcon.py stop`, copy the five files back, start hidden.
+
+## Round 3 (2026-12-13, Kyle's round 2 notes) - same branch `narashi-round2`
+| Note | Done |
+|---|---|
+| 1: lift bubbles on Java too | Java gets real 3D bubbles rising in the column (one client-animated item_display each, nothing sent per tick). |
+| 2: lift holds 7 s, walkable top | Casting = while she keeps crouch + hold (max 20 s): riders rise to 12 and **hover**. She lets go: a **raft** at the top for **7 s** (barrier blocks, ~5 x 5, empty air only) everyone can stand / walk / run / jump on, foam drawn on it; then it's gone and everyone floats down (Slow Falling). Riders within 3 blocks of the top are set onto it when it appears. |
+| 3: Sunset Shimmer unnoticeable | Gold glitter: the warm 3D bubbles get blinking gold glitter texels, every stream bubble trails gold sparks (was 35% of them), the Big Bubble gets 8 sparks every 4 ticks (was 3 every 8), sparks bigger on Java. |
+
+Decisions: (1) the raft is **real barrier blocks** (Bedrock walks on blocks reliably; entity floors are shaky through
+Geyser). Only air is ever replaced; positions go to `plugins/HEL-Weapons/lift-rafts.yml` BEFORE they are placed and
+any listed barrier is turned back to air on the next start (crash safety). (2) 400 ms gap in her hold still counts as
+holding. Config `narashi.lift`: `max-cast-seconds` 20, `cast-grace-ms` 400, `hold-seconds` 7, `raft-radius` 2.5.
+Headless: `duet-test all` 117 OK / 0 FAIL (raft placed, stood on, removed, Slow Falling).
