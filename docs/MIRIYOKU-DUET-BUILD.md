@@ -118,3 +118,11 @@ cancels), ScytheHold, SkillBar / skill buttons, Reaping Arc, Pact, Veil Step, Ho
 | 3: underwater taps on open water don't attack | Not reproducible headless. **Fallback**: a Bedrock scythe holder in water whose tap arrives as a left click / block damage instead of a swing attacks (a tick later, only if no real swing came; normal dedupe). **Trace**: `debug.trace-bedrock-input: true` on dev logs every input (`[input-trace]` in logs/latest.log) - one underwater try shows what the tablet sends; if it's nothing at all, it needs a Geyser-side fix. |
 
 Pack 1.0.30. Dev backups: `plugin-backups/narashi-round3-miri2-20261213/`. Turn the trace off when done.
+
+## Round 3 (2026-12-13, Kyle's round 2 notes + photos) - pack 1.0.31
+| Note | Done |
+|---|---|
+| 1: streaks like random thunder, random spots, spaced | Six **zigzag bolt** shapes (stair-stepped pixel lightning with forks, white-hot middle, crumbling ends first); two per tick of the dash at random spots around her body, a random shape and tilt each, never within **0.7 blocks** of another bolt of the same dash (`VeilStep` BOLT_SPACING). Bedrock `hel_weapons:void_bolt_0..5[_e]`, Java `fx/void_bolt_<v>_<n|e>_<stage>`. The straight streaks are gone. |
+| 2: buttons as see-through as the game's own | Skill buttons drawn at 60% (pressed 85%), matched by eye from his tablet photo (no vanilla UI files on this PC to copy the exact value). |
+| 3: single taps underwater still don't attack | The trace shows **why**: underwater, a single tap on open water reaches the server as nothing at all (a hold arrives as a "use" and works; taps near the seabed arrive as a block use + swing and work). The fallback can't act on an input that never arrives. Next: Geyser debug logging on for one test, to see whether the tablet sends a packet Geyser drops (fixable in our Geyser extension) or nothing (a Bedrock client limit). |
+| 4: over water, effects clear the water around them | The slash / smear / Crescent entities drew with `entity_alphablend`, which writes depth for the whole quad (see-through pixels too), so water behind them wasn't drawn. All hard-pixel effect entities now draw **cut-out** (`entity_alphatest`): same look, water stays. Narashi's 3D bubbles keep blending (half see-through film), so they may still clear water behind them: watch for it. |

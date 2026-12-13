@@ -246,3 +246,9 @@ Geyser). Only air is ever replaced; positions go to `plugins/HEL-Weapons/lift-ra
 any listed barrier is turned back to air on the next start (crash safety). (2) 400 ms gap in her hold still counts as
 holding. Config `narashi.lift`: `max-cast-seconds` 20, `cast-grace-ms` 400, `hold-seconds` 7, `raft-radius` 2.5.
 Headless: `duet-test all` 117 OK / 0 FAIL (raft placed, stood on, removed, Slow Falling).
+
+## Round 4 (2026-12-13, Kyle's round 3 notes)
+| Note | Done |
+|---|---|
+| 1: letting go before the top dropped riders | Letting go no longer ends the lift: everyone still in it keeps rising (at most `finish-seconds` 5) and the raft appears once all are at the top; its 7 s start then. |
+| 2: Java lift = bubbles + grey smoke, not magical | Java now gets 5 **white foam** 3D bubbles every 3 ticks (was 2 sunset-coloured), and white sparkles drifting up in place of the grey smoke (Java's cloud swirl stays). |
