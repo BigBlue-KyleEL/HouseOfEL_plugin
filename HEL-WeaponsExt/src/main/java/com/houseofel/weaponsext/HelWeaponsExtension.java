@@ -23,6 +23,7 @@ import org.geysermc.geyser.api.connection.GeyserConnection;
 import org.geysermc.geyser.api.entity.custom.CustomEntityDefinition;
 import org.geysermc.geyser.api.entity.data.GeyserEntityDataTypes;
 import org.geysermc.geyser.api.entity.type.GeyserEntity;
+import org.geysermc.geyser.api.event.bedrock.SessionJoinEvent;
 import org.geysermc.geyser.api.event.java.ServerSpawnEntityEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineEntitiesEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserPostInitializeEvent;
@@ -72,6 +73,18 @@ public class HelWeaponsExtension implements Extension {
             defs.put(id, def);
         }
         logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*, gold_dust, bubble3d_*, orb3d_*, rift_tear*, void_bolt_*)");
+    }
+
+    /** Input diagnostics (InputTap): off unless dataFolder/input-tap exists. */
+    @Subscribe
+    public void onJoin(SessionJoinEvent event) {
+        try {
+            if (event.connection() instanceof org.geysermc.geyser.session.GeyserSession gs) {
+                InputTap.install(gs, dataFolder(), msg -> logger().info(msg));
+            }
+        } catch (RuntimeException | LinkageError e) {
+            logger().warning("input tap not installed: " + e);
+        }
     }
 
     @Subscribe

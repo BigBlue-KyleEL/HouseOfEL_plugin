@@ -59,7 +59,7 @@ BOLT_CELLS = 40
 def bolt_boxes(v: int):
     """[(lo xyz, hi xyz, t)] in px around the origin, t = 0 middle of the bolt .. 1 its ends (forks count as 0.8+)."""
     rng = np.random.default_rng(4100 + v * 17)
-    L = int(rng.integers(26, 40))
+    L = int(rng.integers(38, 49))   # round 4 (Kyle: "longer"); 48 px is the Java model limit (+-24 from centre)
     z = -L / 2
     x = float(rng.integers(-2, 3))
     y = float(rng.integers(-2, 3))

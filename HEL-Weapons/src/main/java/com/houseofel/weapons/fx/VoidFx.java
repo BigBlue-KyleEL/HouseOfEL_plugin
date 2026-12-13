@@ -41,7 +41,7 @@ import java.util.logging.Level;
 public final class VoidFx {
     private static final String[] STAGES = {"full", "d1", "d2", "d3"};
     /** Ticks each crumble stage shows. */
-    private static final int STAGE_TICKS = 2;
+    private static final int STAGE_TICKS = 4;   // round 4 (Kyle 2026-12-13): bolts stay twice as long
     /** The tear model is 2.5 blocks tall at scale 1. */
     public static final double TEAR_HALF_HEIGHT = 1.25;
 
