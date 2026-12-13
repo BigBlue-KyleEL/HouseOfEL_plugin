@@ -181,12 +181,16 @@ final class NarashiChecks {
         });
         ctx.later(cast / 50 + 30, () -> ctx.check(rider.getLocation().getY() >= col.top() - 0.3,
                 "the rider stands on the raft (" + BigBubble.round(rider.getLocation().getY() - col.base.getY()) + " up)"));
-        // round 5: someone who steps in after the raft is up is carried up and set on it
-        LivingEntity late = ctx.mob(EntityType.ZOMBIE, 0.3, 0, 0.3);
-        late.teleport(ctx.at.clone().add(40, 0, 0));   // parked away until the raft is up
-        ctx.later(cast / 50 + 20, () -> late.teleport(ctx.at.clone().add(0.3, 0, 0.3)));
-        ctx.later(cast / 50 + 100, () -> ctx.check(late.getLocation().getY() >= col.top() - 0.3,
-                "a late rider was carried up onto the raft (" + BigBubble.round(late.getLocation().getY() - col.base.getY()) + " up)"));
+        // round 5: someone who steps in after the raft is up is carried up and set on it (spawned into the column then;
+        // AI on because Levitation only moves mobs with AI, unaware so it doesn't wander off)
+        LivingEntity[] late = new LivingEntity[1];
+        ctx.later(cast / 50 + 20, () -> {
+            late[0] = ctx.mobAi(EntityType.ZOMBIE, 0.3, 0, 0.3);
+            if (late[0] instanceof org.bukkit.entity.Mob m) m.setAware(false);
+        });
+        ctx.later(cast / 50 + 140, () -> ctx.check(late[0] != null && late[0].getLocation().getY() >= col.top() - 0.3,
+                "a late rider was carried up onto the raft (" + (late[0] == null ? "none"
+                        : BigBubble.round(late[0].getLocation().getY() - col.base.getY())) + " up)"));
         java.util.List<org.bukkit.block.Block> raft = col.raft;
         ctx.later(cast / 50 + lift.settings().holdMs() / 50 + 8, () -> {
             ctx.check(!lift.columns.containsKey(owner), "gone after the " + lift.settings().holdMs() / 1000.0 + " s raft");

@@ -215,7 +215,9 @@ public final class BubbleLift implements BubbleStream.Hooks {
             if (dy >= h - 0.3 || !BubbleRules.inColumn(l.getX() - c.base.getX(), l.getZ() - c.base.getZ(), dy, r, h)) continue;
             c.riding.add(le.getUniqueId());
             le.setFallDistance(0);
-            if (dy >= h - 2.3) {   // just under the raft: onto it
+            // head near the raft's underside (it's a block thick): onto it. Found by narashi-test: a fixed threshold let a
+            // rider's head hit the floor first and hang under it.
+            if (dy + le.getHeight() >= h - 1 - 0.4) {
                 le.removePotionEffect(PotionEffectType.LEVITATION);
                 l.setY(c.top() + 0.01);
                 le.teleport(l);
