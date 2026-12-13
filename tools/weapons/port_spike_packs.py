@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 28]   # 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 29]   # 1.0.29: Narashi round 2 (Kyle 2026-12-13): 3D pixel bubbles (bubble3d_* / orb3d_* entities, gold glitter full feed), wand water droplets, Bubble Lift wind, bigger foam; 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -1044,7 +1044,7 @@ def narashi_fx(out: dict[str, bytes]):
             "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life * math.random(0.8, 1.0)"},
             "minecraft:particle_initial_speed": "variable.spd * math.random(0.7, 1.0)",
             "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, "variable.g", 0]},
-            "minecraft:particle_appearance_billboard": {"size": [0.15, 0.15], "facing_camera_mode": "rotate_xyz",
+            "minecraft:particle_appearance_billboard": {"size": ["variable.sz", "variable.sz"], "facing_camera_mode": "rotate_xyz",
                 "uv": {"texture_width": 18, "texture_height": 6,
                        "uv": ["math.clamp(math.floor((variable.particle_age / variable.particle_lifetime - 0.5) * 4) + 1, 0, 2) * 6", 0],
                        "uv_size": [6, 6]}}})
@@ -1152,6 +1152,87 @@ def narashi_java_fx(java: dict[str, bytes]):
                         im.putpixel((i * 4 + x, j * 4 + y), c)
         tex = f"hel_weapons:item/fx/narashi_chunk_{sheet}"
         add(f"narashi_chunk_{sheet}", {"parent": "minecraft:item/generated", "textures": {"layer0": tex}}, im)
+
+
+# Narashi round 2 (Kyle 2026-12-13, test notes): every bubble is a 3D pixel ball (make_bubble3d.py), drawn on Bedrock as
+# pack entities on HEL-WeaponsExt carriers (scale = diameter in blocks) and on Java as item_display models. mote = stream
+# bubble / Barrage drop (6 voxels), orb = Big Bubble / shells (12 voxels); n = normal, s = Sunset Shimmer, g = gold (full
+# feed). Bands flow one step every 4 ticks (Bedrock: 4 textures picked by life time; Java: an animated texture).
+NARASHI_3D = {"bubble3d": "mote", "orb3d": "orb"}
+
+
+def narashi3d_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
+    import make_bubble3d as b3
+    for eid, size in NARASHI_3D.items():
+        d = b3.SIZES[size]
+        geo = f"geometry.hel_weapons.narashi_{eid}"
+        bedrock[f"models/entity/hel_weapons/narashi/{eid}.geo.json"] = dumps(b3.bedrock_geometry(d, geo))
+        rc = f"controller.render.hel_weapons.narashi_{eid}"
+        bedrock[f"render_controllers/hel_weapons_narashi_{eid}.render_controllers.json"] = dumps({
+            "format_version": "1.8.0", "render_controllers": {rc: {
+                "arrays": {"textures": {"Array.frames": [f"Texture.f{f}" for f in range(b3.FRAMES)]}},
+                "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
+                "textures": [f"Array.frames[math.mod(math.floor(q.life_time * 5), {b3.FRAMES})]"],
+                "ignore_lighting": True}}})
+        for pal in b3.PALS:
+            for f in range(b3.FRAMES):
+                bedrock[f"textures/entity/hel_weapons/narashi/{eid}_{pal}_{f}.png"] = b3.png(b3.atlas(d, pal, f))
+            bedrock[f"entity/hel_weapons/{eid}_{pal}.entity.json"] = dumps({"format_version": "1.10.0",
+                "minecraft:client_entity": {"description": {
+                    "identifier": f"hel_weapons:{eid}_{pal}", "materials": {"default": "entity_alphablend"},
+                    "textures": {f"f{f}": f"textures/entity/hel_weapons/narashi/{eid}_{pal}_{f}" for f in range(b3.FRAMES)},
+                    "geometry": {"default": geo}, "render_controllers": [rc]}}})
+            name = f"narashi_{size}_{pal}"
+            tex = f"hel_weapons:item/fx/{name}"
+            java[f"assets/hel_weapons/textures/item/fx/{name}.png"] = b3.png(b3.strip(d, pal))
+            java[f"assets/hel_weapons/textures/item/fx/{name}.png.mcmeta"] = dumps({"animation": {"frametime": 4}})
+            java[f"assets/hel_weapons/models/item/fx/{name}.json"] = dumps(
+                {"textures": {"b": tex, "particle": tex}, "elements": b3.java_elements(d)})
+            java[f"assets/hel_weapons/items/fx/{name}.json"] = dumps(
+                {"model": {"type": "minecraft:model", "model": f"hel_weapons:item/fx/{name}"}})
+
+    from PIL import Image
+    # wand water droplets: 3 little drops (4 x 4 each), crisp. vars: dx, dy, dz (aim), n
+    drop = Image.new("RGBA", (12, 4), (0, 0, 0, 0))
+    for k, (body, hi) in enumerate([((120, 196, 250), (236, 248, 255)), ((86, 160, 236), (200, 232, 255)),
+                                    ((160, 214, 250), (255, 255, 255))]):
+        for x, y in ((1, 0), (1, 1), (2, 1), (0, 2), (1, 2), (2, 2), (1, 3), (2, 3)):
+            drop.putpixel((k * 4 + x, y), body + (240,))
+        drop.putpixel((k * 4 + 1, 1), hi + (255,))
+    bedrock["textures/particle/hel_weapons_narashi_droplet.png"] = b3.png(drop)
+    bedrock["particles/hel_weapons/narashi_droplet.particle.json"] = _bb_particle(
+        "droplet", "textures/particle/hel_weapons_narashi_droplet", {
+            "minecraft:emitter_rate_instant": {"num_particles": "variable.n"},
+            "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+            "minecraft:emitter_shape_point": {"direction": ["variable.dx + math.random(-0.4, 0.4)",
+                                                            "variable.dy + math.random(-0.15, 0.45)",
+                                                            "variable.dz + math.random(-0.4, 0.4)"]},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.35, 0.6)"},
+            "minecraft:particle_initial_speed": "math.random(2.5, 5.5)",
+            "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -16, 0], "linear_drag_coefficient": 1.5},
+            "minecraft:particle_appearance_billboard": {"size": [0.06, 0.06], "facing_camera_mode": "rotate_xyz",
+                "uv": {"texture_width": 12, "texture_height": 4,
+                       "uv": ["math.floor(variable.particle_random_1 * 2.999) * 4", 0], "uv_size": [4, 4]}}})
+    # Bubble Lift wind: pale streaks spiralling up the column (crisp, 3 crumble steps). vars: n, r, spd, life
+    wind = Image.new("RGBA", (6, 8), (0, 0, 0, 0))
+    for st in range(3):
+        for y in range(8 - st * 3):
+            wind.putpixel((st * 2, y + st), ((240, 246, 255) if y % 3 else (206, 222, 240)) + (230,))
+    bedrock["textures/particle/hel_weapons_narashi_wind.png"] = b3.png(wind)
+    bedrock["particles/hel_weapons/narashi_wind.particle.json"] = _bb_particle(
+        "wind", "textures/particle/hel_weapons_narashi_wind", {
+            "minecraft:emitter_rate_instant": {"num_particles": "variable.n"},
+            "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+            "minecraft:emitter_shape_point": {},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life * math.random(0.8, 1.0)"},
+            "minecraft:particle_motion_parametric": {"relative_position": [
+                "math.cos(variable.particle_age * 300 + variable.particle_random_1 * 360) * variable.r * (0.6 + variable.particle_random_2 * 0.4)",
+                "variable.particle_age * variable.spd",
+                "math.sin(variable.particle_age * 300 + variable.particle_random_1 * 360) * variable.r * (0.6 + variable.particle_random_2 * 0.4)"]},
+            "minecraft:particle_appearance_billboard": {"size": [0.05, 0.2], "facing_camera_mode": "lookat_y",
+                "uv": {"texture_width": 6, "texture_height": 8,
+                       "uv": ["math.min(2, math.floor(variable.particle_age / variable.particle_lifetime * 3)) * 2", 0],
+                       "uv_size": [2, 8]}}})
 
 
 # ducky's Electric Angel's Blessing (pack 1.0.27, Claude Duet 2026-12-11). PLACEHOLDER leek art (make_leek_fx.py) until a
@@ -1372,6 +1453,7 @@ def main(argv=None):
     narashi_staff(bedrock, java)
     narashi_fx(bedrock)
     narashi_java_fx(java)
+    narashi3d_fx(bedrock, java)
     rift_fx(bedrock)
     ducky_fx(bedrock, java)
     hadal_fx(bedrock, java)

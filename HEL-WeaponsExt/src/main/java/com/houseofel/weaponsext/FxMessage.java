@@ -76,7 +76,10 @@ sealed interface FxMessage {
             // its crumbling trail (pack 1.0.24)
             "hel_weapons:crescent_trail", "hel_weapons:crescent_trail_e",
             // Narashi's purple Big Bubble: 3D gold cubes orbiting it (pack 1.0.25)
-            "hel_weapons:gold_dust");
+            "hel_weapons:gold_dust",
+            // Narashi round 2 (pack 1.0.29): 3D pixel bubbles, small and big, normal / Sunset Shimmer / gold
+            "hel_weapons:bubble3d_n", "hel_weapons:bubble3d_s", "hel_weapons:bubble3d_g",
+            "hel_weapons:orb3d_n", "hel_weapons:orb3d_s", "hel_weapons:orb3d_g");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;
