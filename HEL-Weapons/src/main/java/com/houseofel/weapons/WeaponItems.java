@@ -60,6 +60,24 @@ public final class WeaponItems {
         return stack;
     }
 
+    /**
+     * Weapon items made on an older base item (2026-12-13: the leek and anchor moved off STICK, Litematica's tool) are
+     * rebuilt on the current one, same weapon and form. @return how many were replaced.
+     */
+    public int migrateBase(org.bukkit.inventory.Inventory inv) {
+        int n = 0;
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack it = inv.getItem(i);
+            Optional<Held> h = read(it);
+            if (h.isEmpty()) continue;
+            Material want = Material.matchMaterial(h.get().weapon().baseItem());
+            if (want == null || it.getType() == want) continue;
+            inv.setItem(i, create(h.get().weapon(), h.get().form()));
+            n++;
+        }
+        return n;
+    }
+
     public void customize(String weaponId, java.util.function.Consumer<ItemStack> extra) {
         extras.put(weaponId, extra);
     }

@@ -391,6 +391,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         load(event.getPlayer());
+        int moved = items.migrateBase(event.getPlayer().getInventory()) + items.migrateBase(event.getPlayer().getEnderChest());
+        if (moved > 0) getLogger().info("[items] " + event.getPlayer().getName() + ": " + moved + " weapon(s) moved to their new base item");
     }
 
     @EventHandler
