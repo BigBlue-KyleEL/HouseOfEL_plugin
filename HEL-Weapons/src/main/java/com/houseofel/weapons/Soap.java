@@ -160,10 +160,11 @@ public final class Soap implements Listener {
         for (Map.Entry<UUID, State> e : soaped.entrySet()) {
             if (!(Bukkit.getEntity(e.getKey()) instanceof LivingEntity le) || !le.isValid()) continue;
             if (s.slippery()) slow(le);
-            if (ticks % 2 == 0 && markers++ < s.maxMarkers()) {
+            if (ticks % 3 == 0 && markers++ < s.maxMarkers()) {
                 Location c = le.getLocation().add(0, le.getHeight() * 0.55, 0);
                 // more foam per Lather stack: 2 / 4 / 6 small bubbles clinging and creeping up
-                fx.mini(le.getWorld(), c.toVector(), 2 * Math.max(1, e.getValue().stacks), le.getWidth() * 0.5, 0.35, 0.2, 0.55);
+                // round 2 (Kyle 2026-12-13: "more noticeable"): more, bigger foam bubbles that hang on a little longer
+                fx.mini(le.getWorld(), c.toVector(), 2 + 3 * Math.max(1, e.getValue().stacks), le.getWidth() * 0.6, 0.25, 0.1, 0.9, 0.26);
             }
         }
     }

@@ -342,6 +342,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (reapersHook != null) reapersHook.clear();
         if (crescent != null) crescent.clear();
         if (bigBubble != null) bigBubble.clear();
+        if (bubbleFx != null) bubbleFx.clear();
         if (bubbleShield != null) bubbleShield.clear();
         if (bubbleLift != null) bubbleLift.clear();
         if (bubbleCarry != null) bubbleCarry.clear();

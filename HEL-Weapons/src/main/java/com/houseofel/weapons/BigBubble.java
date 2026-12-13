@@ -66,6 +66,8 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
         long purpleAt;
         int blooms;
         boolean popped;
+        /** Bubble Rain took its look over (round 2: the gold bubble stays up while it rains); don't remove the orb. */
+        boolean orbKept;
         /** narashi-test only: stays where it is (no seeking), so a timer can be tested on its own. */
         boolean pinned;
 
@@ -211,7 +213,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
                 b.popped = true;
             }
             if (b.popped) {
-                b.orb.remove();
+                if (!b.orbKept) b.orb.remove();
                 it.remove();
             }
         }
@@ -278,7 +280,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
     }
 
     BubbleFx.Pal bubblePal(Bubble b) {
-        return b.purple ? BubbleFx.Pal.P : basePal(b.world);
+        return b.purple ? BubbleFx.Pal.G : basePal(b.world);
     }
 
     private boolean touchesEnemy(Bubble b) {
@@ -364,7 +366,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
             }
         }
         BubbleFx.Pal pal = bubblePal(b);
-        fx.chunks(b.world, b.pos, pal.code, 28, b.radius, 7.5, 0.16, 0.42, -9);
+        fx.chunks(b.world, b.pos, pal.chunks, 28, b.radius, 7.5, 0.16, 0.42, -9);
         fx.chunks(b.world, b.pos, "foam", 10, b.radius * 0.6, 4.5, 0.11, 0.3, -6);
         b.world.playSound(c, "entity.generic.explode", 0.7f, 1.5f);
         b.world.playSound(c, "block.bubble_column.bubble_pop", 1.2f, 0.6f);
@@ -382,7 +384,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
                 double dmg = soap.popDamage(m);
                 soap.clear(m);
                 Vector at = m.getLocation().add(0, m.getHeight() * 0.55, 0).toVector();
-                fx.chunks(m.getWorld(), at, basePal(m.getWorld()).code, 12, Math.max(0.3, m.getWidth() * 0.6), 4, 0.11, 0.33, -8);
+                fx.chunks(m.getWorld(), at, basePal(m.getWorld()).chunks, 12, Math.max(0.3, m.getWidth() * 0.6), 4, 0.11, 0.33, -8);
                 fx.chunks(m.getWorld(), at, "foam", 6, 0.3, 3, 0.09, 0.28, -6);
                 m.getWorld().playSound(m.getLocation(), "block.bubble_column.bubble_pop", 1f, 0.8f);
                 hurt(m, Bukkit.getPlayer(b.owner), dmg);

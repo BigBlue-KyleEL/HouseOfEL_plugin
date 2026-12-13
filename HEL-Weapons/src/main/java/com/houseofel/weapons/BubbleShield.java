@@ -113,7 +113,7 @@ public final class BubbleShield implements Listener, BubbleStream.Hooks {
         sh.hp = a[1];
         absorbed += Math.round(a[0]);
         LivingEntity ally = (LivingEntity) event.getEntity();
-        fx.chunks(ally.getWorld(), centre(ally), stream.palette(ally.getWorld()).code, 4, s.shellRadius() * 0.8, 1.5, 0.08, 0.25, -5);
+        fx.chunks(ally.getWorld(), centre(ally), stream.palette(ally.getWorld()).chunks, 4, s.shellRadius() * 0.8, 1.5, 0.08, 0.25, -5);
         if (sh.hp <= 0) burst(ally.getUniqueId(), sh, "used up");
     }
 
@@ -123,7 +123,7 @@ public final class BubbleShield implements Listener, BubbleStream.Hooks {
         Entity e = Bukkit.getEntity(id);
         sh.orb.remove();
         if (e != null) {
-            fx.chunks(e.getWorld(), at, stream.palette(e.getWorld()).code, 16, s.shellRadius(), 4.5, 0.12, 0.35, -8);
+            fx.chunks(e.getWorld(), at, stream.palette(e.getWorld()).chunks, 16, s.shellRadius(), 4.5, 0.12, 0.35, -8);
             e.getWorld().playSound(e.getLocation(), "block.bubble_column.bubble_pop", 1f, 0.9f);
             plugin.getLogger().info("[bubble_shield] " + (e instanceof Player p ? p.getName() : e.getType().name()) + "'s shield popped (" + why + ")");
         }

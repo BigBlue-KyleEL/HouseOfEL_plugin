@@ -62,6 +62,8 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         double speed, range;
         /** A partly-fed Big Bubble's spread bubble: it soaps and hurts like the stream, but never feeds a Big Bubble. */
         boolean spread;
+        /** Its 3D look (round 2): made on its first step, removed when it ends. */
+        com.houseofel.weapons.fx.BubbleFx.Mote mote;
 
         Bubble(UUID shooter, World world, Vector pos, Vector dir, LivingEntity target) {
             this.shooter = shooter;
@@ -371,7 +373,10 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         b.range = s.range();
         live.add(b);
         livePerPlayer.merge(id, 1, Integer::sum);
-        if (sound) p.getWorld().playSound(eye, "block.bubble_column.upwards_inside", 0.5f, 1.8f);
+        if (sound) {
+            p.getWorld().playSound(eye, "block.bubble_column.upwards_inside", 0.5f, 1.8f);
+            fx.droplets(p.getWorld(), start, dir, 4);   // water spraying from the wand (Kyle 2026-12-13)
+        }
     }
 
     /**
@@ -432,6 +437,7 @@ public final class BubbleStream implements org.bukkit.event.Listener {
             Player shooter = Bukkit.getPlayer(b.shooter);
             if (shooter == null || !step(b, shooter, now)) {
                 it.remove();
+                if (b.mote != null) b.mote.remove();
                 livePerPlayer.computeIfPresent(b.shooter, (k, v) -> v <= 1 ? null : v - 1);
             }
         }
@@ -529,7 +535,8 @@ public final class BubbleStream implements org.bukkit.event.Listener {
     // ------------------------------------------------------------- visuals (fx/BubbleFx: pack art, both platforms)
 
     private void trail(Bubble b, Vector next) {
-        fx.streamBubble(b.world, next, b.dir, b.speed, palette(b.world));
+        if (b.mote == null) b.mote = fx.mote(b.world, next, palette(b.world), com.houseofel.weapons.fx.BubbleFx.MOTE);
+        else b.mote.move(next);
         if (b.age % 3 == 0) hooks.decorate(b.world, next);
     }
 

@@ -18,60 +18,61 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
-import org.joml.AxisAngle4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
 
 /**
- * Every visual of Narashi's Sunset Bubbler, drawn the best way per platform (Weapon Effects Style Guide -> Narashi:
- * hard sheen bands on the outline, clear inside, plum edge, pale-gold highlight, cute shine; pops crumble in hard
- * chunks; gold dust = 3D gold cubes). Art: tools/weapons/make_bubble_fx.py, packs: port_spike_packs.py (1.0.25).
+ * Every visual of Narashi's Sunset Bubbler. Round 2 (Kyle 2026-12-13, test notes): every bubble is a 3D pixel ball
+ * (tools/weapons/make_bubble3d.py: a hollow voxel sphere, see-through sunset film, small shine and glint), the same on
+ * both platforms, so Java now sees the real stream bubbles too.
  * <ul>
- *   <li><b>Bedrock</b>: pack particles hel_weapons:bubble_* / big_* / pop_* / mini / spark through HEL-WeaponsExt
- *       (a bubble = a billboard re-sent every tick by the server simulation, moving with the bubble's own velocity for
- *       its 1-2 tick life, so copies line up), and the gold_dust carrier entity (3D cubes).</li>
- *   <li><b>Java</b>: item_displays for the big things (Big Bubble, shield / carry shells: a billboard quad with the
- *       sheen as an animated texture; the gold-cube ring), and vanilla particles sent ONLY to Java players for the
- *       small things: crisp dust in the band colours for stream bubbles and foam, item crumbs of a chunk texture for
- *       pops (hard pixel chunks).</li>
+ *   <li><b>Bedrock</b>: a hidden text_display carrier that HEL-WeaponsExt swaps for the pack entity
+ *       hel_weapons:bubble3d_&lt;pal&gt; (small: stream bubbles, Barrage drops) or orb3d_&lt;pal&gt; (Big Bubble and
+ *       shells), at a scale = diameter in blocks, moved every tick. A carrier's size is fixed when it spawns, so a
+ *       growing Big Bubble swaps to a new carrier each time it has grown about 10%.</li>
+ *   <li><b>Java</b>: item_displays with the same models (hel_weapons:fx/narashi_mote_* / narashi_orb_*), facing the
+ *       viewer, teleported every tick with a one-tick glide.</li>
+ *   <li>Particles stay for the small stuff: chunk pops, foam, sparks, wand droplets, lift wind.</li>
  * </ul>
- * No entity per stream bubble on either platform. Nothing here may throw into the skill code: failures are logged.
+ * Nothing here may throw into the skill code: failures are logged.
  */
 public final class BubbleFx {
-    /** Palettes: normal sunset, Sunset Shimmer (warmer), full-feed purple. */
+    /** Palettes: normal sunset, Sunset Shimmer (warmer), full-feed gold (glittering). */
     public enum Pal {
-        N("n"), S("s"), P("p");
+        N("n", "n"), S("s", "s"), G("g", "gold");
+        /** Entity / model suffix. */
         public final String code;
+        /** Chunk sheet for its pops. */
+        public final String chunks;
 
-        Pal(String code) {
+        Pal(String code, String chunks) {
             this.code = code;
+            this.chunks = chunks;
         }
     }
 
-    /** Band colours (same as make_bubble_fx.PALETTES) for Java dust. */
-    private static final Map<Pal, Color[]> BANDS = new EnumMap<>(Map.of(
-            Pal.N, new Color[]{Color.fromRGB(242, 163, 58), Color.fromRGB(238, 106, 77), Color.fromRGB(224, 80, 143), Color.fromRGB(154, 76, 200)},
-            Pal.S, new Color[]{Color.fromRGB(255, 186, 64), Color.fromRGB(250, 128, 48), Color.fromRGB(236, 78, 70), Color.fromRGB(214, 70, 118)},
-            Pal.P, new Color[]{Color.fromRGB(206, 156, 244), Color.fromRGB(168, 98, 226), Color.fromRGB(132, 66, 204), Color.fromRGB(98, 44, 170)}));
-    private static final Color HIGHLIGHT = Color.fromRGB(255, 250, 236), FOAM = Color.fromRGB(236, 226, 246),
+    private static final Color FOAM = Color.fromRGB(236, 226, 246), FOAM_HI = Color.fromRGB(255, 255, 255),
             GLINT = Color.fromRGB(255, 214, 110);
-    /** Gold ring model: cube centres 7.5 px from the middle at scale 1. */
-    private static final double GOLD_MODEL_RADIUS = 7.5 / 16.0;
+    /** Stream bubble and Barrage drop diameters (blocks). */
+    public static final double MOTE = 0.45, DROP = 0.5;
 
     private final Plugin plugin;
     private final PlatformService platforms;
     private final double viewRange;
     private final Map<String, ItemStack> stacks = new HashMap<>();
+    private final Set<Mote> motes = new HashSet<>();
     private long tick;
-    private int bedrockParticles, javaParticles;
+    private int bedrockParticles, javaParticles, motesMade;
 
     public BubbleFx(Plugin plugin, PlatformService platforms, double viewRange) {
         this.plugin = plugin;
@@ -80,41 +81,91 @@ public final class BubbleFx {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> tick++, 1L, 1L);
     }
 
-    /** The sheen step (0..3), one step every 4 ticks for everything at once (hard steps, never blended). */
-    public int frame() {
-        return (int) ((tick / 4) % 4);
-    }
-
     public long tick() {
         return tick;
     }
 
-    // ------------------------------------------------------------------ small things (particles)
+    // ------------------------------------------------------------------ small 3D bubbles
 
-    /** One stream bubble (or Barrage drop) at {@code pos} flying along unit {@code dir} at {@code perTick} blocks. */
-    public void streamBubble(World w, Vector pos, Vector dir, double perTick, Pal pal) {
-        Location at = pos.toLocation(w);
-        if (bedrock(at)) {
-            BedrockFx.particleVars(at, "hel_weapons:bubble_" + pal.code, viewRange, Map.of("dx", dir.getX(),
-                    "dy", dir.getY(), "dz", dir.getZ(), "spd", perTick * 20, "frame", (double) frame()));
-            bedrockParticles++;
+    /** A small 3D bubble at {@code pos} (stream bubble, spread bubble, Barrage drop). Move it every tick, then pop or remove it. */
+    public Mote mote(World w, Vector pos, Pal pal, double diameter) {
+        Mote m = new Mote(w, pal, diameter);
+        try {
+            m.spawn(pos);
+            motes.add(m);
+            motesMade++;
+        } catch (RuntimeException e) {
+            plugin.getLogger().log(Level.WARNING, "[narashi fx] mote failed", e);
+            m.remove();
         }
-        List<Player> java = javaViewers(at);
-        if (java.isEmpty()) return;
-        Color band = BANDS.get(pal)[(int) ((tick / 2 + (long) (pos.getX() * 3)) & 3)];
-        Particle.DustOptions body = new Particle.DustOptions(band, 1.1f), shine = new Particle.DustOptions(HIGHLIGHT, 0.55f);
-        Location hi = at.clone().add(0, 0.12, 0);
-        for (Player v : java) {
-            v.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, body, true);
-            v.spawnParticle(Particle.DUST, hi, 1, 0, 0, 0, 0, shine, true);
-        }
-        javaParticles += 2 * java.size();
+        return m;
     }
 
+    public final class Mote {
+        private final World world;
+        private final Pal pal;
+        private final double diameter;
+        private TextDisplay bedrock;
+        private ItemDisplay java;
+        private Vector pos = new Vector();
+        private boolean gone;
+
+        private Mote(World world, Pal pal, double diameter) {
+            this.world = world;
+            this.pal = pal;
+            this.diameter = diameter;
+        }
+
+        private void spawn(Vector at) {
+            pos = at.clone();
+            Location l = at.toLocation(world);
+            List<Player> b = viewers(l, true, null), j = viewers(l, false, null);
+            if (!b.isEmpty() && WeaponFxEvent.listened()) bedrock = carrier(world, at, "hel_weapons:bubble3d_" + pal.code, diameter, b);
+            if (!j.isEmpty()) java = javaBall(world, at, "hel_weapons:fx/narashi_mote_" + pal.code, diameter, j);
+        }
+
+        public void move(Vector to) {
+            if (gone) return;
+            pos = to.clone();
+            try {
+                Location l = to.toLocation(world);
+                if (bedrock != null && bedrock.isValid()) bedrock.teleport(l);
+                if (java != null && java.isValid()) java.teleport(l);
+            } catch (RuntimeException e) {
+                plugin.getLogger().log(Level.WARNING, "[narashi fx] mote move failed", e);
+                remove();
+            }
+        }
+
+        /** Bursts where it is (the hit pop) and is gone. */
+        public void pop() {
+            if (gone) return;
+            Vector at = pos.clone();
+            remove();
+            hitPop(world, at, pal);
+        }
+
+        public void remove() {
+            if (gone) return;
+            gone = true;
+            motes.remove(this);
+            if (bedrock != null) endCarrier(bedrock);
+            if (java != null) java.remove();
+            bedrock = null;
+            java = null;
+        }
+
+        public Vector position() {
+            return pos.clone();
+        }
+    }
+
+    // ------------------------------------------------------------------ particles (small stuff)
+
     /**
-     * Hard chunks bursting out and crumbling (full, eroded, one pixel). {@code sheet}: n, s, p (bubble palettes),
-     * steam, gold, foam. n chunks from a shell of radius r at spd blocks/s, half-size px, life seconds, gravity g
-     * (negative = falls, positive = rises like steam).
+     * Hard chunks bursting out and crumbling (full, eroded, one pixel). {@code sheet}: n, s, p, gold, steam, foam (and
+     * other weapons' teal / abyss). n chunks from a shell of radius r at spd blocks/s, half-size px, life seconds,
+     * gravity g (negative = falls, positive = rises like steam).
      */
     public void chunks(World w, Vector pos, String sheet, int n, double r, double spd, double px, double life, double g) {
         Location at = pos.toLocation(w);
@@ -125,33 +176,91 @@ public final class BubbleFx {
         }
         List<Player> java = javaViewers(at);
         if (java.isEmpty()) return;
-        ItemStack crumb = stack("hel_weapons:fx/narashi_chunk_" + sheet, Material.PAPER);
+        ItemStack crumb = stack("hel_weapons:fx/narashi_chunk_" + sheet);
         int count = Math.max(2, n / 2);
         for (Player v : java) v.spawnParticle(Particle.ITEM, at, count, r * 0.5, r * 0.5, r * 0.5, spd * 0.04, crumb, true);
         javaParticles += count * java.size();
     }
 
-    /** A stream bubble popping on a hit: 5 small chunks, gone in about a third of a second. */
+    /**
+     * A stream bubble popping (Kyle 2026-12-13: "more noticeable"): the bubble swells for two ticks, then bursts into
+     * a ring of chunks plus foam crumbs and a splash.
+     */
     public void hitPop(World w, Vector pos, Pal pal) {
-        chunks(w, pos, pal.code, 5, 0.12, 2.2, 0.07, 0.3, -6);
+        try {
+            flash(w, pos, pal);
+        } catch (RuntimeException e) {
+            plugin.getLogger().log(Level.WARNING, "[narashi fx] pop flash failed", e);
+        }
+        chunks(w, pos, pal.chunks, 12, 0.2, 3.4, 0.1, 0.45, -6);
+        chunks(w, pos, "foam", 6, 0.15, 2.2, 0.08, 0.4, -3);
+        Location at = pos.toLocation(w);
+        for (Player v : javaViewers(at)) v.spawnParticle(Particle.SPLASH, at, 8, 0.15, 0.15, 0.15, 0.1, null, true);
     }
 
-    /** Small foam bubbles on a disc of radius r rising at spd (soap marker, lift column, Deep Breath). */
-    public void mini(World w, Vector pos, int n, double r, double spd, double g, double life) {
+    /** The swell before the burst: a slightly bigger copy of the bubble for two ticks. */
+    private void flash(World w, Vector pos, Pal pal) {
+        Location at = pos.toLocation(w);
+        List<Player> b = viewers(at, true, null), j = viewers(at, false, null);
+        if (!b.isEmpty() && WeaponFxEvent.listened()) {
+            TextDisplay c = carrier(w, pos, "hel_weapons:bubble3d_" + pal.code, MOTE * 1.7, b);
+            later(2, () -> endCarrier(c));
+        }
+        if (!j.isEmpty()) {
+            ItemDisplay d = javaBall(w, pos, "hel_weapons:fx/narashi_mote_" + pal.code, MOTE * 1.2, j);
+            float s = (float) (MOTE * 1.9);
+            later(1, () -> {
+                if (!d.isValid()) return;
+                d.setInterpolationDelay(0);
+                d.setInterpolationDuration(2);
+                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
+            });
+            later(3, d::remove);
+        }
+    }
+
+    /** Water droplets spraying out of the wand along {@code dir} while she fires (Kyle 2026-12-13). */
+    public void droplets(World w, Vector pos, Vector dir, int n) {
         Location at = pos.toLocation(w);
         if (bedrock(at)) {
-            BedrockFx.particleVars(at, "hel_weapons:mini", viewRange, Map.of("n", (double) n, "r", r, "spd", spd,
-                    "g", g, "life", life));
+            BedrockFx.particleVars(at, "hel_weapons:droplet", viewRange, Map.of("n", (double) n,
+                    "dx", dir.getX(), "dy", dir.getY(), "dz", dir.getZ()));
             bedrockParticles++;
         }
         List<Player> java = javaViewers(at);
         if (java.isEmpty()) return;
-        Particle.DustOptions foam = new Particle.DustOptions(FOAM, 0.7f);
-        for (Player v : java) v.spawnParticle(Particle.DUST, at, n, r * 0.6, 0.15, r * 0.6, 0, foam, true);
+        Location ahead = at.clone().add(dir.clone().multiply(0.2));
+        for (Player v : java) {
+            v.spawnParticle(Particle.SPLASH, ahead, n + 2, 0.08, 0.08, 0.08, 0.15, null, true);
+            v.spawnParticle(Particle.FALLING_WATER, ahead, 1, 0.1, 0.05, 0.1, 0, null, true);
+        }
+        javaParticles += (n + 3) * java.size();
+    }
+
+    /** Small foam bubbles on a disc of radius r rising at spd (soap marker, lift column, Deep Breath); sz = size. */
+    public void mini(World w, Vector pos, int n, double r, double spd, double g, double life, double sz) {
+        Location at = pos.toLocation(w);
+        if (bedrock(at)) {
+            BedrockFx.particleVars(at, "hel_weapons:mini", viewRange, Map.of("n", (double) n, "r", r, "spd", spd,
+                    "g", g, "life", life, "sz", sz));
+            bedrockParticles++;
+        }
+        List<Player> java = javaViewers(at);
+        if (java.isEmpty()) return;
+        float size = (float) (0.7 * sz / 0.15);
+        Particle.DustOptions foam = new Particle.DustOptions(FOAM, size), hi = new Particle.DustOptions(FOAM_HI, size * 0.6f);
+        for (Player v : java) {
+            v.spawnParticle(Particle.DUST, at, n, r * 0.6, 0.15, r * 0.6, 0, foam, true);
+            if (sz > 0.18) v.spawnParticle(Particle.DUST, at, Math.max(1, n / 3), r * 0.5, 0.15, r * 0.5, 0, hi, true);
+        }
         javaParticles += n * java.size();
     }
 
-    /** Sunset Shimmer: n sparks blinking on and off on a shell of radius r. */
+    public void mini(World w, Vector pos, int n, double r, double spd, double g, double life) {
+        mini(w, pos, n, r, spd, g, life, 0.15);
+    }
+
+    /** Sunset Shimmer / gold glitter: n sparks blinking on and off on a shell of radius r. */
     public void sparks(World w, Vector pos, int n, double r) {
         Location at = pos.toLocation(w);
         if (bedrock(at)) {
@@ -164,9 +273,32 @@ public final class BubbleFx {
         for (Player v : java) v.spawnParticle(Particle.DUST, at, n, r * 0.7, r * 0.7, r * 0.7, 0, spark, true);
     }
 
+    /** Bubble Lift wind (Kyle 2026-12-13): pale streaks spiralling up the column, plus a little rising smoke. */
+    public void wind(World w, Vector base, double r, double height, int n) {
+        Location at = base.toLocation(w);
+        double spd = 7, life = Math.max(0.6, height / spd);
+        if (bedrock(at)) {
+            BedrockFx.particleVars(at, "hel_weapons:wind", viewRange, Map.of("n", (double) n, "r", r, "spd", spd, "life", life));
+            bedrockParticles++;
+        }
+        List<Player> java = javaViewers(at);
+        if (java.isEmpty()) return;
+        ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        for (int i = 0; i < n; i++) {
+            double a = rnd.nextDouble(Math.PI * 2), d = r * rnd.nextDouble(0.5, 1.0);
+            Location p = at.clone().add(Math.cos(a) * d, rnd.nextDouble(0, height * 0.5), Math.sin(a) * d);
+            // count 0 = the offsets are the motion: a swirl (tangent) plus up
+            for (Player v : java) {
+                v.spawnParticle(Particle.CLOUD, p, 0, -Math.sin(a) * 0.12, 0.35, Math.cos(a) * 0.12, 1, null, true);
+            }
+        }
+        for (Player v : java) v.spawnParticle(Particle.WHITE_SMOKE, at.clone().add(0, 0.3, 0), 3, r * 0.5, 0.2, r * 0.5, 0.02, null, true);
+        javaParticles += (n + 3) * java.size();
+    }
+
     // ------------------------------------------------------------------ big things (Big Bubble, shells)
 
-    /** A big bubble (Big Bubble, a shield or carry shell). {@code except}: who must not see it (null = everyone). */
+    /** A big bubble (Big Bubble, a shield / carry / trap shell). {@code except}: who must not see it (null = everyone). */
     public Orb orb(World w, Vector pos, double radius, Pal pal, UUID except) {
         Orb o = new Orb(w, except);
         try {
@@ -177,18 +309,18 @@ public final class BubbleFx {
         return o;
     }
 
-    /** One big bubble: call {@link #move} every tick (it is redrawn each tick on Bedrock), {@link #remove} at the end. */
+    /** One big 3D bubble: call {@link #move} every tick, {@link #remove} at the end. */
     public final class Orb {
         private final World world;
         private final UUID except;
         private ItemDisplay java;
-        private ItemDisplay javaGold;
-        private TextDisplay bedrockGold;
-        private final List<UUID> javaShown = new ArrayList<>();
-        private Pal pal;
+        private TextDisplay bedrock;
+        private double bedrockDiameter;
+        private Pal bedrockPal, javaPal;
+        private final List<UUID> javaShown = new ArrayList<>(), bedrockShown = new ArrayList<>();
         private Vector pos = new Vector();
         private double radius;
-        private boolean gold, gone;
+        private boolean gone;
         private int age;
 
         private Orb(World world, UUID except) {
@@ -204,11 +336,8 @@ public final class BubbleFx {
             return radius;
         }
 
-        /** Gold dust on / off (the purple, fully fed Big Bubble). */
+        /** Kept for round-1 callers (the gold dust cubes are gone: the full-feed bubble itself glitters). */
         public void gold(boolean on) {
-            if (gone || on == gold) return;
-            gold = on;
-            if (!on) dropGold();
         }
 
         /** Next tick: the bubble is at {@code to}, moving {@code velPerTick}, with this radius and palette. */
@@ -219,141 +348,134 @@ public final class BubbleFx {
             radius = r;
             Location at = to.toLocation(world);
             try {
-                double speed = velPerTick.length();
-                Vector dir = speed > 1e-6 ? velPerTick.clone().multiply(1 / speed) : new Vector(0, 1, 0);
-                if (bedrock(at)) {
-                    BedrockFx.particleVarsExcept(at, "hel_weapons:big_" + p.code, viewRange, Map.of("size", r,
-                            "frame", (double) frame(), "dx", dir.getX(), "dy", dir.getY(), "dz", dir.getZ(),
-                            "spd", speed * 20), except);
-                    bedrockParticles++;
-                }
-                javaBubble(at, r, p);
-                if (gold) goldDust(at, r);
+                bedrockBall(at, r * 2, p);
+                javaBall(at, r * 2, p);
+                if (p == Pal.G && age % 3 == 0) sparks(world, to, 2, r * 1.05);   // the gold one glitters
             } catch (RuntimeException e) {
                 plugin.getLogger().log(Level.WARNING, "[narashi fx] orb move failed", e);
             }
-            pal = p;
         }
 
-        private void javaBubble(Location at, double r, Pal p) {
-            if (java == null || !java.isValid()) {
-                List<Player> j = javaViewers(at);
-                if (j.isEmpty()) return;
-                java = world.spawn(at, ItemDisplay.class, e -> {
-                    e.setPersistent(false);
-                    e.setVisibleByDefault(false);
-                    e.setBillboard(Display.Billboard.CENTER);
-                    e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-                    e.setBrightness(new Display.Brightness(15, 15));
-                    e.setShadowRadius(0);
-                    e.setItemStack(stack("hel_weapons:fx/narashi_big_" + p.code, Material.PAPER));
-                    e.setTeleportDuration(1);
-                    e.addScoreboardTag("hel_weapons_carrier");
-                });
-                javaShown.clear();
-                pal = p;
+        private void bedrockBall(Location at, double d, Pal p) {
+            if (!WeaponFxEvent.listened()) return;
+            boolean resize = bedrock != null && (p != bedrockPal || Math.abs(d - bedrockDiameter) > bedrockDiameter * 0.1);
+            if (bedrock == null || !bedrock.isValid() || resize) {
+                List<Player> b = viewers(at, true, except);
+                if (b.isEmpty()) {
+                    if (bedrock != null) endCarrier(bedrock);
+                    bedrock = null;
+                    return;
+                }
+                TextDisplay old = bedrock;
+                bedrock = carrier(world, at.toVector(), "hel_weapons:orb3d_" + p.code, d, b);   // new first: no gap
+                if (old != null) endCarrier(old);
+                bedrockDiameter = d;
+                bedrockPal = p;
+                bedrockShown.clear();
+                for (Player v : b) bedrockShown.add(v.getUniqueId());
+                return;
             }
-            if (p != pal) java.setItemStack(stack("hel_weapons:fx/narashi_big_" + p.code, Material.PAPER));
-            float d = (float) (r * 2);
-            Transformation t = java.getTransformation();
-            if (Math.abs(t.getScale().x - d) > 1e-3) {
-                java.setInterpolationDelay(0);
-                java.setInterpolationDuration(2);
-                java.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(d, d, d), new Quaternionf()));
-            }
-            java.teleport(at);
-            if (age % 10 == 1) showTo(java, at, javaShown);
-        }
-
-        private void goldDust(Location at, double r) {
-            double ring = r * 1.15;
-            if (WeaponFxEvent.listened() && bedrock(at)) {
-                if (bedrockGold == null || !bedrockGold.isValid()) {
-                    bedrockGold = world.spawn(at, TextDisplay.class, e -> {
-                        e.setPersistent(false);
-                        e.setVisibleByDefault(false);
-                        e.setText("");
-                        e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
-                        e.addScoreboardTag("hel_weapons_carrier");
-                        WeaponFxEvent.fire(Map.of("type", "carrier", "uuid", e.getUniqueId(), "entity", "hel_weapons:gold_dust",
-                                "scale", ring));
-                    });
-                    for (Player v : at.getWorld().getPlayers()) {
-                        if (platforms.isBedrock(v) && v.getLocation().distanceSquared(at) <= viewRange * viewRange) {
-                            v.showEntity(plugin, bedrockGold);
-                        }
+            bedrock.teleport(at);
+            if (age % 10 == 1) {   // someone walked into range
+                for (Player v : viewers(at, true, except)) {
+                    if (!bedrockShown.contains(v.getUniqueId())) {
+                        v.showEntity(plugin, bedrock);
+                        bedrockShown.add(v.getUniqueId());
                     }
-                } else {
-                    bedrockGold.teleport(at.clone().subtract(0, 0, 0));
                 }
             }
-            List<Player> j = javaViewers(at);
-            if (j.isEmpty() && javaGold == null) return;
-            if (javaGold == null || !javaGold.isValid()) {
-                javaGold = world.spawn(at, ItemDisplay.class, e -> {
-                    e.setPersistent(false);
-                    e.setVisibleByDefault(false);
-                    e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-                    e.setBrightness(new Display.Brightness(15, 15));
-                    e.setShadowRadius(0);
-                    e.setItemStack(stack("hel_weapons:fx/narashi_gold_dust", Material.PAPER));
-                    e.setTeleportDuration(1);
-                    e.addScoreboardTag("hel_weapons_carrier");
-                });
-                for (Player v : j) v.showEntity(plugin, javaGold);
-            }
-            javaGold.teleport(at);
-            if (age % 5 == 0) {   // spin: a new turn every 5 ticks, the client glides between them
-                float s = (float) (ring / GOLD_MODEL_RADIUS);
-                float angle = (float) Math.toRadians((age * 14) % 360);
-                javaGold.setInterpolationDelay(0);
-                javaGold.setInterpolationDuration(5);
-                javaGold.setTransformation(new Transformation(new Vector3f(),
-                        new Quaternionf(new AxisAngle4f(angle, 0.12f, 1f, 0.08f)), new Vector3f(s, s, s), new Quaternionf()));
-            }
         }
 
-        private void dropGold() {
-            if (bedrockGold != null) endCarrier(bedrockGold);
-            if (javaGold != null) javaGold.remove();
-            bedrockGold = null;
-            javaGold = null;
+        private void javaBall(Location at, double d, Pal p) {
+            if (java == null || !java.isValid()) {
+                List<Player> j = viewers(at, false, except);
+                if (j.isEmpty()) return;
+                java = BubbleFx.this.javaBall(world, at.toVector(), "hel_weapons:fx/narashi_orb_" + p.code, d, j);
+                javaShown.clear();
+                for (Player v : j) javaShown.add(v.getUniqueId());
+                javaPal = p;
+                return;
+            }
+            if (p != javaPal) {
+                java.setItemStack(stack("hel_weapons:fx/narashi_orb_" + p.code));
+                javaPal = p;
+            }
+            float s = (float) d;
+            Transformation t = java.getTransformation();
+            if (Math.abs(t.getScale().x - s) > 1e-3) {
+                java.setInterpolationDelay(0);
+                java.setInterpolationDuration(2);
+                java.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
+            }
+            java.teleport(at);
+            if (age % 10 == 1) {
+                for (Player v : viewers(at, false, except)) {
+                    if (!javaShown.contains(v.getUniqueId())) {
+                        v.showEntity(plugin, java);
+                        javaShown.add(v.getUniqueId());
+                    }
+                }
+            }
         }
 
         /** Gone at once (the pop effect is drawn by the caller). */
         public void remove() {
             if (gone) return;
             gone = true;
-            dropGold();
+            if (bedrock != null) endCarrier(bedrock);
             if (java != null) java.remove();
+            bedrock = null;
             java = null;
         }
 
         public boolean removed() {
             return gone;
         }
-
-        private void showTo(Entity e, Location at, List<UUID> shown) {
-            for (Player v : javaViewers(at)) {
-                if (except != null && v.getUniqueId().equals(except)) continue;
-                if (!shown.contains(v.getUniqueId())) {
-                    v.showEntity(plugin, e);
-                    shown.add(v.getUniqueId());
-                }
-            }
-        }
     }
 
     // ------------------------------------------------------------------ shared
+
+    private TextDisplay carrier(World world, Vector at, String entity, double size, List<Player> viewers) {
+        TextDisplay c = world.spawn(at.toLocation(world), TextDisplay.class, e -> {
+            e.setPersistent(false);
+            e.setVisibleByDefault(false);   // Java viewers never get it
+            e.setText("");
+            e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+            e.setTeleportDuration(1);
+            e.addScoreboardTag("hel_weapons_carrier");
+            // before the entity exists for anyone: the extension must know what (and how big) it is
+            WeaponFxEvent.fire(Map.of("type", "carrier", "uuid", e.getUniqueId(), "entity", entity, "scale", size));
+        });
+        for (Player v : viewers) v.showEntity(plugin, c);
+        return c;
+    }
+
+    private ItemDisplay javaBall(World world, Vector at, String model, double diameter, List<Player> viewers) {
+        float s = (float) diameter;
+        ItemDisplay d = world.spawn(at.toLocation(world), ItemDisplay.class, e -> {
+            e.setPersistent(false);
+            e.setVisibleByDefault(false);   // Bedrock viewers never get it
+            e.setBillboard(Display.Billboard.CENTER);   // the shine always sits top-left for the viewer
+            e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setShadowRadius(0);
+            e.setItemStack(stack(model));
+            e.setTeleportDuration(1);
+            e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
+            e.addScoreboardTag("hel_weapons_carrier");
+        });
+        for (Player v : viewers) v.showEntity(plugin, d);
+        return d;
+    }
 
     private static void endCarrier(Entity carrier) {
         carrier.remove();
         WeaponFxEvent.fire(Map.of("type", "carrier_end", "uuid", carrier.getUniqueId()));
     }
 
-    private ItemStack stack(String model, Material base) {
+    private ItemStack stack(String model) {
         return stacks.computeIfAbsent(model, m -> {
-            ItemStack s = new ItemStack(base);
+            ItemStack s = new ItemStack(Material.PAPER);
             ItemMeta meta = s.getItemMeta();
             meta.setItemModel(NamespacedKey.fromString(m));
             s.setItemMeta(meta);
@@ -371,16 +493,35 @@ public final class BubbleFx {
     }
 
     private List<Player> javaViewers(Location at) {
+        return viewers(at, false, null);
+    }
+
+    private List<Player> viewers(Location at, boolean bedrock, UUID except) {
         List<Player> out = new ArrayList<>(2);
         double r2 = viewRange * viewRange;
         for (Player v : at.getWorld().getPlayers()) {
-            if (!platforms.isBedrock(v) && v.getLocation().distanceSquared(at) <= r2) out.add(v);
+            if (platforms.isBedrock(v) == bedrock && v.getLocation().distanceSquared(at) <= r2
+                    && (except == null || !v.getUniqueId().equals(except))) out.add(v);
         }
         return out;
     }
 
+    private void later(long ticks, Runnable r) {
+        if (ticks <= 0) r.run();
+        else Bukkit.getScheduler().runTaskLater(plugin, r, ticks);
+    }
+
+    /** Everything still drawn (plugin disable). */
+    public void clear() {
+        for (Mote m : new ArrayList<>(motes)) m.remove();
+    }
+
+    public int liveMotes() {
+        return motes.size();
+    }
+
     /** For the self-test / logs: effects sent so far. */
     public String counts() {
-        return bedrockParticles + " Bedrock particle orders, " + javaParticles + " Java particles";
+        return motesMade + " 3D bubbles, " + bedrockParticles + " Bedrock particle orders, " + javaParticles + " Java particles";
     }
 }
