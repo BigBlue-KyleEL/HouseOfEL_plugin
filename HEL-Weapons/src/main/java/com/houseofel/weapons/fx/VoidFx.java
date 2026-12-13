@@ -30,8 +30,8 @@ import java.util.logging.Level;
  * miriyoku round 2 (Kyle 2026-12-13 test notes): Veil Step and Twin Rifts in the standard style, as 3D pack art
  * (tools/weapons/make_void_fx.py) instead of particles only.
  * <ul>
- *   <li><b>Void streaks</b> (Veil Step): a cluster of thin crimson streak bars along the dash, left where she passed
- *       each tick, crumbling full, d1, d2, d3 (two ticks a stage).</li>
+ *   <li><b>Void bolts</b> (Veil Step): zigzag crimson lightning along the dash, at random spots around her, crumbling
+ *       full, d1, d2, d3 (two ticks a stage).</li>
  *   <li><b>Rift tear</b> (Twin Rifts): a ragged diamond tear in three depth layers, jittering through 4 frames, for as
  *       long as the rift is open.</li>
  * </ul>
@@ -60,28 +60,38 @@ public final class VoidFx {
         return (float) Math.toDegrees(Math.atan2(-dir.getX(), dir.getZ()));
     }
 
-    /** One cluster of void streaks centred on {@code at}, lying along {@code yaw}; crumbles away on its own. */
-    public void streak(World w, Vector at, float yaw, boolean eclipse) {
+    /** How many zigzag bolt shapes the pack has (hel_weapons:void_bolt_0..5, make_void_fx.BOLT_VARIANTS). */
+    public static final int BOLT_VARIANTS = 6;
+
+    /**
+     * One zigzag void bolt (round 3, Kyle 2026-12-13: "like random thunders, not just straight lines") centred on
+     * {@code at}, lying along {@code yaw}, shape {@code variant}; Java also turns it {@code roll} degrees round its
+     * length. Crumbles away on its own (ends first).
+     */
+    public void bolt(World w, Vector at, float yaw, boolean eclipse, int variant, float roll) {
         try {
+            int v = Math.floorMod(variant, BOLT_VARIANTS);
             Location l = at.toLocation(w, yaw, 0);
             List<Player> b = viewers(l, true), j = viewers(l, false);
             if (!b.isEmpty() && WeaponFxEvent.listened()) {
-                TextDisplay c = carrier(w, l, "hel_weapons:void_streak" + (eclipse ? "_e" : ""), 1, b);
+                TextDisplay c = carrier(w, l, "hel_weapons:void_bolt_" + v + (eclipse ? "_e" : ""), 1, b);
                 later(STAGES.length * STAGE_TICKS, () -> endCarrier(c));
             }
             if (!j.isEmpty()) {
-                String form = eclipse ? "e" : "n";
-                ItemDisplay d = display(w, l, "hel_weapons:fx/void_streak_" + form + "_" + STAGES[0], 1, j);
+                String model = "hel_weapons:fx/void_bolt_" + v + "_" + (eclipse ? "e" : "n") + "_";
+                ItemDisplay d = display(w, l, model + STAGES[0], 1, j);
+                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateZ((float) Math.toRadians(roll)),
+                        new Vector3f(1, 1, 1), new Quaternionf()));
                 for (int k = 1; k < STAGES.length; k++) {
                     String st = STAGES[k];
                     later((long) k * STAGE_TICKS, () -> {
-                        if (d.isValid()) d.setItemStack(stack("hel_weapons:fx/void_streak_" + form + "_" + st));
+                        if (d.isValid()) d.setItemStack(stack(model + st));
                     });
                 }
                 later((long) STAGES.length * STAGE_TICKS, d::remove);
             }
         } catch (RuntimeException e) {
-            plugin.getLogger().log(Level.WARNING, "[void fx] streak failed", e);
+            plugin.getLogger().log(Level.WARNING, "[void fx] bolt failed", e);
         }
     }
 

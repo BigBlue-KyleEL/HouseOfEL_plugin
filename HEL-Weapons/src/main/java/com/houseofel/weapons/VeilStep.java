@@ -84,6 +84,8 @@ public final class VeilStep implements Listener {
         double travelled;
         int hits;
         Location trailFrom;
+        /** Where this dash's bolts went, so new ones keep their distance (round 3 spacing rule). */
+        final java.util.List<Vector> bolts = new java.util.ArrayList<>();
 
         Dash(double dx, double dz, double perTick, int ticks, boolean eclipse, Location start) {
             this.dx = dx;
@@ -234,7 +236,7 @@ public final class VeilStep implements Listener {
             // so every dash turned her to face south - Kyle 2026-11-09.)
             Location to = loc.clone().add(ox, oy, oz);
             p.teleport(to);
-            trail(dash.trailFrom, to, dash.eclipse);
+            trail(dash.trailFrom, to, dash.eclipse, dash.bolts);
             dash.trailFrom = to.clone();
             streaks(p, dash);
         }
@@ -274,14 +276,38 @@ public final class VeilStep implements Listener {
         javaDust(c, eclipse, 14, 0.35);
     }
 
-    private void trail(Location from, Location to, boolean eclipse) {
+    /** Bolts per tick of the dash, how far apart any two must be (blocks), and tries to find such a spot. */
+    private static final int BOLTS_PER_TICK = 2, BOLT_TRIES = 10;
+    private static final double BOLT_SPACING = 0.7;
+
+    private void trail(Location from, Location to, boolean eclipse, java.util.List<Vector> placed) {
         Vector d = to.toVector().subtract(from.toVector());
         double len = d.length();
         if (len < 1e-6) return;
-        // round 2 (Kyle 2026-12-13: "particles only. It should be Void Streaks that match our standard style"):
-        // one 3D streak cluster per tick of the dash, at body height along the path, crumbling behind her
-        Vector mid = from.toVector().add(d.clone().multiply(0.5)).add(new Vector(0, 1.0, 0));
-        voidFx.streak(from.getWorld(), mid, com.houseofel.weapons.fx.VoidFx.yaw(d), eclipse);
+        // round 3 (Kyle 2026-12-13: "like random thunders ... random [spots] ... enough spacing so they won't be
+        // generated on top of each other"): zigzag bolts at random spots around her body along this tick's stretch,
+        // a random shape each, never within BOLT_SPACING of another bolt of the same dash
+        java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
+        Vector dir = d.clone().multiply(1 / len), side = new Vector(-dir.getZ(), 0, dir.getX());
+        float yaw = com.houseofel.weapons.fx.VoidFx.yaw(d);
+        for (int n = 0; n < BOLTS_PER_TICK; n++) {
+            for (int tries = 0; tries < BOLT_TRIES; tries++) {
+                Vector at = from.toVector().add(d.clone().multiply(rnd.nextDouble()))
+                        .add(side.clone().multiply(rnd.nextDouble(-0.85, 0.85))).add(new Vector(0, rnd.nextDouble(0.25, 1.85), 0));
+                boolean free = true;
+                for (Vector o : placed) {
+                    if (o.distanceSquared(at) < BOLT_SPACING * BOLT_SPACING) {
+                        free = false;
+                        break;
+                    }
+                }
+                if (!free) continue;
+                placed.add(at);
+                voidFx.bolt(from.getWorld(), at, yaw + (float) rnd.nextDouble(-12, 12), eclipse,
+                        rnd.nextInt(com.houseofel.weapons.fx.VoidFx.BOLT_VARIANTS), (float) rnd.nextDouble(0, 360));
+                break;
+            }
+        }
     }
 
     /**

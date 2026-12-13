@@ -47,65 +47,95 @@ def _pal(form: str):
     return [tuple(c) for c in slash.PAL[form]]
 
 
-# ------------------------------------------------------------------ streaks
+# ------------------------------------------------------------------ bolts (Veil Step)
+# Round 3 (Kyle 2026-12-13: "make the void streaks like random thunders, not just straight lines"): six zigzag bolt
+# shapes, stair-stepped pixel lightning along z (the dash), with a fork or two. Every box has its own 2 x 2 cell in a
+# shared 32 x 32 texture (variant v, box i -> cell v * 40 + i), so each crumble stage can erase single boxes: the
+# ends go first, then holes, then only the white-hot middle is left.
+BOLT_VARIANTS = 6
+BOLT_CELLS = 40
 
-def streak_texture(form: str, stage: str) -> Image.Image:
+
+def bolt_boxes(v: int):
+    """[(lo xyz, hi xyz, t)] in px around the origin, t = 0 middle of the bolt .. 1 its ends (forks count as 0.8+)."""
+    rng = np.random.default_rng(4100 + v * 17)
+    L = int(rng.integers(26, 40))
+    z = -L / 2
+    x = float(rng.integers(-2, 3))
+    y = float(rng.integers(-2, 3))
+    h = THICK / 2
+    boxes = []
+    while z < L / 2:
+        step = float(rng.integers(3, 7))
+        z1 = min(L / 2, z + step)
+        t = abs((z + z1) / 2) / (L / 2)
+        boxes.append(((x - h, y - h, z), (x + h, y + h, z1), t))
+        # jag: a sideways jump in x or y, joined by a connector box
+        if z1 < L / 2:
+            if rng.random() < 0.5:
+                nx = x + float(rng.choice([3, 4, 5])) * (-1 if x > 3 else 1 if x < -3 else float(rng.choice([-1, 1])))
+                boxes.append(((min(x, nx) - h, y - h, z1 - h), (max(x, nx) + h, y + h, z1 + h), t))
+                x = nx
+            else:
+                ny = y + float(rng.choice([3, 4, 5])) * (-1 if y > 3 else 1 if y < -3 else float(rng.choice([-1, 1])))
+                boxes.append(((x - h, min(y, ny) - h, z1 - h), (x + h, max(y, ny) + h, z1 + h), t))
+                y = ny
+            if rng.random() < 0.3 and len(boxes) < BOLT_CELLS - 4:   # a short fork
+                fx_, fy = x + float(rng.choice([-6, -5, 5, 6])), y + float(rng.choice([-5, -4, 4, 5]))
+                boxes.append(((min(x, fx_) - h, y - h, z1 - h), (max(x, fx_) + h, y + h, z1 + h), 0.85))
+                boxes.append(((fx_ - h, min(y, fy) - h, z1 - h), (fx_ + h, max(y, fy) + h, z1 + h), 0.95))
+        z = z1
+    return boxes[:BOLT_CELLS]
+
+
+def _cell(v: int, i: int):
+    k = v * BOLT_CELLS + i
+    return (k % 16) * 2, (k // 16) * 2
+
+
+def bolt_texture(form: str, stage: str) -> Image.Image:
     pal = _pal(form)
-    rng = np.random.default_rng(7 + STAGES.index(stage) * 31 + (form == "e") * 101)
     k = STAGES.index(stage)
-    im = Image.new("RGBA", (64, 16), (0, 0, 0, 0))
-    for b, (_, _, _, length) in enumerate(BARS):
-        L = int(length)
-        cut = int(L * (0.0, 0.18, 0.34, 0.45)[k])          # both ends eaten away
-        holes = (0.0, 0.15, 0.4, 0.8)[k]
-        for x in range(L):
-            if x < cut or x >= L - cut:
+    keep_t = (1.01, 0.72, 0.48, 0.26)[k]
+    holes = (0.0, 0.08, 0.25, 0.45)[k]
+    rng = np.random.default_rng(77 + k * 13 + (form == "e") * 5)
+    im = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    for v in range(BOLT_VARIANTS):
+        for i, (_, _, t) in enumerate(bolt_boxes(v)):
+            if t > keep_t or (k and rng.random() < holes):
                 continue
-            t = abs(x / max(1, L - 1) - 0.5) * 2              # 0 middle .. 1 ends
-            idx = 0 if t < 0.15 else 1 if t < 0.35 else 2 if t < 0.6 else 3 if t < 0.85 else 4
+            idx = 0 if t < 0.2 else 1 if t < 0.45 else 2 if t < 0.7 else 3 if t < 0.9 else 4
             if k >= 2:
                 idx = min(4, idx + 1)
-            for y in range(2):
-                if rng.random() < holes:
-                    continue
-                c = pal[idx] if not (y == 1 and idx < 2) else pal[idx + 1]
-                im.putpixel((x, b * 2 + y), c + (255,))
+            cx, cy = _cell(v, i)
+            for dx in range(2):
+                for dy in range(2):
+                    c = pal[idx] if dy == 0 or idx >= 3 else pal[idx + 1]
+                    im.putpixel((cx + dx, cy + dy), c + (255,))
     return im
 
 
-def _box_faces_bedrock(length: float, u_len: int, row: int):
-    """Per-face UVs for a bar: long faces show the strip, end caps a 2 x 2 bit of it."""
-    long_face = {"uv": [0, row], "uv_size": [u_len, 2]}
-    cap = {"uv": [u_len // 2, row], "uv_size": [2, 2]}
-    return {"north": dict(cap), "south": dict(cap), "east": dict(long_face), "west": dict(long_face),
-            "up": dict(cap), "down": dict(cap)}
-
-
-def streak_geometry(ident: str) -> dict:
+def bolt_geometry(v: int, ident: str) -> dict:
     cubes = []
-    for b, (x, y, z, length) in enumerate(BARS):
-        cubes.append({"origin": [x - THICK / 2, y - THICK / 2, z - length / 2], "size": [THICK, THICK, length],
-                      "uv": _box_faces_bedrock(length, int(length), b * 2)})
+    for i, (lo, hi, _) in enumerate(bolt_boxes(v)):
+        cx, cy = _cell(v, i)
+        size = [round(hi[a] - lo[a], 3) for a in range(3)]
+        face = {"uv": [cx, cy], "uv_size": [2, 2]}
+        cubes.append({"origin": [round(c, 3) for c in lo], "size": size,
+                      "uv": {f: dict(face) for f in ("north", "south", "east", "west", "up", "down")}})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
-        "description": {"identifier": ident, "texture_width": 64, "texture_height": 16,
-                        "visible_bounds_width": 5, "visible_bounds_height": 4, "visible_bounds_offset": [0, 0, 0]},
-        "bones": [{"name": "streaks", "pivot": [0, 0, 0], "cubes": cubes}]}]}
+        "description": {"identifier": ident, "texture_width": 32, "texture_height": 32,
+                        "visible_bounds_width": 4, "visible_bounds_height": 3, "visible_bounds_offset": [0, 0, 0]},
+        "bones": [{"name": "bolt", "pivot": [0, 0, 0], "cubes": cubes}]}]}
 
 
-def streak_java_elements(tex: str = "#s") -> list[dict]:
-    """Java: same bars, centred on [8, 8, 8]; UVs in 0..16 of a 64 x 16 texture (u x 0.25, v x 1)."""
+def bolt_java_elements(v: int, tex: str = "#s") -> list[dict]:
     els = []
-    for b, (x, y, z, length) in enumerate(BARS):
-        L = int(length)
-        lo = [8 + x - THICK / 2, 8 + y - THICK / 2, 8 + z - length / 2]
-        hi = [8 + x + THICK / 2, 8 + y + THICK / 2, 8 + z + length / 2]
-        v0, v1 = b * 2, b * 2 + 2
-        long_uv = [0, v0, L / 4, v1]
-        cap_uv = [L / 8, v0, L / 8 + 0.5, v1]
-        els.append({"from": [round(c, 3) for c in lo], "to": [round(c, 3) for c in hi], "shade": False,
-                    "faces": {"north": {"uv": cap_uv, "texture": tex}, "south": {"uv": cap_uv, "texture": tex},
-                              "east": {"uv": long_uv, "texture": tex}, "west": {"uv": long_uv, "texture": tex},
-                              "up": {"uv": cap_uv, "texture": tex}, "down": {"uv": cap_uv, "texture": tex}}})
+    for i, (lo, hi, _) in enumerate(bolt_boxes(v)):
+        cx, cy = _cell(v, i)
+        uv = [cx / 2, cy / 2, cx / 2 + 1, cy / 2 + 1]        # 32 px texture -> 16 units
+        els.append({"from": [round(8 + c, 3) for c in lo], "to": [round(8 + c, 3) for c in hi], "shade": False,
+                    "faces": {f: {"uv": uv, "texture": tex} for f in ("north", "south", "east", "west", "up", "down")}})
     return els
 
 
@@ -220,7 +250,7 @@ if __name__ == "__main__":
     tiles = []
     for form in ("n", "e"):
         for st in STAGES:
-            tiles.append(streak_texture(form, st).resize((256, 64), Image.NEAREST))
+            tiles.append(bolt_texture(form, st).resize((256, 256), Image.NEAREST).crop((0, 0, 256, 64)))
     W = 256 * 2 + 8
     im = Image.new("RGBA", (W + 4 * 168, 4 * 72), (40, 40, 48, 255))
     for i, t in enumerate(tiles):
