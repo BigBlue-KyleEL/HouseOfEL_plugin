@@ -34,8 +34,9 @@ GLINT_TEXELS = {6: 1, 12: 2}
 PALS = {
     "n": {"bands": [(242, 163, 58), (238, 106, 77), (224, 80, 143), (154, 76, 200)], "hi": (255, 250, 236),
           "glint": (255, 214, 110)},
+    # Sunset Shimmer (round 3, Kyle 2026-12-13: "add golden glitters"): warm bands + blinking gold glitter
     "s": {"bands": [(255, 186, 64), (250, 128, 48), (236, 78, 70), (214, 70, 118)], "hi": (255, 244, 205),
-          "glint": (255, 214, 110)},
+          "glint": (255, 214, 110), "glitter": (255, 222, 96), "glitter_rate": 0.07},
     "g": {"bands": [(255, 232, 140), (248, 204, 84), (232, 168, 48), (196, 128, 30)], "hi": (255, 253, 232),
           "glint": (255, 255, 255), "glitter": (255, 251, 214)},
 }
@@ -168,7 +169,7 @@ def atlas(d: int, pal: str, frame: int) -> Image.Image:
             col = spec["hi"] + (255,)
         elif (x, y) in glint:
             col = spec["glint"] + (255,)
-        elif "glitter" in spec and rng.random() < 0.09:
+        elif "glitter" in spec and rng.random() < spec.get("glitter_rate", 0.09):
             col = spec["glitter"] + (255,)
         im.putpixel((x, y), col)
     return im

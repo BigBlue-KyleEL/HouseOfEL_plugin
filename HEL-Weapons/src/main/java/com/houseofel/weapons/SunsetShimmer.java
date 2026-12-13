@@ -46,11 +46,12 @@ public final class SunsetShimmer implements BubbleStream.Hooks {
 
     @Override
     public void decorate(World w, Vector at) {
-        if (active(w) && ThreadLocalRandom.current().nextDouble() < s.sparkChance()) fx.sparks(w, at, 1, 0.3);
+        // round 3 (Kyle 2026-12-13: "not noticeable ... add golden glitters"): every bubble trails gold glitter
+        if (active(w) && ThreadLocalRandom.current().nextDouble() < s.sparkChance()) fx.sparks(w, at, 2, 0.35);
     }
 
     @Override
     public void decorateBig(World w, Vector at, double radius) {
-        if (active(w)) fx.sparks(w, at, 3, radius * 1.05);
+        if (active(w)) fx.sparks(w, at, 8, radius * 1.1);
     }
 }

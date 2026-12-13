@@ -537,7 +537,7 @@ public final class BubbleStream implements org.bukkit.event.Listener {
     private void trail(Bubble b, Vector next) {
         if (b.mote == null) b.mote = fx.mote(b.world, next, palette(b.world), com.houseofel.weapons.fx.BubbleFx.MOTE);
         else b.mote.move(next);
-        if (b.age % 3 == 0) hooks.decorate(b.world, next);
+        if (b.age % 2 == 0) hooks.decorate(b.world, next);
     }
 
     private void pop(World w, Vector at, boolean loud) {

@@ -269,8 +269,36 @@ public final class BubbleFx {
         }
         List<Player> java = javaViewers(at);
         if (java.isEmpty()) return;
-        Particle.DustOptions spark = new Particle.DustOptions(GLINT, 0.6f);
+        Particle.DustOptions spark = new Particle.DustOptions(GLINT, 0.9f);
         for (Player v : java) v.spawnParticle(Particle.DUST, at, n, r * 0.7, r * 0.7, r * 0.7, 0, spark, true);
+    }
+
+    /**
+     * Java only (round 3, Kyle 2026-12-13: "bubbles on Bubble Lift should also show on Java"): n small 3D bubbles on a
+     * disc of radius r that rise {@code height} blocks over {@code lifeTicks}. The client glides each one up on its own
+     * (one transformation with a long interpolation), so the server sends nothing per tick.
+     */
+    public void javaRisers(World w, Vector base, double r, double height, int n, int lifeTicks) {
+        Location at = base.toLocation(w);
+        List<Player> java = javaViewers(at);
+        if (java.isEmpty()) return;
+        ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        for (int i = 0; i < n; i++) {
+            double a = rnd.nextDouble(Math.PI * 2), d = r * Math.sqrt(rnd.nextDouble());
+            Vector p = base.clone().add(new Vector(Math.cos(a) * d, 0, Math.sin(a) * d));
+            double size = rnd.nextDouble(0.18, 0.3);
+            ItemDisplay disp = javaBall(w, p, "hel_weapons:fx/narashi_mote_n", size, java);
+            float s = (float) size;
+            float up = (float) (height * rnd.nextDouble(0.8, 1.0));
+            later(1, () -> {
+                if (!disp.isValid()) return;
+                disp.setInterpolationDelay(0);
+                disp.setInterpolationDuration(lifeTicks);
+                disp.setTransformation(new Transformation(new Vector3f(0, up, 0), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
+            });
+            later(lifeTicks + 1, disp::remove);
+        }
+        javaParticles += n * java.size();
     }
 
     /** Bubble Lift wind (Kyle 2026-12-13): pale streaks spiralling up the column, plus a little rising smoke. */

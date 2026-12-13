@@ -106,7 +106,11 @@ narashi:
     enabled: true
     radius: 1.5
     height: 12                  # blocks (round 2, Kyle 2026-12-13; was 8)
-    seconds: 6
+    # round 3 (Kyle 2026-12-13): it lifts while she holds, then holds everyone up on a raft they can walk on
+    max-cast-seconds: 20        # longest she can keep it lifting
+    cast-grace-ms: 400          # a gap in her hold shorter than this doesn't count as letting go
+    hold-seconds: 7             # after she lets go: a floor at the top (invisible barriers in empty air only)
+    raft-radius: 2.5            # blocks: the floor's size (about 5 x 5)
     levitation-level: 4         # Levitation IV rises about 4 blocks a second
     slow-falling-seconds: 6     # at the top, and for anyone leaving it mid-air or still in it when it ends
   deep-breath:                  # always on while she carries the staff: underwater allies near her get air back
@@ -139,7 +143,7 @@ narashi:
     enabled: true
     from-time: 11800            # world time (0-24000); /time set 12000 is mid-sunset
     to-time: 13800
-    spark-chance: 0.35          # per stream bubble, every 3rd tick of its flight
+    spark-chance: 1.0           # per stream bubble, every 2nd tick of its flight (round 3: gold glitter, was 0.35)
   lather:                       # soaping the same enemy stacks; each stack makes its chain pop hit harder
     max-stacks: 3
     stack-interval-ms: 750      # at most one new stack this often (a machine-gun burst is not an instant 3)

@@ -161,17 +161,30 @@ final class NarashiChecks {
         ctx.check(shield.shieldOf(ally) == 0 && ally.getHealth() < hp, "used up: popped, the rest went through");
     }
 
-    /** Bubble Lift: Levitation inside the column, Slow Falling (no Levitation) at the top, column ends on time. */
+    /**
+     * Bubble Lift (round 3): Levitation while casting, hover at the top, then (cast over) a raft of barriers at the top
+     * for hold-seconds that a rider stands on, then the raft is gone (air again) and the rider floats down.
+     */
     static void lift(NarashiTest.Ctx ctx, BubbleLift lift) {
         LivingEntity rider = ctx.mob(EntityType.ZOMBIE, 0, 0, 0);   // stand-in rider (players in play)
         UUID owner = UUID.randomUUID();
-        lift.open(owner, ctx.at.clone());
-        ctx.later(3, () -> ctx.check(rider.hasPotionEffect(PotionEffectType.LEVITATION), "Levitation inside the column"));
-        ctx.later(5, () -> rider.teleport(ctx.at.clone().add(0, lift.settings().height() - 0.3, 0)));
-        ctx.later(8, () -> ctx.check(rider.hasPotionEffect(PotionEffectType.SLOW_FALLING)
-                && !rider.hasPotionEffect(PotionEffectType.LEVITATION), "at the top: Slow Falling, no Levitation"));
-        ctx.later(lift.settings().ms() / 50 + 4, () -> ctx.check(!lift.columns.containsKey(owner), "column ended after "
-                + lift.settings().ms() / 1000.0 + " s"));
+        long cast = 1500;
+        BubbleLift.Column col = lift.open(owner, ctx.at.clone(), cast);
+        ctx.later(3, () -> ctx.check(rider.hasPotionEffect(PotionEffectType.LEVITATION), "Levitation while casting"));
+        ctx.later(5, () -> rider.teleport(ctx.at.clone().add(0, Math.floor(lift.settings().height()) + 0.2, 0)));
+        ctx.later(8, () -> ctx.check(!rider.hasPotionEffect(PotionEffectType.LEVITATION), "at the top: hovering, no Levitation"));
+        ctx.later(cast / 50 + 4, () -> {
+            ctx.check(!col.casting() && !col.raft.isEmpty(), "cast over: a raft of " + col.raft.size() + " barrier blocks");
+            ctx.check(col.raft.stream().allMatch(b -> b.getType() == org.bukkit.Material.BARRIER), "raft blocks are barriers");
+        });
+        ctx.later(cast / 50 + 30, () -> ctx.check(rider.getLocation().getY() >= col.top() - 0.3,
+                "the rider stands on the raft (" + BigBubble.round(rider.getLocation().getY() - col.base.getY()) + " up)"));
+        java.util.List<org.bukkit.block.Block> raft = new java.util.ArrayList<>(col.raft);
+        ctx.later(cast / 50 + lift.settings().holdMs() / 50 + 4, () -> {
+            ctx.check(!lift.columns.containsKey(owner), "gone after the " + lift.settings().holdMs() / 1000.0 + " s raft");
+            ctx.check(raft.stream().allMatch(b -> b.getType().isAir()), "raft blocks back to air");
+            ctx.check(rider.hasPotionEffect(PotionEffectType.SLOW_FALLING), "rider floats down (Slow Falling)");
+        });
     }
 
     /** Deep Breath: an underwater ally near her gets air back; one out of range does not. */
