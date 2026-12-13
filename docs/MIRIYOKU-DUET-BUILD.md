@@ -126,3 +126,12 @@ Pack 1.0.30. Dev backups: `plugin-backups/narashi-round3-miri2-20261213/`. Turn 
 | 2: buttons as see-through as the game's own | Skill buttons drawn at 60% (pressed 85%), matched by eye from his tablet photo (no vanilla UI files on this PC to copy the exact value). |
 | 3: single taps underwater still don't attack | The trace shows **why**: underwater, a single tap on open water reaches the server as nothing at all (a hold arrives as a "use" and works; taps near the seabed arrive as a block use + swing and work). The fallback can't act on an input that never arrives. Next: Geyser debug logging on for one test, to see whether the tablet sends a packet Geyser drops (fixable in our Geyser extension) or nothing (a Bedrock client limit). |
 | 4: over water, effects clear the water around them | The slash / smear / Crescent entities drew with `entity_alphablend`, which writes depth for the whole quad (see-through pixels too), so water behind them wasn't drawn. All hard-pixel effect entities now draw **cut-out** (`entity_alphatest`): same look, water stays. Narashi's 3D bubbles keep blending (half see-through film), so they may still clear water behind them: watch for it. |
+
+## Round 4 (2026-12-13) - pack 1.0.32
+- Veil Step bolts longer (38-48 px, the Java model limit) and stay twice as long (4 ticks a crumble stage).
+- Underwater single taps: the plugin trace showed fully-underwater taps reach Paper as nothing (surface taps arrive
+  as swings and work; holds arrive as a "use" and work). Geyser's debug mode doesn't log incoming packets, so
+  HEL-WeaponsExt got an **input tap** (`InputTap`): with `plugins/Geyser-Spigot/extensions/helweapons/input-tap`
+  present it logs the raw Bedrock input packets (`[input-tap]` in logs/latest.log) before Geyser handles them. One
+  underwater test shows whether the tap is sent and dropped (fixable in the extension) or never sent (a client
+  limit). Delete the file (and set `debug.trace-bedrock-input: false`) when done.

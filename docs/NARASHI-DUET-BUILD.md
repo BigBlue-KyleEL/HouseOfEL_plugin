@@ -252,3 +252,8 @@ Headless: `duet-test all` 117 OK / 0 FAIL (raft placed, stood on, removed, Slow 
 |---|---|
 | 1: letting go before the top dropped riders | Letting go no longer ends the lift: everyone still in it keeps rising (at most `finish-seconds` 5) and the raft appears once all are at the top; its 7 s start then. |
 | 2: Java lift = bubbles + grey smoke, not magical | Java now gets 5 **white foam** 3D bubbles every 3 ticks (was 2 sunset-coloured), and white sparkles drifting up in place of the grey smoke (Java's cloud swirl stays). |
+
+## Round 5 (2026-12-13)
+- Late riders: during the raft, anyone who steps into the column is carried up and set onto the raft (self-check:
+  a stand-in entering after the raft is up ends on it).
+- Java: no more grey smoke (the steam crumbs are Bedrock-only now, and Java's cloud swirl became white pixels).
