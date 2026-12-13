@@ -71,18 +71,21 @@ narashi:
       max: 24                   # ... up to this just before full
       speed: 1.0                # blocks a tick
       range: 10
-  purple:                       # fully fed: purple bubble with 3D gold dust
+  purple:                       # fully fed: a golden glittering bubble (round 2, Kyle 2026-12-13; was purple + gold cubes)
     auto-burst-seconds: 6       # Kyle 2026-11-05: nobody pops it -> Barrage on its own
     chain-pop: true             # its pop also chain-pops soaped enemies like any Big Bubble pop
-  barrage:                      # Bubble Barrage: bubbles rain down; enemies hit take damage, allies hit are healed
-    drops: 30
-    seconds: 2.5                # spread over this long
-    radius: 7                   # circle around the pop
-    fall-speed: 0.6             # blocks a tick
+  barrage:                      # Bubble Rain (round 2, Kyle 2026-12-13): the gold bubble STAYS up and drops arc out of it
+    drops: 140                  # over the whole rain (was 30)
+    seconds: 5                  # the bubble stays up raining this long, then bursts (was 2.5)
+    radius: 14                  # circle the drops land in, around the bubble (was 7)
+    arc-min-seconds: 0.55       # each drop's flight from the bubble to the ground (faster than the old fall)
+    arc-max-seconds: 0.85
+    fall-speed: 0.6             # unused since round 2 (drops arc now)
     damage: 3
     heal: 2                     # health points (1 heart)
     hit-radius: 0.8
-    max-drops: 60
+    hit-cooldown-seconds: 0.5   # one drop hit / heal per target per this long (so a crowd of drops can't stack up)
+    max-drops: 200              # in the air at once, server-wide
   bloom-pop:                    # real, permanent vanilla flowers grow under the Big Bubble as it rises (each feed)
     enabled: true
     per-feed: 1                 # tries per feed
@@ -102,7 +105,7 @@ narashi:
   lift:                         # Bubble Lift (crouch + hold): a bubble column at her feet the whole team can ride
     enabled: true
     radius: 1.5
-    height: 8                   # blocks
+    height: 12                  # blocks (round 2, Kyle 2026-12-13; was 8)
     seconds: 6
     levitation-level: 4         # Levitation IV rises about 4 blocks a second
     slow-falling-seconds: 6     # at the top, and for anyone leaving it mid-air or still in it when it ends
@@ -115,7 +118,8 @@ narashi:
     enabled: true
     seconds: 10                 # after the last bubble on it
     max: 3                      # carried at once per player
-    follow-distance: 3          # blocks behind her
+    follow-distance: 3          # blocks from her
+    turn-degrees-per-second: 60 # round 2: it drifts round to her back this fast (so she can turn and still see it)
     max-distance: 24            # farther than this from her: set down
     villagers: true             # villagers can be carried too (family server; Personal Weapons flagged trading-hall use)
     trap:                       # Bubble Trap: a fully-lathered hostile she keeps hitting floats helplessly

@@ -98,4 +98,30 @@ class BubbleRulesTest {
         assertFalse(BubbleRules.inColumn(2, 0, 3, 1.5, 8));
         assertFalse(BubbleRules.inColumn(0, 0, 8.5, 1.5, 8));
     }
+
+    @Test
+    void rainDropArcLandsWhereAimed() {
+        double g = 0.06;
+        for (int ticks : new int[]{4, 11, 17}) {
+            double[] v = BubbleRules.arcVelocity(0, 70, 0, 9, 62, -5, ticks, g);
+            double x = 0, y = 70, z = 0, vy = v[1];
+            for (int k = 0; k < ticks; k++) {
+                x += v[0];
+                y += vy;
+                z += v[2];
+                vy -= g;
+            }
+            assertEquals(9, x, 1e-9);
+            assertEquals(62, y, 1e-9);
+            assertEquals(-5, z, 1e-9);
+        }
+    }
+
+    @Test
+    void carryTurnsSlowlyTheShortWay() {
+        assertEquals(13, BubbleRules.turnToward(10, 100, 3), 1e-9);
+        assertEquals(7, BubbleRules.turnToward(10, 300, 3), 1e-9);       // short way is down through 0
+        assertEquals(358, BubbleRules.turnToward(1, 300, 3), 1e-9);      // wraps
+        assertEquals(100, BubbleRules.turnToward(99, 100, 3), 1e-9);     // never overshoots
+    }
 }

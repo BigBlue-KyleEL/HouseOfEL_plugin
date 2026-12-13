@@ -123,13 +123,13 @@ public final class NarashiTest {
                     plugin.getLogger().log(java.util.logging.Level.WARNING, "[narashi-test] " + e.getKey(), ex);
                 }
             }, start);
-            // tidy up 12 s after the part started (long enough for auto-bursts / barrages to finish)
+            // tidy up 15 s after the part started (long enough for an auto-burst + the 5 s Bubble Rain to finish)
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 ctx.spawned.forEach(m -> {
                     if (m.isValid()) m.remove();
                 });
                 ctx.report("done " + e.getKey());
-            }, start + 240);
+            }, start + 300);
             n++;
             delay += 10;
         }

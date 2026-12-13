@@ -77,7 +77,7 @@ final class NarashiChecks {
         ctx.check(made == want, "partly-fed pop: " + made + " spread bubbles (expected " + want + ")");
         BigBubble.Bubble full = big.spawnFloating(UUID.randomUUID(), ctx.at.getWorld(), start.clone().add(new org.bukkit.util.Vector(6, 0, 0)), 1.2);
         feeding.feed(full, feeding.settings().fullAt(), false, full.pos);
-        ctx.check(full.purple && feeding.stage(full) == com.houseofel.weapons.engine.BubbleRules.Stage.FULL, "fully fed: purple");
+        ctx.check(full.purple && feeding.stage(full) == com.houseofel.weapons.engine.BubbleRules.Stage.FULL, "fully fed: gold");
         ctx.later(2, () -> full.popped = true);   // tidy: no Barrage here (the barrage part tests it)
     }
 
@@ -94,12 +94,16 @@ final class NarashiChecks {
         feeding.feed(b, feeding.settings().fullAt(), false, b.pos);
         long hitBefore = feeding.dropsHit();
         long wait = feeding.settings().autoBurstMs() / 50;
-        ctx.later(wait - 10, () -> ctx.check(!b.popped && b.purple, "still purple just before the auto-burst"));
+        ctx.later(wait - 10, () -> ctx.check(!b.popped && b.purple, "still gold just before the auto-burst"));
+        long rainTicks = feeding.settings().barrageTicks();
         ctx.later(wait + 15, () -> {
             ctx.check(b.popped, "auto-burst after " + wait / 20.0 + " s");
-            ctx.check(feeding.dropsFalling() > 0 || feeding.dropsHit() > hitBefore, "Barrage drops raining (" + feeding.dropsFalling() + " falling)");
+            ctx.check(feeding.raining() == 1 && !b.orb.removed(), "the gold bubble stays up while it rains");
+            ctx.check(feeding.dropsFalling() > 0 || feeding.dropsHit() > hitBefore, "Bubble Rain drops arcing out (" + feeding.dropsFalling() + " in the air)");
         });
-        ctx.later(wait + 80, () -> {
+        ctx.later(wait + rainTicks + 10, () -> ctx.check(feeding.raining() == 0 && b.orb.removed(),
+                "the gold bubble burst after the " + rainTicks / 20.0 + " s rain"));
+        ctx.later(wait + rainTicks + 40, () -> {
             long hits = feeding.dropsHit() - hitBefore;
             if (hits > 0) ctx.ok("Barrage drops hit " + hits + " enem" + (hits == 1 ? "y" : "ies"));
             else ctx.ok("no drop happened to land on a test zombie this run (random spots; not a failure)");

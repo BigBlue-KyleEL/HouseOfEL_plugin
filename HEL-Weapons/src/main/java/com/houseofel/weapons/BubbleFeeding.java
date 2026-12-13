@@ -39,7 +39,8 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
     public record Settings(double fullAt, double risePerFeed, long sinkAfterMs, int spreadMin, int spreadMax,
                            double spreadSpeed, double spreadRange, long autoBurstMs, boolean barrageChainPop,
                            int drops, int barrageTicks, double barrageRadius, double fallSpeed, double dropDamage,
-                           double dropHeal, double dropHitRadius, int maxDrops) {
+                           double dropHeal, double dropHitRadius, int maxDrops, int arcMinTicks, int arcMaxTicks,
+                           long dropHitCooldownMs) {
         static Settings from(ConfigurationSection feeding, ConfigurationSection purple, ConfigurationSection barrage) {
             ConfigurationSection f = feeding == null ? new MemoryConfiguration() : feeding;
             ConfigurationSection p = purple == null ? new MemoryConfiguration() : purple;
@@ -48,25 +49,54 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
                     f.getLong("sink-after-ms", 1200), f.getInt("spread.min", 6), f.getInt("spread.max", 24),
                     f.getDouble("spread.speed", 1.0), f.getDouble("spread.range", 10),
                     Math.round(p.getDouble("auto-burst-seconds", 6) * 1000), p.getBoolean("chain-pop", true),
-                    b.getInt("drops", 30), (int) Math.round(b.getDouble("seconds", 2.5) * 20), b.getDouble("radius", 7),
+                    b.getInt("drops", 140), (int) Math.round(b.getDouble("seconds", 5) * 20), b.getDouble("radius", 14),
                     b.getDouble("fall-speed", 0.6), b.getDouble("damage", 3), b.getDouble("heal", 2),
-                    b.getDouble("hit-radius", 0.8), b.getInt("max-drops", 60));
+                    b.getDouble("hit-radius", 0.8), b.getInt("max-drops", 200),
+                    (int) Math.round(b.getDouble("arc-min-seconds", 0.55) * 20),
+                    (int) Math.round(b.getDouble("arc-max-seconds", 0.85) * 20),
+                    Math.round(b.getDouble("hit-cooldown-seconds", 0.5) * 1000));
         }
     }
 
-    /** One falling Barrage bubble. */
+    /** One Bubble Rain drop: arcs out of the gold bubble down to a spot on the ground (round 2, Kyle 2026-12-13). */
     private static final class Drop {
         final UUID owner;
         final World world;
-        Vector pos;
+        Vector pos, vel;
         int age;
+        BubbleFx.Mote mote;
 
-        Drop(UUID owner, World world, Vector pos) {
+        Drop(UUID owner, World world, Vector pos, Vector vel) {
             this.owner = owner;
             this.world = world;
             this.pos = pos;
+            this.vel = vel;
         }
     }
+
+    /** A popped gold bubble that stays up while it rains, then bursts (round 2: "the Big Bubble should still remain"). */
+    private static final class Rain {
+        final UUID owner;
+        final World world;
+        final Vector pos;
+        final double radius;
+        final BubbleFx.Orb orb;
+        final int ticks, total;
+        int age, made;
+
+        Rain(BigBubble.Bubble b, int ticks, int total) {
+            this.owner = b.owner;
+            this.world = b.world;
+            this.pos = b.pos.clone();
+            this.radius = b.radius;
+            this.orb = b.orb;
+            this.ticks = ticks;
+            this.total = total;
+        }
+    }
+
+    /** Drop gravity, blocks per tick per tick. */
+    static final double DROP_GRAVITY = 0.06;
 
     private final Plugin plugin;
     private final Settings s;
@@ -75,6 +105,9 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
     private final Sweep sweep;
     private final BubbleFx fx;
     private final List<Drop> drops = new ArrayList<>();
+    private final List<Rain> rains = new ArrayList<>();
+    /** Drop hits per target (owner + target), so a crowd of drops can't hit one mob every tick. */
+    private final java.util.Map<String, Long> lastDropHit = new java.util.HashMap<>();
     /** Something that wants to know about every feed (Bloom Pop). */
     private java.util.function.BiConsumer<BigBubble.Bubble, Vector> onFeed = (b, at) -> { };
     private long feeds, barrages, dropsHit, heals;
@@ -150,10 +183,10 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
             b.purple = true;
             b.purpleAt = now;
             b.orb.gold(true);
-            b.world.playSound(b.location(), "block.amethyst_block.resonate", 1f, 1.2f);
+            b.world.playSound(b.location(), "block.amethyst_block.resonate", 1f, 1.6f);
             b.world.playSound(b.location(), "block.amethyst_cluster.break", 0.8f, 1.6f);
             fx.chunks(b.world, b.pos, "gold", 10, b.radius, 2.5, 0.1, 0.3, 1);
-            plugin.getLogger().info("[big_bubble] fully fed: purple (auto-burst in " + s.autoBurstMs() / 1000.0 + " s)");
+            plugin.getLogger().info("[big_bubble] fully fed: gold (auto-burst in " + s.autoBurstMs() / 1000.0 + " s)");
         }
         onFeed.accept(b, at);
     }
@@ -199,72 +232,151 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
                 + (int) s.fullAt() + (b.notesFed > 0 ? ", " + BigBubble.round(b.notesFed) + " by notes" : "") + ")");
     }
 
-    /** Fully fed: Bubble Barrage. Drops rain from the bubble's height over a circle for barrage seconds. */
+    /**
+     * Fully fed: Bubble Rain (round 2, Kyle 2026-12-13). The gold bubble stops and STAYS for the whole rain; drops arc
+     * out of it down to random spots in a circle of barrage radius (14) for barrage seconds (5), then it bursts.
+     */
     @Override
     public void barrage(BigBubble.Bubble b, Player owner) {
         barrages++;
         Location c = b.location();
-        fx.chunks(b.world, b.pos, "p", 30, b.radius, 6.5, 0.16, 0.4, -8);
-        fx.chunks(b.world, b.pos, "gold", 12, b.radius, 4, 0.11, 0.35, -5);
-        b.world.playSound(c, "block.amethyst_block.break", 1.2f, 0.8f);
-        b.world.playSound(c, "block.bubble_column.bubble_pop", 1.2f, 0.5f);
-        int total = s.drops(), ticks = Math.max(1, s.barrageTicks());
-        for (int i = 0; i < total; i++) {
-            long when = (long) i * ticks / total;
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (drops.size() >= s.maxDrops()) return;
-                ThreadLocalRandom r = ThreadLocalRandom.current();
-                double a = r.nextDouble(Math.PI * 2), d = Math.sqrt(r.nextDouble()) * s.barrageRadius();
-                Vector start = b.pos.clone().add(new Vector(Math.cos(a) * d, r.nextDouble(0.3, 1.8), Math.sin(a) * d));
-                drops.add(new Drop(b.owner, b.world, start));
-            }, when);
-        }
-        plugin.getLogger().info("[big_bubble] Bubble Barrage #" + barrages + ": " + total + " drops over " + ticks / 20.0 + " s");
+        b.orbKept = true;
+        fx.chunks(b.world, b.pos, "gold", 16, b.radius, 3.5, 0.11, 0.35, -2);
+        b.world.playSound(c, "block.amethyst_block.resonate", 1.2f, 0.8f);
+        b.world.playSound(c, "block.bubble_column.whirlpool_inside", 1f, 1.4f);
+        rains.add(new Rain(b, Math.max(1, s.barrageTicks()), s.drops()));
+        plugin.getLogger().info("[big_bubble] Bubble Rain #" + barrages + ": " + s.drops() + " drops over "
+                + s.barrageTicks() / 20.0 + " s, radius " + s.barrageRadius());
     }
 
     private void dropTick() {
-        if (drops.isEmpty()) return;
-        Vector down = new Vector(0, -1, 0);
-        for (Iterator<Drop> it = drops.iterator(); it.hasNext(); ) {
-            Drop d = it.next();
+        for (Iterator<Rain> it = rains.iterator(); it.hasNext(); ) {
+            Rain r = it.next();
             try {
-                if (!fall(d, down)) it.remove();
+                if (!rain(r)) it.remove();
             } catch (RuntimeException e) {
                 it.remove();
-                plugin.getLogger().log(java.util.logging.Level.WARNING, "[big_bubble] barrage drop failed", e);
+                r.orb.remove();
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "[big_bubble] rain failed", e);
             }
         }
+        if (drops.isEmpty()) return;
+        for (Iterator<Drop> it = drops.iterator(); it.hasNext(); ) {
+            Drop d = it.next();
+            boolean alive;
+            try {
+                alive = fly(d);
+            } catch (RuntimeException e) {
+                alive = false;
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "[big_bubble] rain drop failed", e);
+            }
+            if (!alive) {
+                it.remove();
+                if (d.mote != null) d.mote.remove();
+            }
+        }
+        if (drops.isEmpty()) lastDropHit.clear();
+    }
+
+    /** One tick of a raining gold bubble: a gentle bob, its share of drops. @return false when it burst. */
+    private boolean rain(Rain r) {
+        r.age++;
+        Vector at = r.pos.clone().add(new Vector(0, Math.sin(r.age / 6.0) * 0.06, 0));
+        r.orb.move(at, new Vector(), r.radius, BubbleFx.Pal.G);
+        int due = (int) Math.min(r.total, Math.round((double) r.total * r.age / r.ticks));
+        for (; r.made < due; r.made++) {
+            if (drops.size() >= s.maxDrops()) continue;
+            launch(r, at);
+        }
+        if (r.age % 6 == 0) r.world.playSound(at.toLocation(r.world), "block.bubble_column.bubble_pop", 0.5f, 1.4f + r.age % 5 * 0.1f);
+        if (r.age < r.ticks) return true;
+        r.orb.remove();
+        Location l = at.toLocation(r.world);
+        fx.chunks(r.world, at, "gold", 30, r.radius, 6.5, 0.16, 0.4, -8);
+        fx.chunks(r.world, at, "foam", 12, r.radius * 0.7, 4.5, 0.11, 0.35, -6);
+        r.world.playSound(l, "block.amethyst_block.break", 1.2f, 0.8f);
+        r.world.playSound(l, "block.bubble_column.bubble_pop", 1.2f, 0.5f);
+        return false;
+    }
+
+    /** A drop leaves the bubble's surface on a ballistic arc that lands on a random spot of the rain circle. */
+    private void launch(Rain r, Vector centre) {
+        ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        double a = rnd.nextDouble(Math.PI * 2), dist = Math.sqrt(rnd.nextDouble()) * s.barrageRadius();
+        Vector land = ground(r.world, centre.getX() + Math.cos(a) * dist, centre.getY(), centre.getZ() + Math.sin(a) * dist);
+        Vector out = new Vector(Math.cos(a), 0.35, Math.sin(a)).normalize();
+        Vector start = centre.clone().add(out.multiply(r.radius * 0.95));
+        int t = rnd.nextInt(Math.min(s.arcMinTicks(), s.arcMaxTicks()), Math.max(s.arcMinTicks(), s.arcMaxTicks()) + 1);
+        t = Math.max(4, t);
+        double[] v = BubbleRules.arcVelocity(start.getX(), start.getY(), start.getZ(), land.getX(), land.getY(), land.getZ(),
+                t, DROP_GRAVITY);
+        Vector vel = new Vector(v[0], v[1], v[2]);
+        drops.add(new Drop(r.owner, r.world, start, vel));
+    }
+
+    /** The first solid block top below (x, fromY, z), at most 40 blocks down. */
+    private static Vector ground(World w, double x, double fromY, double z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        int y = (int) Math.floor(fromY);
+        for (int k = 0; k < 40 && y > w.getMinHeight(); k++, y--) {
+            Block b = w.getBlockAt(bx, y - 1, bz);
+            if (b.getType().isSolid() || b.isLiquid()) return new Vector(x, y, z);
+        }
+        return new Vector(x, fromY - 40, z);
     }
 
     /** One tick of one drop. @return false when it splashed. */
-    private boolean fall(Drop d, Vector down) {
+    private boolean fly(Drop d) {
         if (++d.age > 80) return false;
         Location at = d.pos.toLocation(d.world);
         double r = s.dropHitRadius();
+        long now = System.currentTimeMillis();
         for (Entity e : d.world.getNearbyEntities(at, r, r + 0.5, r)) {
             if (sweep.hittable(e)) {
-                big.hurt((LivingEntity) e, Bukkit.getPlayer(d.owner), s.dropDamage());
-                fx.hitPop(d.world, d.pos, BubbleFx.Pal.P);
-                d.world.playSound(at, "block.bubble_column.bubble_pop", 0.7f, 1.1f);
+                if (ready(d.owner, e, now)) big.hurt((LivingEntity) e, Bukkit.getPlayer(d.owner), s.dropDamage());
+                splash(d);
                 dropsHit++;
                 return false;
             }
             if (e instanceof Player ally && !ally.hasMetadata("NPC") && !ally.isDead()) {
-                heal(ally);
-                ThreatService.record(Bukkit.getPlayer(d.owner), com.houseofel.weapons.engine.SkillTag.SUPPORT, "Barrage heal");
-                fx.chunks(d.world, ally.getLocation().add(0, 1, 0).toVector(), "gold", 6, 0.35, 1.5, 0.08, 0.35, 2.5);
-                d.world.playSound(at, "block.amethyst_block.chime", 0.8f, 1.5f);
+                if (ready(d.owner, e, now)) {
+                    heal(ally);
+                    ThreatService.record(Bukkit.getPlayer(d.owner), com.houseofel.weapons.engine.SkillTag.SUPPORT, "Barrage heal");
+                    fx.chunks(d.world, ally.getLocation().add(0, 1, 0).toVector(), "gold", 6, 0.35, 1.5, 0.08, 0.35, 2.5);
+                    d.world.playSound(at, "block.amethyst_block.chime", 0.8f, 1.5f);
+                }
+                splash(d);
                 return false;
             }
         }
-        Vector next = d.pos.clone().add(down.clone().multiply(s.fallSpeed()));
+        Vector next = d.pos.clone().add(d.vel);
+        d.vel = d.vel.clone().setY(d.vel.getY() - DROP_GRAVITY);
         Block block = d.world.getBlockAt(next.toLocation(d.world));
         if (block.getType().isSolid() || block.isLiquid()) {
-            fx.hitPop(d.world, d.pos, BubbleFx.Pal.P);
+            splash(d);
             return false;
         }
-        fx.streamBubble(d.world, next, down, s.fallSpeed(), BubbleFx.Pal.P);
+        if (d.mote == null) d.mote = fx.mote(d.world, next, BubbleFx.Pal.G, BubbleFx.DROP);
+        else d.mote.move(next);
         d.pos = next;
+        return true;
+    }
+
+    private void splash(Drop d) {
+        if (d.mote != null) {
+            d.mote.pop();
+            d.mote = null;
+        } else {
+            fx.hitPop(d.world, d.pos, BubbleFx.Pal.G);
+        }
+    }
+
+    /** One drop hit per target every hit-cooldown (a crowd of drops landing on one mob doesn't stack up). */
+    private boolean ready(UUID owner, Entity e, long now) {
+        String key = owner + ":" + e.getUniqueId();
+        Long last = lastDropHit.get(key);
+        if (last != null && now - last < s.dropHitCooldownMs()) return false;
+        lastDropHit.put(key, now);
         return true;
     }
 
@@ -279,6 +391,10 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
         return drops.size();
     }
 
+    public int raining() {
+        return rains.size();
+    }
+
     long dropsHit() {
         return dropsHit;
     }
@@ -289,6 +405,11 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
 
     @Override
     public void clear() {
+        drops.forEach(d -> {
+            if (d.mote != null) d.mote.remove();
+        });
         drops.clear();
+        rains.forEach(r -> r.orb.remove());
+        rains.clear();
     }
 }

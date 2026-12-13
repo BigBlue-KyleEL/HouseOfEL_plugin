@@ -131,4 +131,23 @@ public final class BubbleRules {
     public static boolean inColumn(double dx, double dz, double dyFromBase, double radius, double height) {
         return dx * dx + dz * dz <= radius * radius && dyFromBase >= -0.5 && dyFromBase <= height;
     }
+
+    /**
+     * Bubble Rain (round 2): the per-tick velocity that carries a drop from (sx, sy, sz) to (tx, ty, tz) in exactly
+     * {@code ticks} ticks when each tick it moves by its velocity and then loses {@code g} of vertical speed.
+     */
+    public static double[] arcVelocity(double sx, double sy, double sz, double tx, double ty, double tz, int ticks, double g) {
+        int t = Math.max(1, ticks);
+        return new double[]{(tx - sx) / t, (ty - sy + g * t * (t - 1) / 2.0) / t, (tz - sz) / t};
+    }
+
+    /**
+     * Bubble Carry (round 2): turns an angle (degrees) toward a target angle by at most {@code maxStep} degrees, the
+     * short way round. Result in [0, 360).
+     */
+    public static double turnToward(double current, double target, double maxStep) {
+        double diff = ((target - current) % 360 + 540) % 360 - 180;   // -180..180
+        double step = Math.max(-maxStep, Math.min(maxStep, diff));
+        return ((current + step) % 360 + 360) % 360;
+    }
 }
