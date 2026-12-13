@@ -61,6 +61,7 @@ public final class BubbleFx {
         }
     }
 
+    private static final Particle.DustOptions WIND_WHITE = new Particle.DustOptions(Color.fromRGB(250, 250, 255), 0.9f);
     private static final Color FOAM = Color.fromRGB(236, 226, 246), FOAM_HI = Color.fromRGB(255, 255, 255),
             GLINT = Color.fromRGB(255, 214, 110);
     /** Stream bubble and Barrage drop diameters (blocks). */
@@ -180,6 +181,16 @@ public final class BubbleFx {
         int count = Math.max(2, n / 2);
         for (Player v : java) v.spawnParticle(Particle.ITEM, at, count, r * 0.5, r * 0.5, r * 0.5, spd * 0.04, crumb, true);
         javaParticles += count * java.size();
+    }
+
+    /** {@link #chunks} for Bedrock viewers only (Java's item crumbs of some sheets look like grey smoke). */
+    public void bedrockChunks(World w, Vector pos, String sheet, int n, double r, double spd, double px, double life, double g) {
+        Location at = pos.toLocation(w);
+        if (bedrock(at)) {
+            BedrockFx.particleVars(at, "hel_weapons:pop_" + sheet, viewRange, Map.of("n", (double) n, "r", r,
+                    "spd", spd, "px", px, "life", life, "g", g));
+            bedrockParticles++;
+        }
     }
 
     /**
@@ -315,10 +326,8 @@ public final class BubbleFx {
         for (int i = 0; i < n; i++) {
             double a = rnd.nextDouble(Math.PI * 2), d = r * rnd.nextDouble(0.5, 1.0);
             Location p = at.clone().add(Math.cos(a) * d, rnd.nextDouble(0, height * 0.5), Math.sin(a) * d);
-            // count 0 = the offsets are the motion: a swirl (tangent) plus up
-            for (Player v : java) {
-                v.spawnParticle(Particle.CLOUD, p, 0, -Math.sin(a) * 0.12, 0.35, Math.cos(a) * 0.12, 1, null, true);
-            }
+            // round 5: white pixels swirling up (Java's cloud particle read as grey smoke)
+            for (Player v : java) v.spawnParticle(Particle.DUST, p, 2, 0.12, 0.3, 0.12, 0, WIND_WHITE, true);
         }
         // round 4 (Kyle 2026-12-13: Java's grey smoke "doesn't look magical"): white sparkles drifting up instead
         for (int i = 0; i < 2; i++) {

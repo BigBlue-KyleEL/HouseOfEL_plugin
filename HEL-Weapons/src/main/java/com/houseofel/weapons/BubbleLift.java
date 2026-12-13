@@ -156,6 +156,7 @@ public final class BubbleLift implements BubbleStream.Hooks {
                     continue;
                 }
                 if (c.casting()) ride(c);
+                else board(c);
                 draw(c);
             } catch (RuntimeException e) {
                 plugin.getLogger().log(Level.WARNING, "[bubble_lift] tick failed; closing it", e);
@@ -197,6 +198,29 @@ public final class BubbleLift implements BubbleStream.Hooks {
                     le.removePotionEffect(PotionEffectType.LEVITATION);
                     slowFall(le);
                 }
+            }
+        }
+    }
+
+    /**
+     * Raft phase (round 5, Kyle 2026-12-13: "players who want to follow should be lifted as well"): anyone who steps
+     * into the column later is carried up too, and set onto the raft when they get near it (never pushed into it).
+     */
+    private void board(Column c) {
+        double r = s.radius(), h = c.top() - c.base.getY();
+        for (Entity e : c.world.getNearbyEntities(c.base.clone().add(0, h / 2, 0), r + 1, h / 2 + 1, r + 1)) {
+            if (!(e instanceof LivingEntity le) || !rider(e)) continue;
+            Location l = le.getLocation();
+            double dy = l.getY() - c.base.getY();
+            if (dy >= h - 0.3 || !BubbleRules.inColumn(l.getX() - c.base.getX(), l.getZ() - c.base.getZ(), dy, r, h)) continue;
+            c.riding.add(le.getUniqueId());
+            le.setFallDistance(0);
+            if (dy >= h - 2.3) {   // just under the raft: onto it
+                le.removePotionEffect(PotionEffectType.LEVITATION);
+                l.setY(c.top() + 0.01);
+                le.teleport(l);
+            } else {
+                le.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, 6, s.levitationLevel() - 1, true, false, false));
             }
         }
     }
@@ -279,7 +303,8 @@ public final class BubbleLift implements BubbleStream.Hooks {
             fx.javaRisers(c.world, base.clone().add(new Vector(0, 0.2, 0)), s.radius() * 0.9, h, 5, (int) (h / spd * 20));
         }
         if (ticks % 4 == 0) fx.wind(c.world, base.clone().add(new Vector(0, 0.1, 0)), s.radius() * 0.95, h, 4);
-        if (ticks % 10 == 0) fx.chunks(c.world, base.clone().add(new Vector(0, 0.4, 0)), "steam", 5, s.radius() * 0.7, 1.2, 0.1, 0.8, 2.5);
+        // steam puffs on Bedrock only (round 5, Kyle: Java's grey smoke "feels dirty")
+        if (ticks % 10 == 0) fx.bedrockChunks(c.world, base.clone().add(new Vector(0, 0.4, 0)), "steam", 5, s.radius() * 0.7, 1.2, 0.1, 0.8, 2.5);
         if (!c.casting() && ticks % 3 == 0) {   // the raft: a foam floor at the top
             fx.mini(c.world, base.clone().add(new Vector(0, h + 0.05, 0)), 8, s.raftRadius(), 0.15, 0, 0.6, 0.22);
         }
