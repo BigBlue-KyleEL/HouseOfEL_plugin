@@ -81,6 +81,7 @@ public final class BubbleLift implements BubbleStream.Hooks {
     }
 
     Column open(UUID owner, Location at) {
+        ThreatService.record(Bukkit.getPlayer(owner), com.houseofel.weapons.engine.SkillTag.UTILITY, "Bubble Lift");
         Location base = at.getBlock().getLocation().add(0.5, 0, 0.5);
         Column c = new Column(owner, base, System.currentTimeMillis() + s.ms());
         columns.put(owner, c);

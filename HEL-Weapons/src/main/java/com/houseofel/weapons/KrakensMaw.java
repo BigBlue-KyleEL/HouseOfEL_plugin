@@ -107,6 +107,7 @@ public final class KrakensMaw implements Listener {
                     + " / " + Math.round(s.max()), net.kyori.adventure.text.format.TextColor.color(0x4696DC)));
             return;
         }
+        ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.CONTROL, "Kraken's Maw");
         HadalKnell.Anchor a = hadal.anchor(p);
         Location at;
         if (a.state == HadalKnell.State.HAND || a.state == HadalKnell.State.CARRIED) {

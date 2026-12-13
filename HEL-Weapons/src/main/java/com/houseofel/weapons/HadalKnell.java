@@ -354,6 +354,7 @@ public final class HadalKnell implements Listener {
             a.state = State.HOOKED;
             a.vel = new Vector();
             feedPressure(a.owner, 5);
+            ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.CONTROL, "hook");
             p.getWorld().playSound(e.getLocation(), "block.chain.place", 1f, 0.7f);
             return;
         }
@@ -461,6 +462,7 @@ public final class HadalKnell implements Listener {
         }
         snares += a.snared.size();
         if (!a.snared.isEmpty()) feedPressure(a.owner, 10.0 * a.snared.size());
+        if (!a.snared.isEmpty()) ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.CONTROL, "snare");
         a.world.playSound(a.pos.toLocation(a.world), "block.chain.hit", 1f, 0.5f);
         drawTaut(a, p);
     }

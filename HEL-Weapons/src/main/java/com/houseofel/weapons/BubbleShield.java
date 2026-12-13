@@ -70,6 +70,7 @@ public final class BubbleShield implements Listener, BubbleStream.Hooks {
         boolean fresh = !shields.containsKey(ally.getUniqueId());
         give(ally, System.currentTimeMillis());
         if (fresh) {
+            ThreatService.record(shooter, com.houseofel.weapons.engine.SkillTag.SUPPORT, "Bubble Shield");
             plugin.getLogger().info("[bubble_shield] " + shooter.getName() + " shields " + ally.getName());
             ally.sendActionBar(net.kyori.adventure.text.Component.text("Bubble Shield",
                     net.kyori.adventure.text.format.TextColor.color(0xE0508F)));

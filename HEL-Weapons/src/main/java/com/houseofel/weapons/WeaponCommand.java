@@ -27,6 +27,8 @@ public final class WeaponCommand implements TabExecutor {
     static final String ADMIN = "houseofel.weapons.admin";
     /** Set by HELWeapons once Narashi's kit is up. */
     static NarashiTest narashiTest;
+    /** Set by HELWeapons: the shared threat system. */
+    static ThreatService threat;
 
     private final WeaponRegistry weapons;
     private final WeaponItems items;
@@ -57,6 +59,12 @@ public final class WeaponCommand implements TabExecutor {
             case "form" -> form(sender, args);
             case "info" -> info(sender, args);
             case "fxtest" -> fxtest(sender, args);
+            case "threat" -> {   // /hel weapon threat [player]: who the enemies are looking at
+                if (threat == null) { sender.sendMessage("Threat system is off."); return true; }
+                var targets = args.length > 1 ? java.util.List.of(Bukkit.getPlayerExact(args[1])) : java.util.List.copyOf(Bukkit.getOnlinePlayers());
+                if (targets.isEmpty() || targets.get(0) == null) { sender.sendMessage("Nobody to show."); return true; }
+                for (Player t : targets) sender.sendMessage(threat.describe(t));
+            }
             case "narashi-test", "duet-test" -> {   // Narashi Duet 2026-12-11: headless code-path checks of the Sunset Bubbler kit
                 if (narashiTest != null) narashiTest.run(sender, args);
             }
@@ -214,7 +222,7 @@ public final class WeaponCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (sender instanceof Player && !sender.hasPermission(ADMIN)) return List.of();
         List<String> out = new ArrayList<>();
-        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test"));
+        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test", "threat"));
         else if (args[0].equalsIgnoreCase("pact") && args.length == 3) {
             out.add("none");
             Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));

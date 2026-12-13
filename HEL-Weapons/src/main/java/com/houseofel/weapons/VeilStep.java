@@ -135,6 +135,7 @@ public final class VeilStep implements Listener {
         double distance = eclipse ? settings.veilStepEclipseDistance : settings.veilStepDistance;
         if (!onGround) airDashUsed.add(id);
         st.cooldowns.start(COOLDOWN, now, settings.veilStepCooldownMs);
+        ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.UTILITY, "Veil Step");
         invulnerableUntil.put(id, now + settings.veilStepInvulnerableMs);
         Location start = p.getLocation();
         Dash dash = new Dash(dir.x(), dir.z(), VeilStepRules.perTick(distance, settings.veilStepDashTicks),

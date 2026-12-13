@@ -56,6 +56,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private final java.util.Set<UUID> heldLastTick = ConcurrentHashMap.newKeySet();
     private PlatformService platforms;
     private BubbleStream bubbleStream;
+    private ThreatService threat;
     private com.houseofel.weapons.fx.BubbleFx bubbleFx;
     private BigBubble bigBubble;
     private BubbleFeeding bubbleFeeding;
@@ -147,6 +148,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
 
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
+        // shared threat / aggro (Masterfile 3.A; Claude Duet 2026-12-12): skills call ThreatService.record
+        threat = new ThreatService(this, ThreatService.Settings.from(cfg.getConfigurationSection("threat")));
+        pm.registerEvents(threat, this);
         bubbleFx = new com.houseofel.weapons.fx.BubbleFx(this, platforms, cfg.getDouble("narashi.effects.view-range", 64));
         bubbleStream = new BubbleStream(this, cfg.getConfigurationSection("bubble-stream"), sweep, items, NARASHI_STAFF, bubbleFx);
         pm.registerEvents(bubbleStream, this);
@@ -313,6 +317,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(pack, this);
 
         core = (HELCore) pm.getPlugin("HEL-Core");
+        WeaponCommand.threat = threat;
         core.registerSubcommand("weapon", new WeaponCommand(weapons, items, forms, settings, this::state, pact));
 
         getServer().getOnlinePlayers().forEach(this::load);
@@ -342,6 +347,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bubbleCarry != null) bubbleCarry.clear();
         if (twinRifts != null) twinRifts.clear();
         if (hadal != null) hadal.clear();
+        if (threat != null) threat.clear();
         if (krakensMaw != null) krakensMaw.clear();
         if (anchorBoat != null) anchorBoat.clear();
         if (sonicSpeed != null) sonicSpeed.clear();

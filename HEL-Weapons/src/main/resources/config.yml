@@ -300,6 +300,20 @@ hadal:
   skipping-stone: {enabled: true, max-skips: 4, min-speed: 0.5, max-pitch: 20}   # low tap throws (aim within 20 degrees of level) skip on water
   anchor-boat: {enabled: true, speed: 0.25}   # throw the anchor into water, jump on, W / S to sail, sneak off
 
+# Shared threat / aggro (Masterfile Section 3.A; built by Claude Duet 2026-12-12). Utility / Support / Control / Tank
+# actions of every weapon add 1 to the player's threat for the current fight (Damage doesn't). Past the threshold,
+# hostile mobs already in the fight switch to them; among players past it the highest wins; no decay inside a fight.
+# Ship's Bell forces its target for its taunt time regardless. /hel weapon threat shows the counters.
+threat:
+  enabled: true
+  threshold: 3                  # Masterfile: "e.g. 3 uses"
+  idle-reset-seconds: 30        # a fight ends after this long with no damage dealt or taken: counters back to 0
+  range: 24                     # enemies within this of the player are re-targeted
+  announce: true                # "Enemies have noticed you" on the action bar when you cross the threshold
+  archetypes:                   # holder: weighs Control + Tank (stays on tanks); diver: Support + Utility; others: all
+    holder: [ZOMBIE, HUSK, DROWNED, VINDICATOR, PIGLIN_BRUTE, RAVAGER, WARDEN, ZOGLIN, HOGLIN]
+    diver: [SPIDER, CAVE_SPIDER, PHANTOM, VEX, WITCH, BLAZE, BREEZE]
+
 # Reaping Arc: 2-hit combo of alternating horizontal slashes.
 #   java-clip     = what Java viewers see (Better Combat: swing_right = right->left, swing_left = left->right)
 #   bedrock-clip  = Blockbench clip animation.hel_weapons.tp.<clip> for Bedrock viewers: "swing" is Kyle's right->left,

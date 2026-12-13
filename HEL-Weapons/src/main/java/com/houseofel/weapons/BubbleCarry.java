@@ -154,6 +154,7 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
     }
 
     private void start(LivingEntity mob, Held h) {
+        ThreatService.record(Bukkit.getPlayer(h.owner), h.trap ? com.houseofel.weapons.engine.SkillTag.CONTROL : com.houseofel.weapons.engine.SkillTag.UTILITY, h.trap ? "Bubble Trap" : "Bubble Carry");
         held.put(mob.getUniqueId(), h);
         mob.addScoreboardTag(TAG);
         mob.setGravity(false);

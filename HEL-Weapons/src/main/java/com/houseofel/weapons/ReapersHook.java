@@ -136,6 +136,7 @@ public final class ReapersHook implements Listener {
                 eclipse ? settings.hookEclipseRange : settings.hookRange, eclipse);
         hooks.put(id, hook);
         st.cooldowns.start(COOLDOWN, now, settings.hookCooldownMs);
+        ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.UTILITY, "Reaper's Hook");
         throwsCount++;
         World w = p.getWorld();
         w.playSound(eye, "entity.fishing_bobber.throw", 0.9f, 0.6f);

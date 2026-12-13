@@ -170,6 +170,7 @@ public final class PactService implements Listener {
             com.houseofel.weapons.fx.BedrockFx.hurt(holder);   // Bedrock viewers, her own screen included
             holder.getWorld().playSound(holder.getLocation(), "entity.player.hurt", 0.8f, 1.0f);
         }
+        ThreatService.record(holder, com.houseofel.weapons.engine.SkillTag.SUPPORT, "Pact");   // protecting = support threat
         // Umbra from the FULL spared amount; reaching max while holding Normal transforms as usual
         double umbra = settings.pactUmbra(p.spared(), p.eclipse());
         if (umbra > 0) {

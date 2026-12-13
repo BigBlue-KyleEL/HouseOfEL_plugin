@@ -251,6 +251,7 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
             }
             if (e instanceof Player ally && !ally.hasMetadata("NPC") && !ally.isDead()) {
                 heal(ally);
+                ThreatService.record(Bukkit.getPlayer(d.owner), com.houseofel.weapons.engine.SkillTag.SUPPORT, "Barrage heal");
                 fx.chunks(d.world, ally.getLocation().add(0, 1, 0).toVector(), "gold", 6, 0.35, 1.5, 0.08, 0.35, 2.5);
                 d.world.playSound(at, "block.amethyst_block.chime", 0.8f, 1.5f);
                 return false;

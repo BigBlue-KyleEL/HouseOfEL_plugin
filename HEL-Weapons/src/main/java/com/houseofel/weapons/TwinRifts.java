@@ -156,6 +156,7 @@ public final class TwinRifts implements Listener {
 
     /** A rift where she aims: in front of the first block face within aim-range, else at aim-range. */
     private Rift open(Player p, boolean eclipse) {
+        ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.UTILITY, "Twin Rifts");
         Location eye = p.getEyeLocation();
         Vector dir = eye.getDirection().normalize();
         RayTraceResult hit = p.getWorld().rayTraceBlocks(eye, dir, s.aimRange(), FluidCollisionMode.NEVER, true);

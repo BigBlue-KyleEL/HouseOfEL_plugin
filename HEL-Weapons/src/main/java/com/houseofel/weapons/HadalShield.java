@@ -119,6 +119,7 @@ public final class HadalShield implements Listener {
         a.vel = new Vector();
         a.bends.clear();
         plant(p.getUniqueId(), feet, now);
+        ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.TANK, "Breakwater");
         p.getWorld().playSound(feet, "block.anvil.land", 1f, 0.5f);
         p.getWorld().playSound(feet, "entity.player.splash.high_speed", 1f, 0.7f);
         hadal.feedPressure(p.getUniqueId(), 0);
@@ -142,6 +143,7 @@ public final class HadalShield implements Listener {
         bellCd.put(p.getUniqueId(), now + s.bellCooldownMs());
         Location at = a.pos.toLocation(a.world);
         int n = ring(p, at, now);
+        ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.TANK, "Ship's Bell");
         at.getWorld().playSound(at, "block.bell.use", 2f, 0.5f);
         at.getWorld().playSound(at, "block.bell.resonate", 1f, 0.7f);
         BedrockFx.particleVars(at, "hel_weapons:breakwater", viewRange, Map.of("r", 1.5));
@@ -156,7 +158,10 @@ public final class HadalShield implements Listener {
         double r = s.bellRange();
         for (Entity e : at.getWorld().getNearbyEntities(at, r, r, r)) {
             if (!(e instanceof Mob m) || e.hasMetadata("NPC") || e.getLocation().distanceSquared(at) > r * r) continue;
-            if (kyle != null) m.setTarget(kyle);
+            if (kyle != null) {
+                m.setTarget(kyle);
+                ThreatService.force(m, kyle, s.tauntMs());   // the Bell beats the threat counters (Masterfile 3.A)
+            }
             taunted.put(m.getUniqueId(), new Object[]{kyle == null ? null : kyle.getUniqueId(), now + s.tauntMs()});
             n++;
         }
