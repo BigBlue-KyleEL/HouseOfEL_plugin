@@ -200,3 +200,36 @@ Anything the kit / Style Guide / Kyle's notes did not pin down. All numbers are 
   `carry.villagers` / `carry.enabled`.
 - Java players without the weapons pack see paper crumbs for pops and a paper item for the Big Bubble.
 - Phone performance not measured.
+
+## Round 2 (2026-12-13, Kyle's test notes) - branch `narashi-round2` (on top of `threat-duet`)
+Built from the 14 notes Kyle left on the test checklist after playing round 1. Headless: `narashi-test all` 112 OK /
+0 FAIL. Pack **1.0.29**. Nothing seen in-game yet.
+
+| Note | Done |
+|---|---|
+| 1, 5, 6: bubbles not 2D (stream, caught mobs, Big Bubble) | Every bubble is a **3D pixel ball** (`tools/weapons/make_bubble3d.py`): hollow voxel sphere, both faces drawn so the far side shows through, sunset bands by height flowing down, small shine + glint. Small (6 voxels): stream / spread bubbles, rain drops. Big (12): Big Bubble, shield / carry / trap shells. Bedrock: entities `hel_weapons:bubble3d_<n|s|g>` / `orb3d_<n|s|g>` on carriers; Java: `hel_weapons:fx/narashi_mote_*` / `narashi_orb_*`. |
+| 2: water droplets from the wand | Each tap sprays droplets from the staff head (Bedrock `hel_weapons:droplet`, Java splash + falling water). |
+| 3: hit pops more noticeable | The bubble swells for 2 ticks, then bursts: 12 chunks + 6 foam crumbs (was 5) + a splash, lasting 0.45 s. |
+| 4: foam marker more noticeable | Bigger foam bubbles (size 0.26, was 0.15), 5 / 8 / 11 per puff by stack (was 2 / 4 / 6), linger 0.9 s. |
+| 7: full feed = golden glittering bubble | The fed bubble turns **gold** (glitter texels blink frame to frame + gold sparks); the gold cubes are gone. |
+| 8, 13: Bubble Rain | The gold bubble **stays up** (gentle bob) for the whole rain, drops **arc out of it** to the ground; radius 7 -> **14**, 2.5 -> **5 s**, 30 -> **140** drops, 0.55-0.85 s flights; then it bursts. |
+| 9: Java sees the stream bubbles | Yes: the same 3D models (Java used to get dust). |
+| 11: Lift 12 blocks + wind / smoke | Height 8 -> **12**; wind streaks spiral up the column (Bedrock `hel_weapons:wind`, Java clouds), steam puffs rise off the base, a breeze sound. |
+| 12: Bubble Carry not fixed at her back | A carried mob keeps its place around her and drifts round to her back at **60 degrees a second** (`carry.turn-degrees-per-second`). |
+| 14: Sunset Shimmer again | Shimmer uses the warmer `s` palette on the new 3D bubbles; ready to re-check. |
+
+### Decisions Duet made (round 2)
+1. **The film is see-through** (one alpha level, ~36%): a 3D bubble needs a film to read as a ball. This breaks the
+   Effects Style Guide's "every pixel fully there or not there" rule (still no gradients, blur or glow). **Kyle's call.**
+2. Shape = a voxel ball (Minecraft-style pixels in 3D), not a smooth sphere: Java item models only do boxes.
+3. Java bubbles turn to face the viewer, so the shine always sits top-left; Bedrock bubbles are fixed (shines on two sides).
+4. Bedrock carriers can't change size, so a growing Big Bubble swaps to a new carrier every ~10% of growth (watch for a blink).
+5. Bubble Rain: one hit or heal per target per 0.5 s (140 drops would otherwise shred anything); damage / heal per drop unchanged (3 / 2).
+6. Carry drift speed 60 degrees a second (a full turn-around takes 3 s).
+7. "Smoke" on the lift = rising steam chunks (the crisp style) plus Java's cloud / white smoke particles.
+8. Round 1's purple / gold-cube / flat-sprite art stays in the packs, unused (removing it buys nothing).
+
+### Dev server (2026-12-13 10:47)
+Backups in `plugin-backups/narashi-round2-20261213/` (HEL-Weapons jar `before`, HEL-WeaponsExt jar, both packs, config).
+Deployed: HEL-Weapons `30ae0e6b6870`, Bedrock pack 1.0.29 `aba1d4880b5a`, Java pack `dcd215900af4`, config lines
+(barrage / lift / carry) edited in place. Rollback: `rcon.py stop`, copy the five files back, start hidden.
