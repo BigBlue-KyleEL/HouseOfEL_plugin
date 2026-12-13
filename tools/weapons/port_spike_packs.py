@@ -1368,7 +1368,8 @@ def ducky_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
 
 
 def ducky_mapping():
-    return {"format_version": 2, "items": {"minecraft:stick": [
+    # base item: amethyst shard (Kyle 2026-12-13: on a stick, Litematica's tool overlay took every click)
+    return {"format_version": 2, "items": {"minecraft:amethyst_shard": [
         {"type": "definition", "model": f"hel_weapons:ducky_{f}", "bedrock_identifier": f"hel_weapons:ducky_{f}",
          "display_name": "Electric Angel's Blessing",
          "bedrock_options": {"icon": f"hel_weapons.ducky_{f}", "display_handheld": True, "allow_offhand": False},
@@ -1438,7 +1439,8 @@ def hadal_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
 
 
 def hadal_mapping():
-    return {"format_version": 2, "items": {"minecraft:stick": [
+    # base item: prismarine shard (not a stick: Litematica's tool item)
+    return {"format_version": 2, "items": {"minecraft:prismarine_shard": [
         {"type": "definition", "model": "hel_weapons:hadal_knell", "bedrock_identifier": "hel_weapons:hadal_knell",
          "display_name": "Hadal Knell",
          "bedrock_options": {"icon": "hel_weapons.hadal_knell", "display_handheld": True, "allow_offhand": False},

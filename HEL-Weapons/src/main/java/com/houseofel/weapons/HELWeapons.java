@@ -119,14 +119,17 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         String d = "weapons." + DUCKY_LEEK + ".";
         weapons.register(new WeaponDefinition(DUCKY_LEEK, cfg.getString(d + "owner", "ducky"),
                 cfg.getString(d + "display-name", "Electric Angel's Blessing"),
-                cfg.getString(d + "tagline", "Mi-Ku: thirty-nine, always."), cfg.getString(d + "base-item", "STICK"),
+                cfg.getString(d + "tagline", "Mi-Ku: thirty-nine, always."),
+                // not STICK (Kyle 2026-12-13): a stick is Litematica's tool item, its overlay took every click
+                cfg.getString(d + "base-item", "AMETHYST_SHARD"),
                 List.of(new WeaponForm(DuckyLeek.LEEK, "hel_weapons:ducky_leek"), new WeaponForm(DuckyLeek.AURA, "hel_weapons:ducky_aura")),
                 List.of(DuckyLeek.DEFINITION.id())));
         // Kyle's Hadal Knell (Claude Duet 2026-12-12): placeholder pixel anchor
         String h = "weapons." + HADAL_KNELL + ".";
         weapons.register(new WeaponDefinition(HADAL_KNELL, cfg.getString(h + "owner", "Kyle"),
                 cfg.getString(h + "display-name", "Hadal Knell"),
-                cfg.getString(h + "tagline", "The funeral bell of the deepest sea."), cfg.getString(h + "base-item", "STICK"),
+                cfg.getString(h + "tagline", "The funeral bell of the deepest sea."),
+                cfg.getString(h + "base-item", "PRISMARINE_SHARD"),   // not STICK: Litematica's tool item
                 List.of(new WeaponForm("normal", "hel_weapons:hadal_knell")), List.of(HadalKnell.DEFINITION.id())));
 
         platforms = new PlatformService();
