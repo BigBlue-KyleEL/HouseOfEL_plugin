@@ -44,7 +44,8 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
     static final String TAG = "hel_bubble_carried";
 
     public record Settings(boolean enabled, long ms, int max, double follow, boolean villagers, double maxDistance,
-                           boolean trap, long trapMs, long trapCooldownMs, Set<String> notTrapped, int trapStacks) {
+                           boolean trap, long trapMs, long trapCooldownMs, Set<String> notTrapped, int trapStacks,
+                           double turnPerTick) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             List<String> boss = c.getStringList("trap.not-trapped");
@@ -53,7 +54,7 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
                     c.getDouble("max-distance", 24), c.getBoolean("trap.enabled", true),
                     Math.round(c.getDouble("trap.seconds", 3) * 1000), Math.round(c.getDouble("trap.cooldown-seconds", 12) * 1000),
                     new HashSet<>(boss.isEmpty() ? List.of("WITHER", "ENDER_DRAGON", "WARDEN", "ELDER_GUARDIAN") : boss),
-                    c.getInt("trap.stacks", 3));
+                    c.getInt("trap.stacks", 3), c.getDouble("turn-degrees-per-second", 60) / 20.0);
         }
     }
 
@@ -64,6 +65,8 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         final boolean hadGravity, hadAware;
         final double floatY;
         Location anchor;   // narashi-test: follow this instead of an online owner
+        /** Where around her it floats (yaw-style degrees from her); drifts to her back at turn-degrees-per-second. */
+        double bearing = Double.NaN;
         BubbleFx.Orb orb;
 
         Held(LivingEntity m, UUID owner, long until, boolean trap) {
@@ -210,9 +213,17 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         Player owner = Bukkit.getPlayer(h.owner);
         if (owner == null || owner.getWorld() != m.getWorld()
                 || owner.getLocation().distanceSquared(m.getLocation()) > s.maxDistance() * s.maxDistance()) return null;
-        Vector back = owner.getLocation().getDirection().setY(0);
-        if (back.lengthSquared() < 1e-6) back = new Vector(0, 0, 1);
-        return owner.getLocation().subtract(back.normalize().multiply(s.follow())).add(0, 1.0, 0);
+        // Round 2 (Kyle 2026-12-13): not pinned to her back. It keeps its place around her and drifts slowly behind
+        // her, so when she turns to look it is still in view for a few seconds.
+        Location o = owner.getLocation();
+        double behind = o.getYaw() + 180;
+        if (Double.isNaN(h.bearing)) {
+            Vector from = m.getLocation().toVector().subtract(o.toVector()).setY(0);
+            h.bearing = from.lengthSquared() < 1e-4 ? behind : Math.toDegrees(Math.atan2(-from.getX(), from.getZ()));
+        }
+        h.bearing = com.houseofel.weapons.engine.BubbleRules.turnToward(h.bearing, behind, s.turnPerTick());
+        double a = Math.toRadians(h.bearing);
+        return o.clone().add(-Math.sin(a) * s.follow(), 1.0, Math.cos(a) * s.follow());
     }
 
     private void release(LivingEntity m, Held h) {
@@ -220,7 +231,7 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         if (m instanceof Mob mm && h.trap) mm.setAware(h.hadAware);
         m.removeScoreboardTag(TAG);
         m.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 60, 0, true, false, false));
-        fx.chunks(m.getWorld(), h.orb.position(), stream.palette(m.getWorld()).code, 12, shell(m), 3.5, 0.11, 0.33, -7);
+        fx.chunks(m.getWorld(), h.orb.position(), stream.palette(m.getWorld()).chunks, 12, shell(m), 3.5, 0.11, 0.33, -7);
         m.getWorld().playSound(m.getLocation(), "block.bubble_column.bubble_pop", 0.9f, 1.0f);
         h.orb.remove();
     }

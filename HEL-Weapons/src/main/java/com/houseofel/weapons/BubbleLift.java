@@ -35,7 +35,7 @@ public final class BubbleLift implements BubbleStream.Hooks {
                            int slowFallingTicks) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
-            return new Settings(c.getBoolean("enabled", true), c.getDouble("radius", 1.5), c.getDouble("height", 8),
+            return new Settings(c.getBoolean("enabled", true), c.getDouble("radius", 1.5), c.getDouble("height", 12),
                     Math.round(c.getDouble("seconds", 6) * 1000), c.getInt("levitation-level", 4),
                     (int) Math.round(c.getDouble("slow-falling-seconds", 6) * 20));
         }
@@ -138,7 +138,16 @@ public final class BubbleLift implements BubbleStream.Hooks {
                 double spd = 4;
                 fx.mini(c.world, c.base.toVector().add(new Vector(0, 0.1, 0)), 5, s.radius() * 0.9, spd, 0, s.height() / spd);
             }
-            if (ticks % 20 == 0) c.world.playSound(c.base, "block.bubble_column.upwards_ambient", 0.5f, 1.2f);
+            if (ticks % 4 == 0) {   // round 2 (Kyle 2026-12-13): wind spiralling up with the bubbles
+                fx.wind(c.world, c.base.toVector().add(new Vector(0, 0.1, 0)), s.radius() * 0.95, s.height(), 4);
+            }
+            if (ticks % 10 == 0) {   // and a puff of smoke-like steam chunks rising off the base
+                fx.chunks(c.world, c.base.toVector().add(new Vector(0, 0.4, 0)), "steam", 5, s.radius() * 0.7, 1.2, 0.1, 0.8, 2.5);
+            }
+            if (ticks % 20 == 0) {
+                c.world.playSound(c.base, "block.bubble_column.upwards_ambient", 0.5f, 1.2f);
+                c.world.playSound(c.base, "entity.breeze.idle_ground", 0.35f, 1.4f);
+            }
         }
     }
 
