@@ -135,3 +135,11 @@ Pack 1.0.30. Dev backups: `plugin-backups/narashi-round3-miri2-20261213/`. Turn 
   present it logs the raw Bedrock input packets (`[input-tap]` in logs/latest.log) before Geyser handles them. One
   underwater test shows whether the tap is sent and dropped (fixable in the extension) or never sent (a client
   limit). Delete the file (and set `debug.trace-bedrock-input: false`) when done.
+
+### Underwater single taps: answered (2026-12-13 19:49 test, input tap)
+While fully underwater, a single tap on open water makes the Bedrock client send **nothing**: every packet in the
+test window is a plain movement update (no swing, no missed-swing, no item use, no block action). By contrast a hold
+sends START_USING_ITEM (and attacks), surface taps send swings, button presses send a hotbar switch. So it is a
+Bedrock touch-input limit; neither Paper nor Geyser ever sees the tap. Workaround: hold to attack underwater (works).
+Possibly worth trying on the tablet: Bedrock's touch control scheme with a crosshair + attack button
+(Settings -> Touch) - untested. The underwater fallback in CombatListener stays (harmless). Trace + input tap are off.

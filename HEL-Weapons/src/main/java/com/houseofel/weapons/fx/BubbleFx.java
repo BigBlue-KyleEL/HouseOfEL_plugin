@@ -299,15 +299,17 @@ public final class BubbleFx {
             Vector p = base.clone().add(new Vector(Math.cos(a) * d, 0, Math.sin(a) * d));
             double size = rnd.nextDouble(0.18, 0.3);
             ItemDisplay disp = javaBall(w, p, "hel_weapons:fx/narashi_mote_w", size, java);   // foam white (round 4)
-            float s = (float) size;
-            float up = (float) (height * rnd.nextDouble(0.8, 1.0));
+            double up = height * rnd.nextDouble(0.8, 1.0);
+            // round 6 (Kyle 2026-12-13: near the column they "lean towards me the more I look up"): the rise was a
+            // translation inside the display's transform, which the face-the-viewer billboard turns with the camera.
+            // Move the entity itself instead (a client-glided teleport, at most 59 ticks), so up stays up.
+            int glide = Math.min(59, lifeTicks);
             later(1, () -> {
                 if (!disp.isValid()) return;
-                disp.setInterpolationDelay(0);
-                disp.setInterpolationDuration(lifeTicks);
-                disp.setTransformation(new Transformation(new Vector3f(0, up, 0), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
+                disp.setTeleportDuration(glide);
+                disp.teleport(p.clone().add(new Vector(0, up, 0)).toLocation(w));
             });
-            later(lifeTicks + 1, disp::remove);
+            later(glide + 2, disp::remove);
         }
         javaParticles += n * java.size();
     }

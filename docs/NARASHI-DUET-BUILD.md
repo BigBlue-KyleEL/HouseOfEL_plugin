@@ -257,3 +257,5 @@ Headless: `duet-test all` 117 OK / 0 FAIL (raft placed, stood on, removed, Slow 
 - Late riders: during the raft, anyone who steps into the column is carried up and set onto the raft (self-check:
   a stand-in entering after the raft is up ends on it).
 - Java: no more grey smoke (the steam crumbs are Bedrock-only now, and Java's cloud swirl became white pixels).
+- Round 6: Java's lift bubbles leaned toward a nearby viewer who looked up (their rise was a translation inside the
+  face-the-viewer transform, so the billboard turned it); they now rise by a client-glided teleport (up stays up).
