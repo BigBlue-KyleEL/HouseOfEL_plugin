@@ -65,6 +65,8 @@ public final class VeilStep implements Listener {
     private final ReapingArc reapingArc;
     private final Function<Player, PlayerWeaponState> states;
     private final String weaponId;
+    /** Round 2 (Kyle 2026-12-13): the dash leaves 3D void streaks in the standard style. */
+    private final com.houseofel.weapons.fx.VoidFx voidFx;
 
     private final Map<UUID, Deque<Vector>> history = new HashMap<>();
     private final Set<UUID> airDashUsed = new HashSet<>();
@@ -103,6 +105,7 @@ public final class VeilStep implements Listener {
         this.reapingArc = reapingArc;
         this.states = states;
         this.weaponId = weaponId;
+        this.voidFx = new com.houseofel.weapons.fx.VoidFx(plugin, platforms, settings.viewRange);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
@@ -275,13 +278,10 @@ public final class VeilStep implements Listener {
         Vector d = to.toVector().subtract(from.toVector());
         double len = d.length();
         if (len < 1e-6) return;
-        int n = Math.max(1, (int) Math.round(len / settings.veilStepTrailSpacing));
-        String id = eclipse ? "hel_weapons:veil_trail_e" : "hel_weapons:veil_trail";
-        for (int i = 1; i <= n; i++) {
-            Location at = from.clone().add(d.clone().multiply((double) i / n)).add(0, 1.0, 0);
-            BedrockFx.particle(at, id, settings.viewRange);
-            javaDust(at, eclipse, 3, 0.15);
-        }
+        // round 2 (Kyle 2026-12-13: "particles only. It should be Void Streaks that match our standard style"):
+        // one 3D streak cluster per tick of the dash, at body height along the path, crumbling behind her
+        Vector mid = from.toVector().add(d.clone().multiply(0.5)).add(new Vector(0, 1.0, 0));
+        voidFx.streak(from.getWorld(), mid, com.houseofel.weapons.fx.VoidFx.yaw(d), eclipse);
     }
 
     /**

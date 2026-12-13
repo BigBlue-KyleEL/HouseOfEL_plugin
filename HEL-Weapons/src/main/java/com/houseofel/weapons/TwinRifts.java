@@ -65,6 +65,8 @@ public final class TwinRifts implements Listener {
         final Location at;
         final Vector facing;
         final boolean eclipse;
+        /** Round 2 (Kyle 2026-12-13): a messy diamond tear in space and time (3D pack art). */
+        com.houseofel.weapons.fx.VoidFx.Tear tear;
         Rift(Location at, Vector facing, boolean eclipse) {
             this.at = at;
             this.facing = facing;
@@ -86,6 +88,7 @@ public final class TwinRifts implements Listener {
     private final PlatformService platforms;
     private final String scytheId;
     private final double viewRange;
+    private final com.houseofel.weapons.fx.VoidFx voidFx;
     final Map<UUID, Pair> pairs = new HashMap<>();
     private final Map<UUID, Long> cooldownUntil = new HashMap<>(), lastPress = new HashMap<>(), passedAt = new HashMap<>();
     private long ticks, passes;
@@ -98,6 +101,7 @@ public final class TwinRifts implements Listener {
         this.platforms = platforms;
         this.scytheId = scytheId;
         this.viewRange = viewRange;
+        this.voidFx = new com.houseofel.weapons.fx.VoidFx(plugin, platforms, viewRange);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
@@ -239,27 +243,23 @@ public final class TwinRifts implements Listener {
     // ------------------------------------------------------------------ look
 
     private void draw(Rift r) {
-        Map<String, Double> vars = Map.of("nx", r.facing.getX(), "ny", 0.0, "nz", r.facing.getZ(), "r", s.radius());
-        if (anyBedrock(r.at)) {
-            BedrockFx.particleVars(r.at, r.eclipse ? "hel_weapons:rift_ring_e" : "hel_weapons:rift_ring", viewRange, vars);
-            if (ticks % 4 == 0) BedrockFx.particleVars(r.at, "hel_weapons:rift_core", viewRange, vars);
+        // round 2: the tear itself (3D, both platforms); the old ring of particles is gone, the core keeps swirling
+        if (r.tear == null) {
+            r.tear = voidFx.tear(r.at, r.facing, r.eclipse, s.radius() / com.houseofel.weapons.fx.VoidFx.TEAR_HALF_HEIGHT * 1.15);
+        } else if (ticks % 10 == 0) {
+            r.tear.tick();
         }
-        // Java: a ring of crisp dust across the rift's plane, colours stepping around it
-        Color[] cols = r.eclipse ? RING_E : RING;
-        Vector side = new Vector(-r.facing.getZ(), 0, r.facing.getX());
-        int n = 14;
-        for (Player v : r.at.getWorld().getPlayers()) {
-            if (platforms.isBedrock(v) || v.getLocation().distanceSquared(r.at) > viewRange * viewRange) continue;
-            for (int i = 0; i < n; i++) {
-                double a = (i + (ticks / 2) % 2 * 0.5) * Math.PI * 2 / n;
-                Location l = r.at.clone().add(side.clone().multiply(Math.cos(a) * s.radius())).add(0, Math.sin(a) * s.radius(), 0);
-                v.spawnParticle(Particle.DUST, l, 1, 0, 0, 0, 0, new Particle.DustOptions(cols[i % cols.length], 1.2f), true);
-            }
-            v.spawnParticle(Particle.DUST, r.at, 2, 0.25, 0.4, 0.25, 0, new Particle.DustOptions(cols[2], 1.4f), true);
+        if (ticks % 4 == 0 && anyBedrock(r.at)) {
+            BedrockFx.particleVars(r.at, "hel_weapons:rift_core", viewRange,
+                    Map.of("nx", r.facing.getX(), "ny", 0.0, "nz", r.facing.getZ(), "r", s.radius()));
         }
     }
 
     private void burst(Rift r, boolean close) {
+        if (close && r.tear != null) {
+            r.tear.remove();
+            r.tear = null;
+        }
         BedrockFx.particle(r.at, r.eclipse ? "hel_weapons:veil_burst_e" : "hel_weapons:veil_burst", viewRange);
         Color c = (r.eclipse ? RING_E : RING)[close ? 2 : 0];
         for (Player v : r.at.getWorld().getPlayers()) {
@@ -302,6 +302,11 @@ public final class TwinRifts implements Listener {
     }
 
     public void clear() {
+        for (Pair p : pairs.values()) {
+            for (Rift r : new Rift[]{p.a, p.b}) {
+                if (r != null && r.tear != null) r.tear.remove();
+            }
+        }
         pairs.clear();
     }
 }

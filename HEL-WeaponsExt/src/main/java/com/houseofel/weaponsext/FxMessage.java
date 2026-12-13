@@ -79,7 +79,9 @@ sealed interface FxMessage {
             "hel_weapons:gold_dust",
             // Narashi round 2 (pack 1.0.29): 3D pixel bubbles, small and big, normal / Sunset Shimmer / gold
             "hel_weapons:bubble3d_n", "hel_weapons:bubble3d_s", "hel_weapons:bubble3d_g",
-            "hel_weapons:orb3d_n", "hel_weapons:orb3d_s", "hel_weapons:orb3d_g");
+            "hel_weapons:orb3d_n", "hel_weapons:orb3d_s", "hel_weapons:orb3d_g",
+            // miriyoku round 2 (pack 1.0.30): Veil Step void streaks, Twin Rifts diamond tear (Normal / Eclipse)
+            "hel_weapons:void_streak", "hel_weapons:void_streak_e", "hel_weapons:rift_tear", "hel_weapons:rift_tear_e");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;
