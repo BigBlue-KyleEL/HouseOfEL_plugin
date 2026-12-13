@@ -40,6 +40,70 @@ public final class CombatListener implements Listener {
     public static final java.util.Map<String, java.util.function.BiConsumer<Player, String>> ROUTES =
             new java.util.concurrent.ConcurrentHashMap<>();
 
+    /**
+     * debug.trace-bedrock-input (Kyle 2026-12-13: underwater, a tap on open water never attacks): logs every input a
+     * Bedrock player holding a weapon sends, with whether they are in water, so the next try shows what arrives.
+     */
+    static volatile boolean traceBedrockInput;
+    static java.util.logging.Logger log = java.util.logging.Logger.getLogger("HEL-Weapons");
+
+    private void trace(Player p, String what) {
+        if (!traceBedrockInput || !platforms.isBedrock(p) || items.held(p).isEmpty()) return;
+        log.info("[input-trace] " + p.getName() + " " + what + (inWater(p) ? " (in water)" : "") + " sneak=" + p.isSneaking()
+                + " swim=" + p.isSwimming());
+    }
+
+    private static boolean inWater(Player p) {
+        return p.isInWater() || p.getEyeLocation().getBlock().getType() == org.bukkit.Material.WATER;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void traceSwing(PlayerAnimationEvent event) {
+        trace(event.getPlayer(), "animation " + event.getAnimationType() + (event.isCancelled() ? " (cancelled)" : ""));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void traceInteract(PlayerInteractEvent event) {
+        trace(event.getPlayer(), "interact " + event.getAction() + " hand=" + event.getHand()
+                + (event.getClickedBlock() != null ? " block=" + event.getClickedBlock().getType() : ""));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void traceBlockDamage(BlockDamageEvent event) {
+        trace(event.getPlayer(), "block-damage " + event.getBlock().getType());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void traceEntity(PlayerInteractEntityEvent event) {
+        trace(event.getPlayer(), "interact-entity " + event.getRightClicked().getType());
+    }
+
+    /**
+     * Underwater fallback (Kyle 2026-12-13): a Bedrock scythe holder in water whose tap on open water arrives as a
+     * left-click on a block / air (or a block-damage) rather than a swing still attacks. Same dedupe gate as a swing,
+     * so a swing that also arrives never doubles it.
+     */
+    private void waterClick(Player p) {
+        if (!scytheHoldOnBedrock(p) || !inWater(p)) return;
+        long asked = System.currentTimeMillis();
+        // wait a tick: if a real swing for this tap arrives, it attacks and this does nothing (never a double hit)
+        org.bukkit.plugin.Plugin plugin = org.bukkit.Bukkit.getPluginManager().getPlugin("HEL-Weapons");
+        if (plugin == null) return;
+        org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Long swung = lastSwing.get(p.getUniqueId());
+            if (!p.isOnline() || (swung != null && swung >= asked - 60)) return;
+            var held = items.held(p);
+            if (held.isEmpty()) return;
+            long now = System.currentTimeMillis();
+            if (states.apply(p).input.acceptSwing(now, settings.dedupeMs(Platform.BEDROCK), settings.ignoreAfterUseMs)) {
+                if (traceBedrockInput) log.info("[input-trace] " + p.getName() + " underwater fallback attack");
+                reapingArc.click(p, held.get(), now);
+            }
+        }, 1L);
+    }
+
+    private final java.util.Map<java.util.UUID, Long> lastSwing = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static java.util.function.BiConsumer<Player, String> route(WeaponItems.Held held) {
         for (String skill : held.weapon().skillIds()) {
             var r = ROUTES.get(skill);
@@ -65,6 +129,7 @@ public final class CombatListener implements Listener {
     public void onSwing(PlayerAnimationEvent event) {
         if (event.getAnimationType() != PlayerAnimationType.ARM_SWING) return;
         Player p = event.getPlayer();
+        lastSwing.put(p.getUniqueId(), System.currentTimeMillis());
         var held = items.held(p);
         if (held.isEmpty()) return;
         long now = System.currentTimeMillis();
@@ -92,6 +157,10 @@ public final class CombatListener implements Listener {
     public void onInteract(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
         Action a = event.getAction();
+        if (a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK) {
+            waterClick(event.getPlayer());
+            return;
+        }
         if (a != Action.RIGHT_CLICK_AIR && a != Action.RIGHT_CLICK_BLOCK) return;
         var held = items.held(event.getPlayer());
         if (held.isEmpty()) return;
@@ -178,6 +247,7 @@ public final class CombatListener implements Listener {
         var held = items.held(event.getPlayer());
         if (held.isEmpty()) return;
         event.setCancelled(true);
+        if (!isStaff(held.get())) waterClick(event.getPlayer());   // underwater tap that started "mining"
         // Bedrock touch: tap + hold on a block starts mining; for the staff that is a (continuous) shot instead
         if (staffOnBedrock(event.getPlayer(), held.get())) bubbleStream.input(event.getPlayer(), "block-hit");
     }

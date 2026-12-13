@@ -564,3 +564,8 @@ java-pack:                    # the weapons resource pack for Java players, stac
     public-host: ""           # the address players use to reach this machine, e.g. 192.168.1.52
   prompt: ""
   required: false
+
+# Diagnostics (round 2, Kyle 2026-12-13): log every input a Bedrock player holding a weapon sends ([input-trace]),
+# to find why an underwater tap on open water doesn't attack. Turn off again once found.
+debug:
+  trace-bedrock-input: false

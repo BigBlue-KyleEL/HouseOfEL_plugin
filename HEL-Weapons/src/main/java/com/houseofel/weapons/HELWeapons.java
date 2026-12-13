@@ -291,6 +291,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(anchorBoat, this);
         narashiTest.add("anchor-boat", ctx -> HadalChecks.boat(ctx, hadal, anchorBoat));
         // [hadal end]
+        CombatListener.traceBedrockInput = getConfig().getBoolean("debug.trace-bedrock-input", false);
+        CombatListener.log = getLogger();
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);
