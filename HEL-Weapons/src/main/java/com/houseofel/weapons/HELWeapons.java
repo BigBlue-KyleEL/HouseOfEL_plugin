@@ -381,6 +381,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
 
         core = (HELCore) pm.getPlugin("HEL-Core");
         WeaponCommand.threat = threat;
+        WeaponCommand.kyuti = kyuti;
         core.registerSubcommand("weapon", new WeaponCommand(weapons, items, forms, settings, this::state, pact));
 
         getServer().getOnlinePlayers().forEach(this::load);

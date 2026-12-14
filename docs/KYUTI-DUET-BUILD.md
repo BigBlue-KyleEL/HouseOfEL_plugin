@@ -92,7 +92,8 @@ Rule-2 wind palette: near-white edge `#F0FFFC`, teal `#6ED6CE` / mint `#96ECBE` 
 | `sunset-kite.from-time` / `to-time` / `seconds` | 12000 / 13000 / 10 |
 
 ## Shared files touched
-- `HELWeapons.java` (registration), `WeaponCommand.java` (`kyuti-test`), `NarashiTest.java` (prefix filter for
+- `HELWeapons.java` (registration), `WeaponCommand.java` (`kyuti-test`, `kyuti-gauge <player> <0-100>` to set her
+  gauge for testing), `NarashiTest.java` (prefix filter for
   `kyuti-test`; `duet-test all` runs everything incl. kyuti), `config.yml` (`weapons.kyuti_staff` + `kyuti:`).
 - `ScytheNoMining` set + `KYUTI_STAFF` (one line in HELWeapons). Uses `CombatListener.ROUTES` (no change to it).
 - `tools/weapons/make_bubble_fx.py` (wind / mint / leaf chunk sheets), `port_spike_packs.py` (`kyuti_fx`, `kyuti_hud`,
