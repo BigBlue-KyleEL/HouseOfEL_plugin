@@ -40,19 +40,20 @@ public final class SonicSpeed implements Listener {
     private static final NamespacedKey KEY = new NamespacedKey(WeaponItems.NAMESPACE, "sonic_speed");
 
     public record Settings(boolean enabled, double step, double cap, long resetMs, double minRadius, double maxRadius,
-                           double minDamage, double maxDamage) {
+                           double minDamage, double maxDamage, long decayStepMs, boolean hurtBreaks) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getBoolean("enabled", true), c.getDouble("step", 0.13), c.getDouble("cap", 1.17),
-                    c.getLong("reset-ms", 600), c.getDouble("molotov.min-radius", 1.0), c.getDouble("molotov.max-radius", 3.9),
-                    c.getDouble("molotov.min-damage", 1.0), c.getDouble("molotov.max-damage", 9.0));
+                    c.getLong("reset-ms", 4000), c.getDouble("molotov.min-radius", 2.0), c.getDouble("molotov.max-radius", 7.8),
+                    c.getDouble("molotov.min-damage", 1.0), c.getDouble("molotov.max-damage", 9.0),
+                    c.getLong("decay-step-ms", 500), c.getBoolean("hurt-breaks", false));
         }
     }
 
     private static final class State {
         boolean wasOnGround = true, sprintJump;
         int landings;
-        long groundSince;
+        long groundSince, lastDecay;
     }
 
     private final Plugin plugin;
@@ -93,10 +94,17 @@ public final class SonicSpeed implements Listener {
             if (st.wasOnGround && !ground) st.sprintJump = p.isSprinting();          // took off
             if (!st.wasOnGround && ground) {                                          // landed
                 st.groundSince = now;
-                if (st.sprintJump) land(p, st);
-                else if (st.landings > 0) reset(p);
+                if (st.sprintJump) land(p, st);   // round 3: a plain landing no longer resets (it just starts the hold)
             }
-            if (ground && st.landings > 0 && now - st.groundSince > s.resetMs()) reset(p);   // stopped hopping
+            // round 3 (Kyle 2026-12-14: "longer uptime" / "should decay, not instantly gone"): on the ground the speed
+            // holds reset-ms (4 s) after the last landing, then fades one landing's worth every decay-step-ms
+            if (ground && st.landings > 0 && now - st.groundSince > s.resetMs() && now - st.lastDecay >= s.decayStepMs()) {
+                st.lastDecay = now;
+                st.landings--;
+                double bonus = DuckyRules.speedBonus(st.landings, s.step(), s.cap());
+                if (bonus <= 0) reset(p);
+                else apply(p, bonus);
+            }
             st.wasOnGround = ground;
             trail(p, st);
         }
@@ -176,7 +184,8 @@ public final class SonicSpeed implements Listener {
     /** Hurt = the stack breaks (MONITOR: after a Bubble Shield took its share; a fully soaked hit is 0). */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHurt(EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player p && event.getFinalDamage() > 0) {
+        // round 3 (Kyle 2026-12-14: "shouldn't be interrupted when attacked"): off unless hurt-breaks is on
+        if (s.hurtBreaks() && event.getEntity() instanceof Player p && event.getFinalDamage() > 0) {
             State st = states.get(p.getUniqueId());
             if (st != null && st.landings > 0) reset(p);
         }

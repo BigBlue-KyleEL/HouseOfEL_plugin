@@ -230,10 +230,12 @@ ducky:
     enabled: true
     step: 0.13                  # +13% a landing from the 3rd hop ... (round 2, Kyle: "I don't feel fast"; was 3.9%)
     cap: 1.17                   # ... up to +117% (3 x 39; was +59%)
-    reset-ms: 600               # on the ground longer than this: the stack is gone (also when hurt)
+    reset-ms: 4000              # round 3 (Kyle 2026-12-14): on the ground this long after the last landing, the speed starts to fade (was 600 = gone)
+    decay-step-ms: 500          # ... one landing's worth every this long (fades, not instantly gone)
+    hurt-breaks: false          # round 3: getting hit no longer breaks the stack
     molotov:                    # scales with the stack: small fizz -> big boom at the cap; enemies only, no blocks
-      min-radius: 1.0
-      max-radius: 3.9
+      min-radius: 2.0             # round 3: about twice the area (was 1.0)
+      max-radius: 7.8             # (was 3.9)
       min-damage: 1.0
       max-damage: 9.0
   chop:                         # Aura Mode, hold right click: stance (rooted), giant leek, slam

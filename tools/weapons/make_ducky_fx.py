@@ -66,11 +66,11 @@ def aura_parts():
     a, b = [], []
     for k in range(4):
         ang = math.radians(k * 90 + 20)
-        a += _note_boxes(round(AURA_R * math.cos(ang), 2), (-3, 2, -1, 4)[k], round(AURA_R * math.sin(ang), 2))
+        a += _note_boxes(round(AURA_R * math.cos(ang), 2), (-4, -1, -3, 0)[k], round(AURA_R * math.sin(ang), 2))
     for k in range(6):
         ang = math.radians(k * 60)
         x, z = round((AURA_R + 2) * math.cos(ang), 2), round((AURA_R + 2) * math.sin(ang), 2)
-        y = (5, -6, 7, -4, 4, -7)[k]
+        y = (3, -4, 4, -3, 2, -5)[k]
         s = 2 if k % 2 else 1.5
         b.append(((x - s / 2, y - s / 2, z - s / 2), (s, s, s), 4 if k % 3 == 0 else (1 if k % 2 else 0)))
     return {"ring_a": a, "ring_b": b}
@@ -78,8 +78,8 @@ def aura_parts():
 
 def aura_geometry(ident: str) -> dict:
     bones = [{"name": "root", "pivot": [0, 0, 0]},
-             {"name": "ring_a", "parent": "root", "pivot": [0, 0, 0], "rotation": [14, 0, 0]},
-             {"name": "ring_b", "parent": "root", "pivot": [0, 0, 0], "rotation": [-20, 0, 0]}]
+             {"name": "ring_a", "parent": "root", "pivot": [0, 0, 0], "rotation": [6, 0, 0]},
+             {"name": "ring_b", "parent": "root", "pivot": [0, 0, 0], "rotation": [-8, 0, 0]}]
     for bone, parts in aura_parts().items():
         cubes = [{"origin": list(o), "size": list(s), "uv": {f: _uv(c) for f in ("north", "south", "east", "west", "up", "down")}}
                  for o, s, c in parts]
@@ -93,14 +93,14 @@ def aura_geometry(ident: str) -> dict:
 def aura_animation() -> dict:
     return {"loop": True, "bones": {
         "ring_a": {"rotation": [0, "q.life_time * 100", 0]},
-        "ring_b": {"rotation": [0, "-q.life_time * 140", 0], "position": [0, "math.sin(q.life_time * 200) * 1.2", 0]}}}
+        "ring_b": {"rotation": [0, "-q.life_time * 140", 0], "position": [0, "math.sin(q.life_time * 200) * 0.8", 0]}}}
 
 
 def aura_java_elements(tex: str = "#a") -> list[dict]:
     """Java: both rings in one model (tilts baked in by rotating each box centre), centred on [8, 8, 8]. Java element
     rotation is limited, so the tilt moves the box centres only (boxes stay axis-aligned: pixel style anyway)."""
     els = []
-    tilt = {"ring_a": math.radians(14), "ring_b": math.radians(-20)}
+    tilt = {"ring_a": math.radians(6), "ring_b": math.radians(-8)}
     for bone, parts in aura_parts().items():
         t = tilt[bone]
         for (ox, oy, oz), (sx, sy, sz), c in parts:

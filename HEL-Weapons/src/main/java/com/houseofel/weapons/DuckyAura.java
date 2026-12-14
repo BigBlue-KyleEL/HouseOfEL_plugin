@@ -45,7 +45,9 @@ public final class DuckyAura implements Listener {
             }
             if (a == null) auras.put(p.getUniqueId(), a = fx.aura(p));
             double scale = channel >= 0 ? 2.6 - 1.6 * channel : 1.0;
-            Location at = p.getLocation().add(0, 1.0, 0);
+            // round 3 (Kyle 2026-12-14: "foot to waist height only so it won't obstruct my view"): the rings sit low
+            // (centre 0.5 above his feet, flattened rings) in Aura Mode; the channel still closes in round his chest
+            Location at = p.getLocation().add(0, channel >= 0 ? 1.0 : 0.5, 0);
             at.setYaw(0);
             at.setPitch(0);
             a.follow(at, scale);
