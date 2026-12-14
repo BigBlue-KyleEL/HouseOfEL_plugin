@@ -74,6 +74,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private SonicSpeed sonicSpeed;
     private AllMightChop allMightChop;
     private Kyuti kyuti;
+    private KyutiWhirl kyutiWhirl;
     private com.houseofel.weapons.fx.KyutiFx kyutiFx;
 
     /** Narashi's Big Bubble feeding; ducky's weapon calls {@link BubbleFeeding#feedFromNotes} on it (Notes x Big Bubble). */
@@ -323,6 +324,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         KyutiClearingWind clearingWind = new KyutiClearingWind(kyuti, KyutiClearingWind.Settings.from(section(kyu, "clearing-wind")));
         kyutiBar.bind(0, "Clearing Wind", clearingWind.settings().cooldownMs(), clearingWind::press);
         narashiTest.add("kyuti-clearing-wind", ctx -> KyutiChecks.clearingWind(ctx, clearingWind));
+        kyutiWhirl = new KyutiWhirl(kyuti, KyutiWhirl.Settings.from(section(kyu, "whirl")));
+        kyutiBar.bind(1, "Whirl", kyutiWhirl.settings().cooldownMs(), kyutiWhirl::press);
+        narashiTest.add("kyuti-whirl", ctx -> KyutiChecks.whirl(ctx, kyutiWhirl));
         // [kyuti end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
@@ -386,6 +390,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (sonicSpeed != null) sonicSpeed.clear();
         if (allMightChop != null) allMightChop.clear();
         if (kyuti != null) kyuti.saveAll();
+        if (kyutiWhirl != null) kyutiWhirl.clear();
         if (kyutiFx != null) kyutiFx.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();

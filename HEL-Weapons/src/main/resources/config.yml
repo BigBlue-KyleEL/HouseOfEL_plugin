@@ -361,6 +361,16 @@ kyuti:
     cleanse: [POISON, WITHER, SLOWNESS]   # + fire (always)
     extinguish-radius: 2        # fire blocks this close to each ally go out
     fire-blocks: [FIRE, SOUL_FIRE]        # only these; campfires, candles and every other block are never touched
+  whirl:                        # slot 8: the nearest enemies spin in place (a hold in place only: no pull, no pin)
+    enabled: true
+    radius: 8
+    max-targets: 3
+    seconds: 3
+    damage: 1
+    damage-interval-ms: 500
+    cooldown-seconds: 10        # starts only when at least one enemy was caught
+    spin-degrees-per-tick: 36
+    bosses: [WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN]   # take the damage, aren't held
 # [kyuti end]
 
 # Shared threat / aggro (Masterfile Section 3.A; built by Claude Duet 2026-12-12). Utility / Support / Control / Tank

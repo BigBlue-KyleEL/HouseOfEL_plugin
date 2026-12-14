@@ -114,4 +114,24 @@ final class KyutiChecks {
             for (var b : new org.bukkit.block.Block[]{fire, camp, floor, campFloor}) b.setType(org.bukkit.Material.AIR, false);
         });
     }
+
+    /** Whirl: the 3 nearest zombies (not the 4th, not the cow) spin where they stand and take damage, then let go. */
+    static void whirl(NarashiTest.Ctx ctx, KyutiWhirl whirl) {
+        LivingEntity z1 = ctx.mobAi(EntityType.ZOMBIE, 2, 0, 0), z2 = ctx.mob(EntityType.ZOMBIE, 0, 0, 3),
+                z3 = ctx.mob(EntityType.ZOMBIE, -4, 0, 0), far = ctx.mob(EntityType.ZOMBIE, 0, 0, -7.5);
+        LivingEntity cow = ctx.mob(EntityType.COW, 1, 0, 1);
+        z1.setFireTicks(0);
+        var spot = z1.getLocation();
+        double hp = z1.getHealth();
+        int n = whirl.whirlAt(null, ctx.at);
+        ctx.check(n == 3, "3 caught (" + n + ")");
+        ctx.check(whirl.spinning(z1) && whirl.spinning(z2) && whirl.spinning(z3) && !whirl.spinning(far), "the nearest three, not the 4th");
+        ctx.check(!whirl.spinning(cow), "the cow is never whirled");
+        ctx.later(25, () -> {
+            double moved = Math.hypot(z1.getLocation().getX() - spot.getX(), z1.getLocation().getZ() - spot.getZ());
+            ctx.check(moved < 0.25, "held on its spot (moved " + String.format("%.2f", moved) + "), not pulled");
+            ctx.check(hp - z1.getHealth() >= 1.9, "took ~1 every 0.5 s (" + (hp - z1.getHealth()) + ")");
+        });
+        ctx.later(whirl.settings().ticks() + 10, () -> ctx.check(!whirl.spinning(z1), "let go after " + whirl.settings().ticks() / 20.0 + " s"));
+    }
 }
