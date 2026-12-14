@@ -346,6 +346,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         KyutiSniffer sniffer = new KyutiSniffer(kyuti, KyutiSniffer.Settings.from(section(kyu, "sniffer-snack-wind")));
         kyuti.addHooks(sniffer);
         narashiTest.add("kyuti-sniffer", ctx -> KyutiChecks.sniffer(ctx, sniffer));
+        KyutiGarden garden = new KyutiGarden(kyuti, KyutiGarden.Settings.from(section(kyu, "garden-breath")));
+        pm.registerEvents(garden, this);
+        narashiTest.add("kyuti-garden", ctx -> KyutiChecks.garden(ctx, garden));
         // [kyuti end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);

@@ -238,4 +238,35 @@ final class KyutiChecks {
         ctx.check(sn.snack(air).equals("sniff"), "in mid-air: can't dig, just sniffs (no cooldown used)");
         ctx.later(200, () -> floor.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
     }
+
+    /** Garden Breath: sugar cane gets extra growth ticks, wheat never does, a potted sapling only puffs. */
+    static void garden(NarashiTest.Ctx ctx, KyutiGarden garden) {
+        var soil = ctx.at.clone().add(1, -1, 0).getBlock();
+        soil.setType(org.bukkit.Material.SAND, false);
+        var water = soil.getRelative(1, 0, 0);
+        water.setType(org.bukkit.Material.WATER, false);
+        var cane = soil.getRelative(0, 1, 0);
+        cane.setType(org.bukkit.Material.SUGAR_CANE, false);
+        var farm = ctx.at.clone().add(-1, -1, 0).getBlock();
+        farm.setType(org.bukkit.Material.FARMLAND, false);
+        var wheat = farm.getRelative(0, 1, 0);
+        wheat.setType(org.bukkit.Material.WHEAT, false);
+        var pot = ctx.at.clone().add(0, 0, 2).getBlock();
+        pot.setType(org.bukkit.Material.POTTED_OAK_SAPLING, false);
+        String wheatBefore = wheat.getBlockData().getAsString();
+        int given = 0, puffs = 0;
+        for (int i = 0; i < 400; i++) {   // ~400 seconds of walking past them
+            int[] r = garden.breathe(ctx.at);
+            given += r[0];
+            puffs += r[2];
+        }
+        ctx.check(given > 0, "sugar cane got extra growth ticks (" + given + ")");
+        ctx.check(cane.getRelative(0, 1, 0).getType() == org.bukkit.Material.SUGAR_CANE || given > 0, "cane grew or ticked");
+        ctx.check(wheat.getBlockData().getAsString().equals(wheatBefore), "wheat untouched (Gale Harvest's)");
+        ctx.check(puffs > 0 && pot.getType() == org.bukkit.Material.POTTED_OAK_SAPLING, "potted sapling: puffs only (" + puffs + ")");
+        ctx.later(2, () -> {
+            for (int y = 3; y >= 0; y--) cane.getRelative(0, y, 0).setType(org.bukkit.Material.AIR, false);
+            for (var b : new org.bukkit.block.Block[]{wheat, farm, pot, water, soil}) b.setType(org.bukkit.Material.AIR, false);
+        });
+    }
 }
