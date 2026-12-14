@@ -119,3 +119,19 @@ Not touched: WeaponItems, ScytheNoMining, FormService, HEL-WeaponsExt, client mo
 - Notes x Big Bubble's "spread includes notes": the spread counts notes but shows only bubbles.
 - Glowing Elytra is Java-only; after a crash during Aura Mode the worn elytra is reset by the half-second check the next
   time he is online outside Aura Mode.
+
+## Round 2 (2026-12-14, Kyle's first test notes) - branch `narashi-round2` - pack 1.0.33
+| Note | Done |
+|---|---|
+| 1: mode-switch channel animation not enough | Channel 1.5 -> **2.0 s**; the Aura Mode rings start big (2.6x) and close in on him, electric teal bolts crackle round him more and more often, sparks rise, a chime climbs; then a flash of **8 bolts**, chunks and a ground ring. |
+| 2: Aura Mode leek looks bland | The Aura leek is **animated** on Java (a white spark crawls round its turquoise outline, sparkles blink, the leaves glow teal); Bedrock's icon is its first frame. |
+| 3, 8: aura on him in Aura Mode, standard style, his colours | **3D aura** (`tools/weapons/make_ducky_fx.py`): pixel eighth-notes and teal / pink cubes on two tilted rings spinning round his body (Bedrock `hel_weapons:ducky_aura`, own spin animation; Java model `fx/ducky_aura`, turned by the server and glided by the client), teal sparks rising off him, a note floating up now and then. It follows him (not a passenger: a player carrying one can't change worlds, which would break waystones). |
+| 4: vary the note tones, Miku's range | Kyle 2026-12-14: random, not a tune. Each Note Bullet plays a random pitch on the A major pentatonic from A3 to F#5 (`DuckyRules.MIKU_SEMITONES`), pling + a soft bell. The Encore keeps its own jingle. |
+| 5: Sprint-jump effects in the standard style + much faster | Sonic Speed **+13% a landing up to +117%** (was +3.9% / +59%); electric teal **bolts trail him** while the stack is up (more often as he speeds up) and **every landing bursts** (ring + 2-8 bolts + chunks; the molotov damage is unchanged). |
+| 6: third person during the Chop channel | **Not built.** Kyle said yes, but only after the other session's unsaved client-mod (`fabric/`) work is saved; on 2026-12-14 those 8 files were still uncommitted in the main checkout. |
+| 7: Encore freeze longer | 39 -> **117 ticks** (about 6 s). |
+
+Decisions: the channel is 2 s (more room for the bigger animation; `modes.channel-seconds`); the aura spins as one
+piece on Java (Bedrock spins its two rings opposite ways); bolts reuse miriyoku's six bolt shapes in teal with pink
+sparks on the forks. Headless checks 118 OK / 0 FAIL (the aura and channel only show with a real player: in-game check).
+Dev backups `plugin-backups/ducky-r2-20261214/`.
