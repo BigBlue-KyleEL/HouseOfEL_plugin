@@ -1283,7 +1283,7 @@ def hadal_mapping():
 # KyutiCorgi's wind healing staff, Kit 1 "Steady Breeze" (pack 1.0.34, Claude Code 2026-12-14). PLACEHOLDER art
 # (make_wind_fx.py) until the real pinwheel-staff model exists: a 16 x 16 pinwheel icon on Bedrock (the vanilla breeze
 # rod on Java). Bedrock: hel_weapons:wind_bolt (a spinning blade shard moving like the bubbles: variable.dx/dy/dz, spd,
-# size, frame), wind_ring (Clearing Wind: pixels racing out to variable.r), kite (Sunset Kite sprite, variable.frame);
+# size, frame, life; gusts re-send it each tick, Breeze streaks send it once with a longer life), wind_ring (Clearing Wind: pixels racing out to variable.r), kite (Sunset Kite sprite, variable.frame);
 # 3D custom entities on a HEL-WeaponsExt carrier: wind_cubes (big 3D wind cubes on three tilted, counter-turning rings
 # that widen upward: the Eye's tornado at scale = its radius, Whirl at ~1) and pinwheel (Pinwheel Post: a pole 1 block
 # tall at scale 1 with four spinning blades). Java: the same cubes / pinwheel / kite as item_display models.
@@ -1310,7 +1310,7 @@ def kyuti_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
         "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
         "minecraft:particle_initial_speed": "variable.spd",
         "minecraft:particle_motion_dynamic": {},
-        "minecraft:particle_lifetime_expression": {"max_lifetime": 0.075},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(0.075, variable.life)"},
         "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz",
             "uv": {"texture_width": 32, "texture_height": 8,
                    "uv": ["math.mod(math.floor(variable.frame), 4) * 8", 0], "uv_size": [8, 8]}}})

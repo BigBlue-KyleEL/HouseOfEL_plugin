@@ -334,6 +334,14 @@ kyuti:
     ally-heal-interval-ms: 1000 # ... at most once per ally per second
     aim-assist: {degrees: 10, turn: 0.15}
     max: {per-player: 4, server: 40}
+  breeze:                       # hold: a breeze cone in front of her
+    enabled: true
+    range: 6
+    angle: 60                   # total opening (30 degrees each side)
+    heal-per-second: 1          # allies inside
+    slowness-level: 1           # enemies inside: Slowness I while inside (refreshed every pulse)
+    pulse-ticks: 5
+    streaks-per-pulse: 3        # wind shards drawn per pulse (phone budget)
 # [kyuti end]
 
 # Shared threat / aggro (Masterfile Section 3.A; built by Claude Duet 2026-12-12). Utility / Support / Control / Tank

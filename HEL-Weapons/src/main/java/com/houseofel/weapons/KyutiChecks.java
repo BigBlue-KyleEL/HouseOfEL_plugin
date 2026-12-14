@@ -60,4 +60,19 @@ final class KyutiChecks {
         hurt.setHealth(max(hurt));
         ctx.check(kit.heal(null, hurt, 1) == 0, "no overheal counted");
     }
+
+    /** Breeze: a zombie in the cone is slowed; a zombie behind her and a cow in the cone are not; heals only allies. */
+    static void breeze(NarashiTest.Ctx ctx, KyutiBreeze breeze) {
+        LivingEntity front = ctx.mob(EntityType.ZOMBIE, 4, 0, 0);
+        LivingEntity behind = ctx.mob(EntityType.ZOMBIE, -4, 0, 0);
+        LivingEntity cow = ctx.mob(EntityType.COW, 3, 0, 1);
+        Vector eye = ctx.at.toVector().add(new Vector(0, 1.6, 0));
+        int[] r = breeze.pulse(null, ctx.at.getWorld(), eye, new Vector(1, -0.15, 0).normalize(), true);
+        ctx.check(front.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS), "zombie in the cone: Slowness");
+        ctx.check(!behind.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS), "zombie behind her: untouched");
+        ctx.check(!cow.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS), "cow in the cone: never slowed");
+        ctx.check(r[0] == 1 && r[1] == 0, "1 slowed, 0 healed (no players here): " + r[0] + "/" + r[1]);
+        ctx.later(40, () -> ctx.check(!front.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS),
+                "Slowness wears off soon after the cone leaves"));
+    }
 }

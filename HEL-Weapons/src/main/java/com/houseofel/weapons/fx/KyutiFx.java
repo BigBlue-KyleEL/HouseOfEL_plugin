@@ -75,7 +75,8 @@ public final class KyutiFx {
     public void bolt(World w, Vector pos, Vector dir, double perTick, double size) {
         Location at = pos.toLocation(w);
         if (bedrock(at)) BedrockFx.particleVars(at, "hel_weapons:wind_bolt", viewRange, Map.of("dx", dir.getX(),
-                "dy", dir.getY(), "dz", dir.getZ(), "spd", perTick * 20, "size", size, "frame", (double) (tick % 4)));
+                "dy", dir.getY(), "dz", dir.getZ(), "spd", perTick * 20, "size", size, "frame", (double) (tick % 4),
+                "life", 0.075));
         List<Player> java = java(at);
         if (java.isEmpty()) return;
         Particle.DustOptions edge = new Particle.DustOptions(EDGE, (float) (size * 3.2)),
@@ -84,6 +85,26 @@ public final class KyutiFx {
         for (Player v : java) {
             v.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, edge, true);
             v.spawnParticle(Particle.DUST, back, 1, 0, 0, 0, 0, body, true);
+        }
+    }
+
+    /**
+     * A Breeze streak: one shard sent once, flying {@code perTick} blocks a tick along {@code dir} for {@code life}
+     * seconds (it is a lasting effect while she holds). Java: a short dotted line of dust.
+     */
+    public void streak(World w, Vector start, Vector dir, double perTick, double life) {
+        Location at = start.toLocation(w);
+        if (bedrock(at)) BedrockFx.particleVars(at, "hel_weapons:wind_bolt", viewRange, Map.of("dx", dir.getX(),
+                "dy", dir.getY(), "dz", dir.getZ(), "spd", perTick * 20, "size", 0.13, "frame", (double) (tick % 4),
+                "life", life));
+        List<Player> java = java(at);
+        if (java.isEmpty()) return;
+        double len = perTick * life * 20;
+        int n = 4;
+        for (int i = 1; i <= n; i++) {
+            Location p = at.clone().add(dir.clone().multiply(len * i / n));
+            Particle.DustOptions d = new Particle.DustOptions(i == n ? EDGE : (i % 2 == 0 ? MINT : TEAL), 0.8f);
+            for (Player v : java) v.spawnParticle(Particle.DUST, p, 1, 0, 0, 0, 0, d, true);
         }
     }
 
