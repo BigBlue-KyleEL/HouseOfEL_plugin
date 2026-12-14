@@ -144,3 +144,13 @@ when the stance starts, his own camera back 15 ticks after the slam (at once if 
 after 8 s or on disconnect as a safety net). Plugin side: `ClientChannel.cameraBytes`, `AllMightChop.camera`. Clients
 without 0.3.3 just stay in first person. Install: `fabric/build/libs/HEL-GUI-0.3.3.jar` into the Java instance's mods
 folder, replacing the older HEL-GUI jar.
+
+## Round 3 (2026-12-14, Kyle's second notes) - pack 1.0.34, client mod 0.3.4
+| Note | Done |
+|---|---|
+| 1: aura blocks the first-person view | Rings flatter (tilts 6 / -8 deg, notes and cubes within +-0.5 block) and centred 0.5 above his feet: foot to waist. The channel still closes in round his chest. |
+| 2: speed broken when attacked | `sonic-speed.hurt-breaks: false` (was always on). |
+| 3: bigger blast | Molotov radius 2.0..7.8 (was 1.0..3.9); damage unchanged. |
+| 4: longer uptime | On the ground the speed holds 4 s after the last sprint-jump landing (`reset-ms` 600 -> 4000); a plain landing no longer resets it. |
+| 5: fade, not gone | After the hold it drops one landing's worth every 0.5 s (`decay-step-ms`), from the cap about 4.5 s; leaving Aura Mode still ends it at once. |
+| 6: Chop camera twice as far, moving out | Client mod 0.3.4 (`fabric-chop-camera`): `CameraDistanceMixin` scales the third-person distance (`Camera.getMaxZoom`, so walls still pull it in) by 2x at once, easing out to 3.5x over the 3.9 s stance. |
