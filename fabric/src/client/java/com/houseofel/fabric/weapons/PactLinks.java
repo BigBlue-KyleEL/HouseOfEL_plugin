@@ -86,7 +86,7 @@ final class PactLinks {
             return;
         }
         float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        Vec3 cam = mc.gameRenderer.getMainCamera().position();
+        Vec3 cam = mc.gameRenderer.mainCamera().position();
         long nowMs = System.currentTimeMillis();
         float t = (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f;
         LINKS.entrySet().removeIf(e -> nowMs - e.getValue().seen() > STALE_MS);
@@ -108,16 +108,16 @@ final class PactLinks {
         PoseStack stack = new PoseStack();
         stack.last().set(base.last());
         stack.translate(c.x, c.y, c.z);
-        stack.mulPose(Axis.XP.rotationDegrees(tilt));
-        stack.mulPose(Axis.YP.rotationDegrees(spin * t));
+        stack.rotate(Axis.XP.rotationDegrees(tilt));
+        stack.rotate(Axis.YP.rotationDegrees(spin * t));
         int light = LightCoordsUtil.FULL_BRIGHT;   // same as the Bedrock entity (ignore_lighting): readable at night
         for (int k = parity; k < link.cubes(); k += 2) {
             float a = (float) Math.toRadians(CUBES[k][0]);
             float bob = (float) Math.sin(Math.toRadians(t * 140 + k * 60)) * PX;
             stack.pushPose();
             stack.translate(RADIUS * Math.cos(a), CUBES[k][1] * PX + bob, RADIUS * Math.sin(a));
-            stack.mulPose(Axis.XP.rotationDegrees(t * 80 + k * 40));
-            stack.mulPose(Axis.YP.rotationDegrees(t * 120 + k * 25));
+            stack.rotate(Axis.XP.rotationDegrees(t * 80 + k * 40));
+            stack.rotate(Axis.YP.rotationDegrees(t * 120 + k * 25));
             int swatch = k % 4;
             collector.submitCustomGeometry(stack, link.eclipse() ? ECLIPSE : NORMAL,
                     (pose, vc) -> EclipseAura.cube(pose, vc, 0, 0, 0, HALF, swatch, false, light));

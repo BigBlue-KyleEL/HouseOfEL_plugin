@@ -56,7 +56,7 @@ public class HouseOfElClient implements ClientModInitializer {
                     var data = payload.inner();
                     LOGGER.info("[HouseOfEL] open_screen: id={}", data.screenId());
                     Minecraft.getInstance().execute(() ->
-                            Minecraft.getInstance().setScreen(new HouseOfElScreen(
+                            Minecraft.getInstance().gui.setScreen(new HouseOfElScreen(
                                     data.screenId(), data.canvasMin(),
                                     data.canvasMax(), data.root())));
                 });
@@ -67,7 +67,7 @@ public class HouseOfElClient implements ClientModInitializer {
                     var screenId = payload.inner().screenId();
                     LOGGER.info("[HouseOfEL] close_screen: id={}", screenId);
                     Minecraft.getInstance().execute(() -> {
-                        var current = Minecraft.getInstance().screen;
+                        var current = Minecraft.getInstance().gui.screen();
                         if (current instanceof HouseOfElScreen hScreen
                                 && hScreen.screenId().equals(screenId)) {
                             hScreen.closeFromServer();

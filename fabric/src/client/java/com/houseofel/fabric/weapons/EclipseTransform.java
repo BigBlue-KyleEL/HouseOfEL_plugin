@@ -193,7 +193,7 @@ final class EclipseTransform {
             p.vx *= k; p.vy = p.vy * k - p.gravity * dt; p.vz *= k;
             p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         }
-        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
         Vec3 cam = camera.position();
         Quaternionf rot = camera.rotation();
         Vector3f right = rot.transform(new Vector3f(1, 0, 0)), up = rot.transform(new Vector3f(0, 1, 0)),

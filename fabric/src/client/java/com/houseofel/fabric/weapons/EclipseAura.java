@@ -93,11 +93,11 @@ final class EclipseAura {
         stack.last().set(itemPose);
         stack.translate(CENTRE.x, CENTRE.y, CENTRE.z);
         Vector3f orbView = stack.last().pose().transformPosition(new Vector3f());
-        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+        Vec3 cam = Minecraft.getInstance().gameRenderer.mainCamera().position();
         ORB.put(entityId, new double[] {cam.x + orbView.x, cam.y + orbView.y, cam.z + orbView.z, System.currentTimeMillis()});
         for (int i = 0; i < RINGS.size(); i++) {
             stack.pushPose();
-            stack.mulPose(Axis.ZP.rotationDegrees(SPIN[i] * t));      // spin about the shaft (item +z)
+            stack.rotate(Axis.ZP.rotationDegrees(SPIN[i] * t));      // spin about the shaft (item +z)
             List<Cube> cubes = RINGS.get(i);
             collector.submitCustomGeometry(stack, TYPE, (pose, vc) -> {
                 for (Cube c : cubes) cube(pose, vc, c.x, c.y, c.z, c.h, c.swatch, false, light);
@@ -105,7 +105,7 @@ final class EclipseAura {
             stack.popPose();
         }
         stack.pushPose();
-        stack.mulPose(Axis.ZP.rotationDegrees(MOTE_SPIN * t));
+        stack.rotate(Axis.ZP.rotationDegrees(MOTE_SPIN * t));
         for (int k = 0; k < MOTES.size(); k++) {
             float scale = 1 - ((t + k * MOTE_PERIOD / 3) % MOTE_PERIOD) / MOTE_PERIOD;   // 1 -> 0: pulled into the orb
             List<Cube> shell = MOTES.get(k);

@@ -19,7 +19,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -490,7 +490,7 @@ public class HouseOfElScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (draggingListId != null && event.button() == 0) {
+        if (draggingListId != null && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             for (ResolvedList list : resolvedLists) {
                 if (list.element().id().equals(draggingListId)) {
                     scrollListToMouse(list, (float) ((event.y() - canvasY) / scale));
@@ -503,7 +503,7 @@ public class HouseOfElScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (event.button() == 0 && draggingListId != null) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && draggingListId != null) {
             draggingListId = null;
             return true;
         }
@@ -558,7 +558,7 @@ public class HouseOfElScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean consumed) {
-        if (event.button() != 0) return super.mouseClicked(event, consumed);
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, consumed);
 
         float cmx = (float) ((event.x() - canvasX) / scale);
         float cmy = (float) ((event.y() - canvasY) / scale);
@@ -607,11 +607,11 @@ public class HouseOfElScreen extends Screen {
             }
         }
 
-        focusedTextInputId = null;
+        setTextFocus(null);
         for (ResolvedTextInput rt : resolvedTextInputs) {
             int w = rt.element.size()[0], h = rt.element.size()[1];
             if (cmx >= rt.x && cmx < rt.x + w && cmy >= rt.y && cmy < rt.y + h) {
-                focusedTextInputId = rt.element.id();
+                setTextFocus(rt.element.id());
                 StringBuilder sb = textInputValues.get(rt.element.id());
                 textCursorPos = sb != null ? sb.length() : 0;
                 return true;
@@ -654,28 +654,28 @@ public class HouseOfElScreen extends Screen {
         if (focusedTextInputId != null) {
             StringBuilder sb = textInputValues.get(focusedTextInputId);
             if (sb != null) {
-                int key = event.key();
-                if (key == GLFW.GLFW_KEY_BACKSPACE && textCursorPos > 0) {
+                int key = event.shortcutKey(); // 26.3 (SDL): vanilla EditBox matches SDL keycodes from shortcutKey()
+                if (key == InputConstants.KEYCODE_BACKSPACE && textCursorPos > 0) {
                     sb.deleteCharAt(--textCursorPos);
                     return true;
                 }
-                if (key == GLFW.GLFW_KEY_DELETE && textCursorPos < sb.length()) {
+                if (key == InputConstants.KEYCODE_DELETE && textCursorPos < sb.length()) {
                     sb.deleteCharAt(textCursorPos);
                     return true;
                 }
-                if (key == GLFW.GLFW_KEY_LEFT && textCursorPos > 0) {
+                if (key == InputConstants.KEYCODE_LEFT && textCursorPos > 0) {
                     textCursorPos--;
                     return true;
                 }
-                if (key == GLFW.GLFW_KEY_RIGHT && textCursorPos < sb.length()) {
+                if (key == InputConstants.KEYCODE_RIGHT && textCursorPos < sb.length()) {
                     textCursorPos++;
                     return true;
                 }
-                if (key == GLFW.GLFW_KEY_HOME) {
+                if (key == InputConstants.KEYCODE_HOME) {
                     textCursorPos = 0;
                     return true;
                 }
-                if (key == GLFW.GLFW_KEY_END) {
+                if (key == InputConstants.KEYCODE_END) {
                     textCursorPos = sb.length();
                     return true;
                 }
@@ -719,6 +719,25 @@ public class HouseOfElScreen extends Screen {
             values.put(entry.getKey(), new DispatchValue.IntVal(entry.getValue()));
         }
         return values;
+    }
+
+    /**
+     * 26.3 (SDL): the window only delivers typed characters (charTyped) while text input is switched on, which
+     * vanilla's EditBox does through Minecraft#onTextInputFocusChange when it gains/loses focus. Our text fields are
+     * drawn by hand, so every focus change goes through here to do the same.
+     */
+    private void setTextFocus(String id) {
+        boolean wasFocused = focusedTextInputId != null;
+        focusedTextInputId = id;
+        if (wasFocused != (id != null) && this.minecraft != null) {
+            this.minecraft.onTextInputFocusChange(this, id != null);
+        }
+    }
+
+    @Override
+    public void removed() {
+        setTextFocus(null); // switch SDL text input off however the screen goes away (closed, replaced by the server)
+        super.removed();
     }
 
     @Override

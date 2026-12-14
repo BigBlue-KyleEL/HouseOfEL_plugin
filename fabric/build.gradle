@@ -9,7 +9,10 @@ base {
 // 0.2.0: + weapon animations/effects (merged from the weapon-visuals spike's hel_tp 0.3.2)
 // 0.2.1: + Umbra HUD bar (void shards above the hunger bar)
 // 0.2.2: + Pact link cubes and absorb pulse (houseofel:weapon ops 4 and 5)
-version = "0.2.2"
+// 0.3.0: ported to Minecraft 26.3 (Fabric Loader 0.20.1, Fabric API 0.165.0+26.3, Player Animation Library 1.2.9)
+// 0.3.1: 26.3 left mouse button is 1 (SDL), was 0 (GLFW): custom GUI clicks were ignored
+// 0.3.2: 26.3 (SDL) only sends typed characters while text input is on: text fields now switch it on when focused
+version = "0.3.2"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }
@@ -35,9 +38,9 @@ processResources {
 }
 
 dependencies {
-	minecraft "com.mojang:minecraft:26.1.2"
-	implementation "net.fabricmc:fabric-loader:0.19.5"
-	implementation "net.fabricmc.fabric-api:fabric-api:0.154.0+26.1.2"
+	minecraft "com.mojang:minecraft:26.3"
+	implementation "net.fabricmc:fabric-loader:0.20.1"
+	implementation "net.fabricmc.fabric-api:fabric-api:0.165.0+26.3"
 
 	implementation project(":common")
 	include project(":common")

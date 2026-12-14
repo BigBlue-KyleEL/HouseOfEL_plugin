@@ -55,8 +55,8 @@ public abstract class ItemInHandLayerMixin {
         PoseStack tmp = new PoseStack();
         tmp.last().set(base.last());
         ((ArmedModel) ((RenderLayer) (Object) this).getParentModel()).translateToHand(state, arm, tmp);
-        tmp.mulPose(Axis.XP.rotationDegrees(-90.0F));         // vanilla submitArmWithItem's hold, adult offsets
-        tmp.mulPose(Axis.YP.rotationDegrees(180.0F));
+        tmp.rotate(Axis.XP.rotationDegrees(-90.0F));         // vanilla submitArmWithItem's hold, adult offsets
+        tmp.rotate(Axis.YP.rotationDegrees(180.0F));
         tmp.translate((arm == HumanoidArm.LEFT ? -1 : 1) / 16.0F, 2 / 16.0F, -10 / 16.0F);
         return new Matrix4f(tmp.last().pose());
     }

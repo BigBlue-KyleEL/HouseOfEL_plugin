@@ -16,10 +16,10 @@
         ]
     },
     "depends": {
-        "fabricloader": ">=0.19.3",
-        "fabric-api": ">=0.147.0",
-        "minecraft": ">=26.1.2",
-        "player_animation_library": ">=1.2.8"
+        "fabricloader": ">=0.20.1",
+        "fabric-api": ">=0.165.0",
+        "minecraft": "~26.3",
+        "player_animation_library": ">=1.2.9"
     },
     "mixins": [
         {
