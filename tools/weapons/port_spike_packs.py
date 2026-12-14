@@ -1357,24 +1357,25 @@ def kyuti_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
         "minecraft:geometry": [{"description": {"identifier": "geometry.hel_weapons.wind_cubes", "texture_width": 16,
                                                 "texture_height": 4, "visible_bounds_width": 6, "visible_bounds_height": 6,
                                                 "visible_bounds_offset": [0, 1, 0]}, "bones": bones}]})
-    # the pinwheel: a 1 x 16 x 1 px pole and four 0.5 px thin blades on a hub bone that spins around its facing axis
+    # the pinwheel: a 1 x 16 x 1 px pole (centred on the carrier, like the Java item_display) and four 0.5 px thin
+    # blades on a hub bone at its top that spins around its facing axis
     pole_uv = {f: {"uv": [0, 4], "uv_size": [1, 4]} for f in faces}
     pin_bones = [{"name": "root", "pivot": [0, 0, 0]},
                  {"name": "pole", "parent": "root", "pivot": [0, 0, 0],
-                  "cubes": [{"origin": [-0.5, 0, -0.5], "size": [1, 16, 1], "uv": pole_uv}]},
-                 {"name": "hub", "parent": "root", "pivot": [0, 16, -1]}]
+                  "cubes": [{"origin": [-0.5, -8, -0.5], "size": [1, 16, 1], "uv": pole_uv}]},
+                 {"name": "hub", "parent": "root", "pivot": [0, 8, -1]}]
     for b in range(4):
         # each blade: a 5 x 5 square with one corner on the hub, turned 90 degrees around the axle
-        pin_bones.append({"name": f"blade{b}", "parent": "hub", "pivot": [0, 16, -1], "rotation": [0, 0, b * 90],
-                          "cubes": [{"origin": [0, 16, -1.25], "size": [5, 5, 0.5],
+        pin_bones.append({"name": f"blade{b}", "parent": "hub", "pivot": [0, 8, -1], "rotation": [0, 0, b * 90],
+                          "cubes": [{"origin": [0, 8, -1.25], "size": [5, 5, 0.5],
                                      "uv": {f: {"uv": [(b % 2) * 4, 0], "uv_size": [4, 4]} for f in faces}}]})
-    pin_bones.append({"name": "cap", "parent": "hub", "pivot": [0, 16, -1],
-                      "cubes": [{"origin": [-1, 15, -1.75], "size": [2, 2, 1], "uv": {f: {"uv": [12, 0], "uv_size": [4, 4]} for f in faces}}]})
+    pin_bones.append({"name": "cap", "parent": "hub", "pivot": [0, 8, -1],
+                      "cubes": [{"origin": [-1, 7, -1.75], "size": [2, 2, 1], "uv": {f: {"uv": [12, 0], "uv_size": [4, 4]} for f in faces}}]})
     bedrock["textures/entity/hel_weapons/kyuti/pinwheel.png"] = art.png(art.pinwheel_texture())
     bedrock["models/entity/hel_weapons/kyuti/pinwheel.geo.json"] = dumps({"format_version": "1.12.0",
         "minecraft:geometry": [{"description": {"identifier": "geometry.hel_weapons.pinwheel", "texture_width": 16,
                                                 "texture_height": 16, "visible_bounds_width": 3, "visible_bounds_height": 3,
-                                                "visible_bounds_offset": [0, 1, 0]}, "bones": pin_bones}]})
+                                                "visible_bounds_offset": [0, 0.5, 0]}, "bones": pin_bones}]})
     bedrock["animations/hel_weapons_kyuti.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
         "animation.hel_weapons.wind_cubes": {"loop": True, "bones": spin},
         "animation.hel_weapons.pinwheel": {"loop": True, "bones": {"hub": {"rotation": [0, 0, "q.life_time * 540"]}}}}})

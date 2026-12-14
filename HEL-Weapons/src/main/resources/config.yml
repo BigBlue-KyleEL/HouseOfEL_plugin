@@ -371,6 +371,14 @@ kyuti:
     cooldown-seconds: 10        # starts only when at least one enemy was caught
     spin-degrees-per-tick: 36
     bosses: [WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN]   # take the damage, aren't held
+  pinwheel-post:                # slot 9: a planted pinwheel (display / entity, never a real block) that heals around it
+    enabled: true
+    range: 5                    # planted where she looks, up to this far; else at her feet
+    radius: 4
+    heal: 1
+    heal-interval-seconds: 2
+    seconds: 15
+    cooldown-seconds: 20        # one at a time: a new one replaces the old
 # [kyuti end]
 
 # Shared threat / aggro (Masterfile Section 3.A; built by Claude Duet 2026-12-12). Utility / Support / Control / Tank

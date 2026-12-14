@@ -75,6 +75,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private AllMightChop allMightChop;
     private Kyuti kyuti;
     private KyutiWhirl kyutiWhirl;
+    private KyutiPost kyutiPost;
     private com.houseofel.weapons.fx.KyutiFx kyutiFx;
 
     /** Narashi's Big Bubble feeding; ducky's weapon calls {@link BubbleFeeding#feedFromNotes} on it (Notes x Big Bubble). */
@@ -327,6 +328,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         kyutiWhirl = new KyutiWhirl(kyuti, KyutiWhirl.Settings.from(section(kyu, "whirl")));
         kyutiBar.bind(1, "Whirl", kyutiWhirl.settings().cooldownMs(), kyutiWhirl::press);
         narashiTest.add("kyuti-whirl", ctx -> KyutiChecks.whirl(ctx, kyutiWhirl));
+        kyutiPost = new KyutiPost(kyuti, KyutiPost.Settings.from(section(kyu, "pinwheel-post")));
+        pm.registerEvents(kyutiPost, this);
+        kyutiBar.bind(2, "Pinwheel Post", kyutiPost.settings().cooldownMs(), kyutiPost::press);
+        narashiTest.add("kyuti-pinwheel-post", ctx -> KyutiChecks.post(ctx, kyutiPost));
         // [kyuti end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
@@ -391,6 +396,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (allMightChop != null) allMightChop.clear();
         if (kyuti != null) kyuti.saveAll();
         if (kyutiWhirl != null) kyutiWhirl.clear();
+        if (kyutiPost != null) kyutiPost.clear();
         if (kyutiFx != null) kyutiFx.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();

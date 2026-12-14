@@ -134,4 +134,22 @@ final class KyutiChecks {
         });
         ctx.later(whirl.settings().ticks() + 10, () -> ctx.check(!whirl.spinning(z1), "let go after " + whirl.settings().ticks() / 20.0 + " s"));
     }
+
+    /** Pinwheel Post: an ally within 4 heals 1 every 2 s, one 6 away doesn't; no block placed; a second post replaces
+     *  the first. */
+    static void post(NarashiTest.Ctx ctx, KyutiPost posts) {
+        LivingEntity near = ally(ctx, 2, 0, 0), far = ally(ctx, 6, 0, 0);
+        near.setHealth(5);
+        far.setHealth(5);
+        UUID owner = UUID.randomUUID();
+        var blockBefore = ctx.at.getBlock().getType();
+        KyutiPost.Post first = posts.plant(owner, ctx.at.clone().add(5, 0, 5));
+        KyutiPost.Post post = posts.plant(owner, ctx.at.clone());
+        ctx.check(posts.post(owner) == post && first != post, "a new post replaces the old one");
+        ctx.check(ctx.at.getBlock().getType() == blockBefore, "no block placed");
+        ctx.later(posts.settings().healEveryTicks() * 2 + 2, () -> {
+            ctx.check(Math.abs(near.getHealth() - 7) < 1e-6, "ally within 4: +1 every 2 s (" + near.getHealth() + ")");
+            ctx.check(far.getHealth() == 5, "ally 6 away: nothing");
+        });
+    }
 }
