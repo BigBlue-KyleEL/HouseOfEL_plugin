@@ -76,6 +76,19 @@ final class KyutiChecks {
                 "Slowness wears off soon after the cone leaves"));
     }
 
+    /** A temporary stone floor of radius r under the test spot (the spot is in mid-air), removed after the part. */
+    static void floor(NarashiTest.Ctx ctx, int r) {
+        java.util.List<org.bukkit.block.Block> placed = new java.util.ArrayList<>();
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            var b = ctx.at.clone().add(dx, -1, dz).getBlock();
+            if (b.getType().isAir()) {
+                b.setType(org.bukkit.Material.STONE, false);
+                placed.add(b);
+            }
+        }
+        ctx.later(235, () -> placed.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
+    }
+
     /** A villager tagged as a stand-in ally (players can't be spawned headless). */
     static LivingEntity ally(NarashiTest.Ctx ctx, double dx, double dy, double dz) {
         LivingEntity a = ctx.mob(EntityType.VILLAGER, dx, dy, dz);
@@ -117,6 +130,7 @@ final class KyutiChecks {
 
     /** Whirl: the 3 nearest zombies (not the 4th, not the cow) spin where they stand and take damage, then let go. */
     static void whirl(NarashiTest.Ctx ctx, KyutiWhirl whirl) {
+        floor(ctx, 8);
         LivingEntity z1 = ctx.mobAi(EntityType.ZOMBIE, 2, 0, 0), z2 = ctx.mob(EntityType.ZOMBIE, 0, 0, 3),
                 z3 = ctx.mob(EntityType.ZOMBIE, -4, 0, 0), far = ctx.mob(EntityType.ZOMBIE, 0, 0, -7.5);
         LivingEntity cow = ctx.mob(EntityType.COW, 1, 0, 1);
@@ -168,6 +182,7 @@ final class KyutiChecks {
     /** Eye of the Storm: a stand-in ally inside heals; an edge zombie is held + hurt; at the end the zombies within 7
      *  are thrown toward one heap in front; a cow is left alone. */
     static void eye(NarashiTest.Ctx ctx, KyutiEye eye) {
+        floor(ctx, 9);
         LivingEntity a = ally(ctx, 1, 0, 1);
         a.setHealth(5);
         LivingEntity edge = ctx.mobAi(EntityType.ZOMBIE, 5.5, 0, 0);
