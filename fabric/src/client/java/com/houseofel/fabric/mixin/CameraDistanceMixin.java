@@ -1,0 +1,20 @@
+package com.houseofel.fabric.mixin;
+
+import com.houseofel.fabric.weapons.ChopCamera;
+import net.minecraft.client.Camera;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+
+/**
+ * ducky's Chop camera (Kyle 2026-12-14: "twice as farther ... then while channeling it should be moving farther out so
+ * that we can see the growth"): while ChopCamera is on, the third-person distance vanilla asks for is multiplied.
+ * getMaxZoom still pulls the camera in for walls (it ray-casts from the player out to the distance it is given).
+ */
+@Mixin(Camera.class)
+public abstract class CameraDistanceMixin {
+    @ModifyVariable(method = "getMaxZoom", at = @At("HEAD"), argsOnly = true)
+    private float houseofel$chopDistance(float distance) {
+        return distance * ChopCamera.distanceFactor();
+    }
+}

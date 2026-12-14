@@ -17,6 +17,10 @@ public final class ChopCamera {
     private static final int MAX_TICKS = 160;
     private static CameraType saved;
     private static int ticksLeft;
+    /** Camera distance (x vanilla's 4 blocks): starts at START, eases out to END over GROW_SECONDS (the stance). */
+    private static final float START = 2.0f, END = 3.5f, GROW_SECONDS = 3.9f;
+    private static long startedNanos;
+    private static float lastFactor = 1f;
 
     private ChopCamera() {
     }
@@ -31,12 +35,27 @@ public final class ChopCamera {
     public static void apply(int mode) {
         Minecraft mc = Minecraft.getInstance();
         if (mode == 1) {
-            if (saved == null) saved = mc.options.getCameraType();
+            if (saved == null) {
+                saved = mc.options.getCameraType();
+                startedNanos = System.nanoTime();
+            }
             ticksLeft = MAX_TICKS;
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         } else {
             restore();
         }
+    }
+
+    /**
+     * Multiplier for the third-person distance (CameraDistanceMixin): 1 normally; during the Chop 2x at once, then
+     * drifting out to 3.5x so the growing leek stays in frame; held there through the slam until the camera goes back.
+     */
+    public static float distanceFactor() {
+        if (saved == null) return 1f;
+        float t = Math.min(1f, (System.nanoTime() - startedNanos) / 1e9f / GROW_SECONDS);
+        float eased = 1f - (1f - t) * (1f - t);
+        lastFactor = START + (END - START) * eased;
+        return lastFactor;
     }
 
     private static void restore() {
