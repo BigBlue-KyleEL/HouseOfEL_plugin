@@ -248,8 +248,12 @@ public final class Kyuti implements Listener {
         return k == TargetKind.PASSIVE || k == TargetKind.TAMED;
     }
 
+    /** Self-test only: a test mob with this tag stands in for an ally player (no player needed headless). */
+    public static final String TEST_ALLY = "hel_kyuti_test_ally";
+
     /** Players are her allies (never NPCs, spectators or the dead). */
     public static boolean ally(Entity e) {
+        if (e instanceof LivingEntity l && !l.isDead() && e.getScoreboardTags().contains(TEST_ALLY)) return true;
         return e instanceof Player p && !p.hasMetadata("NPC") && !p.isDead() && p.getGameMode() != GameMode.SPECTATOR;
     }
 

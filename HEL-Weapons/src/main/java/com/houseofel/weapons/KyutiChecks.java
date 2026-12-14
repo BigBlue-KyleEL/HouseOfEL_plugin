@@ -75,4 +75,43 @@ final class KyutiChecks {
         ctx.later(40, () -> ctx.check(!front.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS),
                 "Slowness wears off soon after the cone leaves"));
     }
+
+    /** A villager tagged as a stand-in ally (players can't be spawned headless). */
+    static LivingEntity ally(NarashiTest.Ctx ctx, double dx, double dy, double dz) {
+        LivingEntity a = ctx.mob(EntityType.VILLAGER, dx, dy, dz);
+        a.addScoreboardTag(Kyuti.TEST_ALLY);
+        return a;
+    }
+
+    /** Clearing Wind: an ally on fire with poison + slowness is cleansed and healed; fire next to it goes out; a
+     *  campfire stays lit; the zombie is untouched. */
+    static void clearingWind(NarashiTest.Ctx ctx, KyutiClearingWind clear) {
+        LivingEntity a = ally(ctx, 2, 0, 0);
+        LivingEntity zombie = ctx.mob(EntityType.ZOMBIE, -2, 0, 0);
+        a.setHealth(5);
+        a.setFireTicks(200);
+        a.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.POISON, 400, 0));
+        a.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 400, 0));
+        zombie.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS, 400, 0));
+        var floor = ctx.at.clone().add(3, -1, 0).getBlock();
+        floor.setType(org.bukkit.Material.STONE, false);
+        var fire = floor.getRelative(0, 1, 0);
+        fire.setType(org.bukkit.Material.FIRE, false);
+        var campFloor = ctx.at.clone().add(3, -1, 2).getBlock();
+        campFloor.setType(org.bukkit.Material.STONE, false);
+        var camp = campFloor.getRelative(0, 1, 0);
+        camp.setType(org.bukkit.Material.CAMPFIRE, false);
+        int[] r = clear.clearAt(null, ctx.at);
+        ctx.check(r[0] == 1, "one ally helped (" + r[0] + ")");
+        ctx.check(a.getFireTicks() <= 0, "ally no longer burning");
+        ctx.check(!a.hasPotionEffect(org.bukkit.potion.PotionEffectType.POISON) && !a.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS),
+                "poison + slowness cleansed");
+        ctx.check(Math.abs(a.getHealth() - 11) < 1e-6, "healed 6 (" + a.getHealth() + ")");
+        ctx.check(fire.getType() == org.bukkit.Material.AIR && r[1] >= 1, "fire next to the ally put out");
+        ctx.check(camp.getType() == org.bukkit.Material.CAMPFIRE, "campfire untouched");
+        ctx.check(zombie.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS), "enemy not cleansed");
+        ctx.later(2, () -> {
+            for (var b : new org.bukkit.block.Block[]{fire, camp, floor, campFloor}) b.setType(org.bukkit.Material.AIR, false);
+        });
+    }
 }

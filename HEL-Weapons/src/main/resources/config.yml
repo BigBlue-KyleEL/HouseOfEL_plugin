@@ -342,6 +342,25 @@ kyuti:
     slowness-level: 1           # enemies inside: Slowness I while inside (refreshed every pulse)
     pulse-ticks: 5
     streaks-per-pulse: 3        # wind shards drawn per pulse (phone budget)
+  skill-bar:                    # Bedrock: drawn buttons that select these slots; Java: hotbar keys 7 / 8 / 9 (staff in hand)
+    enabled: true
+    clearing-wind-slot: 7       # the pack's buttons select 7 / 8 / 9: change both together
+    whirl-slot: 8
+    pinwheel-post-slot: 9
+    press-debounce-ms: 250
+  hud:
+    bedrock-hud: true           # Wind Gauge bar + skill buttons (+ cooldown digits) from the pack
+    java-mod-bar: true          # client-mod bar (houseofel:weapon op 7); mods older than the one built with it ignore it
+    java-text-fallback: true    # also the action-bar text for modded Java (until the client mod with the bar is installed)
+    hidden-resend-ms: 4000
+  clearing-wind:                # slot 7: burst around her
+    enabled: true
+    radius: 6
+    cooldown-seconds: 12
+    heal: 6                     # allies, her included
+    cleanse: [POISON, WITHER, SLOWNESS]   # + fire (always)
+    extinguish-radius: 2        # fire blocks this close to each ally go out
+    fire-blocks: [FIRE, SOUL_FIRE]        # only these; campfires, candles and every other block are never touched
 # [kyuti end]
 
 # Shared threat / aggro (Masterfile Section 3.A; built by Claude Duet 2026-12-12). Utility / Support / Control / Tank

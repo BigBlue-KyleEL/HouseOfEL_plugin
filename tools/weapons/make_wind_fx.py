@@ -151,11 +151,127 @@ def blades_picture() -> Image.Image:
     return im
 
 
+# ---------------------------------------------------------------- HUD: skill buttons + Wind Gauge icons
+
+def _grid_picture(grid: list[str], border, scale: int = 4) -> Image.Image:
+    """A 20 x 20 button drawn on a grid (scaled 4x to 80 x 80, crisp): '.' deep slate, '#' border, 'W' white edge,
+    'T' teal, 'M' mint, 'S' slate, 'w' wood."""
+    cols = {".": DEEP, "#": border, "W": EDGE, "T": TEAL, "M": MINT, "S": SLATE, "w": WOOD}
+    im = Image.new("RGBA", (20, 20), DEEP + (255,))
+    px = im.load()
+    for y in range(20):
+        for x in range(20):
+            if x in (0, 19) or y in (0, 19):
+                px[x, y] = border + (255,)
+    for y, row in enumerate(grid):
+        for x, ch in enumerate(row):
+            if ch != "." and 0 < x < 19 and 0 < y < 19:
+                px[x, y] = cols[ch] + (255,)
+    return im.resize((20 * scale, 20 * scale), Image.NEAREST)
+
+
+CLEARING_WIND = [
+    "....................",
+    "....................",
+    "....................",
+    "...........WWW......",
+    "..........W...W.....",
+    "..TTTTTTTTT...W.....",
+    "..............W.....",
+    ".....MMMMMMMMW......",
+    "....................",
+    "..WWWWWWWWWWWWWW....",
+    "................W...",
+    "..........TTT...W...",
+    ".........T......W...",
+    "..MMMMMMMT...WWW....",
+    "..........T.........",
+    "...........TTT......",
+    "....................",
+    "....................",
+    "....................",
+    "....................",
+]
+WHIRL = [
+    "....................",
+    "....................",
+    "......WWWWWWW.......",
+    ".....W.......T......",
+    "....W.........T.....",
+    "...W...MMMMM...T....",
+    "...W..M.....M..T....",
+    "...W..M..TT..M.T....",
+    "...W..M.T..T.M.T....",
+    "...W..M.T..W.M.T....",
+    "...W..M..T...M.T....",
+    "...W...M....M..T....",
+    "....W...MMMM...T....",
+    ".....W........T.....",
+    "......TTTTTTTT......",
+    "....................",
+    ".......S.S.S.S......",
+    "......SSSSSSSSS.....",
+    "....................",
+    "....................",
+]
+def skill_buttons() -> dict[str, bytes]:
+    out = {}
+    for name, grid in (("kyuti_clear", CLEARING_WIND), ("kyuti_whirl", WHIRL)):
+        out[f"skill_{name}.png"] = png(_grid_picture(grid, TEAL))
+        out[f"skill_{name}_pressed.png"] = png(_grid_picture(grid, EDGE))
+    for suffix, border in (("", TEAL), ("_pressed", EDGE)):
+        out[f"skill_kyuti_post{suffix}.png"] = png(_post_button(border))
+    return out
+
+
+def _post_button(border) -> Image.Image:
+    """Pinwheel Post: the staff icon's pinwheel (same hooked blades) on a pole planted in a little mound."""
+    im = _grid_picture(["." * 20] * 20, border, scale=1)
+    px = im.load()
+    for y in range(9, 16):
+        px[10, y] = WOOD + (255,)
+        px[11, y] = WOOD_DK + (255,)
+    for x in range(7, 15):
+        px[x, 16] = SLATE + (255,)
+    for x in range(8, 14):
+        px[x, 15] = SLATE + (255,) if x not in (10, 11) else px[x, 15]
+    _blades(px, 10, 6, 4)
+    return im.resize((80, 80), Image.NEAREST)
+
+
+def gauge_icons() -> dict[str, Image.Image]:
+    """Wind Gauge icons, 9 x 9 like the Umbra shards: a teal pinwheel-blade diamond (f full, h half, e empty), form n
+    normal / e Eye of the Storm (brighter: mint body)."""
+    out = {}
+    shape = [(4, 1), (3, 2), (4, 2), (5, 2), (2, 3), (3, 3), (4, 3), (5, 3), (6, 3), (1, 4), (2, 4), (3, 4), (4, 4),
+             (5, 4), (6, 4), (7, 4), (2, 5), (3, 5), (4, 5), (5, 5), (6, 5), (3, 6), (4, 6), (5, 6), (4, 7)]
+    outline = {c for c in shape if c in [(4, 1), (3, 2), (5, 2), (2, 3), (6, 3), (1, 4), (7, 4), (2, 5), (6, 5),
+                                          (3, 6), (5, 6), (4, 7)]}
+    for form, body in (("n", TEAL), ("e", MINT)):
+        for fill in ("f", "h", "e"):
+            im = Image.new("RGBA", (9, 9), (0, 0, 0, 0))
+            px = im.load()
+            for (x, y) in shape:
+                filled = fill == "f" or (fill == "h" and x <= 4)
+                if (x, y) in outline:
+                    px[x, y] = (EDGE if filled else SLATE) + (255,)
+                elif filled:
+                    px[x, y] = body + (255,)
+                else:
+                    px[x, y] = DEEP + (255,)
+            out[f"{fill}{form}"] = im
+    return out
+
+
 def preview(out: Path, zoom: int = 8):
     out.mkdir(parents=True, exist_ok=True)
     for name, im in {"icon": icon(), "bolt": bolt_sheet(), "kite": kite_sheet(), "cube": cube_swatches(),
                      "pinwheel": pinwheel_texture(), "blades": blades_picture()}.items():
         im.resize((im.width * zoom, im.height * zoom), Image.NEAREST).save(out / f"wind_{name}.png")
+    for name, data in skill_buttons().items():
+        (out / name).write_bytes(data)
+    for name, im in gauge_icons().items():
+        im.resize((im.width * zoom, im.height * zoom), Image.NEAREST).save(out / f"gauge_{name}.png")
 
 
 if __name__ == "__main__":

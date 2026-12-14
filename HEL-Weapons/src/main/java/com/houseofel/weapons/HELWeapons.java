@@ -315,6 +315,14 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         KyutiBreeze kyutiBreeze = new KyutiBreeze(kyuti, KyutiBreeze.Settings.from(section(kyu, "breeze")));
         kyuti.addHooks(kyutiBreeze);
         narashiTest.add("kyuti-breeze", ctx -> KyutiChecks.breeze(ctx, kyutiBreeze));
+        KyutiSkillBar kyutiBar = new KyutiSkillBar(kyuti, KyutiSkillBar.Settings.from(section(kyu, "skill-bar")));
+        pm.registerEvents(kyutiBar, this);
+        KyutiHud kyutiHud = new KyutiHud(kyuti, KyutiHud.Settings.from(section(kyu, "hud")), platforms, channel);
+        pm.registerEvents(kyutiHud, this);
+        kyutiHud.skillBar(kyutiBar);
+        KyutiClearingWind clearingWind = new KyutiClearingWind(kyuti, KyutiClearingWind.Settings.from(section(kyu, "clearing-wind")));
+        kyutiBar.bind(0, "Clearing Wind", clearingWind.settings().cooldownMs(), clearingWind::press);
+        narashiTest.add("kyuti-clearing-wind", ctx -> KyutiChecks.clearingWind(ctx, clearingWind));
         // [kyuti end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);

@@ -1431,6 +1431,165 @@ def kyuti_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
         kite)
 
 
+def kyuti_hud(out: dict[str, bytes]):
+    """KyutiCorgi's Bedrock HUD (pack 1.0.34): the Wind Gauge bar and her three skill buttons, shown only while she
+    holds the staff. Same machinery as the scythe's (umbra_hud / skill_button), on its own hidden-tip prefixes so the
+    two never mix: HEL-Weapons (KyutiHud) sends "helwind:" + the bar code (UmbraCode format: v/x, 10 shards f/h/e,
+    form n / e = Eye of the Storm running) and "helkw7:a<d>", "helkw8:b<d>", "helkw9:c<d>" (seconds left on Clearing
+    Wind / Whirl / Pinwheel Post, 0 = ready). Buttons select hotbar slots 7 / 8 / 9 like the scythe's (Clearing Wind on
+    slot 7 above Whirl on slot 8 in the right column, Pinwheel Post on slot 9 to their left); the real slots 7-9 get the
+    same dim covers while she holds the staff."""
+    import copy
+    import make_wind_fx as art
+    upd = "helwind:"
+    shown = f"(not (#preserved_text = '{upd}x') and not (#preserved_text = ''))"
+    ui = {"namespace": "hel_kyuti"}
+    ui["data_control"] = {"type": "panel", "size": [0, 0], "bindings": [
+        {"binding_name": "#tip_text", "binding_condition": "always"},
+        {"binding_name": "#tip_text", "binding_name_override": "#preserved_text", "binding_condition": "visibility_changed"},
+        {"binding_type": "view", "target_property_name": "#visible",
+         "source_property_name": f"(not (#tip_text = #preserved_text) and not ((#tip_text - '{upd}') = #tip_text))"}]}
+
+    # --- the Wind Gauge bar: the Umbra bar's shard reader (see umbra_hud for why it slices this way)
+    def char(i):
+        if i < 9:
+            return "('%.1s' * #code)" if i == 0 else f"(('%.{i + 1}s' * #code) - ('%.{i}s' * #code))"
+        rest = "(#code - ('%.9s' * #code))"
+        j = i - 9
+        return f"('%.1s' * {rest})" if j == 0 else f"(('%.{j + 1}s' * {rest}) - ('%.{j}s' * {rest}))"
+
+    shard_char = lambda k: char(1 + k) if k < 8 else char(2 + k)
+    form_char = char(12)
+    shards = []
+    for k in range(10):
+        for fill in ("f", "h", "e"):
+            for form in ("n", "e"):
+                cond = f"(('%.1s' * #code) = 'v') and ({shard_char(k)} = '{fill}') and ({form_char} = '{form}')"
+                shards.append({f"shard_{k}_{fill}{form}": {
+                    "type": "image", "size": [9, 9], "layer": 30, "anchor_from": "top_right", "anchor_to": "top_right",
+                    "offset": [-(k * 8), 0], "texture": f"textures/ui/hel_weapons/wind_{fill}{form}",
+                    "bindings": [
+                        {"binding_type": "view", "source_control_name": "hel_data", "resolve_sibling_scope": True,
+                         "source_property_name": f"(#preserved_text - '{upd}')", "target_property_name": "#code"},
+                        {"binding_type": "view", "source_property_name": f"({cond})", "target_property_name": "#visible"}]}})
+    ui["bar"] = {"type": "panel", "size": [81, 9], "layer": 30, "anchor_from": "bottom_left", "anchor_to": "top_right",
+                 "controls": [{"hel_vis@hel_kyuti.data_control": {}},
+                              {"shards": {"type": "panel", "size": [81, 9], "layer": 30,
+                                          "controls": [{"hel_data@hel_kyuti.data_control": {}}] + shards,
+                                          "bindings": [{"binding_type": "view", "source_control_name": "hel_vis",
+                                                        "resolve_sibling_scope": True, "source_property_name": shown,
+                                                        "target_property_name": "#visible"}]}}]}
+    for name, im in art.gauge_icons().items():
+        out[f"textures/ui/hel_weapons/wind_{name}.png"] = art.png(im)
+
+    # --- skill buttons (the scythe's layout and button recipe, her pictures)
+    for name, data in art.skill_buttons().items():
+        out[f"textures/ui/hel_weapons/{name}"] = data
+
+    def cooldown_overlay(name: str, prefix: str, letter: str) -> dict:
+        ui[name + "_data"] = {"type": "panel", "size": [0, 0], "bindings": [
+            {"binding_name": "#tip_text", "binding_condition": "always"},
+            {"binding_name": "#tip_text", "binding_name_override": "#preserved_text", "binding_condition": "visibility_changed"},
+            {"binding_type": "view", "target_property_name": "#visible",
+             "source_property_name": f"(not (#tip_text = #preserved_text) and not ((#tip_text - '{prefix}') = #tip_text))"}]}
+        digit = "(('%.2s' * #code) - ('%.1s' * #code))"
+        cooling = f"((('%.1s' * #code) = '{letter}') and not ({digit} = '0'))"
+        read_code = {"binding_type": "view", "source_control_name": "hel_cd", "resolve_sibling_scope": True,
+                     "source_property_name": f"(#preserved_text - '{prefix}')", "target_property_name": "#code"}
+        return {"type": "panel", "size": ["100%", SKILL_SIZE], "layer": 45, "controls": [
+            {f"hel_cd@hel_kyuti.{name}_data": {}},
+            {"dim": {"type": "image", "texture": "textures/ui/hel_weapons/skill_dim", "size": ["100%", "100%"],
+                     "alpha": 0.72, "layer": 46,
+                     "bindings": [read_code, {"binding_type": "view", "source_property_name": cooling,
+                                              "target_property_name": "#visible"}]}},
+            {"seconds": {"type": "label", "text": "#text", "layer": 47, "color": [0.94, 1.0, 0.99], "shadow": True,
+                         "font_scale_factor": 2.5, "anchor_from": "center", "anchor_to": "center",
+                         "bindings": [read_code,
+                                      {"binding_type": "view", "source_property_name": digit, "target_property_name": "#text"},
+                                      {"binding_type": "view", "source_property_name": cooling, "target_property_name": "#visible"}]}}]}
+
+    picture = lambda tex: {"type": "image", "texture": f"textures/ui/hel_weapons/{tex}", "size": ["100%", "100%"], "layer": 1}
+
+    def button(tex: str, index: int) -> dict:
+        return {"type": "button", "size": ["100%", SKILL_SIZE], "layer": 40,
+                "default_control": "default", "hover_control": "hover", "pressed_control": "pressed",
+                "focus_enabled": False, "prevent_touch_input": True, "collection_index": index,
+                "button_mappings": [
+                    {"from_button_id": "button.menu_select", "to_button_id": SKILL_SLOT_BUTTON, "mapping_type": "pressed",
+                     "button_up_right_of_first_refusal": True},
+                    {"to_button_id": "button.slot_pressed", "mapping_type": "pressed"}],
+                "bindings": [{"binding_collection_name": "hotbar_items", "binding_type": "collection_details"}],
+                "controls": [{"default": picture(tex)}, {"hover": picture(tex)}, {"pressed": picture(tex + "_pressed")}]}
+
+    ui["clear_cooldown"] = cooldown_overlay("clear_cd", "helkw7:", "a")
+    ui["whirl_cooldown"] = cooldown_overlay("whirl_cd", "helkw8:", "b")
+    ui["post_cooldown"] = cooldown_overlay("post_cd", "helkw9:", "c")
+    ui["clear_button"] = button("skill_kyuti_clear", HOOK_SLOT_INDEX)        # slot 7
+    ui["whirl_button"] = button("skill_kyuti_whirl", SKILL_SLOT_INDEX)       # slot 8
+    ui["post_button"] = button("skill_kyuti_post", CRESCENT_SLOT_INDEX)      # slot 9
+
+    def column(children: list, collection: bool) -> dict:
+        col = {"type": "stack_panel", "orientation": "vertical", "size": [SKILL_SIZE + "y", "100%"],
+               "anchor_from": "bottom_middle", "anchor_to": "bottom_middle", "layer": 40 if collection else 45,
+               "controls": [{"top_fill": {"type": "panel", "size": ["100%", "fill"]}}] + children[:1]
+                           + [{"gap": {"type": "panel", "size": ["100%", SKILL_GAP]}}] + children[1:]
+                           + [{"bottom_space": {"type": "panel", "size": ["100%", SKILL_LIFT.lstrip("-")]}}]}
+        if collection:
+            col["collection_name"] = "hotbar_items"
+        return col
+
+    def left_column(child: dict, collection: bool) -> dict:
+        below = f"{float(SKILL_LIFT.strip('-%')) + float(SKILL_SIZE.rstrip('%')) + float(SKILL_GAP.rstrip('%')):.2f}%"
+        col = {"type": "stack_panel", "orientation": "vertical", "size": [SKILL_SIZE + "y", "100%"],
+               "anchor_from": "bottom_middle", "anchor_to": "bottom_middle", "offset": [CRESCENT_COLUMN_OFFSET, 0],
+               "layer": 40 if collection else 45,
+               "controls": [{"top_fill": {"type": "panel", "size": ["100%", "fill"]}}, child,
+                            {"bottom_space": {"type": "panel", "size": ["100%", below]}}]}
+        if collection:
+            col["collection_name"] = "hotbar_items"
+        return col
+
+    ui["skill_bar"] = {
+        "type": "panel", "size": [SKILL_COLUMN_W, "100%"], "anchor_from": "bottom_right", "anchor_to": "bottom_right",
+        "layer": 40,
+        "controls": [
+            {"hel_vis@hel_kyuti.data_control": {}},
+            {"buttons": {"type": "panel", "size": ["100%", "100%"], "layer": 40, "controls": [
+                {"press_col": column([{"clear@hel_kyuti.clear_button": {"collection_index": HOOK_SLOT_INDEX}},
+                                      {"whirl@hel_kyuti.whirl_button": {"collection_index": SKILL_SLOT_INDEX}}], True)},
+                {"cd_col": column([{"clear_cd@hel_kyuti.clear_cooldown": {}}, {"whirl_cd@hel_kyuti.whirl_cooldown": {}}], False)},
+                {"press_col_left": left_column({"post@hel_kyuti.post_button": {"collection_index": CRESCENT_SLOT_INDEX}}, True)},
+                {"cd_col_left": left_column({"post_cd@hel_kyuti.post_cooldown": {}}, False)}],
+                "bindings": [{"binding_type": "view", "source_control_name": "hel_vis", "resolve_sibling_scope": True,
+                              "source_property_name": shown, "target_property_name": "#visible"}]}}]}
+
+    # --- the real hotbar slots 7-9 covered while she holds the staff (copies of the scythe's covers, her visibility)
+    skill = json.loads(out["ui/hel_weapons/skill_bar.json"])
+    cover = copy.deepcopy(skill["hotbar_cover"])
+    cover["bindings"][0]["source_control_name"] = "hel_vis_cover_k"
+    cover["bindings"][0]["source_property_name"] = shown
+    ui["hotbar_cover"] = cover
+    frame = copy.deepcopy(skill["hotbar_cover_frame"])
+    frame["controls"][0] = {"hel_vis_cover@hel_kyuti.data_control": {}}
+    frame["controls"][1]["cells"]["bindings"][0]["source_property_name"] = shown
+    ui["hotbar_cover_frame"] = frame
+    out["ui/hel_weapons/kyuti_hud.json"] = dumps(ui)
+    defs = json.loads(out["ui/_ui_defs.json"])
+    defs["ui_defs"].append("ui/hel_weapons/kyuti_hud.json")
+    out["ui/_ui_defs.json"] = dumps(defs)
+
+    hud = json.loads(out["ui/hud_screen.json"])
+    for panel, width in (("centered_gui_elements_at_bottom_middle", 180), ("centered_gui_elements_at_bottom_middle_touch", 200)):
+        hud[panel]["modifications"].append({"array_name": "controls", "operation": "insert_back",
+                                            "value": [{"hel_wind@hel_kyuti.bar": {"offset": [width, -50]}}]})
+    hud["root_panel"]["modifications"].append({"array_name": "controls", "operation": "insert_back",
+                                               "value": [{"hel_kyuti_bar@hel_kyuti.skill_bar": {}}]})
+    grid = hud["hotbar_panel_pocket"]["modifications"][0]["value"]["hotbar_grid_with_cover"]["controls"]
+    grid += [{"hel_vis_cover_k@hel_kyuti.data_control": {}}, {"hel_cover_k@hel_kyuti.hotbar_cover": {}}]
+    hud["hotbar_grid_frame"]["modifications"][0]["value"].append({"hel_cover_frame_k@hel_kyuti.hotbar_cover_frame": {}})
+    out["ui/hud_screen.json"] = dumps(hud)
+
+
 def kyuti_mapping():
     return {"format_version": 2, "items": {"minecraft:breeze_rod": [
         {"type": "definition", "model": "hel_weapons:kyuti_staff", "bedrock_identifier": "hel_weapons:kyuti_staff",
@@ -1537,6 +1696,7 @@ def main(argv=None):
     ducky_fx(bedrock, java)
     hadal_fx(bedrock, java)
     kyuti_fx(bedrock, java)
+    kyuti_hud(bedrock)
     b_problems, defined = validate_bedrock(bedrock)
     j_problems = validate_java(java)
     problems = b_problems + j_problems
