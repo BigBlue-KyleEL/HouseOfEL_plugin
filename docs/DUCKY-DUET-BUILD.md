@@ -135,3 +135,12 @@ Decisions: the channel is 2 s (more room for the bigger animation; `modes.channe
 piece on Java (Bedrock spins its two rings opposite ways); bolts reuse miriyoku's six bolt shapes in teal with pink
 sparks on the forks. Headless checks 118 OK / 0 FAIL (the aura and channel only show with a real player: in-game check).
 Dev backups `plugin-backups/ducky-r2-20261214/`.
+
+### Chop third person (round 2 note 6) - built 2026-12-14
+The Java client mod's 26.3 port (8 files left uncommitted in the main checkout by another session) was saved verbatim
+as branch `fabric-26.3-port` (worktree `Plugin-Source-Fabric`; the main checkout is untouched). On top of it,
+`fabric-chop-camera` = client mod **0.3.3**: `houseofel:weapon` op 6 CAMERA (`ChopCamera`): third person from behind
+when the stance starts, his own camera back 15 ticks after the slam (at once if the stance is cancelled; on its own
+after 8 s or on disconnect as a safety net). Plugin side: `ClientChannel.cameraBytes`, `AllMightChop.camera`. Clients
+without 0.3.3 just stay in first person. Install: `fabric/build/libs/HEL-GUI-0.3.3.jar` into the Java instance's mods
+folder, replacing the older HEL-GUI jar.
