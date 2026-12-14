@@ -1,0 +1,88 @@
+package com.houseofel.weapons;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.MemoryConfiguration;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Sniffer;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.loot.LootContext;
+import org.bukkit.loot.LootTables;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Sniffer Snack Wind (hidden): a Sniffer hit by her tap digs sooner. The game keeps a Sniffer's dig wait inside its
+ * AI where no server API reaches, so "sooner" is done directly: if it can dig where it stands (vanilla's own check),
+ * it starts digging right away and, after the vanilla dig time, turns up one find from the vanilla sniffer-digging loot
+ * table, then goes back to its normal life. Where it can't dig, it only sniffs the air (a puff, no cooldown used).
+ * Per-Sniffer cooldown ~60 s, so it can't be spammed.
+ */
+public final class KyutiSniffer implements Kyuti.Hooks {
+    public record Settings(boolean enabled, long cooldownMs, int digTicks) {
+        static Settings from(ConfigurationSection c) {
+            if (c == null) c = new MemoryConfiguration();
+            return new Settings(c.getBoolean("enabled", true), Math.round(c.getDouble("cooldown-seconds", 60) * 1000),
+                    c.getInt("dig-ticks", 120));
+        }
+    }
+
+    private final Kyuti kit;
+    private final Settings s;
+    private final Map<UUID, Long> cooldown = new HashMap<>();
+    private long digs;
+
+    public KyutiSniffer(Kyuti kit, Settings settings) {
+        this.kit = kit;
+        this.s = settings;
+    }
+
+    public Settings settings() {
+        return s;
+    }
+
+    @Override
+    public void touchedPassive(Player p, LivingEntity mob) {
+        if (s.enabled() && mob instanceof Sniffer sniffer) snack(sniffer);
+    }
+
+    /** @return "dig" (started digging), "cooldown", or "sniff" (can't dig here) */
+    public String snack(Sniffer sniffer) {
+        long now = System.currentTimeMillis();
+        Long until = cooldown.get(sniffer.getUniqueId());
+        if (until != null && now < until) return "cooldown";
+        Location head = sniffer.getLocation().add(sniffer.getLocation().getDirection().setY(0).normalize().multiply(1.2));
+        kit.fx().puff(sniffer.getWorld(), head.toVector().add(new org.bukkit.util.Vector(0, 0.8, 0)), 6, 0.4);
+        if (!sniffer.canDig()) {
+            sniffer.setState(Sniffer.State.SNIFFING);
+            return "sniff";
+        }
+        cooldown.put(sniffer.getUniqueId(), now + s.cooldownMs());
+        sniffer.setState(Sniffer.State.DIGGING);
+        digs++;
+        Bukkit.getScheduler().runTaskLater(kit.plugin(), () -> {
+            if (!sniffer.isValid() || sniffer.isDead()) return;
+            Location at = sniffer.getLocation().add(sniffer.getLocation().getDirection().setY(0).normalize().multiply(1.2)).add(0, 0.3, 0);
+            var table = LootTables.SNIFFER_DIGGING.getLootTable();
+            if (table != null) {
+                for (ItemStack it : table.populateLoot(ThreadLocalRandom.current(), new LootContext.Builder(at).lootedEntity(sniffer).build())) {
+                    sniffer.getWorld().dropItemNaturally(at, it);
+                }
+            }
+            sniffer.setState(Sniffer.State.RISING);
+            Bukkit.getScheduler().runTaskLater(kit.plugin(), () -> {
+                if (sniffer.isValid() && sniffer.getState() == Sniffer.State.RISING) sniffer.setState(Sniffer.State.IDLING);
+            }, 20L);
+        }, s.digTicks());
+        return "dig";
+    }
+
+    public long digs() {
+        return digs;
+    }
+}

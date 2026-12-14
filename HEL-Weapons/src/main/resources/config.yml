@@ -400,6 +400,10 @@ kyuti:
     stop-distance: 2
     speed: 1.0
     extra-wool: 1               # on top of the vanilla shear drop, same colour
+  sniffer-snack-wind:           # her tap on a Sniffer: it digs now (where it can) and turns up a vanilla sniffer find
+    enabled: true
+    cooldown-seconds: 60        # per Sniffer
+    dig-ticks: 120              # how long the dig lasts before the find pops up
 # [kyuti end]
 
 # Shared threat / aggro (Masterfile Section 3.A; built by Claude Duet 2026-12-12). Utility / Support / Control / Tank

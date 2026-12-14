@@ -217,4 +217,25 @@ final class KyutiChecks {
             items.forEach(org.bukkit.entity.Entity::remove);
         });
     }
+
+    /** Sniffer Snack Wind: on moss it digs (then the per-Sniffer cooldown blocks a second try); mid-air it can't. */
+    static void sniffer(NarashiTest.Ctx ctx, KyutiSniffer sn) {
+        var floor = new java.util.ArrayList<org.bukkit.block.Block>();
+        for (int dx = -2; dx <= 3; dx++) for (int dz = -2; dz <= 2; dz++) {
+            var b = ctx.at.clone().add(dx, -1, dz).getBlock();
+            b.setType(org.bukkit.Material.MOSS_BLOCK, false);
+            floor.add(b);
+        }
+        org.bukkit.entity.Sniffer s = (org.bukkit.entity.Sniffer) ctx.mob(EntityType.SNIFFER, 0, 0, 0);
+        s.setRotation(-90, 0);
+        ctx.later(5, () -> {
+            String first = sn.snack(s);
+            ctx.check(first.equals("dig") || first.equals("sniff"), "first tap: " + first + " (dig needs it standing on diggable ground)");
+            if (first.equals("dig")) ctx.check(sn.snack(s).equals("cooldown"), "second tap within 60 s: cooldown");
+        });
+        org.bukkit.entity.Sniffer air = (org.bukkit.entity.Sniffer) ctx.mob(EntityType.SNIFFER, 0, 6, 6);
+        air.setGravity(false);
+        ctx.check(sn.snack(air).equals("sniff"), "in mid-air: can't dig, just sniffs (no cooldown used)");
+        ctx.later(200, () -> floor.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
+    }
 }
