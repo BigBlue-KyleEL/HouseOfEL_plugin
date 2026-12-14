@@ -12,7 +12,8 @@ base {
 // 0.3.0: ported to Minecraft 26.3 (Fabric Loader 0.20.1, Fabric API 0.165.0+26.3, Player Animation Library 1.2.9)
 // 0.3.1: 26.3 left mouse button is 1 (SDL), was 0 (GLFW): custom GUI clicks were ignored
 // 0.3.2: 26.3 (SDL) only sends typed characters while text input is on: text fields now switch it on when focused
-version = "0.3.2"
+// 0.3.3: houseofel:weapon op 6 CAMERA - third person during ducky's All Might Chop stance (ChopCamera)
+version = "0.3.3"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }
