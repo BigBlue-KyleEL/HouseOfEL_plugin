@@ -13,6 +13,12 @@ weapons:
     tagline: "Bubbles that never run dry."  # placeholder
     base-item: BLAZE_ROD
     item-model: "hel_weapons:narashi_staff"  # placeholder icon until the staff model is ported (Geyser mapping: narashi_staff.json)
+  kyuti_staff:                              # KyutiCorgi's wind healing staff, Kit 1 "Steady Breeze" (Bedrock, phone)
+    owner: KyutiCorgi
+    display-name: "Wind Healing Staff"      # working name (name open)
+    tagline: "A steady breeze."             # placeholder
+    base-item: BREEZE_ROD
+    item-model: "hel_weapons:kyuti_staff"   # placeholder pinwheel icon until the real model exists (Geyser mapping: kyuti_staff.json)
 
 # Bubble Stream (Narashi's tap; 2026-11-07): every tap releases a few fast bubbles that soap what they hit.
 # Simulated on the server (no entities). Visuals are placeholder dust particles until the Effects stage.
@@ -299,6 +305,36 @@ hadal:
     landing-damage: 2           # the small trickle at a max-charge landing
   skipping-stone: {enabled: true, max-skips: 4, min-speed: 0.5, max-pitch: 20}   # low tap throws (aim within 20 degrees of level) skip on water
   anchor-boat: {enabled: true, speed: 0.25}   # throw the anchor into water, jump on, W / S to sail, sneak off
+
+# KyutiCorgi's wind healing staff, Kit 1 "Steady Breeze" (kit Kyle 2026-12-14; built by Claude Code 2026-12-14).
+# Role: Healer. All names are working names; every number is a STARTING value for the family playtest.
+# Controls (phone): tap = Gusts, hold = Breeze (on blocks and on empty sky); skill buttons on slots 7 / 8 / 9
+# (Java: hotbar keys 7 / 8 / 9 with the staff in hand). Healing her allies fills the Wind Gauge.
+kyuti:
+  effects: {view-range: 64}
+  controls:
+    hold-ms: 250                # pressed this long = a hold (Breeze); shorter = a tap (one gust)
+    hold-gap-ms: 350            # a hold on a block arrives as repeated block hits; gaps shorter than this keep it going
+  tap-hurts-passive: false      # her taps NEVER damage passive mobs / pets (only push them); true = they count as enemies
+  passive-push: 0.35            # how hard a gust pushes a passive mob / pet
+  wind-gauge:
+    max: 100
+    per-hp-healed: 1            # +1 per HP she heals on others (her own heals don't count)
+    blocks-per-point: 5         # +1 per ~5 blocks she moves
+    fight-range: 16             # "a fight is on" = an enemy within this many blocks targeting a player
+  gusts:                        # tap: a wind bolt
+    range: 12
+    speed: 1.5                  # blocks a tick
+    damage: 2
+    knockback: 0.35
+    min-tap-interval-ms: 300    # fire-rate cap
+    hit-radius: 0.4
+    ally-heal: 1                # an ally the gust passes within ally-radius heals this much ...
+    ally-radius: 1
+    ally-heal-interval-ms: 1000 # ... at most once per ally per second
+    aim-assist: {degrees: 10, turn: 0.15}
+    max: {per-player: 4, server: 40}
+# [kyuti end]
 
 # Shared threat / aggro (Masterfile Section 3.A; built by Claude Duet 2026-12-12). Utility / Support / Control / Tank
 # actions of every weapon add 1 to the player's threat for the current fight (Damage doesn't). Past the threshold,

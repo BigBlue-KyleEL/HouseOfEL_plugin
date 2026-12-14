@@ -197,6 +197,7 @@ def gold_cube() -> Image.Image:
 
 
 def all_sheets() -> dict[str, Image.Image]:
+    import make_wind_fx as _wind
     return {
         "bubble_n": bubble("n"), "bubble_s": bubble("s"), "bubble_p": bubble("p"),
         "big_n": big("n"), "big_s": big("s"), "big_p": big("p"),
@@ -208,6 +209,9 @@ def all_sheets() -> dict[str, Image.Image]:
         # Kyle's Hadal Knell abyss (make_anchor_fx.ABYSS_CHUNKS): impacts, crush, Kraken's Maw
         "chunks_abyss": chunks([(214, 240, 236), (70, 150, 220), (24, 70, 140), (44, 48, 58)]),
         "chunks_teal": chunks([(250, 255, 254), (134, 238, 226), (57, 197, 187), (18, 120, 120)]),
+        # KyutiCorgi's wind staff (make_wind_fx): gust hits (wind), heals (mint, rising), Garden Breath (leaf)
+        "chunks_wind": chunks(_wind.WIND_CHUNKS), "chunks_mint": chunks(_wind.MINT_CHUNKS),
+        "chunks_leaf": chunks(_wind.LEAF_CHUNKS),
         "spark": spark(), "gold_cube": gold_cube(),
     }
 

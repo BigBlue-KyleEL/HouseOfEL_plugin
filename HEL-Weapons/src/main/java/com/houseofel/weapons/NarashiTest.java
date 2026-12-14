@@ -102,7 +102,14 @@ public final class NarashiTest {
     }
 
     public void run(CommandSender sender, String[] args) {
+        run(sender, args, "");
+    }
+
+    /** Only the parts whose name starts with {@code prefix} ("kyuti-": /hel weapon kyuti-test); a part may be named
+     *  with or without the prefix. */
+    public void run(CommandSender sender, String[] args, String prefix) {
         String which = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "all";
+        if (!prefix.isEmpty() && !which.equals("all") && !which.startsWith(prefix)) which = prefix + which;
         World w = Bukkit.getWorlds().get(0);
         // a sealed test spot: 40 blocks above spawn, away from anything built; chunk kept loaded while testing
         Location base = w.getSpawnLocation().clone().add(0.5, 40, 0.5 + 48 * (runs++ % 6));   // each run its own row
@@ -110,6 +117,7 @@ public final class NarashiTest {
         int n = 0;
         long delay = 0;
         for (Map.Entry<String, Check> e : checks.entrySet()) {
+            if (!e.getKey().startsWith(prefix)) continue;
             if (!which.equals("all") && !e.getKey().equals(which)) continue;
             Location at = base.clone().add(n * 16, 0, 0);   // one spot per part, 16 blocks apart
             at.getChunk().addPluginChunkTicket(plugin);
@@ -133,7 +141,8 @@ public final class NarashiTest {
             n++;
             delay += 10;
         }
-        if (n == 0) sender.sendMessage("narashi-test parts: " + String.join(", ", checks.keySet()) + ", all");
+        if (n == 0) sender.sendMessage("test parts: " + String.join(", ", checks.keySet().stream()
+                .filter(k -> k.startsWith(prefix)).toList()) + ", all");
         else plugin.getLogger().info("[narashi-test] started " + n + " part(s) at " + base.getBlockX() + " " + base.getBlockY() + " " + base.getBlockZ());
     }
 }

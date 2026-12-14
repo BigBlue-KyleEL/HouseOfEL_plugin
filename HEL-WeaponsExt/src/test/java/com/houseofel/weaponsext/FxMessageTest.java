@@ -41,7 +41,7 @@ class FxMessageTest {
             }
         }
         assertNull(FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:pact_link_7")));
-        assertEquals(31, FxMessage.ENTITIES.size(), "12 slash/smear + 12 Pact link + 6 crescent entities + gold dust");
+        assertEquals(33, FxMessage.ENTITIES.size(), "12 slash/smear + 12 Pact link + 6 crescent entities + gold dust + wind cubes + pinwheel");
         assertEquals(FxMessage.ENTITIES.size(), new java.util.HashSet<>(FxMessage.ENTITIES).size());
     }
 

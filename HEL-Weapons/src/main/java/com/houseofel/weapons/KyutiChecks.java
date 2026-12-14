@@ -1,0 +1,63 @@
+package com.houseofel.weapons;
+
+import com.houseofel.weapons.engine.WeaponRegistry;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.util.Vector;
+
+import java.util.UUID;
+
+/**
+ * kyuti-test / duet-test checks for KyutiCorgi's staff (see {@link NarashiTest}): the server-side code path of each
+ * piece, headless, with still test mobs standing in for players. Feel, looks and phone input are Kyle's test.
+ */
+final class KyutiChecks {
+    private KyutiChecks() {
+    }
+
+    static double max(LivingEntity e) {
+        var a = e.getAttribute(Attribute.MAX_HEALTH);
+        return a == null ? 20 : a.getValue();
+    }
+
+    /** The staff item: registered, breeze rod base, pinwheel model, hold-to-use. */
+    static void item(NarashiTest.Ctx ctx, WeaponRegistry weapons, WeaponItems items, Kyuti kit) {
+        var def = weapons.get(HELWeapons.KYUTI_STAFF).orElse(null);
+        ctx.check(def != null, "weapon kyuti_staff registered");
+        if (def == null) return;
+        var stack = items.create(def, def.defaultForm());
+        ctx.check(stack.getType() == org.bukkit.Material.BREEZE_ROD, "Java base item: breeze rod");
+        ctx.check(String.valueOf(stack.getItemMeta().getItemModel()).equals("hel_weapons:kyuti_staff"), "model hel_weapons:kyuti_staff");
+        ctx.check(stack.hasData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE), "hold-to-use (consumable, never consumed)");
+        var use = stack.getData(io.papermc.paper.datacomponent.DataComponentTypes.USE_EFFECTS);
+        ctx.check(use != null && use.speedMultiplier() >= 0.999f && use.canSprint(), "full walk speed + sprint while held");
+        ctx.check(kit.isStaff(stack), "read back as her staff");
+    }
+
+    /** Gusts: an enemy in the line takes the damage; a cow is never hurt, only pushed. */
+    static void gusts(NarashiTest.Ctx ctx, Kyuti kit, KyutiGusts gusts) {
+        LivingEntity zombie = ctx.mob(EntityType.ZOMBIE, 6, 0, 0);
+        LivingEntity cow = ctx.mob(EntityType.COW, 0, 0, 6);
+        double zHp = zombie.getHealth(), cHp = cow.getHealth();
+        long pushes = gusts.pushes();
+        UUID nobody = UUID.randomUUID();
+        Vector from = ctx.at.toVector().add(new Vector(0, 1, 0));
+        gusts.spawn(nobody, ctx.at.getWorld(), from, new Vector(1, 0, 0));
+        gusts.spawn(nobody, ctx.at.getWorld(), from, new Vector(0, 0, 1));
+        ctx.check(gusts.liveCount() >= 2, "two gusts flying");
+        ctx.later(14, () -> {
+            ctx.check(zombie.getHealth() <= zHp - gusts.settings().damage() + 0.01, "zombie hit for " + (zHp - zombie.getHealth()));
+            ctx.check(cow.getHealth() == cHp, "cow never hurt by a tap");
+            ctx.check(gusts.pushes() > pushes, "cow pushed instead");
+            ctx.check(kit.gentle(cow) && !kit.tapEnemy(cow), "cow = gentle (pushed), not an enemy (tap-hurts-passive off)");
+            ctx.check(kit.enemy(zombie) && !kit.enemy(cow), "skills: zombie enemy, cow never");
+        });
+        LivingEntity hurt = ctx.mob(EntityType.ZOMBIE, -4, 0, 0);
+        hurt.setHealth(10);
+        double got = kit.heal(null, hurt, 1);
+        ctx.check(Math.abs(got - 1) < 1e-6 && Math.abs(hurt.getHealth() - 11) < 1e-6, "heal restores 1 HP (" + got + ")");
+        hurt.setHealth(max(hurt));
+        ctx.check(kit.heal(null, hurt, 1) == 0, "no overheal counted");
+    }
+}

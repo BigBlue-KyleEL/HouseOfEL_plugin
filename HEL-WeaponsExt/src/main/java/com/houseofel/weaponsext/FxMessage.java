@@ -76,7 +76,9 @@ sealed interface FxMessage {
             // its crumbling trail (pack 1.0.24)
             "hel_weapons:crescent_trail", "hel_weapons:crescent_trail_e",
             // Narashi's purple Big Bubble: 3D gold cubes orbiting it (pack 1.0.25)
-            "hel_weapons:gold_dust");
+            "hel_weapons:gold_dust",
+            // KyutiCorgi's wind staff (pack 1.0.34): 3D wind cubes (Whirl, Eye of the Storm's tornado), Pinwheel Post
+            "hel_weapons:wind_cubes", "hel_weapons:pinwheel");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;

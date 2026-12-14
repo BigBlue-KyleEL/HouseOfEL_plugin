@@ -36,6 +36,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     public static final String NARASHI_STAFF = "narashi_staff";
     public static final String DUCKY_LEEK = "ducky_leek";
     public static final String HADAL_KNELL = "hadal_knell";
+    public static final String KYUTI_STAFF = "kyuti_staff";
     private static final NamespacedKey UMBRA_KEY = new NamespacedKey(WeaponItems.NAMESPACE, "umbra");
 
     private final Map<UUID, PlayerWeaponState> states = new ConcurrentHashMap<>();
@@ -72,6 +73,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private NoteBullets noteBullets;
     private SonicSpeed sonicSpeed;
     private AllMightChop allMightChop;
+    private Kyuti kyuti;
+    private com.houseofel.weapons.fx.KyutiFx kyutiFx;
 
     /** Narashi's Big Bubble feeding; ducky's weapon calls {@link BubbleFeeding#feedFromNotes} on it (Notes x Big Bubble). */
     public BubbleFeeding narashiFeeding() {
@@ -99,6 +102,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         skills.register(CleavingCrescent.DEFINITION);
         skills.register(DuckyLeek.DEFINITION);
         skills.register(HadalKnell.DEFINITION);
+        skills.register(Kyuti.DEFINITION);
         WeaponRegistry weapons = new WeaponRegistry();
         String w = "weapons." + MIRIYOKU_SCYTHE + ".";
         weapons.register(new WeaponDefinition(MIRIYOKU_SCYTHE, cfg.getString(w + "owner", "miriyoku"),
@@ -128,6 +132,13 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 cfg.getString(h + "display-name", "Hadal Knell"),
                 cfg.getString(h + "tagline", "The funeral bell of the deepest sea."), cfg.getString(h + "base-item", "STICK"),
                 List.of(new WeaponForm("normal", "hel_weapons:hadal_knell")), List.of(HadalKnell.DEFINITION.id())));
+        // KyutiCorgi's wind healing staff, Kit 1 "Steady Breeze" (Claude Code 2026-12-14): placeholder breeze rod / pinwheel
+        String ky = "weapons." + KYUTI_STAFF + ".";
+        weapons.register(new WeaponDefinition(KYUTI_STAFF, cfg.getString(ky + "owner", "KyutiCorgi"),
+                cfg.getString(ky + "display-name", "Wind Healing Staff"),
+                cfg.getString(ky + "tagline", "A steady breeze."), cfg.getString(ky + "base-item", "BREEZE_ROD"),
+                List.of(new WeaponForm("normal", cfg.getString(ky + "item-model", "hel_weapons:kyuti_staff"))),
+                List.of(Kyuti.DEFINITION.id())));
 
         platforms = new PlatformService();
         items = new WeaponItems(weapons);
@@ -291,6 +302,17 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(anchorBoat, this);
         narashiTest.add("anchor-boat", ctx -> HadalChecks.boat(ctx, hadal, anchorBoat));
         // [hadal end]
+        // KyutiCorgi's wind healing staff (Claude Code 2026-12-14; docs/KYUTI-DUET-BUILD.md)
+        var kyu = cfg.getConfigurationSection("kyuti");
+        kyutiFx = new com.houseofel.weapons.fx.KyutiFx(this, platforms, bubbleFx,
+                kyu == null ? 64 : kyu.getDouble("effects.view-range", 64));
+        kyuti = new Kyuti(this, Kyuti.Settings.from(kyu), items, sweep, kyutiFx, KYUTI_STAFF);
+        pm.registerEvents(kyuti, this);
+        narashiTest.add("kyuti-item", ctx -> KyutiChecks.item(ctx, weapons, items, kyuti));
+        KyutiGusts kyutiGusts = new KyutiGusts(kyuti, KyutiGusts.Settings.from(section(kyu, "gusts")));
+        kyuti.addHooks(kyutiGusts);
+        narashiTest.add("kyuti-gusts", ctx -> KyutiChecks.gusts(ctx, kyuti, kyutiGusts));
+        // [kyuti end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);
@@ -309,7 +331,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         crescent.onUmbraChange(forms::afterUmbraChange);
         pm.registerEvents(crescent, this);
         skillBar.bind("Cleaving Crescent", settings.skillBarCrescentSlot, () -> settings.crescentEnabled, crescent::press);
-        noMining = new ScytheNoMining(this, settings, items, platforms, java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF));
+        noMining = new ScytheNoMining(this, settings, items, platforms, java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF, KYUTI_STAFF));
         pm.registerEvents(noMining, this);
         pm.registerEvents(new ScytheHold(this, settings, items, platforms, reapingArc, this::state, MIRIYOKU_SCYTHE), this);
         pm.registerEvents(new ModpackCheck(this, settings, platforms), this);
@@ -352,6 +374,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (anchorBoat != null) anchorBoat.clear();
         if (sonicSpeed != null) sonicSpeed.clear();
         if (allMightChop != null) allMightChop.clear();
+        if (kyuti != null) kyuti.saveAll();
+        if (kyutiFx != null) kyutiFx.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();
