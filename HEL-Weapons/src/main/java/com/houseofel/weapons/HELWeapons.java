@@ -339,6 +339,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(kyutiEye, this);
         kyutiHud.eyeRunning(kyutiEye::running);
         narashiTest.add("kyuti-eye", ctx -> KyutiChecks.eye(ctx, kyutiEye));
+        // her hidden features (Kyle 2026-12-14)
+        KyutiShepherd shepherd = new KyutiShepherd(kyuti, KyutiShepherd.Settings.from(section(kyu, "shepherds-breeze")));
+        kyuti.addHooks(shepherd);
+        narashiTest.add("kyuti-shepherd", ctx -> KyutiChecks.shepherd(ctx, shepherd));
         // [kyuti end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);

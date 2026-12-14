@@ -196,4 +196,25 @@ final class KyutiChecks {
             ctx.check(!outer.isValid() || d < 3.0, "the far zombie landed near the heap (" + String.format("%.1f", d) + " from it)");
         });
     }
+
+    /** Shepherd's Breeze: a far sheep is sent walking, a close one isn't; a woolly sheep is sheared once with the
+     *  extra wool of its colour; a sheared one can't be sheared again. */
+    static void shepherd(NarashiTest.Ctx ctx, KyutiShepherd shep) {
+        org.bukkit.entity.Sheep far = (org.bukkit.entity.Sheep) ctx.mobAi(EntityType.SHEEP, 8, 0, 0);
+        org.bukkit.entity.Sheep near = (org.bukkit.entity.Sheep) ctx.mobAi(EntityType.SHEEP, 1.5, 0, 0);
+        ctx.check(shep.herdStep(far, ctx.at), "sheep 8 away walks to her");
+        ctx.check(!shep.herdStep(near, ctx.at), "sheep 1.5 away stays put");
+        org.bukkit.entity.Sheep wool = (org.bukkit.entity.Sheep) ctx.mob(EntityType.SHEEP, 0, 0, 3);
+        wool.setColor(org.bukkit.DyeColor.LIGHT_BLUE);
+        int before = ctx.at.getWorld().getNearbyEntitiesByType(org.bukkit.entity.Item.class, wool.getLocation(), 3).size();
+        ctx.check(shep.shear(wool) && wool.isSheared(), "sheared by her tap");
+        ctx.check(!shep.shear(wool), "already sheared: nothing (wool regrows the vanilla way)");
+        ctx.later(2, () -> {
+            var items = ctx.at.getWorld().getNearbyEntitiesByType(org.bukkit.entity.Item.class, wool.getLocation(), 3);
+            int lb = items.stream().filter(i -> i.getItemStack().getType() == org.bukkit.Material.LIGHT_BLUE_WOOL)
+                    .mapToInt(i -> i.getItemStack().getAmount()).sum();
+            ctx.check(lb >= 2, "light blue wool dropped: vanilla 1-3 + 1 extra (" + lb + ")");
+            items.forEach(org.bukkit.entity.Entity::remove);
+        });
+    }
 }

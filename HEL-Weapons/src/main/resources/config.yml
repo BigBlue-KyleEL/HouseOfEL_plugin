@@ -392,6 +392,14 @@ kyuti:
     toss-distance: 4            # ... this many blocks in front of her ...
     toss-damage: 4              # ... and take this
     bosses: [WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN]   # take the damage, never held or moved
+  # ---- hidden features (Kyle 2026-12-14) ----
+  shepherds-breeze:             # staff in hand: sheep walk to her; her tap shears a sheep + 1 extra wool
+    enabled: true
+    herding-mode: always        # always | out-of-combat | crouch
+    radius: 12
+    stop-distance: 2
+    speed: 1.0
+    extra-wool: 1               # on top of the vanilla shear drop, same colour
 # [kyuti end]
 
 # Shared threat / aggro (Masterfile Section 3.A; built by Claude Duet 2026-12-12). Utility / Support / Control / Tank
