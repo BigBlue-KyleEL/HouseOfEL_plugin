@@ -1404,13 +1404,14 @@ def kyuti_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
             cube_tex.paste(sw.crop((i * 4, 0, i * 4 + 4, 4)), (j * 4, i * 4))
     uv = lambda row: {"uv": [0, row * 4, 4, row * 4 + 4], "texture": "#c"}
     els = []
+    # same sizes as the Bedrock geometry (16 px = 1 block at scale 1; the display's origin = the model's centre (8, 8, 8),
+    # the entity's origin = its feet, so the Java tiers sit 8 px higher in the model)
     for t, (r, y, n, tilt) in enumerate(KYUTI_TORNADO):
-        rr = r * 7.5 / 16
         for i in range(n):
             a = math.radians(i * 360 / n + t * 40)
-            cx, cz, cy = 8 + rr * math.cos(a), 8 + rr * math.sin(a), 2 + y * 0.6
-            els.append({"from": [round(cx - 1.5, 3), round(cy - 1.5, 3), round(cz - 1.5, 3)],
-                        "to": [round(cx + 1.5, 3), round(cy + 1.5, 3), round(cz + 1.5, 3)], "shade": False,
+            cx, cz, cy = 8 + r * math.cos(a), 8 + r * math.sin(a), 8 + y
+            els.append({"from": [round(cx - 2, 3), round(cy - 2, 3), round(cz - 2, 3)],
+                        "to": [round(cx + 2, 3), round(cy + 2, 3), round(cz + 2, 3)], "shade": False,
                         "faces": {"up": uv(0), "north": uv(1), "south": uv(2), "east": uv(1), "west": uv(2), "down": uv(3)}})
     add("kyuti_wind_cubes", {"textures": {"c": "hel_weapons:item/fx/kyuti_wind_cubes", "particle": "hel_weapons:item/fx/kyuti_wind_cubes"},
                              "elements": els}, cube_tex)

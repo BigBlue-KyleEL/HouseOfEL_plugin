@@ -164,4 +164,36 @@ final class KyutiChecks {
         ctx.check(com.houseofel.weapons.engine.KyutiRules.gaugeCode(100, 100, false).equals("vffffffffzffn"), "full bar code");
         ctx.check(KyutiHud.gaugeBytes(50, 100, true).length == 10 && KyutiHud.gaugeBytes(50, 100, true)[0] == 7, "client-mod op 7 payload");
     }
+
+    /** Eye of the Storm: a stand-in ally inside heals; an edge zombie is held + hurt; at the end the zombies within 7
+     *  are thrown toward one heap in front; a cow is left alone. */
+    static void eye(NarashiTest.Ctx ctx, KyutiEye eye) {
+        LivingEntity a = ally(ctx, 1, 0, 1);
+        a.setHealth(5);
+        LivingEntity edge = ctx.mobAi(EntityType.ZOMBIE, 5.5, 0, 0);
+        LivingEntity outer = ctx.mobAi(EntityType.ZOMBIE, 0, 0, -6.8);
+        LivingEntity cow = ctx.mob(EntityType.COW, -3, 0, 0);
+        double hp = edge.getHealth(), cowHp = cow.getHealth();
+        var spot = edge.getLocation();
+        var center = ctx.at.clone();
+        center.setYaw(-90);   // facing +x: the heap is 4 blocks toward +x
+        UUID owner = UUID.randomUUID();
+        KyutiEye.Storm st = eye.start(owner, center);
+        ctx.check(eye.storm(owner) == st, "storm running");
+        ctx.later(30, () -> {
+            ctx.check(a.getHealth() >= 7.9, "ally inside healed every 0.5 s (" + a.getHealth() + ")");
+            double moved = Math.hypot(edge.getLocation().getX() - spot.getX(), edge.getLocation().getZ() - spot.getZ());
+            ctx.check(moved < 0.3 && edge.getHealth() < hp, "edge zombie held in place (" + String.format("%.2f", moved)
+                    + ") and hurt (" + (hp - edge.getHealth()) + ")");
+        });
+        ctx.later(eye.settings().ticks() + 2, () -> {
+            ctx.check(eye.storm(owner) == null, "ended after " + eye.settings().ticks() / 20.0 + " s");
+            ctx.check(st.tossed >= 2, "both zombies tossed (" + st.tossed + ")");
+            ctx.check(cow.getHealth() == cowHp, "cow untouched");
+        });
+        ctx.later(eye.settings().ticks() + 25, () -> {
+            double d = outer.isValid() ? outer.getLocation().distance(center.clone().add(4, 0, 0)) : 0;
+            ctx.check(!outer.isValid() || d < 3.0, "the far zombie landed near the heap (" + String.format("%.1f", d) + " from it)");
+        });
+    }
 }

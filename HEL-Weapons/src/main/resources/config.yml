@@ -379,6 +379,19 @@ kyuti:
     heal-interval-seconds: 2
     seconds: 15
     cooldown-seconds: 20        # one at a time: a new one replaces the old
+  eye-of-the-storm:             # the big moment: fires on its own at a full Wind Gauge, ONLY when a fight is on
+    enabled: true               # (an enemy within wind-gauge.fight-range targeting a player); otherwise it waits at 100
+    seconds: 8
+    radius: 5                   # moves with her
+    heal: 1                     # allies inside (her included), every heal-interval-ms; no knockback while inside
+    heal-interval-ms: 500
+    edge-band: 1.5              # enemies within radius + this spin in place where they are ...
+    edge-damage: 1.5            # ... taking this every damage-interval-ms
+    damage-interval-ms: 500
+    toss-range: 7               # at the end: enemies within this are tossed into one heap ...
+    toss-distance: 4            # ... this many blocks in front of her ...
+    toss-damage: 4              # ... and take this
+    bosses: [WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN]   # take the damage, never held or moved
 # [kyuti end]
 
 # Shared threat / aggro (Masterfile Section 3.A; built by Claude Duet 2026-12-12). Utility / Support / Control / Tank
