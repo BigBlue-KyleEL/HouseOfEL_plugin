@@ -34,4 +34,16 @@ class DuckyRulesTest {
         assertEquals(12, DuckyRules.chopDamage(12, 39), 1e-9);
         assertEquals(39, DuckyRules.chopDamage(80, 39), 1e-9);
     }
+
+    @Test
+    void mikuPitchesStayInRangeAndVary() {
+        java.util.Set<Float> seen = new java.util.HashSet<>();
+        for (int r = 0; r < 100; r++) {
+            float p = DuckyRules.mikuPitch(r);
+            org.junit.jupiter.api.Assertions.assertTrue(p >= 0.5f && p <= 2.0f, "pitch " + p);
+            seen.add(p);
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(DuckyRules.MIKU_SEMITONES.length, seen.size());
+        org.junit.jupiter.api.Assertions.assertEquals(1.0f, DuckyRules.mikuPitch(4), 1e-6);   // F#4
+    }
 }

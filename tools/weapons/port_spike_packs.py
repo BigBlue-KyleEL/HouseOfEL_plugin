@@ -29,7 +29,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 32]   # 1.0.32: Veil Step bolts longer, stay twice as long (Kyle 2026-12-13); 1.0.31: miriyoku round 3: Veil Step zigzag void bolts (void_bolt_0..5), slash/smear/crescent drawn cut-out (didn't clear water), skill buttons as see-through as the game's own; Narashi round 4: white foam bubbles on Java's lift; 1.0.30: miriyoku round 2 (Kyle 2026-12-13): Veil Step void streaks + Twin Rifts diamond tear as 3D entities (void_streak*, rift_tear*); Narashi round 3: gold glitter on Sunset Shimmer bubbles; 1.0.29: Narashi round 2 (Kyle 2026-12-13): 3D pixel bubbles (bubble3d_* / orb3d_* entities, gold glitter full feed), wand water droplets, Bubble Lift wind, bigger foam; 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 33]   # 1.0.33: ducky round 2 (Kyle 2026-12-14): Aura Mode aura (ducky_aura: 3D notes + cubes on spinning rings), electric teal bolts (ducky_bolt_0..5), animated Aura leek; 1.0.32: Veil Step bolts longer, stay twice as long (Kyle 2026-12-13); 1.0.31: miriyoku round 3: Veil Step zigzag void bolts (void_bolt_0..5), slash/smear/crescent drawn cut-out (didn't clear water), skill buttons as see-through as the game's own; Narashi round 4: white foam bubbles on Java's lift; 1.0.30: miriyoku round 2 (Kyle 2026-12-13): Veil Step void streaks + Twin Rifts diamond tear as 3D entities (void_streak*, rift_tear*); Narashi round 3: gold glitter on Sunset Shimmer bubbles; 1.0.29: Narashi round 2 (Kyle 2026-12-13): 3D pixel bubbles (bubble3d_* / orb3d_* entities, gold glitter full feed), wand water droplets, Bubble Lift wind, bigger foam; 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -1320,6 +1320,56 @@ def cutout_effect_entities(bedrock: dict[str, bytes]):
         bedrock[path] = dumps(d)
 
 
+# ducky round 2 (Kyle 2026-12-14): Aura Mode's aura and electric bolts in the standard style (make_ducky_fx.py).
+def ducky3d_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
+    import make_ducky_fx as dfx
+    import make_void_fx as vf
+    bedrock["textures/entity/hel_weapons/ducky/aura.png"] = dfx.png(dfx.aura_texture())
+    bedrock["models/entity/hel_weapons/ducky/aura.geo.json"] = dumps(dfx.aura_geometry("geometry.hel_weapons.ducky_aura"))
+    bedrock["animations/hel_weapons_ducky_aura.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
+        "animation.hel_weapons.ducky_aura": dfx.aura_animation()}})
+    bedrock["render_controllers/hel_weapons_ducky_aura.render_controllers.json"] = dumps({"format_version": "1.8.0",
+        "render_controllers": {"controller.render.hel_weapons.ducky_aura": {
+            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"],
+            "ignore_lighting": True}}})
+    bedrock["entity/hel_weapons/ducky_aura.entity.json"] = dumps({"format_version": "1.10.0", "minecraft:client_entity": {
+        "description": {"identifier": "hel_weapons:ducky_aura", "materials": {"default": "entity_alphatest"},
+                        "textures": {"default": "textures/entity/hel_weapons/ducky/aura"},
+                        "geometry": {"default": "geometry.hel_weapons.ducky_aura"},
+                        "animations": {"spin": "animation.hel_weapons.ducky_aura"}, "scripts": {"animate": ["spin"]},
+                        "render_controllers": ["controller.render.hel_weapons.ducky_aura"]}}})
+    java["assets/hel_weapons/textures/item/fx/ducky_aura.png"] = dfx.png(dfx.aura_texture())
+    java["assets/hel_weapons/models/item/fx/ducky_aura.json"] = dumps(
+        {"textures": {"a": "hel_weapons:item/fx/ducky_aura", "particle": "hel_weapons:item/fx/ducky_aura"},
+         "elements": dfx.aura_java_elements()})
+    java["assets/hel_weapons/items/fx/ducky_aura.json"] = dumps(
+        {"model": {"type": "minecraft:model", "model": "hel_weapons:item/fx/ducky_aura"}})
+    # bolts: the void bolt shapes (their geometry is already in the pack) with teal textures; 2 ticks a crumble stage
+    rc = "controller.render.hel_weapons.ducky_bolt"
+    bedrock["render_controllers/hel_weapons_ducky_bolt.render_controllers.json"] = dumps({"format_version": "1.8.0",
+        "render_controllers": {rc: {
+            "arrays": {"textures": {"Array.stages": [f"Texture.{st}" for st in vf.STAGES]}},
+            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
+            "textures": ["Array.stages[math.min(3, math.floor(q.life_time * 10))]"], "ignore_lighting": True}}})
+    for st in vf.STAGES:
+        im = dfx.png(dfx.bolt_texture(st))
+        bedrock[f"textures/entity/hel_weapons/ducky/bolt_{st}.png"] = im
+        java[f"assets/hel_weapons/textures/item/fx/ducky_bolt_{st}.png"] = im
+    for v in range(vf.BOLT_VARIANTS):
+        bedrock[f"entity/hel_weapons/ducky_bolt_{v}.entity.json"] = dumps({"format_version": "1.10.0",
+            "minecraft:client_entity": {"description": {
+                "identifier": f"hel_weapons:ducky_bolt_{v}", "materials": {"default": "entity_alphatest"},
+                "textures": {st: f"textures/entity/hel_weapons/ducky/bolt_{st}" for st in vf.STAGES},
+                "geometry": {"default": f"geometry.hel_weapons.void_bolt_{v}"}, "render_controllers": [rc]}}})
+        for st in vf.STAGES:
+            name = f"ducky_bolt_{v}_{st}"
+            tex = f"hel_weapons:item/fx/ducky_bolt_{st}"
+            java[f"assets/hel_weapons/models/item/fx/{name}.json"] = dumps(
+                {"textures": {"s": tex, "particle": tex}, "elements": vf.bolt_java_elements(v)})
+            java[f"assets/hel_weapons/items/fx/{name}.json"] = dumps(
+                {"model": {"type": "minecraft:model", "model": f"hel_weapons:item/fx/{name}"}})
+
+
 # ducky's Electric Angel's Blessing (pack 1.0.27, Claude Duet 2026-12-11). PLACEHOLDER leek art (make_leek_fx.py) until a
 # real model exists: a 16 x 16 icon on Bedrock and Java (Leek Mode / Aura Mode), the Note Bullet sprite (Bedrock
 # particle hel_weapons:note, moving like the bubbles, size = variable.size), the All Might Chop shockwave ring
@@ -1363,6 +1413,13 @@ def ducky_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
             "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
         "minecraft:particle_appearance_tinting": {"color": {"interpolant": step, "gradient": {
             "0.0": [0.98, 1, 1, 1], "0.34": [0.53, 0.93, 0.89, 1], "0.67": [0.22, 0.77, 0.73, 1], "1.0": [0.07, 0.47, 0.47, 1]}}}})
+    # round 2 (Kyle 2026-12-14: the Aura Mode leek "looks bland, just a white border"): an animated Aura leek on Java
+    # (electric pixels crawl round it, sparkles, glowing leaves); Bedrock's icon is its first frame
+    import make_ducky_fx as dfx
+    frames = dfx.aura_leek_frames()
+    bedrock["textures/items/hel_weapons/ducky/aura.png"] = art.png(frames[0])
+    java["assets/hel_weapons/textures/item/ducky/aura.png"] = art.png(dfx.aura_leek_strip())
+    java["assets/hel_weapons/textures/item/ducky/aura.png.mcmeta"] = dumps({"animation": {"frametime": 2}})
     java["assets/hel_weapons/textures/entity/equipment/wings/glowing_elytra.png"] = art.png(art.wings())
     java["assets/hel_weapons/equipment/glowing_elytra.json"] = dumps({"layers": {"wings": [{"texture": "hel_weapons:glowing_elytra"}]}})
 
@@ -1544,6 +1601,7 @@ def main(argv=None):
     void_fx(bedrock, java)
     rift_fx(bedrock)
     ducky_fx(bedrock, java)
+    ducky3d_fx(bedrock, java)
     hadal_fx(bedrock, java)
     cutout_effect_entities(bedrock)
     b_problems, defined = validate_bedrock(bedrock)

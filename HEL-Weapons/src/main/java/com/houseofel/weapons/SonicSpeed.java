@@ -1,5 +1,8 @@
 package com.houseofel.weapons;
 
+import java.util.concurrent.ThreadLocalRandom;
+import org.bukkit.util.Vector;
+
 import com.houseofel.weapons.engine.DuckyRules;
 import com.houseofel.weapons.fx.DuckyFx;
 import org.bukkit.Bukkit;
@@ -25,7 +28,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * ducky's Aura Mode movement, <b>0.39 m/s&sup2;</b> + <b>Sparkly Molotovs</b> (kit 2026-10-11, balance 2026-10-12):
+ * ducky's Aura Mode movement, <b>0.39 m/s&sup2;</b> + <b>Sparkly Molotovs</b> (kit 2026-10-11, balance 2026-10-12;
+ * round 2 2026-12-14: Kyle "I don't feel fast" -> +13% a landing up to +117%, bolts trail him, every landing bursts):
  * chaining sprint-jumps stacks speed: +3.9% a landing from the 3rd hop, capped at +59% (just under Speed III), as a
  * movement-speed modifier. Every landing with a stack sets off a sparkly molotov where he lands: its size and damage grow
  * with the stack (small fizz early, big boom at the cap); enemies only, no blocks, no friendly fire. The stack breaks
@@ -39,7 +43,7 @@ public final class SonicSpeed implements Listener {
                            double minDamage, double maxDamage) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
-            return new Settings(c.getBoolean("enabled", true), c.getDouble("step", 0.039), c.getDouble("cap", 0.59),
+            return new Settings(c.getBoolean("enabled", true), c.getDouble("step", 0.13), c.getDouble("cap", 1.17),
                     c.getLong("reset-ms", 600), c.getDouble("molotov.min-radius", 1.0), c.getDouble("molotov.max-radius", 3.9),
                     c.getDouble("molotov.min-damage", 1.0), c.getDouble("molotov.max-damage", 9.0));
         }
@@ -94,6 +98,7 @@ public final class SonicSpeed implements Listener {
             }
             if (ground && st.landings > 0 && now - st.groundSince > s.resetMs()) reset(p);   // stopped hopping
             st.wasOnGround = ground;
+            trail(p, st);
         }
     }
 
@@ -106,6 +111,26 @@ public final class SonicSpeed implements Listener {
             if (bonus >= s.cap()) p.sendActionBar(net.kyori.adventure.text.Component.text("Sound barrier!",
                     net.kyori.adventure.text.format.TextColor.color(0x39C5BB)));
         }
+    }
+
+    /**
+     * Round 2 (Kyle 2026-12-14: "reworked to our standard style"): while the stack is up and he is moving, electric
+     * teal bolts streak out behind him (more as he gets faster), lying along his run.
+     */
+    private void trail(Player p, State st) {
+        if (st.landings == 0) return;
+        double bonus = DuckyRules.speedBonus(st.landings, s.step(), s.cap());
+        if (bonus <= 0) return;
+        Vector v = p.getVelocity().setY(0);
+        if (v.lengthSquared() < 0.01) return;
+        long every = bonus >= s.cap() ? 1 : bonus > s.cap() / 2 ? 2 : 3;
+        if (Bukkit.getCurrentTick() % every != 0) return;
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        Vector dir = v.clone().normalize();
+        Vector at = p.getLocation().toVector().subtract(dir.clone().multiply(r.nextDouble(0.6, 1.4)))
+                .add(new Vector(r.nextDouble(-0.4, 0.4), r.nextDouble(0.3, 1.6), r.nextDouble(-0.4, 0.4)));
+        fx.bolt(p.getWorld(), at, (float) Math.toDegrees(Math.atan2(-dir.getX(), dir.getZ())), (float) r.nextDouble(360),
+                0.6 + 0.5 * bonus / s.cap());
     }
 
     /** The sparkly molotov at {@code at} for a speed bonus (owner null = test). @return enemies hit. */
@@ -126,7 +151,8 @@ public final class SonicSpeed implements Listener {
         molotovs++;
         org.bukkit.util.Vector c = at.toVector().add(new org.bukkit.util.Vector(0, 0.3, 0));
         fx.chunks(at.getWorld(), c, 6 + (int) (r * 6), r * 0.5, 2 + r * 1.5, 0.09, 0.35, -7);
-        if (r > 2) fx.ring(at.getWorld(), at.toVector().add(new org.bukkit.util.Vector(0, 0.1, 0)), r);
+        fx.ring(at.getWorld(), at.toVector().add(new org.bukkit.util.Vector(0, 0.1, 0)), r);   // round 2: every landing
+        fx.boltBurst(at.getWorld(), c, 2 + (int) Math.round(6 * bonus / s.cap()), r * 0.45, 0.6 + 0.5 * bonus / s.cap());
         at.getWorld().playSound(at, "entity.splash_potion.break", 0.5f + (float) (r / 8), 1.6f - (float) (r / 8));
         return n;
     }

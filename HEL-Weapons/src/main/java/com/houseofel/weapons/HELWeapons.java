@@ -62,6 +62,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleFeeding bubbleFeeding;
     private BubbleShield bubbleShield;
     private BubbleLift bubbleLift;
+    private DuckyAura duckyAura;
     private BubbleCarry bubbleCarry;
     private TwinRifts twinRifts;
     private DuckyLeek duckyLeek;
@@ -234,8 +235,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         // [miriyoku hidden features end]
         // ducky's kit (Claude Duet 2026-12-11; docs/DUCKY-DUET-BUILD.md)
         var duc = cfg.getConfigurationSection("ducky");
-        com.houseofel.weapons.fx.DuckyFx duckyFx = new com.houseofel.weapons.fx.DuckyFx(platforms, bubbleFx, settings.viewRange);
+        com.houseofel.weapons.fx.DuckyFx duckyFx = new com.houseofel.weapons.fx.DuckyFx(this, platforms, bubbleFx, settings.viewRange);
         duckyLeek = new DuckyLeek(this, DuckyLeek.Settings.from(section(duc, "modes")), items, duckyFx, DUCKY_LEEK);
+        duckyAura = new DuckyAura(this, duckyLeek, duckyFx);
+        pm.registerEvents(duckyAura, this);
         pm.registerEvents(duckyLeek, this);
         narashiTest.add("ducky-item", ctx -> DuckyChecks.item(ctx, weapons, items));
         noteBullets = new NoteBullets(this, NoteBullets.Settings.from(section(duc, "note-bullets")), sweep, duckyFx, duckyLeek,
@@ -358,6 +361,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (anchorBoat != null) anchorBoat.clear();
         if (sonicSpeed != null) sonicSpeed.clear();
         if (allMightChop != null) allMightChop.clear();
+        if (duckyAura != null) duckyAura.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();

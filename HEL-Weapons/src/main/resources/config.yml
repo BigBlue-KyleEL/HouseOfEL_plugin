@@ -205,7 +205,7 @@ miriyoku:
 # from the kit (39-flavoured where possible, as the kit asks).
 ducky:
   modes:                        # Leek Mode <-> Aura Mode on the F (swap-hand) key
-    channel-seconds: 1.5        # the glow builds, then the light-blue flash and the switch
+    channel-seconds: 2.0        # round 2 (Kyle 2026-12-14): the aura closes in, bolts crackle, then the flash (was 1.5)
     cooldown-ms: 10000
   note-bullets:                 # Leek Mode: left click = a note; hold right click = keep firing
     min-gap-ms: 130             # fire-rate cap (~7.7 notes a second)
@@ -228,8 +228,8 @@ ducky:
     last-share: 0.9             # ... and the 4th at 90% of the saved health; then none until the next real day
   sonic-speed:                  # Aura Mode: chained sprint-jumps stack speed; stacked landings set off Sparkly Molotovs
     enabled: true
-    step: 0.039                 # +3.9% a landing from the 3rd hop ...
-    cap: 0.59                   # ... up to +59% (just under Speed III)
+    step: 0.13                  # +13% a landing from the 3rd hop ... (round 2, Kyle: "I don't feel fast"; was 3.9%)
+    cap: 1.17                   # ... up to +117% (3 x 39; was +59%)
     reset-ms: 600               # on the ground longer than this: the stack is gone (also when hurt)
     molotov:                    # scales with the stack: small fizz -> big boom at the cap; enemies only, no blocks
       min-radius: 1.0
@@ -255,7 +255,7 @@ ducky:
     enabled: true
     hits: 39
     radius: 6
-    stun-ticks: 39
+    stun-ticks: 117             # round 2 (Kyle: "increase duration"): 3 x 39 ticks, about 6 s (was 39)
   glowing-elytra:               # Aura Mode: his worn elytra shows turquoise wings (Java)
     enabled: true
 

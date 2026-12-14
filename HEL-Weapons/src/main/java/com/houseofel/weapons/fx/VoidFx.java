@@ -69,26 +69,36 @@ public final class VoidFx {
      * length. Crumbles away on its own (ends first).
      */
     public void bolt(World w, Vector at, float yaw, boolean eclipse, int variant, float roll) {
+        int v = Math.floorMod(variant, BOLT_VARIANTS);
+        bolt(w, at, yaw, "hel_weapons:void_bolt_" + v + (eclipse ? "_e" : ""),
+                "hel_weapons:fx/void_bolt_" + v + "_" + (eclipse ? "e" : "n") + "_", STAGE_TICKS, roll, 1);
+    }
+
+    /**
+     * Any bolt-shaped effect (miriyoku's void bolts, ducky's electric bolts): Bedrock entity {@code bedrockEntity},
+     * Java models {@code javaModelPrefix + stage}; crumbles one stage every {@code stageTicks}.
+     */
+    public void bolt(World w, Vector at, float yaw, String bedrockEntity, String javaModelPrefix, int stageTicks, float roll,
+                     double scale) {
         try {
-            int v = Math.floorMod(variant, BOLT_VARIANTS);
             Location l = at.toLocation(w, yaw, 0);
             List<Player> b = viewers(l, true), j = viewers(l, false);
             if (!b.isEmpty() && WeaponFxEvent.listened()) {
-                TextDisplay c = carrier(w, l, "hel_weapons:void_bolt_" + v + (eclipse ? "_e" : ""), 1, b);
-                later(STAGES.length * STAGE_TICKS, () -> endCarrier(c));
+                TextDisplay c = carrier(w, l, bedrockEntity, scale, b);
+                later((long) STAGES.length * stageTicks, () -> endCarrier(c));
             }
             if (!j.isEmpty()) {
-                String model = "hel_weapons:fx/void_bolt_" + v + "_" + (eclipse ? "e" : "n") + "_";
-                ItemDisplay d = display(w, l, model + STAGES[0], 1, j);
+                ItemDisplay d = display(w, l, javaModelPrefix + STAGES[0], scale, j);
+                float sc = (float) scale;
                 d.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateZ((float) Math.toRadians(roll)),
-                        new Vector3f(1, 1, 1), new Quaternionf()));
+                        new Vector3f(sc, sc, sc), new Quaternionf()));
                 for (int k = 1; k < STAGES.length; k++) {
                     String st = STAGES[k];
-                    later((long) k * STAGE_TICKS, () -> {
-                        if (d.isValid()) d.setItemStack(stack(model + st));
+                    later((long) k * stageTicks, () -> {
+                        if (d.isValid()) d.setItemStack(stack(javaModelPrefix + st));
                     });
                 }
-                later((long) STAGES.length * STAGE_TICKS, d::remove);
+                later((long) STAGES.length * stageTicks, d::remove);
             }
         } catch (RuntimeException e) {
             plugin.getLogger().log(Level.WARNING, "[void fx] bolt failed", e);

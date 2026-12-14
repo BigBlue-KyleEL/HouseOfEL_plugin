@@ -38,7 +38,7 @@ public final class DuckyLeek implements Listener {
     public record Settings(int channelTicks, long cooldownMs) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
-            return new Settings((int) Math.round(c.getDouble("channel-seconds", 1.5) * 20), c.getLong("cooldown-ms", 10000));
+            return new Settings((int) Math.round(c.getDouble("channel-seconds", 2.0) * 20), c.getLong("cooldown-ms", 10000));
         }
     }
 
@@ -137,11 +137,20 @@ public final class DuckyLeek implements Listener {
             int t = e.getValue() + 1;
             e.setValue(t);
             Vector c = p.getLocation().add(0, 1, 0).toVector();
-            if (t % 2 == 0) {   // the glow builds: more and brighter pixels as it goes
-                int n = 2 + t * 10 / Math.max(1, s.channelTicks());
-                fx.dust(p.getWorld(), c, n, 0.6, t * 2 > s.channelTicks() ? DuckyFx.TEAL_HI : DuckyFx.TEAL_DK, 0.9f);
-                if (t % 6 == 0) fx.chunks(p.getWorld(), c, 2 + t / 6, 0.5, 0.6, 0.06, 0.3, 1.5);
+            // round 2 (Kyle 2026-12-14: "channeling animation ... not enough"): the aura closes in on him (DuckyAura),
+            // electric bolts crackle round him more and more often, sparks rise, the chime climbs
+            double prog = t / (double) Math.max(1, s.channelTicks());
+            java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
+            if (t % Math.max(1, 4 - (int) (prog * 3)) == 0) {
+                double a = rnd.nextDouble(Math.PI * 2), r = rnd.nextDouble(0.9, 1.7);
+                Vector at = c.clone().add(new Vector(Math.cos(a) * r, rnd.nextDouble(-0.8, 1.0), Math.sin(a) * r));
+                fx.bolt(p.getWorld(), at, (float) rnd.nextDouble(360), (float) rnd.nextDouble(360), 0.6 + prog * 0.4);
             }
+            if (t % 3 == 0) {
+                fx.chunks(p.getWorld(), c.clone().add(new Vector(0, -0.9, 0)), 3 + (int) (prog * 6), 0.7, 0.8, 0.07, 0.6, 2.5);
+                fx.dust(p.getWorld(), c, 2 + (int) (prog * 8), 0.7, prog > 0.5 ? DuckyFx.TEAL_HI : DuckyFx.TEAL, 0.9f);
+            }
+            if (t % 5 == 0) p.getWorld().playSound(p.getLocation(), "block.note_block.chime", 0.6f, (float) (0.7 + prog * 1.2));
             if (t >= s.channelTicks()) {
                 it.remove();
                 switchMode(p, held.get());
@@ -157,14 +166,22 @@ public final class DuckyLeek implements Listener {
         p.getInventory().setItemInMainHand(stack);
         cooldown.put(p.getUniqueId(), System.currentTimeMillis() + s.cooldownMs());
         Vector c = p.getLocation().add(0, 1, 0).toVector();
-        fx.chunks(p.getWorld(), c, 18, 0.6, 4, 0.11, 0.35, -4);   // light-blue flash: a hard burst, no glow
-        fx.dust(p.getWorld(), c, 16, 0.8, DuckyFx.WHITE, 1.3f);
+        fx.chunks(p.getWorld(), c, 26, 0.6, 5, 0.12, 0.4, -4);   // light-blue flash: a hard burst, no glow
+        fx.dust(p.getWorld(), c, 20, 0.9, DuckyFx.WHITE, 1.4f);
+        fx.boltBurst(p.getWorld(), c, 8, 1.1, 1.0);                 // round 2: electric bolts flying out
+        fx.ring(p.getWorld(), p.getLocation().toVector().add(new Vector(0, 0.1, 0)), 3.0);
         p.getWorld().playSound(p.getLocation(), "block.amethyst_block.resonate", 1f, 1.8f);
         p.getWorld().playSound(p.getLocation(), "entity.player.levelup", 0.4f, 2f);
         p.sendActionBar(net.kyori.adventure.text.Component.text(next.equals(AURA) ? "Aura Mode" : "Leek Mode",
                 net.kyori.adventure.text.format.TextColor.color(0x39C5BB)));
         plugin.getLogger().info("[ducky] " + p.getName() + " -> " + next + " mode");
         modeListeners.forEach(l -> l.accept(p, next));
+    }
+
+    /** How far his mode-switch channel is (0..1), or -1 when he isn't channelling (the aura draws the channel). */
+    public double channelProgress(UUID id) {
+        Integer t = channel.get(id);
+        return t == null ? -1 : Math.min(1.0, t / (double) Math.max(1, s.channelTicks()));
     }
 
     public void forget(UUID id) {

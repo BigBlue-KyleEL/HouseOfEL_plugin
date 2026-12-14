@@ -115,7 +115,10 @@ public final class NoteBullets {
             live.add(new Note(p.getUniqueId(), p.getWorld(), eye.toVector().add(dir.clone().multiply(0.6)).add(new Vector(0, -0.2, 0)), dir));
             shots++;
         }
-        p.getWorld().playSound(eye, "block.note_block.bell", 0.45f, 0.94f + (shots % 4) * 0.13f);
+        // round 2 (Kyle 2026-12-14): "a random spread of pitches in her range" (Miku), not a tune
+        float pitch = com.houseofel.weapons.engine.DuckyRules.mikuPitch(java.util.concurrent.ThreadLocalRandom.current().nextInt(1 << 20));
+        p.getWorld().playSound(eye, "block.note_block.pling", 0.5f, pitch);
+        p.getWorld().playSound(eye, "block.note_block.bell", 0.12f, pitch);
         recoil(p, dir);
     }
 

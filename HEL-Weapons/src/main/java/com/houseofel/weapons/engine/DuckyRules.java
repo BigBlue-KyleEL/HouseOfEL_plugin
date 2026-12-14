@@ -43,4 +43,17 @@ public final class DuckyRules {
     public static double chopDamage(double taken, double cap) {
         return Math.max(0, Math.min(taken, cap));
     }
+
+    /**
+     * Note Bullet pitches (Kyle 2026-12-14: "a random spread of pitches in her range"): semitones from F#4 (note-block
+     * pitch 1.0) on the A major pentatonic, A3 .. F#5 - about Miku's singing range, within the note block's 0.5..2.0,
+     * and any two of them sound fine together.
+     */
+    public static final int[] MIKU_SEMITONES = {-9, -7, -5, -2, 0, 3, 5, 7, 10, 12};
+
+    /** The pitch for random number {@code r} (any non-negative int). */
+    public static float mikuPitch(int r) {
+        int s = MIKU_SEMITONES[Math.floorMod(r, MIKU_SEMITONES.length)];
+        return (float) Math.pow(2, s / 12.0);
+    }
 }
