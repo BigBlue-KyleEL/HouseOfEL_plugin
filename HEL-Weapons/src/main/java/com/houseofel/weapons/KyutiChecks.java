@@ -269,4 +269,13 @@ final class KyutiChecks {
             for (var b : new org.bukkit.block.Block[]{wheat, farm, pot, water, soil}) b.setType(org.bukkit.Material.AIR, false);
         });
     }
+
+    /** Sunset Kite: the once-per-sunset window (rules); flying it needs a player, so only the rules + setup here. */
+    static void kite(NarashiTest.Ctx ctx, KyutiKite kite) {
+        var k = kite.settings();
+        ctx.check(com.houseofel.weapons.engine.KyutiRules.sunset((k.fromTime() + k.toTime()) / 2, k.fromTime(), k.toTime()),
+                "mid-sunset counts");
+        ctx.check(!com.houseofel.weapons.engine.KyutiRules.sunset(6000, k.fromTime(), k.toTime()), "noon doesn't");
+        ctx.check(k.ticks() == 200, "flies ~10 s (" + k.ticks() + " ticks)");
+    }
 }

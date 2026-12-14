@@ -196,7 +196,7 @@ public final class KyutiFx {
         private final Set<UUID> shownB = new HashSet<>(), shownJ = new HashSet<>();
         private float angle;
         private int age;
-        private boolean removed;
+        private boolean removed, billboard;
 
         Piece(Location at, String bedrockEntity, String javaModel, double scale, Vector3f axis, float spin) {
             this.world = at.getWorld();
@@ -239,6 +239,7 @@ public final class KyutiFx {
                         e.setShadowRadius(0);
                         e.setItemStack(stack("hel_weapons:fx/" + javaModel));
                         e.setTeleportDuration(1);
+                        if (billboard) e.setBillboard(Display.Billboard.CENTER);
                     });
                     shownJ.clear();
                 }
@@ -252,6 +253,13 @@ public final class KyutiFx {
                 java.teleport(at);
                 if (age % 10 == 1) show(java, at, false, shownJ);
             }
+        }
+
+        /** Java side always faces the viewer (a flat picture like the kite). */
+        public Piece billboard() {
+            this.billboard = true;
+            if (java != null) java.setBillboard(Display.Billboard.CENTER);
+            return this;
         }
 
         public void remove() {

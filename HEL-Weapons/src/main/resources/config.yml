@@ -410,6 +410,12 @@ kyuti:
     chance-per-second: 0.08     # per plant: one extra vanilla growth tick (vanilla gives a plant ~0.015 a second)
     potted-puff-chance: 0.25    # potted plants can't grow in vanilla: a leaf puff only
     min-walk-per-second: 0.6    # she has to be walking
+  sunset-kite:                  # cosmetic only: once per in-game sunset, staff in hand, a small kite floats above her
+    enabled: true
+    from-time: 12000            # world time window counted as sunset
+    to-time: 13000
+    seconds: 10
+    height: 2.6
 # [kyuti end]
 
 # Shared threat / aggro (Masterfile Section 3.A; built by Claude Duet 2026-12-12). Utility / Support / Control / Tank
