@@ -70,6 +70,8 @@ public final class AllMightChop implements Listener {
     private final PlatformService platforms;
     private final double viewRange;
     private final Map<UUID, Stance> stances = new HashMap<>();
+    /** Third person while in the stance (Kyle 2026-12-14), through the Java client mod; set by HELWeapons. */
+    java.util.function.BiConsumer<Player, Boolean> camera = (p, third) -> { };
     private final Map<UUID, Long> cooldown = new HashMap<>();
     private long chops;
 
@@ -102,6 +104,7 @@ public final class AllMightChop implements Listener {
         Stance st = new Stance();
         stances.put(p.getUniqueId(), st);
         root(p, true);
+        camera.accept(p, true);   // see the leek grow (Java client mod; nothing without it)
         st.leek = giantLeek(p);
         p.getWorld().playSound(p.getLocation(), "block.beacon.power_select", 1f, 1.4f);
         plugin.getLogger().info("[chop] " + p.getName() + " takes the stance");
@@ -163,7 +166,10 @@ public final class AllMightChop implements Listener {
                     t.getScale(), new Quaternionf()));
             Bukkit.getScheduler().runTaskLater(plugin, d::remove, 10L);
         }
-        end(p, null);
+        root(p, false);   // the camera stays behind him a moment longer, to see the slam land
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline() && !stances.containsKey(p.getUniqueId())) camera.accept(p, false);
+        }, 15L);
         cooldown.put(p.getUniqueId(), System.currentTimeMillis() + s.cooldownMs());
         int n = slamAt(impact, p, st.taken);
         plugin.getLogger().info("[chop] " + p.getName() + " slams: took " + Math.round(st.taken) + " in the stance, hit " + n);
@@ -207,7 +213,10 @@ public final class AllMightChop implements Listener {
     }
 
     private void end(Player p, Stance st) {
-        if (p != null) root(p, false);
+        if (p != null) {
+            root(p, false);
+            camera.accept(p, false);
+        }
         if (st != null && st.leek != null) st.leek.remove();
     }
 

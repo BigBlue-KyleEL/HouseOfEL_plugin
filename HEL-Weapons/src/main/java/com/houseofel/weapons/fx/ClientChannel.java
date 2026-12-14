@@ -20,13 +20,20 @@ import java.nio.charset.StandardCharsets;
  *       Pact. Re-sent every second while it lasts; the mod drops a link that is not refreshed for a few seconds.</li>
  *   <li>5 PACT_PULSE: VarInt from entity id (the ally), VarInt to entity id (the holder), byte form, byte travel ticks -
  *       the absorb pulse, crisp pixels streaking from the ally to her.</li>
+ *   <li>6 CAMERA: byte mode - 1 = third person from behind (ducky's All Might Chop stance, Kyle 2026-12-14), 0 = his own
+ *       camera back. Client mod 0.3.3+ (ChopCamera); older mods skip it.</li>
  * </ul>
  * Older mods skip ops they do not know (their decoder skips the rest of the message), so new ops are safe to add.
  * A client that registers this channel has the mod (the join check uses exactly that).
  */
 public final class ClientChannel {
     public static final String CHANNEL = "houseofel:weapon";
-    public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5;
+    public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5, OP_CAMERA = 6;
+
+    /** Op 6: third person (true) or his own camera back (false). */
+    public static byte[] cameraBytes(boolean thirdPerson) {
+        return new byte[]{OP_CAMERA, (byte) (thirdPerson ? 1 : 0)};
+    }
 
     private final Plugin plugin;
 

@@ -253,6 +253,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         allMightChop = new AllMightChop(this, AllMightChop.Settings.from(section(duc, "chop")), duckyLeek, sweep, duckyFx,
                 platforms, settings.viewRange);
         pm.registerEvents(allMightChop, this);
+        allMightChop.camera = (p, third) -> channel.send(p, ClientChannel.cameraBytes(third));
         narashiTest.add("chop", ctx -> DuckyChecks.chop(ctx, allMightChop));
         new LeekPearl(LeekPearl.Settings.from(section(duc, "leek-pearl")), duckyLeek);
         Concert concert = new Concert(duc == null || duc.getBoolean("concert.enabled", true));
