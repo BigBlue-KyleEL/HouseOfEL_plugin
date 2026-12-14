@@ -332,6 +332,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(kyutiPost, this);
         kyutiBar.bind(2, "Pinwheel Post", kyutiPost.settings().cooldownMs(), kyutiPost::press);
         narashiTest.add("kyuti-pinwheel-post", ctx -> KyutiChecks.post(ctx, kyutiPost));
+        pm.registerEvents(new KyutiGauge(kyuti), this);
+        narashiTest.add("kyuti-gauge", ctx -> KyutiChecks.gauge(ctx));
         // [kyuti end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);

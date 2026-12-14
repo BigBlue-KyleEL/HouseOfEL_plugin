@@ -296,10 +296,21 @@ public final class Kyuti implements Listener {
         double healed = Math.max(0, target.getHealth() - before);
         if (healed <= 0) return 0;
         fx.heal(target.getWorld(), target.getLocation().toVector(), target.getHeight());
-        if (healer != null && !target.getUniqueId().equals(healer.getUniqueId())) {
+        if (healer != null && !target.getUniqueId().equals(healer.getUniqueId()) && !gaugeLocked(healer)) {
             gauge(healer).add(healed * s.perHpHealed());
         }
         return healed;
+    }
+
+    private java.util.function.Predicate<Player> gaugeLock = p -> false;
+
+    /** Nothing fills the gauge while this says so (Eye of the Storm running). */
+    public void gaugeLock(java.util.function.Predicate<Player> lock) {
+        this.gaugeLock = lock;
+    }
+
+    public boolean gaugeLocked(Player p) {
+        return gaugeLock.test(p);
     }
 
     public KyutiRules.Gauge gauge(Player p) {

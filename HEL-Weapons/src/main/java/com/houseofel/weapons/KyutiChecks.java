@@ -152,4 +152,16 @@ final class KyutiChecks {
             ctx.check(far.getHealth() == 5, "ally 6 away: nothing");
         });
     }
+
+    /** Wind Gauge: heals on others count (overheal doesn't), walking counts, a teleport doesn't; HUD codes. */
+    static void gauge(NarashiTest.Ctx ctx) {
+        var g = new com.houseofel.weapons.engine.KyutiRules.Gauge(100);
+        g.add(com.houseofel.weapons.engine.KyutiRules.healed(15, 20, 6));
+        g.move(12, 5, 8);
+        g.move(3, 5, 8);
+        g.move(3, 5, 8);
+        ctx.check(g.shown() == 6, "5 HP healed + 6 blocks walked (one 12-block jump ignored) = 6 (" + g.shown() + ")");
+        ctx.check(com.houseofel.weapons.engine.KyutiRules.gaugeCode(100, 100, false).equals("vffffffffzffn"), "full bar code");
+        ctx.check(KyutiHud.gaugeBytes(50, 100, true).length == 10 && KyutiHud.gaugeBytes(50, 100, true)[0] == 7, "client-mod op 7 payload");
+    }
 }
