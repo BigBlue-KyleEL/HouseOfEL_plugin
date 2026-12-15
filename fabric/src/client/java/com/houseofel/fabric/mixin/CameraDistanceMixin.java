@@ -3,8 +3,11 @@ package com.houseofel.fabric.mixin;
 import com.houseofel.fabric.weapons.ChopCamera;
 import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * ducky's Chop camera (Kyle 2026-12-14: "twice as farther ... then while channeling it should be moving farther out so
@@ -13,6 +16,16 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  */
 @Mixin(Camera.class)
 public abstract class CameraDistanceMixin {
+    @Shadow
+    protected abstract void move(float forwards, float up, float right);
+
+    /** Heavy impacts (Thump): the view itself jolts, in first and third person. */
+    @Inject(method = "alignWithEntity", at = @At("TAIL"))
+    private void houseofel$thump(float partialTick, CallbackInfo ci) {
+        float[] o = com.houseofel.fabric.weapons.Thump.offset();
+        if (o != null) move(0, o[0], o[1]);
+    }
+
     @ModifyVariable(method = "getMaxZoom", at = @At("HEAD"), argsOnly = true)
     private float houseofel$chopDistance(float distance) {
         return distance * ChopCamera.distanceFactor();

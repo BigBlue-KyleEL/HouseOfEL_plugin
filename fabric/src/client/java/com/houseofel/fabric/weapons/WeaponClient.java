@@ -50,7 +50,8 @@ public final class WeaponClient {
      * op 3: own Umbra bar (float value = x, float max = y, byte form; max 0 hides it);
      * op 4: Pact link (VarInt entity id, byte cubes = a (0 removes it), byte form);
      * op 5: Pact pulse (VarInt from entity id, VarInt to entity id = a, byte form, byte travel ticks = b);
-     * op 6: camera (byte mode = a: 1 third person for ducky's Chop stance, 0 back to his own; ChopCamera).
+     * op 6: camera (byte mode = a: 1 third person for ducky's Chop stance, 0 back to his own; ChopCamera);
+     * op 7: a heavy thud near him (byte strength 0..100 = a; Thump).
      * Unknown ops (a newer server) are skipped whole.
      */
     public record WeaponPayload(byte op, int entityId, String clip, float x, float y, float z, boolean eclipse, int a, int b)
@@ -74,7 +75,7 @@ public final class WeaponClient {
                         buf.writeVarInt(p.entityId);
                         buf.writeByte(p.a);
                         buf.writeByte(p.eclipse ? 1 : 0);
-                    } else if (p.op == 6) {
+                    } else if (p.op == 6 || p.op == 7) {
                         buf.writeByte(p.a);
                     } else if (p.op == 5) {
                         buf.writeVarInt(p.entityId);
@@ -102,7 +103,7 @@ public final class WeaponClient {
                         boolean eclipse = buf.readByte() != 0;
                         return new WeaponPayload(op, from, "", 0, 0, 0, eclipse, to, buf.readByte());
                     }
-                    if (op == 6) return new WeaponPayload(op, 0, "", 0, 0, 0, false, buf.readByte(), 0);
+                    if (op == 6 || op == 7) return new WeaponPayload(op, 0, "", 0, 0, 0, false, buf.readByte(), 0);
                     buf.skipBytes(buf.readableBytes());   // a newer server's op: ignore it
                     return new WeaponPayload(op, 0, "", 0, 0, 0, false);
                 });
@@ -165,6 +166,7 @@ public final class WeaponClient {
             else if (p.op() == 4) PactLinks.link(p.entityId(), p.a(), p.eclipse());
             else if (p.op() == 5) PactLinks.pulse(p.entityId(), p.a(), p.eclipse(), p.b());
             else if (p.op() == 6) ChopCamera.apply(p.a());
+            else if (p.op() == 7) Thump.kick(p.a());
         });
         ChopCamera.init();
         ClientPlayNetworking.registerGlobalReceiver(SpikeTpPayload.TYPE, (p, ctx) -> {

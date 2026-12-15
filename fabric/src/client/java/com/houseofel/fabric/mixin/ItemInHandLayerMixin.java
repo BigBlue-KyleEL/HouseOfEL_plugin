@@ -69,6 +69,10 @@ public abstract class ItemInHandLayerMixin {
         else if (houseofel$right != null && houseofel$left != null && state instanceof AvatarRenderState a)
             Grip.aimPose(poseStack.last(), houseofel$right, houseofel$left, Grip.phase(a.id));
         houseofel$right = houseofel$left = houseofel$back = null;
+        if (arm == HumanoidArm.RIGHT && state instanceof AvatarRenderState h) {
+            float tilt = com.houseofel.fabric.weapons.HadalHold.extraTilt(h);
+            if (tilt != 0) poseStack.rotateDegrees(Axis.XP, tilt);
+        }
         if (arm == HumanoidArm.RIGHT && state instanceof AvatarRenderState a
                 && com.houseofel.fabric.weapons.WeaponModels.isEclipse(stack.get(net.minecraft.core.component.DataComponents.ITEM_MODEL))) {
             com.houseofel.fabric.weapons.Aura.render(a.id, poseStack.last(), collector, light);

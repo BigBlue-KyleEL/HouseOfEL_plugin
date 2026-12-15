@@ -2,6 +2,6 @@
   "required": true,
   "package": "com.houseofel.fabric.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["ItemInHandLayerMixin", "AvatarRendererMixin", "CameraDistanceMixin"],
+  "client": ["ItemInHandLayerMixin", "AvatarRendererMixin", "CameraDistanceMixin", "PlayerModelMixin"],
   "injectors": { "defaultRequire": 1 }
 }
