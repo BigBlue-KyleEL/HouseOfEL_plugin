@@ -32,7 +32,7 @@ final class HadalChecks {
     static void heavy(NarashiTest.Ctx ctx, WeaponItems items, com.houseofel.weapons.engine.WeaponDefinition knell) {
         for (String form : new String[]{HadalKnell.FORM_HAND, HadalKnell.FORM_OUT}) {
             var stack = items.create(knell, knell.form(form).orElseThrow());
-            var swing = stack.getData(io.papermc.paper.datacomponent.DataComponentTypes.SWING_ANIMATION);
+            var swing = HadalKnell.ARM_SWING.isEmpty() ? null : stack.getData(HadalKnell.ARM_SWING.get(0));
             var use = stack.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE);
             ctx.check(swing != null && swing.duration() >= 20 && use != null, "form " + form + ": slow swing ("
                     + (swing == null ? "none" : swing.duration() + " ticks") + "), hold = " + (use == null ? "none" : use.animation()));

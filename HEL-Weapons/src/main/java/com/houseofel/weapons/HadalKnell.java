@@ -207,6 +207,24 @@ public final class HadalKnell implements Listener {
         return fx;
     }
 
+    /**
+     * The arm swing's item components, by name: we build against Paper 26.1.2, where it is minecraft:swing_animation;
+     * 26.3 (the dev server) split it into attack_animation and interact_animation.
+     */
+    static final List<io.papermc.paper.datacomponent.DataComponentType.Valued<SwingAnimation>> ARM_SWING = armSwing();
+
+    @SuppressWarnings("unchecked")
+    private static List<io.papermc.paper.datacomponent.DataComponentType.Valued<SwingAnimation>> armSwing() {
+        List<io.papermc.paper.datacomponent.DataComponentType.Valued<SwingAnimation>> out = new ArrayList<>();
+        for (String name : new String[]{"swing_animation", "attack_animation", "interact_animation"}) {
+            var t = org.bukkit.Registry.DATA_COMPONENT_TYPE.get(NamespacedKey.minecraft(name));
+            if (t instanceof io.papermc.paper.datacomponent.DataComponentType.Valued<?> v) {
+                out.add((io.papermc.paper.datacomponent.DataComponentType.Valued<SwingAnimation>) v);
+            }
+        }
+        return List.copyOf(out);
+    }
+
     /** The item itself feels heavy on any Java client: a slow arm swing, a long dip after each hit, a heaving hold. */
     private void heavyItem(ItemStack stack) {
         BubbleStream.holdToUse(stack);
@@ -215,8 +233,9 @@ public final class HadalKnell implements Listener {
                 // in hand: the trident's raised arm (heaved overhead); out: both arms on the chain
                 .animation(out ? ItemUseAnimation.BOW : ItemUseAnimation.TRIDENT)
                 .sound(net.kyori.adventure.key.Key.key("minecraft", "intentionally_empty")).hasConsumeParticles(false).build());
-        stack.setData(DataComponentTypes.SWING_ANIMATION, SwingAnimation.swingAnimation()
-                .type(SwingAnimation.Animation.WHACK).duration(s.swingTicks()).build());
+        for (var type : ARM_SWING) {
+            stack.setData(type, SwingAnimation.swingAnimation().type(SwingAnimation.Animation.WHACK).duration(s.swingTicks()).build());
+        }
         stack.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().addModifier(Attribute.ATTACK_SPEED,
                 new AttributeModifier(SLOW_ARM, s.attackSpeed() - 4, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND)).build());
     }
@@ -228,7 +247,7 @@ public final class HadalKnell implements Listener {
         Anchor a = anchors.get(p.getUniqueId());
         String want = a == null || a.state == State.HAND ? FORM_HAND : FORM_OUT;
         ItemStack stack = p.getInventory().getItemInMainHand();
-        if (held.get().isForm(want) && stack.hasData(DataComponentTypes.SWING_ANIMATION)) return;
+        if (held.get().isForm(want) && ARM_SWING.stream().allMatch(stack::hasData)) return;
         held.get().weapon().form(want).ifPresent(f -> {
             items.refresh(new WeaponItems.Held(held.get().weapon(), f, stack));
             p.getInventory().setItemInMainHand(stack);

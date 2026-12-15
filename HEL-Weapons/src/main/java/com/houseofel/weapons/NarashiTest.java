@@ -118,7 +118,7 @@ public final class NarashiTest {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 try {
                     e.getValue().accept(ctx);
-                } catch (RuntimeException ex) {
+                } catch (RuntimeException | LinkageError ex) {   // a missing API field is an Error: it must count as a FAIL
                     ctx.fail("threw " + ex);
                     plugin.getLogger().log(java.util.logging.Level.WARNING, "[narashi-test] " + e.getKey(), ex);
                 }
