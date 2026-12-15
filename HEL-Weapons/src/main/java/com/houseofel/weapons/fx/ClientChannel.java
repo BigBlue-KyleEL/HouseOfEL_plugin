@@ -22,13 +22,19 @@ import java.nio.charset.StandardCharsets;
  *       the absorb pulse, crisp pixels streaking from the ally to her.</li>
  *   <li>6 CAMERA: byte mode - 1 = third person from behind (ducky's All Might Chop stance, Kyle 2026-12-14), 0 = his own
  *       camera back. Client mod 0.3.3+ (ChopCamera); older mods skip it.</li>
+ *   <li>7 THUMP: byte strength 0..100 - something heavy hit the ground near him: a short camera kick. Mod 0.3.5+.</li>
  * </ul>
  * Older mods skip ops they do not know (their decoder skips the rest of the message), so new ops are safe to add.
  * A client that registers this channel has the mod (the join check uses exactly that).
  */
 public final class ClientChannel {
     public static final String CHANNEL = "houseofel:weapon";
-    public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5, OP_CAMERA = 6;
+    public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5, OP_CAMERA = 6, OP_THUMP = 7;
+
+    /** Op 7: a camera kick, strength 0..1. */
+    public static byte[] thumpBytes(double strength) {
+        return new byte[]{OP_THUMP, (byte) Math.max(0, Math.min(100, Math.round(strength * 100)))};
+    }
 
     /** Op 6: third person (true) or his own camera back (false). */
     public static byte[] cameraBytes(boolean thirdPerson) {

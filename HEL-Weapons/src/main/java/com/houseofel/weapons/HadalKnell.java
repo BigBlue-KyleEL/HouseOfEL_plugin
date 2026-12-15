@@ -1,25 +1,31 @@
 package com.houseofel.weapons;
 
+import com.houseofel.weapons.fx.AnchorFx;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Consumable;
+import io.papermc.paper.datacomponent.item.ItemAttributeModifiers;
+import io.papermc.paper.datacomponent.item.SwingAnimation;
+import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
+import org.bukkit.inventory.EquipmentSlotGroup;
 import com.houseofel.weapons.engine.HadalRules;
 import com.houseofel.weapons.engine.SkillDefinition;
 import com.houseofel.weapons.engine.SkillTag;
 import com.houseofel.weapons.fx.BedrockFx;
 import com.houseofel.weapons.fx.BubbleFx;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.entity.Boat;
-import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -32,15 +38,11 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.RayTraceResult;
-import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -72,8 +74,13 @@ import java.util.function.BiConsumer;
  *       anyone toward lava or the void; he stops at a wall mid-drag; logout / death / world change / long teleport /
  *       the anchor's chunk unloading = it snaps back to his hand.</li>
  * </ul>
- * Look (deep-sea palette, crisp pixels): Bedrock viewers see the anchor sprite and textured chain-link quads (pack
- * 1.0.28); Java viewers an item_display of the anchor and an iron / abyss-blue dust chain.
+ * <b>Weight</b> (Kyle 2026-12-14: "it is heavy ... for now, it feels so light"): he drags it along his side (item model);
+ * holding right click heaves it overhead slowly and slows him; letting go starts a wind-up (windup-ticks) before it
+ * leaves his hand, aimed where he looks then; it flies slower and drops faster, pulls get going slowly, and after a catch
+ * he needs recover-ms before the next throw. His arm swings slowly (swing-ticks, attack speed). Walking with it is not
+ * slowed (Ballast, his call 2026-10-13).
+ * <p>Look: a rusted 3D anchor as big as he is ({@link AnchorFx}, tools/weapons/make_anchor3d.py), rusted chain links; a
+ * loop of chain in his hand while it is out (weapon form "out").
  */
 public final class HadalKnell implements Listener {
     public static final SkillDefinition DEFINITION = new SkillDefinition("throw_pull", "Throw & Pull",
@@ -86,18 +93,22 @@ public final class HadalKnell implements Listener {
                            int rampTicks, double pullMin, double pullMax, double impactBase, double impactPerCharge,
                            double impactPerBlock, double damageCap, double strikeBase, double snareDamage, long tensionMs,
                            double crushDamage, double snareRadius, double hitRadius, List<String> heavy, int maxBends,
-                           double teleportSnap) {
+                           double teleportSnap, int windupTicks, long recoverMs, double chargeSlow, int swingTicks,
+                           double attackSpeed) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             List<String> heavy = c.getStringList("heavy");
-            return new Settings(c.getLong("tap-ms", 250), c.getLong("charge-ms", 1000), c.getDouble("throw.min-speed", 0.8),
-                    c.getDouble("throw.max-speed", 1.8), c.getDouble("gravity", 0.05), c.getDouble("chain-length", 16),
-                    c.getInt("pull.ramp-ticks", 30), c.getDouble("pull.min-speed", 0.3), c.getDouble("pull.max-speed", 1.6),
+            return new Settings(c.getLong("tap-ms", 250), c.getLong("charge-ms", 1800), c.getDouble("throw.min-speed", 0.65),
+                    c.getDouble("throw.max-speed", 1.3), c.getDouble("gravity", 0.07), c.getDouble("chain-length", 16),
+                    c.getInt("pull.ramp-ticks", 50), c.getDouble("pull.min-speed", 0.12), c.getDouble("pull.max-speed", 1.15),
                     c.getDouble("impact.base", 3), c.getDouble("impact.per-charge", 4), c.getDouble("impact.per-block-fallen", 0.4),
                     c.getDouble("damage-cap", 9), c.getDouble("return-strike.base", 2), c.getDouble("snare.damage", 4),
                     Math.round(c.getDouble("snare.tension-seconds", 1.5) * 1000), c.getDouble("snare.crush-damage", 1.5),
                     c.getDouble("snare.radius", 0.9), c.getDouble("hit-radius", 0.5), heavy.isEmpty() ? HEAVY_DEFAULT : heavy,
-                    c.getInt("max-bends", 6), c.getDouble("teleport-snap-distance", 24));
+                    c.getInt("max-bends", 6), c.getDouble("teleport-snap-distance", 24),
+                    c.getInt("weight.windup-ticks", 8), c.getLong("weight.recover-ms", 700),
+                    c.getDouble("weight.charge-slowdown", 0.45), c.getInt("weight.swing-ticks", 26),
+                    c.getDouble("weight.attack-speed", 0.5));
         }
     }
 
@@ -116,7 +127,10 @@ public final class HadalKnell implements Listener {
         final List<LivingEntity> snared = new ArrayList<>();
         final Map<UUID, Long> struck = new HashMap<>();
         UUID carrier;
-        ItemDisplay java;
+        /** Where the crown points (unit), kept while it isn't moving. */
+        Vector face = new Vector(0, -1, 0);
+        long homeAt;
+        AnchorFx.Drawn drawn;
         int age;
 
         Anchor(UUID owner) {
@@ -136,7 +150,14 @@ public final class HadalKnell implements Listener {
         }
     }
 
-    private static final Color IRON = Color.fromRGB(110, 118, 128), ABYSS = Color.fromRGB(70, 150, 220);
+    /** Weapon forms: the anchor in hand / only the chain (the anchor is out). */
+    public static final String FORM_HAND = "normal", FORM_OUT = "out";
+    private static final NamespacedKey HEFT = new NamespacedKey(WeaponItems.NAMESPACE, "hadal_heft"),
+            SLOW_ARM = new NamespacedKey(WeaponItems.NAMESPACE, "hadal_attack_speed");
+
+    /** He let go: the anchor leaves his hand when this runs out. */
+    private record Windup(long heldMs, int[] left) {
+    }
 
     private final Plugin plugin;
     private final Settings s;
@@ -146,6 +167,12 @@ public final class HadalKnell implements Listener {
     private final BubbleFx chunks;
     private final String weaponId;
     private final double viewRange;
+    private final AnchorFx fx;
+    /** A heavy thud near players: (where, strength 0..1) - camera kick on both platforms; set by HELWeapons. */
+    java.util.function.BiConsumer<Location, Double> thump = (at, strength) -> { };
+    private final Map<UUID, Windup> windups = new HashMap<>();
+    private final Map<UUID, Location> lastSpot = new HashMap<>();
+    private long ticks;
     final Map<UUID, Anchor> anchors = new HashMap<>();
     private final Map<UUID, Long> chargeStart = new HashMap<>(), safeUntil = new HashMap<>();
     /** Left click handlers by "hand" / "out" (Heavy Bash / Wrecking Swing). */
@@ -166,13 +193,54 @@ public final class HadalKnell implements Listener {
         this.chunks = chunks;
         this.weaponId = weaponId;
         this.viewRange = viewRange;
-        items.customize(weaponId, BubbleStream::holdToUse);
+        this.fx = new AnchorFx(plugin, platforms, viewRange);
+        items.customize(weaponId, this::heavyItem);
         CombatListener.ROUTES.put(DEFINITION.id(), this::input);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
     public Settings settings() {
         return s;
+    }
+
+    AnchorFx fx() {
+        return fx;
+    }
+
+    /** The item itself feels heavy on any Java client: a slow arm swing, a long dip after each hit, a heaving hold. */
+    private void heavyItem(ItemStack stack) {
+        BubbleStream.holdToUse(stack);
+        boolean out = FORM_OUT.equals(stack.getPersistentDataContainer().get(WeaponItems.FORM, org.bukkit.persistence.PersistentDataType.STRING));
+        stack.setData(DataComponentTypes.CONSUMABLE, Consumable.consumable().consumeSeconds(BubbleStream.HOLD_SECONDS)
+                // in hand: the trident's raised arm (heaved overhead); out: both arms on the chain
+                .animation(out ? ItemUseAnimation.BOW : ItemUseAnimation.TRIDENT)
+                .sound(net.kyori.adventure.key.Key.key("minecraft", "intentionally_empty")).hasConsumeParticles(false).build());
+        stack.setData(DataComponentTypes.SWING_ANIMATION, SwingAnimation.swingAnimation()
+                .type(SwingAnimation.Animation.WHACK).duration(s.swingTicks()).build());
+        stack.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.itemAttributes().addModifier(Attribute.ATTACK_SPEED,
+                new AttributeModifier(SLOW_ARM, s.attackSpeed() - 4, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.MAINHAND)).build());
+    }
+
+    /** The item in his hand shows the anchor, or only its chain while it is out (and older copies get the heavy setup). */
+    private void syncItem(Player p) {
+        var held = items.held(p).filter(h -> h.weapon().id().equals(weaponId));
+        if (held.isEmpty()) return;
+        Anchor a = anchors.get(p.getUniqueId());
+        String want = a == null || a.state == State.HAND ? FORM_HAND : FORM_OUT;
+        ItemStack stack = p.getInventory().getItemInMainHand();
+        if (held.get().isForm(want) && stack.hasData(DataComponentTypes.SWING_ANIMATION)) return;
+        held.get().weapon().form(want).ifPresent(f -> {
+            items.refresh(new WeaponItems.Held(held.get().weapon(), f, stack));
+            p.getInventory().setItemInMainHand(stack);
+        });
+    }
+
+    /** Slower while he heaves it up and throws. */
+    private void heft(Player p, boolean on) {
+        AttributeInstance at = p.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (at == null || (at.getModifier(HEFT) != null) == on) return;
+        if (on) at.addModifier(new AttributeModifier(HEFT, -s.chargeSlow(), AttributeModifier.Operation.ADD_SCALAR));
+        else at.removeModifier(HEFT);
     }
 
     public void onSwing(String context, java.util.function.Consumer<Player> h) {
@@ -214,9 +282,11 @@ public final class HadalKnell implements Listener {
             if (h != null) h.accept(p);
             return;
         }
-        if (a.state == State.HAND && !chargeStart.containsKey(p.getUniqueId())) {
+        if (a.state == State.HAND && !chargeStart.containsKey(p.getUniqueId()) && !windups.containsKey(p.getUniqueId())
+                && System.currentTimeMillis() - a.homeAt >= s.recoverMs()) {
             chargeStart.put(p.getUniqueId(), System.currentTimeMillis());
-            p.getWorld().playSound(p.getLocation(), "block.chain.step", 0.6f, 0.6f);
+            p.getWorld().playSound(p.getLocation(), "block.chain.step", 0.8f, 0.5f);
+            p.getWorld().playSound(p.getLocation(), "block.heavy_core.place", 0.7f, 0.5f);
         }
     }
 
@@ -229,14 +299,31 @@ public final class HadalKnell implements Listener {
 
     private void tick() {
         long now = System.currentTimeMillis();
+        ticks++;
         for (Player p : Bukkit.getOnlinePlayers()) {
-            Long start = chargeStart.get(p.getUniqueId());
-            if (start != null && (!p.isHandRaised() || !holdsWeapon(p))) {
-                chargeStart.remove(p.getUniqueId());
-                if (holdsWeapon(p)) throwAnchor(p, anchor(p), now - start);
-            } else if (start != null && (now - start) % 250 < 50) {
-                chunks.chunks(p.getWorld(), p.getEyeLocation().add(p.getLocation().getDirection()).toVector(), "abyss", 2, 0.2, 0.4, 0.06, 0.25, -2);
+            UUID id = p.getUniqueId();
+            boolean holds = holdsWeapon(p);
+            Long start = chargeStart.get(id);
+            Windup w = windups.get(id);
+            if (start != null && (!p.isHandRaised() || !holds)) {
+                chargeStart.remove(id);
+                if (holds) {   // let go: one more heave before it leaves his hand
+                    windups.put(id, w = new Windup(now - start, new int[]{s.windupTicks()}));
+                    p.getWorld().playSound(p.getLocation(), "entity.iron_golem.attack", 0.7f, 0.5f);
+                }
+            } else if (start != null && ticks % 12 == 0 && now - start < s.chargeMs()) {
+                p.getWorld().playSound(p.getLocation(), "block.chain.step", 0.5f, 0.5f);   // it creaks up
+                chunks.chunks(p.getWorld(), p.getEyeLocation().add(0, 0.6, 0).toVector(), "rust", 3, 0.5, 0.4, 0.06, 0.6, -5);
             }
+            if (w != null && (!holds || anchor(p).state != State.HAND)) windups.remove(id);
+            else if (w != null && --w.left()[0] <= 0) {
+                windups.remove(id);
+                p.swingMainHand();
+                throwAnchor(p, anchor(p), w.heldMs());
+            }
+            heft(p, holds && (chargeStart.containsKey(id) || windups.containsKey(id)));
+            if (holds) syncItem(p);
+            dragging(p, holds && inHand(p) && !chargeStart.containsKey(id));
         }
         for (Anchor a : List.copyOf(anchors.values())) {
             if (a.state == State.HAND) continue;
@@ -264,6 +351,25 @@ public final class HadalKnell implements Listener {
         }
     }
 
+    /** It scrapes along the ground behind him: rust flakes, dirt, a low grind, while he walks with it. */
+    private void dragging(Player p, boolean on) {
+        if (!on || ticks % 4 != 0) return;
+        Location l = p.getLocation(), last = lastSpot.put(p.getUniqueId(), l);
+        if (last == null || last.getWorld() != l.getWorld() || !p.isOnGround()) return;
+        double moved = last.distance(l);
+        if (moved < 0.25 || moved > 6) return;
+        Vector back = l.getDirection().setY(0);
+        if (back.lengthSquared() < 1e-6) return;
+        back.normalize().multiply(-1);
+        Location fluke = l.clone().add(back.clone().multiply(1.1)).add(new Vector(back.getZ(), 0, -back.getX()).multiply(0.5)).add(0, 0.1, 0);
+        fx.groundDust(fluke, 4, 0.12, 0.05);
+        if (ticks % 8 == 0) {
+            chunks.chunks(p.getWorld(), fluke.toVector(), "rust", 2, 0.12, 0.8, 0.05, 0.4, -6);
+            p.getWorld().playSound(fluke, "block.heavy_core.step", 0.5f, 0.5f);
+            p.getWorld().playSound(fluke, "block.chain.step", 0.25f, 0.6f);
+        }
+    }
+
     private void throwAnchor(Player p, Anchor a, long heldMs) {
         Location eye = p.getEyeLocation();
         Vector dir = eye.getDirection().normalize();
@@ -278,8 +384,10 @@ public final class HadalKnell implements Listener {
         a.bends.clear();
         a.struck.clear();
         throwsCount++;
-        p.getWorld().playSound(eye, "entity.player.attack.sweep", 0.8f, 0.6f);
-        p.getWorld().playSound(eye, "block.chain.fall", 1f, 0.8f);
+        a.face = a.vel.clone().normalize();
+        p.getWorld().playSound(eye, "entity.player.attack.sweep", 1f, 0.4f);
+        p.getWorld().playSound(eye, "block.chain.fall", 1f, 0.6f);
+        p.getWorld().playSound(eye, "entity.iron_golem.hurt", 0.4f, 0.5f);
         throwHooks.forEach(h -> h.accept(p, a));
     }
 
@@ -393,8 +501,13 @@ public final class HadalKnell implements Listener {
             sweep.damage((LivingEntity) e, p, dmg);
             n++;
         }
-        chunks.chunks(a.world, at, "abyss", 10 + (int) (a.charge * 10), 0.4, 3 + a.charge * 3, 0.1, 0.35, -9);
-        a.world.playSound(l, "block.anvil.land", 0.7f + (float) a.charge * 0.3f, 0.6f);
+        chunks.chunks(a.world, at, "abyss", 8 + (int) (a.charge * 8), 0.4, 3 + a.charge * 3, 0.1, 0.35, -9);
+        chunks.chunks(a.world, at, "rust", 14 + (int) (a.charge * 14), 0.5, 4 + a.charge * 3, 0.12, 0.5, -12);
+        fx.groundDust(l, 30 + (int) (a.charge * 40), 0.7, 0.15);
+        a.world.playSound(l, "block.anvil.land", 0.8f + (float) a.charge * 0.4f, 0.5f);
+        a.world.playSound(l, "block.heavy_core.fall", 1.2f, 0.5f);
+        a.world.playSound(l, "entity.generic.explode", 0.25f + (float) a.charge * 0.25f, 0.6f);
+        thump.accept(l, 0.4 + 0.6 * a.charge);
         if (n > 0) plugin.getLogger().info("[hadal] impact " + Math.round(dmg) + " on " + n);
         landHooks.forEach(h -> h.accept(p, a));
     }
@@ -665,16 +778,26 @@ public final class HadalKnell implements Listener {
         a.hooked = null;
         a.carrier = null;
         boatHooked = null;
-        if (a.java != null) a.java.remove();
-        a.java = null;
-        if (p != null) p.getWorld().playSound(p.getLocation(), "block.chain.place", 0.8f, 1.2f);
+        a.homeAt = System.currentTimeMillis();
+        if (a.drawn != null) a.drawn.remove();
+        a.drawn = null;
+        if (p != null) {
+            p.getWorld().playSound(p.getLocation(), "block.chain.place", 0.8f, 0.8f);
+            p.getWorld().playSound(p.getLocation(), "block.heavy_core.place", 1f, 0.6f);   // he catches a lot of iron
+        }
         if (why != null) plugin.getLogger().info("[hadal] anchor snapped back (" + why + ")");
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        Anchor a = anchors.remove(event.getPlayer().getUniqueId());
+        UUID id = event.getPlayer().getUniqueId();
+        Anchor a = anchors.remove(id);
         if (a != null) home(a, null, "logout");
+        syncItem(event.getPlayer());
+        heft(event.getPlayer(), false);
+        chargeStart.remove(id);
+        windups.remove(id);
+        lastSpot.remove(id);
     }
 
     @EventHandler
@@ -699,67 +822,50 @@ public final class HadalKnell implements Listener {
     // ------------------------------------------------------------------ look
 
     private void draw(Anchor a, Player p) {
-        Location at = a.pos.toLocation(a.world);
-        boolean bedrock = anyBedrock(at);
-        if (bedrock) {
-            double sp = a.vel.length();
-            Vector d = sp > 1e-4 ? a.vel.clone().multiply(1 / sp) : new Vector(0, 1, 0);
-            BedrockFx.particleVars(at, "hel_weapons:anchor", viewRange, Map.of("dx", d.getX(), "dy", d.getY(), "dz", d.getZ(),
-                    "spd", sp * 20, "size", 0.55));
+        double sp = a.vel.length();
+        if (a.state == State.FLYING && sp > 0.05) {   // thrown: crown first; pulled: the chain has it by the ring
+            a.face = a.vel.clone().multiply((a.returning ? -1 : 1) / sp);
         }
-        javaAnchor(a, at);
-        if (++a.age % 2 == 0) drawChain(a, p, bedrock);
+        AnchorFx.Pose pose = a.state == State.STUCK ? AnchorFx.Pose.STUCK : a.state == State.LYING ? AnchorFx.Pose.LIE : AnchorFx.Pose.FLY;
+        Vector face = a.face;
+        if (pose == AnchorFx.Pose.LIE) {
+            face = a.face.clone().setY(0);
+            face = face.lengthSquared() < 1e-3 ? new Vector(0, 0, 1) : face.normalize();
+        }
+        if (a.drawn == null) a.drawn = fx.drawn();
+        Vector ring = a.drawn.draw(a.world, a.pos, face, pose);
+        a.age++;
+        if (a.state == State.CARRIED) return;
+        List<Vector> pts = points(a, p);
+        pts.set(0, ring);
+        if (p != null) pts.set(pts.size() - 1, fist(p));
+        a.drawn.chain(a.world, pts);
+        if (a.age % 2 == 0) bedrockChain(a.world, pts);
+        if (a.returning && sp > 0.5 && a.age % 3 == 0) fx.groundDust(a.pos.toLocation(a.world), 6, 0.3, 0.1);
     }
 
     private void drawTaut(Anchor a, Player p) {
-        drawChain(a, p, anyBedrock(a.pos.toLocation(a.world)));
+        bedrockChain(a.world, points(a, p));
     }
 
-    private void drawChain(Anchor a, Player p, boolean bedrock) {
-        List<Vector> pts = points(a, p);
+    /** His right fist, where the chain ends. */
+    private static Vector fist(Player p) {
+        double y = Math.toRadians(p.getBodyYaw());
+        return p.getLocation().toVector().add(new Vector(-Math.cos(y) * 0.38 - Math.sin(y) * 0.2, 0.85, -Math.sin(y) * 0.38 + Math.cos(y) * 0.2));
+    }
+
+    private void bedrockChain(World w, List<Vector> pts) {
+        if (!anyBedrock(pts.get(0).toLocation(w))) return;
         for (int i = 1; i < pts.size(); i++) {
-            Vector A = pts.get(i - 1), B = pts.get(i);
-            Vector d = B.clone().subtract(A);
+            Vector A = pts.get(i - 1), d = pts.get(i).clone().subtract(A);
             double len = d.length();
             if (len < 1e-3) continue;
             d.multiply(1 / len);
             for (double t = 0; t < len; t += 2) {   // the art tiles 2 blocks
-                double seg = Math.min(2, len - t);
-                Location st = A.clone().add(d.clone().multiply(t)).toLocation(a.world);
-                if (bedrock) BedrockFx.particleVars(st, "hel_weapons:anchor_chain", viewRange,
-                        Map.of("dx", d.getX(), "dy", d.getY(), "dz", d.getZ(), "len", seg));
-            }
-            for (Player v : a.world.getPlayers()) {
-                if (platforms.isBedrock(v) || v.getLocation().distanceSquared(A.toLocation(a.world)) > viewRange * viewRange) continue;
-                for (double t = 0; t < len; t += 0.6) {
-                    Location l = A.clone().add(d.clone().multiply(t)).toLocation(a.world);
-                    v.spawnParticle(Particle.DUST, l, 1, 0, 0, 0, 0, new Particle.DustOptions(((int) (t / 0.6)) % 3 == 0 ? ABYSS : IRON, 0.8f), true);
-                }
+                BedrockFx.particleVars(A.clone().add(d.clone().multiply(t)).toLocation(w), "hel_weapons:anchor_chain", viewRange,
+                        Map.of("dx", d.getX(), "dy", d.getY(), "dz", d.getZ(), "len", Math.min(2, len - t)));
             }
         }
-    }
-
-    private void javaAnchor(Anchor a, Location at) {
-        if (a.java == null || !a.java.isValid()) {
-            boolean anyJava = false;
-            for (Player v : a.world.getPlayers()) if (!platforms.isBedrock(v) && v.getLocation().distanceSquared(at) <= viewRange * viewRange) anyJava = true;
-            if (!anyJava) return;
-            ItemStack stack = new ItemStack(Material.STICK);
-            ItemMeta meta = stack.getItemMeta();
-            meta.setItemModel(NamespacedKey.fromString("hel_weapons:hadal_knell"));
-            stack.setItemMeta(meta);
-            a.java = a.world.spawn(at, ItemDisplay.class, e -> {
-                e.setPersistent(false);
-                e.setVisibleByDefault(false);
-                e.setItemStack(stack);
-                e.setBillboard(Display.Billboard.VERTICAL);
-                e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-                e.setTeleportDuration(1);
-                e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(1.4f, 1.4f, 1.4f), new Quaternionf()));
-            });
-            for (Player v : a.world.getPlayers()) if (!platforms.isBedrock(v)) v.showEntity(plugin, a.java);
-        }
-        a.java.teleport(at);
     }
 
     private boolean anyBedrock(Location at) {
@@ -791,5 +897,9 @@ public final class HadalKnell implements Listener {
     public void clear() {
         anchors.values().forEach(a -> home(a, null, null));
         anchors.clear();
+        Bukkit.getOnlinePlayers().forEach(p -> {
+            heft(p, false);
+            syncItem(p);
+        });
     }
 }

@@ -131,7 +131,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 cfg.getString(h + "display-name", "Hadal Knell"),
                 cfg.getString(h + "tagline", "The funeral bell of the deepest sea."),
                 cfg.getString(h + "base-item", "PRISMARINE_SHARD"),   // not STICK: Litematica's tool item
-                List.of(new WeaponForm("normal", "hel_weapons:hadal_knell")), List.of(HadalKnell.DEFINITION.id())));
+                List.of(new WeaponForm(HadalKnell.FORM_HAND, "hel_weapons:hadal_knell"), new WeaponForm(HadalKnell.FORM_OUT, "hel_weapons:hadal_chain")),
+                List.of(HadalKnell.DEFINITION.id())));
 
         platforms = new PlatformService();
         items = new WeaponItems(weapons);
@@ -253,6 +254,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         allMightChop = new AllMightChop(this, AllMightChop.Settings.from(section(duc, "chop")), duckyLeek, sweep, duckyFx,
                 platforms, settings.viewRange);
         pm.registerEvents(allMightChop, this);
+        allMightChop.thump = this::thump;
         allMightChop.camera = (p, third) -> channel.send(p, ClientChannel.cameraBytes(third));
         narashiTest.add("chop", ctx -> DuckyChecks.chop(ctx, allMightChop));
         new LeekPearl(LeekPearl.Settings.from(section(duc, "leek-pearl")), duckyLeek);
@@ -269,8 +271,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         var had = cfg.getConfigurationSection("hadal");
         hadal = new HadalKnell(this, HadalKnell.Settings.from(section(had, "anchor")), items, sweep, platforms, bubbleFx,
                 HADAL_KNELL, settings.viewRange);
+        hadal.thump = this::thump;
         pm.registerEvents(hadal, this);
         narashiTest.add("hadal-snare", ctx -> HadalChecks.snare(ctx, hadal));
+        narashiTest.add("hadal-heavy", ctx -> HadalChecks.heavy(ctx, items, weapons.get(HADAL_KNELL).orElseThrow()));
         pm.registerEvents(new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal), this);
         pm.registerEvents(new HadalMelee(this, HadalMelee.Settings.from(section(had, "melee")), hadal, sweep, bubbleFx), this);
         hadalShield = new HadalShield(this, HadalShield.Settings.from(section(had, "f-key")), hadal, bubbleFx, platforms,
@@ -340,6 +344,17 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 + " skill(s), " + settings.hits.size() + "-hit Reaping Arc, Pact " + Math.round(settings.pactSingleShare * 100)
                 + "% / Eclipse pool " + Math.round(settings.pactEclipsePool * 100) + "% within "
                 + (settings.pactRange > 0 ? (int) settings.pactRange + " blocks" : "any distance") + ".");
+    }
+
+    /** Something very heavy hit the ground at {@code at}: a short camera kick for players nearby, weaker with distance. */
+    private void thump(org.bukkit.Location at, double strength) {
+        for (var p : at.getWorld().getPlayers()) {
+            double d = p.getLocation().distance(at);
+            if (d > 14) continue;
+            double k = strength * (1 - d / 18);
+            if (platforms.isBedrock(p)) com.houseofel.weapons.fx.BedrockFx.shake(p, 0.35 * k, 0.3, false);
+            else channel.send(p, ClientChannel.thumpBytes(k));
+        }
     }
 
     @Override

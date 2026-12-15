@@ -87,7 +87,10 @@ sealed interface FxMessage {
             "hel_weapons:void_bolt_2_e", "hel_weapons:void_bolt_3_e", "hel_weapons:void_bolt_4_e", "hel_weapons:void_bolt_5_e",
             // ducky round 2 (pack 1.0.33): Aura Mode aura + electric teal bolts
             "hel_weapons:ducky_aura", "hel_weapons:ducky_bolt_0", "hel_weapons:ducky_bolt_1", "hel_weapons:ducky_bolt_2",
-            "hel_weapons:ducky_bolt_3", "hel_weapons:ducky_bolt_4", "hel_weapons:ducky_bolt_5");
+            "hel_weapons:ducky_bolt_3", "hel_weapons:ducky_bolt_4", "hel_weapons:ducky_bolt_5",
+            // Hadal Knell thrown (flying / stuck / lying), ducky's giant Chop leek (pack 1.0.35)
+            "hel_weapons:anchor3d_fly", "hel_weapons:anchor3d_stuck", "hel_weapons:anchor3d_lie",
+            "hel_weapons:leek_rise", "hel_weapons:leek_slam");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;

@@ -116,6 +116,7 @@ public final class HadalShield implements Listener {
         a.world = p.getWorld();
         a.pos = feet.toVector().add(new Vector(0, 0.3, 0));
         a.state = HadalKnell.State.STUCK;   // planted: pull to get it back
+        a.face = new Vector(0, -1, 0);
         a.vel = new Vector();
         a.bends.clear();
         plant(p.getUniqueId(), feet, now);

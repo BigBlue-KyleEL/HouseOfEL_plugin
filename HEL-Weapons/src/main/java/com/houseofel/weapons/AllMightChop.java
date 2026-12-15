@@ -1,5 +1,7 @@
 package com.houseofel.weapons;
 
+import com.houseofel.weapons.engine.ChopSwing;
+import org.bukkit.World;
 import com.houseofel.weapons.engine.DuckyRules;
 import com.houseofel.weapons.fx.DuckyFx;
 import org.bukkit.Bukkit;
@@ -60,7 +62,15 @@ public final class AllMightChop implements Listener {
         int ticks;
         double taken;
         ItemDisplay leek;
+        DuckyFx.BedrockLeek bedrock;
+        // the swing (Kyle 2026-12-14: vertical, pulled back first, with weight): engine/ChopSwing
+        boolean swinging;
+        int t;
+        float yaw, size;
     }
+
+    /** The leek's bulb end is this far from its middle, in blocks at size 1; it turns about that end (his hands). */
+    private static final double GRIP = 0.62;
 
     private final Plugin plugin;
     private final Settings s;
@@ -72,6 +82,8 @@ public final class AllMightChop implements Listener {
     private final Map<UUID, Stance> stances = new HashMap<>();
     /** Third person while in the stance (Kyle 2026-12-14), through the Java client mod; set by HELWeapons. */
     java.util.function.BiConsumer<Player, Boolean> camera = (p, third) -> { };
+    /** Camera kick for players near the impact; set by HELWeapons. */
+    java.util.function.BiConsumer<Location, Double> thump = (at, strength) -> { };
     private final Map<UUID, Long> cooldown = new HashMap<>();
     private long chops;
 
@@ -106,6 +118,7 @@ public final class AllMightChop implements Listener {
         root(p, true);
         camera.accept(p, true);   // see the leek grow (Java client mod; nothing without it)
         st.leek = giantLeek(p);
+        st.bedrock = fx.bedrockLeek();
         p.getWorld().playSound(p.getLocation(), "block.beacon.power_select", 1f, 1.4f);
         plugin.getLogger().info("[chop] " + p.getName() + " takes the stance");
     }
@@ -121,23 +134,87 @@ public final class AllMightChop implements Listener {
                 end(p, st);
                 continue;
             }
-            st.ticks++;
-            Location above = p.getLocation().add(0, 3.5 + st.ticks * 0.02, 0);
-            if (st.leek != null && st.leek.isValid()) {
-                st.leek.teleport(above);
-                float sc = (float) (2 + 4.0 * st.ticks / s.maxTicks());
-                st.leek.setInterpolationDelay(0);
-                st.leek.setInterpolationDuration(2);
-                st.leek.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateZ((float) Math.toRadians(-45)),
-                        new Vector3f(sc, sc, sc), new Quaternionf()));
+            if (st.swinging) {
+                if (swing(p, st)) {
+                    it.remove();
+                    if (st.leek != null) st.leek.remove();
+                    st.bedrock.remove();
+                }
+                continue;
             }
-            if (st.ticks % 5 == 0) fx.chunks(p.getWorld(), above.toVector(), 3 + st.ticks / 10, 0.6, 0.8, 0.1, 0.35, 1.5);
+            st.ticks++;
+            st.size = (float) (2 + 4.0 * st.ticks / s.maxTicks());
+            st.yaw = p.getLocation().getYaw();
+            pose(p, st, 0, 1, 2.0, 2);
+            st.bedrock.rise(hands(p, st, 2.0), st.yaw);
+            Vector above = p.getLocation().add(0, 2 + st.size * 0.8, 0).toVector();
+            if (st.ticks % 5 == 0) fx.chunks(p.getWorld(), above, 3 + st.ticks / 10, 0.6, 0.8, 0.1, 0.35, 1.5);
             boolean released = !p.isHandRaised() && st.ticks > 4;
             if (released || st.ticks >= s.maxTicks()) {
-                it.remove();
-                slam(p, st);
+                st.swinging = true;
+                p.getWorld().playSound(p.getLocation(), "entity.iron_golem.attack", 1f, 0.5f);   // the heave back
+                p.getWorld().playSound(p.getLocation(), "block.wool.step", 1.2f, 0.5f);
+                st.bedrock.slam(hands(p, st, 1.6), st.yaw, st.size);
             }
         }
+    }
+
+    private static Location hands(Player p, Stance st, double height) {
+        double y = Math.toRadians(st.yaw);
+        Location l = p.getLocation().add(-Math.sin(y) * 0.45, height, Math.cos(y) * 0.45);
+        l.setYaw(st.yaw);
+        l.setPitch(0);
+        return l;
+    }
+
+    /** Draws the giant leek turned {@code degrees} from upright, straight ahead, about its bulb end in his hands. */
+    private void pose(Player p, Stance st, double degrees, double scale, double height, int glide) {
+        ItemDisplay d = st.leek;
+        if (d == null || !d.isValid()) return;
+        d.teleport(hands(p, st, height));
+        float sc = (float) Math.max(0.01, st.size * scale);
+        // an item display draws its item mirrored left-right, so -45 stands the sprite's diagonal upright
+        Quaternionf tilt = new Quaternionf().rotateX((float) Math.toRadians(degrees));
+        Vector3f up = tilt.transform(new Vector3f(0, (float) (GRIP * sc), 0));
+        d.setInterpolationDelay(0);
+        d.setInterpolationDuration(glide);
+        d.setTransformation(new Transformation(up, new Quaternionf(tilt).rotateZ((float) Math.toRadians(-45)),
+                new Vector3f(sc, sc, sc), new Quaternionf()));
+    }
+
+    /** One tick of the swing: rear back, hang, crash down, bounce, rest, shrink away. @return true when it's over. */
+    private boolean swing(Player p, Stance st) {
+        int t = ++st.t;
+        double fall = Math.max(0, Math.min(1, (t - ChopSwing.BACK - ChopSwing.HANG) / (double) ChopSwing.DOWN));
+        pose(p, st, ChopSwing.angle(t), ChopSwing.scale(t), 1.6 - 1.25 * fall, 1);   // his hands drop with it
+        World w = p.getWorld();
+        Vector ahead = new Vector(-Math.sin(Math.toRadians(st.yaw)), 0, Math.cos(Math.toRadians(st.yaw)));
+        if (t == ChopSwing.BACK) w.playSound(p.getLocation(), "block.beacon.power_select", 0.8f, 0.6f);
+        if (t == ChopSwing.BACK + ChopSwing.HANG) {
+            w.playSound(p.getLocation(), "entity.player.attack.sweep", 1.5f, 0.4f);
+            w.playSound(p.getLocation(), "entity.ender_dragon.flap", 1f, 0.6f);
+        }
+        if (t == ChopSwing.IMPACT) {
+            Location impact = p.getLocation().add(ahead.clone().multiply(s.reach()));
+            cooldown.put(p.getUniqueId(), System.currentTimeMillis() + s.cooldownMs());
+            int n = slamAt(impact, p, st.taken);
+            plugin.getLogger().info("[chop] " + p.getName() + " slams: took " + Math.round(st.taken) + " in the stance, hit " + n);
+            // weight: the ground jumps all along the leek, not just where it is centred
+            double length = st.size * GRIP * 2;
+            for (double d = 1; d <= length; d += 1.3) {
+                Location at = p.getLocation().add(ahead.clone().multiply(d)).add(0, 0.2, 0);
+                fx.groundBurst(at, 14);
+                fx.chunks(w, at.toVector(), 5, 0.4, 4, 0.1, 0.4, -10);
+            }
+            fx.boltBurst(w, impact.toVector().add(new Vector(0, 0.4, 0)), 8, s.radius() * 0.45, 1.1);
+            w.playSound(impact, "block.heavy_core.fall", 1.6f, 0.5f);
+            w.playSound(impact, "entity.warden.attack_impact", 1.2f, 0.6f);
+            thump.accept(impact, 1.0);
+        }
+        if (t == ChopSwing.IMPACT + 3) fx.ring(w, p.getLocation().add(ahead.clone().multiply(s.reach())).toVector().add(new Vector(0, 0.1, 0)), s.radius() * 1.4);
+        if (t == ChopSwing.IMPACT + 6) root(p, false);
+        if (t == ChopSwing.IMPACT + 15) camera.accept(p, false);   // he watched it land
+        return t >= ChopSwing.END;
     }
 
     /** Three Nines: damage he takes in the stance, BEFORE anyone's protection (LOWEST runs first). It still hurts. */
@@ -150,29 +227,6 @@ public final class AllMightChop implements Listener {
         p.sendActionBar(net.kyori.adventure.text.Component.text("Chop " + Math.round(DuckyRules.chopDamage(st.taken, s.cap())),
                 net.kyori.adventure.text.format.TextColor.color(0x86EEE2)));
         fx.chunks(p.getWorld(), p.getLocation().add(0, 1, 0).toVector(), 4, 0.4, 1.5, 0.08, 0.25, 2);
-    }
-
-    private void slam(Player p, Stance st) {
-        Vector f = p.getLocation().getDirection().setY(0);
-        if (f.lengthSquared() < 1e-6) f = new Vector(0, 0, 1);
-        Location impact = p.getLocation().add(f.normalize().multiply(s.reach()));
-        if (st.leek != null && st.leek.isValid()) {   // the slam: the giant leek swings down onto the impact point
-            ItemDisplay d = st.leek;
-            d.teleport(impact.clone().add(0, 1, 0));
-            d.setInterpolationDelay(0);
-            d.setInterpolationDuration(3);
-            Transformation t = d.getTransformation();
-            d.setTransformation(new Transformation(new Vector3f(), new Quaternionf().rotateZ((float) Math.toRadians(-135)),
-                    t.getScale(), new Quaternionf()));
-            Bukkit.getScheduler().runTaskLater(plugin, d::remove, 10L);
-        }
-        root(p, false);   // the camera stays behind him a moment longer, to see the slam land
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (p.isOnline() && !stances.containsKey(p.getUniqueId())) camera.accept(p, false);
-        }, 15L);
-        cooldown.put(p.getUniqueId(), System.currentTimeMillis() + s.cooldownMs());
-        int n = slamAt(impact, p, st.taken);
-        plugin.getLogger().info("[chop] " + p.getName() + " slams: took " + Math.round(st.taken) + " in the stance, hit " + n);
     }
 
     /** The impact (owner may be null in tests). @return enemies hit. */
@@ -218,6 +272,7 @@ public final class AllMightChop implements Listener {
             camera.accept(p, false);
         }
         if (st != null && st.leek != null) st.leek.remove();
+        if (st != null && st.bedrock != null) st.bedrock.remove();
     }
 
     private ItemDisplay giantLeek(Player p) {
@@ -231,7 +286,7 @@ public final class AllMightChop implements Listener {
             e.setItemStack(stack);
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             e.setBrightness(new Display.Brightness(15, 15));
-            e.setTeleportDuration(2);
+            e.setTeleportDuration(1);
         });
         for (Player v : p.getWorld().getPlayers()) {
             if (!platforms.isBedrock(v) && v.getLocation().distanceSquared(p.getLocation()) <= viewRange * viewRange) v.showEntity(plugin, d);

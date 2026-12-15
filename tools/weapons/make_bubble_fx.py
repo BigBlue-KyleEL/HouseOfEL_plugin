@@ -207,6 +207,8 @@ def all_sheets() -> dict[str, Image.Image]:
         # ducky's Miku teal (make_leek_fx.teal_chunks), shared pop sheet so his effects use the same chunk particle
         # Kyle's Hadal Knell abyss (make_anchor_fx.ABYSS_CHUNKS): impacts, crush, Kraken's Maw
         "chunks_abyss": chunks([(214, 240, 236), (70, 150, 220), (24, 70, 140), (44, 48, 58)]),
+        # its rust (make_anchor3d.RUST_CHUNKS, 2026-12-15): flakes shaken off when it drags, lands or hits
+        "chunks_rust": chunks([(171, 102, 56), (101, 52, 29), (80, 83, 88), (42, 24, 18)]),
         "chunks_teal": chunks([(250, 255, 254), (134, 238, 226), (57, 197, 187), (18, 120, 120)]),
         "spark": spark(), "gold_cube": gold_cube(),
     }

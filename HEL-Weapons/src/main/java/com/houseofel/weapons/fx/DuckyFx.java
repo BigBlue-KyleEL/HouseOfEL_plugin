@@ -183,6 +183,60 @@ public final class DuckyFx {
         }
     }
 
+    /** Dirt / stone thrown up where the giant leek lands (Java; Bedrock gets the chunks). */
+    public void groundBurst(Location at, int n) {
+        for (int dy = 0; dy <= 2; dy++) {
+            org.bukkit.block.Block b = at.clone().subtract(0, dy * 0.6, 0).getBlock();
+            if (!b.getType().isSolid()) continue;
+            for (Player v : viewers(at, false)) v.spawnParticle(Particle.BLOCK, at, n, 0.6, 0.1, 0.6, 0.2, b.getBlockData());
+            return;
+        }
+    }
+
+    /** The Chop's giant leek for Bedrock viewers: the pack's entities animate themselves (leek_rise, then leek_slam). */
+    public BedrockLeek bedrockLeek() {
+        return new BedrockLeek();
+    }
+
+    public final class BedrockLeek {
+        private org.bukkit.entity.TextDisplay e;
+
+        /** Every tick of the stance. */
+        public void rise(Location hands, float yaw) {
+            if (e == null || !e.isValid()) e = spawn(hands, yaw, "hel_weapons:leek_rise", 1);
+            else e.teleport(hands);
+        }
+
+        public void slam(Location hands, float yaw, double size) {
+            remove();
+            Location low = hands.clone().subtract(0, 1.0, 0);   // its hands don't drop with it: start lower
+            e = spawn(low, yaw, "hel_weapons:leek_slam", size);
+        }
+
+        private org.bukkit.entity.TextDisplay spawn(Location at, float yaw, String entity, double scale) {
+            List<Player> b = viewers(at, true);
+            if (b.isEmpty() || !WeaponFxEvent.listened()) return null;
+            Location l = at.clone();
+            l.setYaw(yaw);
+            l.setPitch(0);
+            org.bukkit.entity.TextDisplay c = l.getWorld().spawn(l, org.bukkit.entity.TextDisplay.class, t -> {
+                t.setPersistent(false);
+                t.setVisibleByDefault(false);
+                t.setText("");
+                t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+                t.addScoreboardTag("hel_weapons_carrier");
+                WeaponFxEvent.fire(Map.of("type", "carrier", "uuid", t.getUniqueId(), "entity", entity, "scale", scale));
+            });
+            for (Player v : b) v.showEntity(plugin, c);
+            return c;
+        }
+
+        public void remove() {
+            if (e != null) endCarrier(e);
+            e = null;
+        }
+    }
+
     private static void endCarrier(org.bukkit.entity.Entity carrier) {
         carrier.remove();
         WeaponFxEvent.fire(Map.of("type", "carrier_end", "uuid", carrier.getUniqueId()));

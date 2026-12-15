@@ -60,7 +60,10 @@ def anchor() -> Image.Image:
     return im
 
 
-def chain() -> Image.Image:
+def chain(rusted: bool = False) -> Image.Image:
+    """rusted (2026-12-15): the same links in make_anchor3d's chain colours, to match the rusted anchor."""
+    IRON_HI, IRON, IRON_DK, ABYSS_HI = ((142, 121, 100), (102, 84, 70), (38, 33, 31), (134, 71, 36)) if rusted else \
+        (globals()["IRON_HI"], globals()["IRON"], globals()["IRON_DK"], globals()["ABYSS_HI"])
     im = Image.new("RGBA", (8, 32), (0, 0, 0, 0))
     px = im.load()
     for k in range(4):           # each 8 px: a face-on ring link, then an edge-on bar

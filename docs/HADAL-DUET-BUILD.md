@@ -110,3 +110,13 @@ New Geyser mapping `custom_mappings/hadal_knell.json`. Uses ducky's `CombatListe
 - A boat that someone is steering ignores the tow (its driver's client moves it).
 - Anchor Boat: Bedrock viewers see him sitting on nothing but the anchor sprite (the seat is invisible).
 - Real anchor model, animations, item rules: out of scope.
+
+## Round 1 (2026-12-15, Kyle's ideas of 2026-12-14 + 2 reference images) - pack 1.0.35, client mod 0.3.5
+| Kyle asked | Done |
+|---|---|
+| Rusted, not flat, chunky at the bottom | `tools/weapons/make_anchor3d.py`: a sculpted voxel anchor (3264 voxels, 1099 faces): ring, pointed stock, tapering shank, deep V crown, thick curved arms, arrowhead flukes, chain wound round the shank; dark pitted iron with rust patches. Icon = its front view. |
+| As big as the character, dragged along the side | Held on edge by the ring, crown trailing 2 blocks behind, one fluke on the ground. Java: item model display (works without the mod); mod 0.3.5 keeps the arm still while walking. Bedrock: attachable (third person; first person is a guess, unseen). Scraping sound, rust flakes and ground dust while he walks. |
+| Throws and attacks slow, because heavy | Charge 1.0 -> 1.8 s heaved overhead at 45% less speed; letting go = 8 ticks of wind-up, aimed at release; throw 0.65..1.3 (was 0.8..1.8), gravity 0.07; pull ramps over 2.5 s to 1.15 (was 1.5 s, 1.6); 0.7 s to recover after a catch. Arm swing 26 ticks (normal 6). Heavy Bash lands 9 ticks after the click, 2.2 s apart, shakes the ground. Wrecking Swing 26 ticks, eased. |
+| (with it) | Anchor out = only a loop of chain in his hand (form `out`). Thrown anchor is the same 3D model, crown first, biting into what it hits; Java's chain is real links. Impacts throw dirt and rust and kick nearby cameras (Bedrock shake, mod op 7). |
+
+Not changed: damage numbers and caps; walking speed while carrying it (Ballast, "no slowdown", Kyle 2026-10-13).

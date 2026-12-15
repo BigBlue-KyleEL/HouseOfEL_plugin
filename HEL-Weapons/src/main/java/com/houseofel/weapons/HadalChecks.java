@@ -28,6 +28,24 @@ final class HadalChecks {
         });
     }
 
+    /** The heavy item in both forms (2026-12-15), and the 3D anchor turned crown first along its flight. */
+    static void heavy(NarashiTest.Ctx ctx, WeaponItems items, com.houseofel.weapons.engine.WeaponDefinition knell) {
+        for (String form : new String[]{HadalKnell.FORM_HAND, HadalKnell.FORM_OUT}) {
+            var stack = items.create(knell, knell.form(form).orElseThrow());
+            var swing = stack.getData(io.papermc.paper.datacomponent.DataComponentTypes.SWING_ANIMATION);
+            var use = stack.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE);
+            ctx.check(swing != null && swing.duration() >= 20 && use != null, "form " + form + ": slow swing ("
+                    + (swing == null ? "none" : swing.duration() + " ticks") + "), hold = " + (use == null ? "none" : use.animation()));
+            ctx.check(items.read(stack).map(h -> h.isForm(form)).orElse(false), "form " + form + " reads back");
+        }
+        boolean ok = true;
+        for (Vector d : new Vector[]{new Vector(1, 0, 0), new Vector(0, -1, 0), new Vector(0, 1, 0), new Vector(0.5, -0.6, 0.62).normalize()}) {
+            var v = com.houseofel.weapons.fx.AnchorFx.turned(d, 1, 1).getLeftRotation().transform(new org.joml.Vector3f(0, -1, 0));
+            ok &= new Vector(v.x, v.y, v.z).distance(d) < 1e-3;
+        }
+        ctx.check(ok, "thrown anchor points its crown where it flies");
+    }
+
     /** Breakwater: a skeleton arrow entering the dome stops dead; Ship's Bell taunts mobs in range, not beyond. */
     static void shield(NarashiTest.Ctx ctx, HadalShield shield) {
         long now = System.currentTimeMillis();

@@ -2,6 +2,7 @@ package com.houseofel.weapons;
 
 import com.houseofel.weapons.fx.BubbleFx;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -28,7 +29,8 @@ import java.util.UUID;
 /**
  * Hadal Knell's left click (context-sensitive, kit 2026-10-12) and Ballast (2026-10-13):
  * <ul>
- *   <li><b>Heavy Bash</b> (anchor in hand): a slow, heavy close-range hit in front of him.</li>
+ *   <li><b>Heavy Bash</b> (anchor in hand): a slow, heavy close-range hit in front of him. Kyle 2026-12-14 "should be slow
+ *       because it is heavy": it lands windup-ticks after the click, when the swing comes down, and shakes the ground.</li>
  *   <li><b>Wrecking Swing</b> (anchor out): the anchor is yanked in to a set radius and sweeps one full circle around
  *       him, hitting and throwing back everything it passes; on a stuck anchor it rips it free into the swing.</li>
  *   <li><b>Ballast</b> (anchor in hand): knockback immunity + a small damage reduction, no slowdown. Anchor out: light.</li>
@@ -39,15 +41,16 @@ public final class HadalMelee implements Listener {
 
     public record Settings(double bashDamage, double bashReach, double bashArc, long bashCooldownMs, double bashKnockback,
                            double swingRadius, int swingTicks, double swingDamage, double swingKnockback, long swingCooldownMs,
-                           boolean ballast, double ballastReduction) {
+                           boolean ballast, double ballastReduction, int bashWindup) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
-            return new Settings(c.getDouble("heavy-bash.damage", 9), c.getDouble("heavy-bash.reach", 3.5),
-                    c.getDouble("heavy-bash.arc-degrees", 120), c.getLong("heavy-bash.cooldown-ms", 1200),
-                    c.getDouble("heavy-bash.knockback", 0.8), c.getDouble("wrecking-swing.radius", 5),
-                    c.getInt("wrecking-swing.ticks", 12), c.getDouble("wrecking-swing.damage", 7),
-                    c.getDouble("wrecking-swing.knockback", 0.9), c.getLong("wrecking-swing.cooldown-ms", 2500),
-                    c.getBoolean("ballast.enabled", true), c.getDouble("ballast.damage-reduction", 0.15));
+            return new Settings(c.getDouble("heavy-bash.damage", 9), c.getDouble("heavy-bash.reach", 4),
+                    c.getDouble("heavy-bash.arc-degrees", 120), c.getLong("heavy-bash.cooldown-ms", 2200),
+                    c.getDouble("heavy-bash.knockback", 1.2), c.getDouble("wrecking-swing.radius", 5),
+                    c.getInt("wrecking-swing.ticks", 26), c.getDouble("wrecking-swing.damage", 7),
+                    c.getDouble("wrecking-swing.knockback", 0.9), c.getLong("wrecking-swing.cooldown-ms", 3500),
+                    c.getBoolean("ballast.enabled", true), c.getDouble("ballast.damage-reduction", 0.15),
+                    c.getInt("heavy-bash.windup-ticks", 9));
         }
     }
 
@@ -57,6 +60,7 @@ public final class HadalMelee implements Listener {
         final Set<UUID> hit = new HashSet<>();
     }
 
+    private final Plugin plugin;
     private final Settings s;
     private final HadalKnell hadal;
     private final Sweep sweep;
@@ -65,6 +69,7 @@ public final class HadalMelee implements Listener {
     private final Map<UUID, Swing> swings = new HashMap<>();
 
     public HadalMelee(Plugin plugin, Settings settings, HadalKnell hadal, Sweep sweep, BubbleFx fx) {
+        this.plugin = plugin;
         this.s = settings;
         this.hadal = hadal;
         this.sweep = sweep;
@@ -79,14 +84,28 @@ public final class HadalMelee implements Listener {
         Long cd = bashCd.get(p.getUniqueId());
         if (cd != null && now < cd) return;
         bashCd.put(p.getUniqueId(), now + s.bashCooldownMs());
-        Vector f = p.getLocation().getDirection().setY(0).normalize();
+        p.getWorld().playSound(p.getLocation(), "entity.iron_golem.attack", 0.6f, 0.5f);
+        p.getWorld().playSound(p.getLocation(), "block.chain.step", 0.8f, 0.5f);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline() && !p.isDead() && hadal.inHand(p)) land(p);
+        }, s.bashWindup());
+    }
+
+    /** The swing comes down. */
+    private void land(Player p) {
+        Vector f = p.getLocation().getDirection().setY(0);
+        f = f.lengthSquared() < 1e-6 ? new Vector(0, 0, 1) : f.normalize();
         for (LivingEntity m : sweep.targets(p, s.bashReach(), s.bashArc())) {
             sweep.damage(m, p, s.bashDamage());
-            m.setVelocity(m.getVelocity().add(f.clone().multiply(s.bashKnockback()).setY(0.35)));
+            m.setVelocity(m.getVelocity().add(f.clone().multiply(s.bashKnockback()).setY(0.4)));
             fx.chunks(m.getWorld(), m.getLocation().add(0, 1, 0).toVector(), "abyss", 8, 0.3, 2.5, 0.1, 0.3, -8);
-            hadal.feedPressure(p.getUniqueId(), 0);
         }
-        p.getWorld().playSound(p.getLocation(), "block.anvil.place", 0.7f, 0.6f);
+        Location at = p.getLocation().add(f.clone().multiply(2.2)).add(0, 0.2, 0);
+        fx.chunks(at.getWorld(), at.toVector(), "rust", 16, 0.6, 4, 0.11, 0.45, -11);
+        hadal.fx().groundDust(at, 35, 0.8, 0.15);
+        hadal.thump.accept(at, 0.6);
+        at.getWorld().playSound(at, "block.anvil.land", 0.7f, 0.5f);
+        at.getWorld().playSound(at, "block.heavy_core.fall", 1.2f, 0.5f);
     }
 
     private void startSwing(Player p) {
@@ -118,9 +137,12 @@ public final class HadalMelee implements Listener {
                 continue;
             }
             sw.t++;
-            double ang = sw.startAngle + Math.PI * 2 * sw.t / s.swingTicks();
+            double f = Math.min(1, sw.t / (double) s.swingTicks());   // slow to start, slow to stop: it is all momentum
+            double ang = sw.startAngle + Math.PI * 2 * f * f * (3 - 2 * f);
             Vector c = p.getLocation().add(0, 1.0, 0).toVector();
-            a.pos = c.clone().add(new Vector(Math.cos(ang) * s.swingRadius(), 0, Math.sin(ang) * s.swingRadius()));
+            a.face = new Vector(Math.cos(ang), 0, Math.sin(ang));   // crown out, the chain holds the ring
+            a.pos = c.clone().add(a.face.clone().multiply(s.swingRadius()));
+            if (sw.t % 6 == 0) p.getWorld().playSound(a.pos.toLocation(a.world), "entity.player.attack.sweep", 0.8f, 0.4f);
             for (Entity m : a.world.getNearbyEntities(a.pos.toLocation(a.world), 1.6, 1.6, 1.6)) {
                 if (!sweep.hittable(m) || !sw.hit.add(m.getUniqueId())) continue;
                 sweep.damage((LivingEntity) m, p, s.swingDamage());

@@ -154,3 +154,10 @@ folder, replacing the older HEL-GUI jar.
 | 4: longer uptime | On the ground the speed holds 4 s after the last sprint-jump landing (`reset-ms` 600 -> 4000); a plain landing no longer resets it. |
 | 5: fade, not gone | After the hold it drops one landing's worth every 0.5 s (`decay-step-ms`), from the cap about 4.5 s; leaving Aura Mode still ends it at once. |
 | 6: Chop camera twice as far, moving out | Client mod 0.3.4 (`fabric-chop-camera`): `CameraDistanceMixin` scales the third-person distance (`Camera.getMaxZoom`, so walls still pull it in) by 2x at once, easing out to 3.5x over the 3.9 s stance. |
+
+## Round 4 (2026-12-15, Kyle's Chop notes) - pack 1.0.35
+Item displays draw items mirrored left-right, which is why the leek stood up in the channel but slammed sideways.
+`engine/ChopSwing` (unit-tested): rear back 10 ticks (42 deg), hang 4, crash down 5 accelerating, vertical, straight
+ahead, bounce, rest 12, shrink. It turns about the bulb end in his hands. Damage lands on the impact tick (19 ticks after
+release; hits taken during the swing still count), dirt flies along the whole leek, two rings, 8 bolts, a camera kick.
+Bedrock viewers see the giant leek for the first time (`leek_rise`, `leek_slam`, same timing).
