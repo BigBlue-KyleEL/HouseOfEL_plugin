@@ -161,3 +161,8 @@ Item displays draw items mirrored left-right, which is why the leek stood up in 
 ahead, bounce, rest 12, shrink. It turns about the bulb end in his hands. Damage lands on the impact tick (19 ticks after
 release; hits taken during the swing still count), dirt flies along the whole leek, two rings, 8 bolts, a camera kick.
 Bedrock viewers see the giant leek for the first time (`leek_rise`, `leek_slam`, same timing).
+
+## Round 5 (2026-12-15) - pack 1.0.36
+- Impact wider: dirt jumps along the leek and 3.6 blocks to both sides, then a shockwave rolls out to `chop.impact-width`
+  (9 blocks) over 9 ticks, following the ground, with rings and 12 bigger bolts. Look only: damage stays `radius` 3.9.
+- Bedrock's leek lay flat: the sprite's quarter turn had the wrong sign (+45 -> -45).

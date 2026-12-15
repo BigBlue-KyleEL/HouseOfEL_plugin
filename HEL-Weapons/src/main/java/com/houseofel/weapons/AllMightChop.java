@@ -49,12 +49,13 @@ public final class AllMightChop implements Listener {
             ROOT_JUMP = new NamespacedKey(WeaponItems.NAMESPACE, "chop_stance_jump");
 
     public record Settings(boolean enabled, int maxTicks, double cap, double radius, double reach, double knockback,
-                           long cooldownMs) {
+                           long cooldownMs, double impactWidth) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getBoolean("enabled", true), (int) Math.round(c.getDouble("max-stance-seconds", 3.9) * 20),
                     c.getDouble("damage-cap", 39), c.getDouble("radius", 3.9), c.getDouble("slam-distance", 3),
-                    c.getDouble("knockback", 0.9), c.getLong("cooldown-ms", 9000));
+                    c.getDouble("knockback", 0.9), c.getLong("cooldown-ms", 9000),
+                    c.getDouble("impact-width", 9));
         }
     }
 
@@ -71,6 +72,7 @@ public final class AllMightChop implements Listener {
 
     /** The leek's bulb end is this far from its middle, in blocks at size 1; it turns about that end (his hands). */
     private static final double GRIP = 0.62;
+    private static final int WAVE_TICKS = 9;
 
     private final Plugin plugin;
     private final Settings s;
@@ -199,19 +201,27 @@ public final class AllMightChop implements Listener {
             cooldown.put(p.getUniqueId(), System.currentTimeMillis() + s.cooldownMs());
             int n = slamAt(impact, p, st.taken);
             plugin.getLogger().info("[chop] " + p.getName() + " slams: took " + Math.round(st.taken) + " in the stance, hit " + n);
-            // weight: the ground jumps all along the leek, not just where it is centred
+            // weight: the ground jumps along the whole leek and well out to both sides (Kyle 2026-12-15: "wider")
             double length = st.size * GRIP * 2;
+            Vector side = new Vector(-ahead.getZ(), 0, ahead.getX());
             for (double d = 1; d <= length; d += 1.3) {
-                Location at = p.getLocation().add(ahead.clone().multiply(d)).add(0, 0.2, 0);
-                fx.groundBurst(at, 14);
-                fx.chunks(w, at.toVector(), 5, 0.4, 4, 0.1, 0.4, -10);
+                for (int k = -3; k <= 3; k++) {
+                    Location at = p.getLocation().add(ahead.clone().multiply(d)).add(side.clone().multiply(k * 1.2));
+                    Location top = fx.groundBurst(at, k == 0 ? 14 : 8, 0.5);
+                    if (top != null && k % 2 == 0) fx.chunks(w, top.toVector(), 4, 0.4, 4, 0.1, 0.4, -10);
+                }
             }
-            fx.boltBurst(w, impact.toVector().add(new Vector(0, 0.4, 0)), 8, s.radius() * 0.45, 1.1);
+            fx.boltBurst(w, impact.toVector().add(new Vector(0, 0.4, 0)), 12, s.impactWidth() * 0.4, 1.4);
             w.playSound(impact, "block.heavy_core.fall", 1.6f, 0.5f);
             w.playSound(impact, "entity.warden.attack_impact", 1.2f, 0.6f);
             thump.accept(impact, 1.0);
         }
-        if (t == ChopSwing.IMPACT + 3) fx.ring(w, p.getLocation().add(ahead.clone().multiply(s.reach())).toVector().add(new Vector(0, 0.1, 0)), s.radius() * 1.4);
+        if (t > ChopSwing.IMPACT && t <= ChopSwing.IMPACT + WAVE_TICKS) {   // and a shockwave rolls outward
+            Location c = p.getLocation().add(ahead.clone().multiply(s.reach()));
+            double f = (t - ChopSwing.IMPACT) / (double) WAVE_TICKS;
+            fx.shockwave(c, 1.5 + (s.impactWidth() - 1.5) * f);
+            if ((t - ChopSwing.IMPACT) % 3 == 0) fx.ring(w, c.toVector().add(new Vector(0, 0.1, 0)), s.impactWidth() * f);
+        }
         if (t == ChopSwing.IMPACT + 6) root(p, false);
         if (t == ChopSwing.IMPACT + 15) camera.accept(p, false);   // he watched it land
         return t >= ChopSwing.END;

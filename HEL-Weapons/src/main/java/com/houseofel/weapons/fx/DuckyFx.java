@@ -183,13 +183,27 @@ public final class DuckyFx {
         }
     }
 
-    /** Dirt / stone thrown up where the giant leek lands (Java; Bedrock gets the chunks). */
-    public void groundBurst(Location at, int n) {
-        for (int dy = 0; dy <= 2; dy++) {
-            org.bukkit.block.Block b = at.clone().subtract(0, dy * 0.6, 0).getBlock();
+    /** Dirt / stone thrown up at {@code at}, following the ground up to 2 blocks up or down (Java). @return that ground spot, or null. */
+    public Location groundBurst(Location at, int n, double spread) {
+        Location l = at.clone().add(0, 2, 0);
+        for (int dy = 0; dy < 5; dy++, l.subtract(0, 1, 0)) {
+            org.bukkit.block.Block b = l.getBlock();
             if (!b.getType().isSolid()) continue;
-            for (Player v : viewers(at, false)) v.spawnParticle(Particle.BLOCK, at, n, 0.6, 0.1, 0.6, 0.2, b.getBlockData());
-            return;
+            if (dy == 0) return null;   // inside a wall
+            Location top = new Location(l.getWorld(), at.getX(), b.getY() + 1.1, at.getZ());
+            for (Player v : viewers(at, false)) v.spawnParticle(Particle.BLOCK, top, n, spread, 0.1, spread, 0.25, b.getBlockData());
+            return top;
+        }
+        return null;
+    }
+
+    /** One step of the Chop's shockwave: the ground jumps all round at radius r (dirt for Java, teal chunks for both). */
+    public void shockwave(Location centre, double r) {
+        int n = (int) Math.max(8, Math.PI * 2 * r / 1.2);
+        for (int i = 0; i < n; i++) {
+            double a = i * Math.PI * 2 / n;
+            Location top = groundBurst(centre.clone().add(Math.cos(a) * r, 0, Math.sin(a) * r), 7, 0.4);
+            if (top != null && i % 4 == 0) chunks(top.getWorld(), top.toVector(), 4, 0.3, 3.5, 0.1, 0.4, -10);
         }
     }
 
@@ -281,8 +295,9 @@ public final class DuckyFx {
         Location at = pos.toLocation(w);
         BedrockFx.particleVars(at, "hel_weapons:chop_ring", viewRange, Map.of("r", r));
         for (Player v : java(at)) {
-            for (int i = 0; i < 32; i++) {
-                double a = i * Math.PI / 16;
+            int n = Math.max(32, (int) (r * 10));
+            for (int i = 0; i < n; i++) {
+                double a = i * Math.PI * 2 / n;
                 v.spawnParticle(Particle.DUST, at.clone().add(Math.cos(a) * r, 0.1, Math.sin(a) * r), 1, 0, 0, 0, 0,
                         new Particle.DustOptions(i % 2 == 0 ? TEAL_HI : TEAL, 1.4f), true);
             }
