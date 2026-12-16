@@ -29,6 +29,8 @@ public final class WeaponCommand implements TabExecutor {
     static NarashiTest narashiTest;
     /** Set by HELWeapons: the shared threat system. */
     static ThreatService threat;
+    /** Set by HELWeapons: KyutiCorgi's staff (for /hel weapon kyuti-gauge). */
+    static Kyuti kyuti;
 
     private final WeaponRegistry weapons;
     private final WeaponItems items;
@@ -67,6 +69,22 @@ public final class WeaponCommand implements TabExecutor {
             }
             case "narashi-test", "duet-test" -> {   // Narashi Duet 2026-12-11: headless code-path checks of the Sunset Bubbler kit
                 if (narashiTest != null) narashiTest.run(sender, args);
+            }
+            case "kyuti-test" -> {   // KyutiCorgi's staff (Claude Code 2026-12-14): only her parts
+                if (narashiTest != null) narashiTest.run(sender, args, "kyuti-");
+            }
+            case "kyuti-gauge" -> {   // /hel weapon kyuti-gauge <player> <0-100>: set the Wind Gauge (testing)
+                Player t = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;
+                if (kyuti == null || t == null || args.length < 3) {
+                    sender.sendMessage("Usage: /hel weapon kyuti-gauge <player> <0-100>");
+                    return true;
+                }
+                try {
+                    kyuti.gauge(t).set(Double.parseDouble(args[2]));
+                    sender.sendMessage(t.getName() + "'s Wind Gauge: " + kyuti.gauge(t).shown());
+                } catch (NumberFormatException e) {
+                    sender.sendMessage("Not a number: " + args[2]);
+                }
             }
             case "pact" -> pact(sender, args);
             default -> sender.sendMessage("Usage: /hel weapon give <player> <weapon_id> | form <normal|eclipse> [player] | info [player] | fxtest [player] | pact <holder> <player|none>");
@@ -222,7 +240,7 @@ public final class WeaponCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (sender instanceof Player && !sender.hasPermission(ADMIN)) return List.of();
         List<String> out = new ArrayList<>();
-        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test", "threat"));
+        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test", "kyuti-test", "kyuti-gauge", "threat"));
         else if (args[0].equalsIgnoreCase("pact") && args.length == 3) {
             out.add("none");
             Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));

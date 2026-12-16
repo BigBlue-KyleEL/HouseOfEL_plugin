@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
  *   <li>6 CAMERA: byte mode - 1 = third person from behind (ducky's All Might Chop stance, Kyle 2026-12-14), 0 = his own
  *       camera back. Client mod 0.3.3+ (ChopCamera); older mods skip it.</li>
  *   <li>7 THUMP: byte strength 0..100 - something heavy hit the ground near him: a short camera kick. Mod 0.3.5+.</li>
+ *   <li>8 wind gauge: value, max, eye flag (KyutiHud). Mod 0.3.6+.</li>
  * </ul>
  * Older mods skip ops they do not know (their decoder skips the rest of the message), so new ops are safe to add.
  * A client that registers this channel has the mod (the join check uses exactly that).

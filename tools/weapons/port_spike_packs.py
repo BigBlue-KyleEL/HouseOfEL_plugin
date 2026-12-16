@@ -30,7 +30,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 37]   # 1.0.37: Hadal Knell round 2 (Kyle 2026-12-15): Breakwater dome + leviathan, 3D chain pieces by angle (the flat particle chain lay crosswise), chain loops, thrown anchor at any angle; 1.0.36: Chop leek upright on Bedrock, fuller chop_ring for the wider impact (Kyle 2026-12-15); 1.0.35: Hadal Knell as a real 3D rusted anchor (held: attachable; thrown: anchor3d_* entities; rusted chain; rust chunks) + ducky's giant Chop leek for Bedrock (leek_rise / leek_slam) (Kyle 2026-12-14/15); 1.0.34: ducky aura rings flatter (foot to waist, Kyle 2026-12-14); 1.0.33: ducky round 2 (Kyle 2026-12-14): Aura Mode aura (ducky_aura: 3D notes + cubes on spinning rings), electric teal bolts (ducky_bolt_0..5), animated Aura leek; 1.0.32: Veil Step bolts longer, stay twice as long (Kyle 2026-12-13); 1.0.31: miriyoku round 3: Veil Step zigzag void bolts (void_bolt_0..5), slash/smear/crescent drawn cut-out (didn't clear water), skill buttons as see-through as the game's own; Narashi round 4: white foam bubbles on Java's lift; 1.0.30: miriyoku round 2 (Kyle 2026-12-13): Veil Step void streaks + Twin Rifts diamond tear as 3D entities (void_streak*, rift_tear*); Narashi round 3: gold glitter on Sunset Shimmer bubbles; 1.0.29: Narashi round 2 (Kyle 2026-12-13): 3D pixel bubbles (bubble3d_* / orb3d_* entities, gold glitter full feed), wand water droplets, Bubble Lift wind, bigger foam; 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 38]   # 1.0.38: + KyutiCorgi's wind staff (her branch called it 1.0.34): pinwheel icon, gust / ring / kite particles, wind_cubes + pinwheel entities, wind / mint / leaf chunks, Wind Gauge bar + her skill buttons; 1.0.37: Hadal Knell round 2 (Kyle 2026-12-15): Breakwater dome + leviathan, 3D chain pieces by angle (the flat particle chain lay crosswise), chain loops, thrown anchor at any angle; 1.0.36: Chop leek upright on Bedrock, fuller chop_ring for the wider impact (Kyle 2026-12-15); 1.0.35: Hadal Knell as a real 3D rusted anchor (held: attachable; thrown: anchor3d_* entities; rusted chain; rust chunks) + ducky's giant Chop leek for Bedrock (leek_rise / leek_slam) (Kyle 2026-12-14/15); 1.0.34: ducky aura rings flatter (foot to waist, Kyle 2026-12-14); 1.0.33: ducky round 2 (Kyle 2026-12-14): Aura Mode aura (ducky_aura: 3D notes + cubes on spinning rings), electric teal bolts (ducky_bolt_0..5), animated Aura leek; 1.0.32: Veil Step bolts longer, stay twice as long (Kyle 2026-12-13); 1.0.31: miriyoku round 3: Veil Step zigzag void bolts (void_bolt_0..5), slash/smear/crescent drawn cut-out (didn't clear water), skill buttons as see-through as the game's own; Narashi round 4: white foam bubbles on Java's lift; 1.0.30: miriyoku round 2 (Kyle 2026-12-13): Veil Step void streaks + Twin Rifts diamond tear as 3D entities (void_streak*, rift_tear*); Narashi round 3: gold glitter on Sunset Shimmer bubbles; 1.0.29: Narashi round 2 (Kyle 2026-12-13): 3D pixel bubbles (bubble3d_* / orb3d_* entities, gold glitter full feed), wand water droplets, Bubble Lift wind, bigger foam; 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -982,7 +982,7 @@ def rift_fx(out: dict[str, bytes]):
 # Particle sizes are HALF sizes (Bedrock billboard convention, see hook_chain).
 BUBBLE_PX = {"bubble": 10, "big": 32}
 BUBBLE_HALF = 0.35        # stream bubble: 10 px across 0.7 blocks
-NARASHI_POP_SHEETS = ("n", "s", "p", "steam", "gold", "foam", "teal", "abyss", "rust")   # teal = ducky (shared chunk particle)
+NARASHI_POP_SHEETS = ("n", "s", "p", "steam", "gold", "foam", "teal", "abyss", "rust", "wind", "mint", "leaf")   # teal = ducky (shared chunk particle)
 
 
 def _bb_particle(pid: str, texture: str, comps: dict) -> bytes:
@@ -1665,6 +1665,328 @@ def hadal_mapping():
         for m in ("hadal_knell", "hadal_chain")]}}
 
 
+# KyutiCorgi's wind healing staff, Kit 1 "Steady Breeze" (pack 1.0.34, Claude Code 2026-12-14). PLACEHOLDER art
+# (make_wind_fx.py) until the real pinwheel-staff model exists: a 16 x 16 pinwheel icon on Bedrock (the vanilla breeze
+# rod on Java). Bedrock: hel_weapons:wind_bolt (a spinning blade shard moving like the bubbles: variable.dx/dy/dz, spd,
+# size, frame, life; gusts re-send it each tick, Breeze streaks send it once with a longer life), wind_ring (Clearing Wind: pixels racing out to variable.r), kite (Sunset Kite sprite, variable.frame);
+# 3D custom entities on a HEL-WeaponsExt carrier: wind_cubes (big 3D wind cubes on three tilted, counter-turning rings
+# that widen upward: the Eye's tornado at scale = its radius, Whirl at ~1) and pinwheel (Pinwheel Post: a pole 1 block
+# tall at scale 1 with four spinning blades). Java: the same cubes / pinwheel / kite as item_display models.
+KYUTI_HOLD_SECONDS = 3600
+# (ring radius px, height px, cubes, tilt) per tier: a funnel, a few big cubes (phone budget)
+KYUTI_TORNADO = [(10, 1, 3, 10), (13, 9, 3, -14), (16, 17, 3, 18)]
+
+
+def kyuti_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
+    import make_wind_fx as art
+    import math
+    icon = art.png(art.icon())
+    it = json.loads(bedrock["textures/item_texture.json"])
+    bedrock["textures/items/hel_weapons/kyuti/staff.png"] = icon
+    it["texture_data"]["hel_weapons.kyuti_staff"] = {"textures": "textures/items/hel_weapons/kyuti/staff"}
+    bedrock["textures/item_texture.json"] = dumps(it)
+    java["assets/hel_weapons/items/kyuti_staff.json"] = dumps(
+        {"model": {"type": "minecraft:model", "model": "minecraft:item/breeze_rod"}})
+    # --- particles
+    bedrock["textures/particle/hel_weapons_wind_bolt.png"] = art.png(art.bolt_sheet())
+    bedrock["particles/hel_weapons/wind_bolt.particle.json"] = _bb_particle("wind_bolt", "textures/particle/hel_weapons_wind_bolt", {
+        "minecraft:emitter_rate_instant": {"num_particles": 1},
+        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+        "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
+        "minecraft:particle_initial_speed": "variable.spd",
+        "minecraft:particle_motion_dynamic": {},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(0.075, variable.life)"},
+        "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz",
+            "uv": {"texture_width": 32, "texture_height": 8,
+                   "uv": ["math.mod(math.floor(variable.frame), 4) * 8", 0], "uv_size": [8, 8]}}})
+    step = "math.floor(v.particle_age/v.particle_lifetime*3)/3"
+    wind = {"0.0": [0.94, 1, 0.99, 1], "0.34": [0.43, 0.84, 0.81, 1], "0.67": [0.59, 0.93, 0.75, 1], "1.0": [0.24, 0.34, 0.48, 1]}
+    bedrock["particles/hel_weapons/wind_ring.particle.json"] = _bb_particle("wind_ring", "textures/particle/hel_weapons_pix", {
+        "minecraft:emitter_rate_instant": {"num_particles": 32},
+        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+        "minecraft:emitter_shape_disc": {"radius": 0.5, "plane_normal": [0, 1, 0], "surface_only": True, "direction": "outwards"},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": 0.35},
+        "minecraft:particle_initial_speed": "variable.r / 0.35",
+        "minecraft:particle_motion_dynamic": {},
+        "minecraft:particle_appearance_billboard": {"size": [f"0.17*(1-{step}*0.5)", f"0.17*(1-{step}*0.5)"], "facing_camera_mode": "rotate_xyz",
+            "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
+        "minecraft:particle_appearance_tinting": {"color": {"interpolant": step, "gradient": wind}}})
+    bedrock["textures/particle/hel_weapons_kite.png"] = art.png(art.kite_sheet())
+    bedrock["particles/hel_weapons/kite.particle.json"] = _bb_particle("kite", "textures/particle/hel_weapons_kite", {
+        "minecraft:emitter_rate_instant": {"num_particles": 1},
+        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+        "minecraft:emitter_shape_point": {},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": 0.15},
+        "minecraft:particle_appearance_billboard": {"size": [0.45, 0.45], "facing_camera_mode": "rotate_y",
+            "uv": {"texture_width": 32, "texture_height": 16,
+                   "uv": ["math.mod(math.floor(variable.frame), 2) * 16", 0], "uv_size": [16, 16]}}})
+    # --- 3D entities (carrier route, like Narashi's gold dust)
+    faces = {"north": 1, "south": 2, "east": 1, "west": 2, "up": 0, "down": 3}
+    bedrock["textures/entity/hel_weapons/kyuti/wind_cube.png"] = art.png(art.cube_swatches())
+    bones = [{"name": "root", "pivot": [0, 0, 0]}]
+    spin = {}
+    k = 0
+    for t, (r, y, n, tilt) in enumerate(KYUTI_TORNADO):
+        ring = f"ring_{t}"
+        bones.append({"name": ring, "parent": "root", "pivot": [0, y, 0], "rotation": [tilt, 0, 0]})
+        spin[ring] = {"rotation": [0, f"q.life_time * {150 + t * 40} * {1 if t % 2 == 0 else -1}", 0]}
+        for i in range(n):
+            a = math.radians(i * 360 / n + t * 40)
+            cx, cz, h = round(r * math.cos(a), 3), round(r * math.sin(a), 3), 2
+            bones.append({"name": f"c{k}", "parent": ring, "pivot": [cx, y, cz],
+                          "cubes": [{"origin": [cx - h, y - h, cz - h], "size": [4, 4, 4],
+                                     "uv": {f: {"uv": [i2 * 4, 0], "uv_size": [4, 4]} for f, i2 in faces.items()}}]})
+            spin[f"c{k}"] = {"rotation": [f"q.life_time * 120 + {k * 40}", f"q.life_time * 90 + {k * 25}", 0]}
+            k += 1
+    bedrock["models/entity/hel_weapons/kyuti/wind_cubes.geo.json"] = dumps({"format_version": "1.12.0",
+        "minecraft:geometry": [{"description": {"identifier": "geometry.hel_weapons.wind_cubes", "texture_width": 16,
+                                                "texture_height": 4, "visible_bounds_width": 6, "visible_bounds_height": 6,
+                                                "visible_bounds_offset": [0, 1, 0]}, "bones": bones}]})
+    # the pinwheel: a 1 x 16 x 1 px pole (centred on the carrier, like the Java item_display) and four 0.5 px thin
+    # blades on a hub bone at its top that spins around its facing axis
+    pole_uv = {f: {"uv": [0, 4], "uv_size": [1, 4]} for f in faces}
+    pin_bones = [{"name": "root", "pivot": [0, 0, 0]},
+                 {"name": "pole", "parent": "root", "pivot": [0, 0, 0],
+                  "cubes": [{"origin": [-0.5, -8, -0.5], "size": [1, 16, 1], "uv": pole_uv}]},
+                 {"name": "hub", "parent": "root", "pivot": [0, 8, -1]}]
+    for b in range(4):
+        # each blade: a 5 x 5 square with one corner on the hub, turned 90 degrees around the axle
+        pin_bones.append({"name": f"blade{b}", "parent": "hub", "pivot": [0, 8, -1], "rotation": [0, 0, b * 90],
+                          "cubes": [{"origin": [0, 8, -1.25], "size": [5, 5, 0.5],
+                                     "uv": {f: {"uv": [(b % 2) * 4, 0], "uv_size": [4, 4]} for f in faces}}]})
+    pin_bones.append({"name": "cap", "parent": "hub", "pivot": [0, 8, -1],
+                      "cubes": [{"origin": [-1, 7, -1.75], "size": [2, 2, 1], "uv": {f: {"uv": [12, 0], "uv_size": [4, 4]} for f in faces}}]})
+    bedrock["textures/entity/hel_weapons/kyuti/pinwheel.png"] = art.png(art.pinwheel_texture())
+    bedrock["models/entity/hel_weapons/kyuti/pinwheel.geo.json"] = dumps({"format_version": "1.12.0",
+        "minecraft:geometry": [{"description": {"identifier": "geometry.hel_weapons.pinwheel", "texture_width": 16,
+                                                "texture_height": 16, "visible_bounds_width": 3, "visible_bounds_height": 3,
+                                                "visible_bounds_offset": [0, 0.5, 0]}, "bones": pin_bones}]})
+    bedrock["animations/hel_weapons_kyuti.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
+        "animation.hel_weapons.wind_cubes": {"loop": True, "bones": spin},
+        "animation.hel_weapons.pinwheel": {"loop": True, "bones": {"hub": {"rotation": [0, 0, "q.life_time * 540"]}}}}})
+    for name, tex in (("wind_cubes", "wind_cube"), ("pinwheel", "pinwheel")):
+        bedrock[f"render_controllers/hel_weapons_{name}.render_controllers.json"] = dumps({"format_version": "1.8.0",
+            "render_controllers": {f"controller.render.hel_weapons.{name}": {
+                "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"],
+                "ignore_lighting": True}}})
+        bedrock[f"entity/hel_weapons/{name}.entity.json"] = dumps({"format_version": "1.10.0", "minecraft:client_entity": {
+            "description": {"identifier": f"hel_weapons:{name}", "materials": {"default": "entity_alphatest"},
+                            "textures": {"default": f"textures/entity/hel_weapons/kyuti/{tex}"},
+                            "geometry": {"default": f"geometry.hel_weapons.{name}"},
+                            "animations": {"spin": f"animation.hel_weapons.{name}"}, "scripts": {"animate": ["spin"]},
+                            "render_controllers": [f"controller.render.hel_weapons.{name}"]}}})
+    # --- Java item_display models (hel_weapons:fx/kyuti_*), 16 px = 1 block at scale 1, centred on (8, 8, 8)
+    def add(name: str, model: dict, image):
+        java[f"assets/hel_weapons/textures/item/fx/{name}.png"] = art.png(image)
+        java[f"assets/hel_weapons/models/item/fx/{name}.json"] = dumps(model)
+        java[f"assets/hel_weapons/items/fx/{name}.json"] = dumps(
+            {"model": {"type": "minecraft:model", "model": f"hel_weapons:item/fx/{name}"}})
+    from PIL import Image
+    sw = art.cube_swatches()
+    cube_tex = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for i in range(4):
+        for j in range(4):
+            cube_tex.paste(sw.crop((i * 4, 0, i * 4 + 4, 4)), (j * 4, i * 4))
+    uv = lambda row: {"uv": [0, row * 4, 4, row * 4 + 4], "texture": "#c"}
+    els = []
+    # same sizes as the Bedrock geometry (16 px = 1 block at scale 1; the display's origin = the model's centre (8, 8, 8),
+    # the entity's origin = its feet, so the Java tiers sit 8 px higher in the model)
+    for t, (r, y, n, tilt) in enumerate(KYUTI_TORNADO):
+        for i in range(n):
+            a = math.radians(i * 360 / n + t * 40)
+            cx, cz, cy = 8 + r * math.cos(a), 8 + r * math.sin(a), 8 + y
+            els.append({"from": [round(cx - 2, 3), round(cy - 2, 3), round(cz - 2, 3)],
+                        "to": [round(cx + 2, 3), round(cy + 2, 3), round(cz + 2, 3)], "shade": False,
+                        "faces": {"up": uv(0), "north": uv(1), "south": uv(2), "east": uv(1), "west": uv(2), "down": uv(3)}})
+    add("kyuti_wind_cubes", {"textures": {"c": "hel_weapons:item/fx/kyuti_wind_cubes", "particle": "hel_weapons:item/fx/kyuti_wind_cubes"},
+                             "elements": els}, cube_tex)
+    pin = art.pinwheel_texture()
+    add("kyuti_post", {"textures": {"p": "hel_weapons:item/fx/kyuti_post", "particle": "hel_weapons:item/fx/kyuti_post"},
+                       "elements": [{"from": [7.5, 0, 7.5], "to": [8.5, 16, 8.5], "shade": False,
+                                     "faces": {f: {"uv": [0, 4, 1, 8], "texture": "#p"} for f in ("north", "south", "east", "west", "up", "down")}}]},
+        pin)
+    add("kyuti_blades", {"textures": {"b": "hel_weapons:item/fx/kyuti_blades", "particle": "hel_weapons:item/fx/kyuti_blades"},
+                         "elements": [{"from": [0, 0, 8], "to": [16, 16, 8], "shade": False,
+                                       "faces": {"south": {"uv": [0, 0, 16, 16], "texture": "#b"},
+                                                 "north": {"uv": [16, 0, 0, 16], "texture": "#b"}}}]},
+        art.blades_picture())
+    kite = art.kite_sheet().crop((0, 0, 16, 16))
+    add("kyuti_kite", {"textures": {"k": "hel_weapons:item/fx/kyuti_kite", "particle": "hel_weapons:item/fx/kyuti_kite"},
+                       "elements": [{"from": [0, 0, 8], "to": [16, 16, 8], "shade": False,
+                                     "faces": {"south": {"uv": [0, 0, 16, 16], "texture": "#k"},
+                                               "north": {"uv": [16, 0, 0, 16], "texture": "#k"}}}]},
+        kite)
+
+
+def kyuti_hud(out: dict[str, bytes]):
+    """KyutiCorgi's Bedrock HUD (pack 1.0.34): the Wind Gauge bar and her three skill buttons, shown only while she
+    holds the staff. Same machinery as the scythe's (umbra_hud / skill_button), on its own hidden-tip prefixes so the
+    two never mix: HEL-Weapons (KyutiHud) sends "helwind:" + the bar code (UmbraCode format: v/x, 10 shards f/h/e,
+    form n / e = Eye of the Storm running) and "helkw7:a<d>", "helkw8:b<d>", "helkw9:c<d>" (seconds left on Clearing
+    Wind / Whirl / Pinwheel Post, 0 = ready). Buttons select hotbar slots 7 / 8 / 9 like the scythe's (Clearing Wind on
+    slot 7 above Whirl on slot 8 in the right column, Pinwheel Post on slot 9 to their left); the real slots 7-9 get the
+    same dim covers while she holds the staff."""
+    import copy
+    import make_wind_fx as art
+    upd = "helwind:"
+    shown = f"(not (#preserved_text = '{upd}x') and not (#preserved_text = ''))"
+    ui = {"namespace": "hel_kyuti"}
+    ui["data_control"] = {"type": "panel", "size": [0, 0], "bindings": [
+        {"binding_name": "#tip_text", "binding_condition": "always"},
+        {"binding_name": "#tip_text", "binding_name_override": "#preserved_text", "binding_condition": "visibility_changed"},
+        {"binding_type": "view", "target_property_name": "#visible",
+         "source_property_name": f"(not (#tip_text = #preserved_text) and not ((#tip_text - '{upd}') = #tip_text))"}]}
+
+    # --- the Wind Gauge bar: the Umbra bar's shard reader (see umbra_hud for why it slices this way)
+    def char(i):
+        if i < 9:
+            return "('%.1s' * #code)" if i == 0 else f"(('%.{i + 1}s' * #code) - ('%.{i}s' * #code))"
+        rest = "(#code - ('%.9s' * #code))"
+        j = i - 9
+        return f"('%.1s' * {rest})" if j == 0 else f"(('%.{j + 1}s' * {rest}) - ('%.{j}s' * {rest}))"
+
+    shard_char = lambda k: char(1 + k) if k < 8 else char(2 + k)
+    form_char = char(12)
+    shards = []
+    for k in range(10):
+        for fill in ("f", "h", "e"):
+            for form in ("n", "e"):
+                cond = f"(('%.1s' * #code) = 'v') and ({shard_char(k)} = '{fill}') and ({form_char} = '{form}')"
+                shards.append({f"shard_{k}_{fill}{form}": {
+                    "type": "image", "size": [9, 9], "layer": 30, "anchor_from": "top_right", "anchor_to": "top_right",
+                    "offset": [-(k * 8), 0], "texture": f"textures/ui/hel_weapons/wind_{fill}{form}",
+                    "bindings": [
+                        {"binding_type": "view", "source_control_name": "hel_data", "resolve_sibling_scope": True,
+                         "source_property_name": f"(#preserved_text - '{upd}')", "target_property_name": "#code"},
+                        {"binding_type": "view", "source_property_name": f"({cond})", "target_property_name": "#visible"}]}})
+    ui["bar"] = {"type": "panel", "size": [81, 9], "layer": 30, "anchor_from": "bottom_left", "anchor_to": "top_right",
+                 "controls": [{"hel_vis@hel_kyuti.data_control": {}},
+                              {"shards": {"type": "panel", "size": [81, 9], "layer": 30,
+                                          "controls": [{"hel_data@hel_kyuti.data_control": {}}] + shards,
+                                          "bindings": [{"binding_type": "view", "source_control_name": "hel_vis",
+                                                        "resolve_sibling_scope": True, "source_property_name": shown,
+                                                        "target_property_name": "#visible"}]}}]}
+    for name, im in art.gauge_icons().items():
+        out[f"textures/ui/hel_weapons/wind_{name}.png"] = art.png(im)
+
+    # --- skill buttons (the scythe's layout and button recipe, her pictures)
+    for name, data in art.skill_buttons().items():
+        out[f"textures/ui/hel_weapons/{name}"] = data
+
+    def cooldown_overlay(name: str, prefix: str, letter: str) -> dict:
+        ui[name + "_data"] = {"type": "panel", "size": [0, 0], "bindings": [
+            {"binding_name": "#tip_text", "binding_condition": "always"},
+            {"binding_name": "#tip_text", "binding_name_override": "#preserved_text", "binding_condition": "visibility_changed"},
+            {"binding_type": "view", "target_property_name": "#visible",
+             "source_property_name": f"(not (#tip_text = #preserved_text) and not ((#tip_text - '{prefix}') = #tip_text))"}]}
+        digit = "(('%.2s' * #code) - ('%.1s' * #code))"
+        cooling = f"((('%.1s' * #code) = '{letter}') and not ({digit} = '0'))"
+        read_code = {"binding_type": "view", "source_control_name": "hel_cd", "resolve_sibling_scope": True,
+                     "source_property_name": f"(#preserved_text - '{prefix}')", "target_property_name": "#code"}
+        return {"type": "panel", "size": ["100%", SKILL_SIZE], "layer": 45, "controls": [
+            {f"hel_cd@hel_kyuti.{name}_data": {}},
+            {"dim": {"type": "image", "texture": "textures/ui/hel_weapons/skill_dim", "size": ["100%", "100%"],
+                     "alpha": 0.72, "layer": 46,
+                     "bindings": [read_code, {"binding_type": "view", "source_property_name": cooling,
+                                              "target_property_name": "#visible"}]}},
+            {"seconds": {"type": "label", "text": "#text", "layer": 47, "color": [0.94, 1.0, 0.99], "shadow": True,
+                         "font_scale_factor": 2.5, "anchor_from": "center", "anchor_to": "center",
+                         "bindings": [read_code,
+                                      {"binding_type": "view", "source_property_name": digit, "target_property_name": "#text"},
+                                      {"binding_type": "view", "source_property_name": cooling, "target_property_name": "#visible"}]}}]}
+
+    picture = lambda tex: {"type": "image", "texture": f"textures/ui/hel_weapons/{tex}", "size": ["100%", "100%"], "layer": 1}
+
+    def button(tex: str, index: int) -> dict:
+        return {"type": "button", "size": ["100%", SKILL_SIZE], "layer": 40,
+                "default_control": "default", "hover_control": "hover", "pressed_control": "pressed",
+                "focus_enabled": False, "prevent_touch_input": True, "collection_index": index,
+                "button_mappings": [
+                    {"from_button_id": "button.menu_select", "to_button_id": SKILL_SLOT_BUTTON, "mapping_type": "pressed",
+                     "button_up_right_of_first_refusal": True},
+                    {"to_button_id": "button.slot_pressed", "mapping_type": "pressed"}],
+                "bindings": [{"binding_collection_name": "hotbar_items", "binding_type": "collection_details"}],
+                "controls": [{"default": picture(tex)}, {"hover": picture(tex)}, {"pressed": picture(tex + "_pressed")}]}
+
+    ui["clear_cooldown"] = cooldown_overlay("clear_cd", "helkw7:", "a")
+    ui["whirl_cooldown"] = cooldown_overlay("whirl_cd", "helkw8:", "b")
+    ui["post_cooldown"] = cooldown_overlay("post_cd", "helkw9:", "c")
+    ui["clear_button"] = button("skill_kyuti_clear", HOOK_SLOT_INDEX)        # slot 7
+    ui["whirl_button"] = button("skill_kyuti_whirl", SKILL_SLOT_INDEX)       # slot 8
+    ui["post_button"] = button("skill_kyuti_post", CRESCENT_SLOT_INDEX)      # slot 9
+
+    def column(children: list, collection: bool) -> dict:
+        col = {"type": "stack_panel", "orientation": "vertical", "size": [SKILL_SIZE + "y", "100%"],
+               "anchor_from": "bottom_middle", "anchor_to": "bottom_middle", "layer": 40 if collection else 45,
+               "controls": [{"top_fill": {"type": "panel", "size": ["100%", "fill"]}}] + children[:1]
+                           + [{"gap": {"type": "panel", "size": ["100%", SKILL_GAP]}}] + children[1:]
+                           + [{"bottom_space": {"type": "panel", "size": ["100%", SKILL_LIFT.lstrip("-")]}}]}
+        if collection:
+            col["collection_name"] = "hotbar_items"
+        return col
+
+    def left_column(child: dict, collection: bool) -> dict:
+        below = f"{float(SKILL_LIFT.strip('-%')) + float(SKILL_SIZE.rstrip('%')) + float(SKILL_GAP.rstrip('%')):.2f}%"
+        col = {"type": "stack_panel", "orientation": "vertical", "size": [SKILL_SIZE + "y", "100%"],
+               "anchor_from": "bottom_middle", "anchor_to": "bottom_middle", "offset": [CRESCENT_COLUMN_OFFSET, 0],
+               "layer": 40 if collection else 45,
+               "controls": [{"top_fill": {"type": "panel", "size": ["100%", "fill"]}}, child,
+                            {"bottom_space": {"type": "panel", "size": ["100%", below]}}]}
+        if collection:
+            col["collection_name"] = "hotbar_items"
+        return col
+
+    ui["skill_bar"] = {
+        "type": "panel", "size": [SKILL_COLUMN_W, "100%"], "anchor_from": "bottom_right", "anchor_to": "bottom_right",
+        "layer": 40,
+        "controls": [
+            {"hel_vis@hel_kyuti.data_control": {}},
+            {"buttons": {"type": "panel", "size": ["100%", "100%"], "layer": 40, "controls": [
+                {"press_col": column([{"clear@hel_kyuti.clear_button": {"collection_index": HOOK_SLOT_INDEX}},
+                                      {"whirl@hel_kyuti.whirl_button": {"collection_index": SKILL_SLOT_INDEX}}], True)},
+                {"cd_col": column([{"clear_cd@hel_kyuti.clear_cooldown": {}}, {"whirl_cd@hel_kyuti.whirl_cooldown": {}}], False)},
+                {"press_col_left": left_column({"post@hel_kyuti.post_button": {"collection_index": CRESCENT_SLOT_INDEX}}, True)},
+                {"cd_col_left": left_column({"post_cd@hel_kyuti.post_cooldown": {}}, False)}],
+                "bindings": [{"binding_type": "view", "source_control_name": "hel_vis", "resolve_sibling_scope": True,
+                              "source_property_name": shown, "target_property_name": "#visible"}]}}]}
+
+    # --- the real hotbar slots 7-9 covered while she holds the staff (copies of the scythe's covers, her visibility)
+    skill = json.loads(out["ui/hel_weapons/skill_bar.json"])
+    cover = copy.deepcopy(skill["hotbar_cover"])
+    cover["bindings"][0]["source_control_name"] = "hel_vis_cover_k"
+    cover["bindings"][0]["source_property_name"] = shown
+    ui["hotbar_cover"] = cover
+    frame = copy.deepcopy(skill["hotbar_cover_frame"])
+    frame["controls"][0] = {"hel_vis_cover@hel_kyuti.data_control": {}}
+    frame["controls"][1]["cells"]["bindings"][0]["source_property_name"] = shown
+    ui["hotbar_cover_frame"] = frame
+    out["ui/hel_weapons/kyuti_hud.json"] = dumps(ui)
+    defs = json.loads(out["ui/_ui_defs.json"])
+    defs["ui_defs"].append("ui/hel_weapons/kyuti_hud.json")
+    out["ui/_ui_defs.json"] = dumps(defs)
+
+    hud = json.loads(out["ui/hud_screen.json"])
+    for panel, width in (("centered_gui_elements_at_bottom_middle", 180), ("centered_gui_elements_at_bottom_middle_touch", 200)):
+        hud[panel]["modifications"].append({"array_name": "controls", "operation": "insert_back",
+                                            "value": [{"hel_wind@hel_kyuti.bar": {"offset": [width, -50]}}]})
+    hud["root_panel"]["modifications"].append({"array_name": "controls", "operation": "insert_back",
+                                               "value": [{"hel_kyuti_bar@hel_kyuti.skill_bar": {}}]})
+    grid = hud["hotbar_panel_pocket"]["modifications"][0]["value"]["hotbar_grid_with_cover"]["controls"]
+    grid += [{"hel_vis_cover_k@hel_kyuti.data_control": {}}, {"hel_cover_k@hel_kyuti.hotbar_cover": {}}]
+    hud["hotbar_grid_frame"]["modifications"][0]["value"].append({"hel_cover_frame_k@hel_kyuti.hotbar_cover_frame": {}})
+    out["ui/hud_screen.json"] = dumps(hud)
+
+
+def kyuti_mapping():
+    return {"format_version": 2, "items": {"minecraft:breeze_rod": [
+        {"type": "definition", "model": "hel_weapons:kyuti_staff", "bedrock_identifier": "hel_weapons:kyuti_staff",
+         "display_name": "Wind Healing Staff",
+         "bedrock_options": {"icon": "hel_weapons.kyuti_staff", "display_handheld": True, "allow_offhand": False},
+         # hold-to-use like Narashi's staff: a phone hold on empty sky reports press AND release (Kyuti / BubbleStream#holdToUse)
+         "components": {"minecraft:consumable": {"consume_seconds": KYUTI_HOLD_SECONDS, "animation": "none"},
+                        "minecraft:use_effects": {"speed_multiplier": 1.0}, "minecraft:max_stack_size": 1}}]}}
+
+
 # Narashi's Sunset Bubbler, PLACEHOLDER item (2026-11-07): a pixel staff icon on Bedrock, the vanilla blaze rod model on
 # Java, until the real staff model is ported. The mapping declares the staff's hold-to-use component so Bedrock touch
 # reports press AND release (HEL-Weapons BubbleStream#holdToUse; consume_seconds must match HOLD_SECONDS there).
@@ -1765,6 +2087,8 @@ def main(argv=None):
     hadal_fx(bedrock, java)
     leek_giant_fx(bedrock)
     cutout_effect_entities(bedrock)
+    kyuti_fx(bedrock, java)
+    kyuti_hud(bedrock)
     b_problems, defined = validate_bedrock(bedrock)
     j_problems = validate_java(java)
     problems = b_problems + j_problems
@@ -1783,6 +2107,7 @@ def main(argv=None):
     (a.out / "hel_weapons.json").write_text(json.dumps(geyser_mapping(a.display_name), indent=1), encoding="utf-8")
     (a.out / "hadal_knell.json").write_text(json.dumps(hadal_mapping(), indent=1), encoding="utf-8")
     (a.out / "ducky_leek.json").write_text(json.dumps(ducky_mapping(), indent=1), encoding="utf-8")
+    (a.out / "kyuti_staff.json").write_text(json.dumps(kyuti_mapping(), indent=1), encoding="utf-8")
     (a.out / "narashi_staff.json").write_text(json.dumps(narashi_mapping(), indent=1), encoding="utf-8")
     (a.out / "port-validation.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     print(f"Bedrock {report['bedrock']['sha1']} ({len(bedrock)} files), Java {report['java']['sha1']} ({len(java)} files) -> {a.out}")
