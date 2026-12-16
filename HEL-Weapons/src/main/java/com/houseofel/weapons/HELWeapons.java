@@ -117,6 +117,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                         new WeaponForm("eclipse", "hel_weapons:miriyoku_scythe_eclipse")),
                 List.of(ReapingArc.DEFINITION.id(), PactService.DEFINITION.id(), VeilStep.DEFINITION.id(),
                         ReapersHook.DEFINITION.id(), CleavingCrescent.DEFINITION.id())));
+        scytheStyle(cfg.getString(w + "style", "voxel"));
         // Narashi's Sunset Bubbler (2026-11-07): Bubble Stream first; placeholder look until the staff model is in
         String n = "weapons." + NARASHI_STAFF + ".";
         weapons.register(new WeaponDefinition(NARASHI_STAFF, cfg.getString(n + "owner", "Narashi"),
@@ -486,9 +487,20 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (s != null) p.getPersistentDataContainer().set(UMBRA_KEY, PersistentDataType.DOUBLE, s.umbra.value());
     }
 
+    /** miriyoku's scythe: "voxel" (chunky, Kyle 2026-12-16) or "classic" (the approved model of 2026-11-04). */
+    static void scytheStyle(String style) {
+        for (String form : new String[]{"normal", "eclipse"}) {
+            String id = "hel_weapons:miriyoku_scythe_" + form;
+            if ("classic".equalsIgnoreCase(style)) WeaponItems.LOOKS.remove(id);
+            else WeaponItems.LOOKS.put(id, id + "_v");
+        }
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         load(event.getPlayer());
+        items.refreshLooks(event.getPlayer().getInventory());
+        items.refreshLooks(event.getPlayer().getEnderChest());
         int moved = items.migrateBase(event.getPlayer().getInventory()) + items.migrateBase(event.getPlayer().getEnderChest());
         if (moved > 0) getLogger().info("[items] " + event.getPlayer().getName() + ": " + moved + " weapon(s) moved to their new base item");
     }

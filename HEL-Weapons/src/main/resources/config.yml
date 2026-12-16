@@ -7,6 +7,7 @@ weapons:
     display-name: "Eclipse Scythe"          # working name
     tagline: "Darkness that shelters."      # placeholder
     base-item: NETHERITE_HOE                # vanilla item underneath (its own damage is cancelled)
+    style: voxel                            # voxel (chunky, 2026-12-16) / classic (the approved model); live: /hel weapon scythe-style
   narashi_staff:                            # Narashi's Sunset Bubbler (Bedrock, phone)
     owner: Narashi
     display-name: "Sunset Bubbler"

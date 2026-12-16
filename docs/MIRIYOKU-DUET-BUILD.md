@@ -143,3 +143,13 @@ sends START_USING_ITEM (and attacks), surface taps send swings, button presses s
 Bedrock touch-input limit; neither Paper nor Geyser ever sees the tap. Workaround: hold to attack underwater (works).
 Possibly worth trying on the tablet: Bedrock's touch control scheme with a crosshair + attack button
 (Settings -> Touch) - untested. The underwater fallback in CombatListener stays (harmless). Trace + input tap are off.
+
+## Voxel scythe (2026-12-16, Kyle: "a version of her weapon in the style same as the Sunset Bubbler, the leek, and Hadal Knell") - pack 1.0.39, client mod 0.3.6
+- `tools/weapons/make_scythe3d.py`: both forms sculpted over the approved model's measured outline (same size, grips, orb
+  place, blade side), 1 voxel = 1 px in her hand: wedge blades with a gold cutting edge, round banded shaft with purple
+  wraps, a ball orb cradled by a gold crescent, the shield charm. Normal 1685 voxels / 774 faces, Eclipse 2655 / 1376
+  (the approved ones: 3310 / 8541 elements and up to 2048 px atlases; these use 64 px).
+- It is a second look, not a replacement: items `hel_weapons:miriyoku_scythe_{normal,eclipse}_v` beside the approved ones.
+  `weapons.miriyoku_scythe.style: voxel | classic` in config.yml; live switch `/hel weapon scythe-style <voxel|classic>`.
+  Hold, swings (Bedrock first person too), back-carry, Eclipse aura: the approved model's, unchanged.
+- Java needs mod 0.3.6 for the Eclipse aura on the new model (`WeaponModels` knows the new ids).

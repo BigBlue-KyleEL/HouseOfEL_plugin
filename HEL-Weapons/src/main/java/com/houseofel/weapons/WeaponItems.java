@@ -39,6 +39,27 @@ public final class WeaponItems {
     /** Per-weapon extra item setup (e.g. Narashi's staff is a hold-to-use item), applied on create and refresh. */
     private final java.util.Map<String, java.util.function.Consumer<ItemStack>> extras = new java.util.HashMap<>();
 
+    /** Looks in use: a form's own item model -> the one shown instead (miriyoku's voxel scythe, 2026-12-16). */
+    static final java.util.Map<String, String> LOOKS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static String look(String itemModel) {
+        return LOOKS.getOrDefault(itemModel, itemModel);
+    }
+
+    /** Weapon items showing another look than the one in use now get it. @return how many changed. */
+    public int refreshLooks(org.bukkit.inventory.Inventory inv) {
+        int n = 0;
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack it = inv.getItem(i);
+            Optional<Held> h = read(it);
+            if (h.isEmpty() || look(h.get().form().itemModel()).equals(String.valueOf(it.getItemMeta().getItemModel()))) continue;
+            setForm(it, h.get().form());
+            inv.setItem(i, it);
+            n++;
+        }
+        return n;
+    }
+
     public WeaponItems(WeaponRegistry registry) {
         this.registry = registry;
     }
@@ -90,7 +111,7 @@ public final class WeaponItems {
 
     private static void applyForm(ItemMeta meta, WeaponForm form) {
         meta.getPersistentDataContainer().set(FORM, PersistentDataType.STRING, form.id());
-        meta.setItemModel(NamespacedKey.fromString(form.itemModel()));
+        meta.setItemModel(NamespacedKey.fromString(look(form.itemModel())));
     }
 
     /** Switch an existing weapon item to another form in place (keeps everything else on the item). */

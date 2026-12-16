@@ -70,6 +70,16 @@ public final class WeaponCommand implements TabExecutor {
             case "narashi-test", "duet-test" -> {   // Narashi Duet 2026-12-11: headless code-path checks of the Sunset Bubbler kit
                 if (narashiTest != null) narashiTest.run(sender, args);
             }
+            case "scythe-style" -> {   // /hel weapon scythe-style <voxel|classic>: until the next restart (then config.yml)
+                if (args.length < 2 || !List.of("voxel", "classic").contains(args[1].toLowerCase(Locale.ROOT))) {
+                    sender.sendMessage("Usage: /hel weapon scythe-style <voxel|classic>");
+                    return true;
+                }
+                HELWeapons.scytheStyle(args[1]);
+                int n = 0;
+                for (Player p : Bukkit.getOnlinePlayers()) n += items.refreshLooks(p.getInventory()) + items.refreshLooks(p.getEnderChest());
+                sender.sendMessage("miriyoku's scythe is now " + args[1].toLowerCase(Locale.ROOT) + " (" + n + " changed)");
+            }
             case "kyuti-test" -> {   // KyutiCorgi's staff (Claude Code 2026-12-14): only her parts
                 if (narashiTest != null) narashiTest.run(sender, args, "kyuti-");
             }
@@ -240,7 +250,7 @@ public final class WeaponCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (sender instanceof Player && !sender.hasPermission(ADMIN)) return List.of();
         List<String> out = new ArrayList<>();
-        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test", "kyuti-test", "kyuti-gauge", "threat"));
+        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test", "kyuti-test", "kyuti-gauge", "threat", "scythe-style"));
         else if (args[0].equalsIgnoreCase("pact") && args.length == 3) {
             out.add("none");
             Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));

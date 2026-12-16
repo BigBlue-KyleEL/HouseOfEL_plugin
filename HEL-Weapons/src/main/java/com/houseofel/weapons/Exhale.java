@@ -115,7 +115,7 @@ public final class Exhale {
         if (!anyJava) return null;
         ItemStack stack = new ItemStack(Material.NETHERITE_HOE);
         ItemMeta meta = stack.getItemMeta();
-        meta.setItemModel(NamespacedKey.fromString("hel_weapons:miriyoku_scythe_eclipse"));
+        meta.setItemModel(NamespacedKey.fromString(WeaponItems.look("hel_weapons:miriyoku_scythe_eclipse")));
         stack.setItemMeta(meta);
         ItemDisplay d = feet.getWorld().spawn(feet.clone().add(0, 0.9, 0), ItemDisplay.class, e -> {
             e.setPersistent(false);
