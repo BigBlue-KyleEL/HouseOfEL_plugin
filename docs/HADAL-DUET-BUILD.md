@@ -140,3 +140,17 @@ Not changed: damage numbers and caps; walking speed while carrying it (Ballast, 
 
 Headless: `HadalSim` plays him with a Citizens stand-in through the real tick loop (pull, slingshot, wrap, perch, far throw, swing).
 Dev backup: `plugin-backups/hadal-r2-20261216/`. Rollback = copy those five files back.
+
+## Round 3 (2026-12-16 evening, Kyle's 8 notes) - pack 1.0.40, client mod 0.3.7
+| # | Kyle's note | Done |
+|---|---|---|
+| 1 | Charge marks: chain, chain, anchor, see-through until they fill | `HadalCharge` + icon font `hel_weapons:hadal` (`hadal_charge_font`): fill left to right, flash bright when full. Bedrock: squares (no such font there). |
+| 2 | Far throw capped at 50 blocks | `throw-chain-length: 50`. |
+| 3 | Hold left click with the anchor out: spin until full, then it goes toward the cursor ~100 blocks; drags after ~20 so others can grab on | Client mod 0.3.7 tells the server left click is held (`houseofel:weapon_input`; without the mod, clicking on does it). 3 s to fill; leaves where the swing lines up with the cursor; 20 blocks at 0.95 b/t free, then 1.9 b/t with him behind, until he reaches it. Crouch = he lets go; right click = reels it in. Holders: crouch by the chain or within 3 blocks of him; they stay on while crouched. |
+| 4 | The swing starts floating | Starts where the anchor lies, scraping over the ground, rises as it gets fast. |
+| 5 | Slingshot: fine to remove | Removed; a returning anchor always finds him. |
+| 6 | Chain could bend better | Looks: the chain has weight (hangs by its spare length, lies on the ground, lags and swings). Line: any bend is freed when its neighbours see each other; with no clear line to start from it finds the shortest way over / round. |
+| 7 | Stuck on blocks while hauled | `tug`: aims past each bend with room for his body, and goes along the ground, up and over, or round the side when blocked. Used for haul, ride, fleeing heavies and holders. |
+| 8 | Fast left clicks still attack early | Clicks on a block, or half way through a swing, restarted the arm swing on the client. Mod 0.3.7 ignores left clicks until the next hit is due. |
+
+New simulations: `hadal-tow` (spin, launch, 20 free blocks, drag), `hadal-climb` (over a 3-high wall). Dev backup `plugin-backups/hadal-r3-20261216/`.

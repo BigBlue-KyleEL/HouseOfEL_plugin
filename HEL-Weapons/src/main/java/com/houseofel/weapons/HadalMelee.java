@@ -32,7 +32,9 @@ import java.util.UUID;
  *   <li><b>Heavy Bash</b> (anchor in hand): a slow, heavy close-range hit in front of him. Kyle 2026-12-14 "should be slow
  *       because it is heavy": it lands windup-ticks after the click, when the swing comes down, and shakes the ground.</li>
  *   <li><b>Wrecking Swing</b> (anchor out): the anchor is yanked in to a set radius and sweeps one full circle around
- *       him, hitting and throwing back everything it passes; on a stuck anchor it rips it free into the swing.</li>
+ *       him, hitting and throwing back everything it passes; on a stuck anchor it rips it free into the swing. Held
+ *       (2026-12-16): it keeps going round, faster, until the marks are full, then flies off toward the cursor and drags
+ *       him along ({@link HadalKnell#startTow}).</li>
  *   <li><b>Ballast</b> (anchor in hand): knockback immunity + a small damage reduction, no slowdown. Anchor out: light.</li>
  * </ul>
  */
@@ -41,7 +43,8 @@ public final class HadalMelee implements Listener {
 
     public record Settings(double bashDamage, double bashReach, double bashArc, long bashCooldownMs, double bashKnockback,
                            double swingRadius, int swingTicks, double swingDamage, double swingKnockback, long swingCooldownMs,
-                           boolean ballast, double ballastReduction, int bashWindup, double feed) {
+                           boolean ballast, double ballastReduction, int bashWindup, double feed, int spinTicks, double spinRadius,
+                           double spinDamage) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getDouble("heavy-bash.damage", 9), c.getDouble("heavy-bash.reach", 4),
@@ -50,14 +53,16 @@ public final class HadalMelee implements Listener {
                     c.getInt("wrecking-swing.ticks", 26), c.getDouble("wrecking-swing.damage", 7),
                     c.getDouble("wrecking-swing.knockback", 0.9), c.getLong("wrecking-swing.cooldown-ms", 3300),
                     c.getBoolean("ballast.enabled", true), c.getDouble("ballast.damage-reduction", 0.15),
-                    c.getInt("heavy-bash.windup-ticks", 9), c.getDouble("pressure-per-hit", 5));
+                    c.getInt("heavy-bash.windup-ticks", 9), c.getDouble("pressure-per-hit", 5),
+                    (int) Math.round(c.getDouble("wrecking-swing.hold-seconds", 3) * 20), c.getDouble("wrecking-swing.hold-radius", 6.5),
+                    c.getDouble("wrecking-swing.hold-damage", 4));
         }
     }
 
     private static final class Swing {
         int t;
-        double startAngle, angle, spin, fall;
-        boolean spent, down;
+        double startAngle, startRadius, angle, spin, fall, round;
+        boolean spent, down, spinning;
         final Set<UUID> hit = new HashSet<>();
     }
 
@@ -68,6 +73,9 @@ public final class HadalMelee implements Listener {
     private final BubbleFx fx;
     private final Map<UUID, Long> bashCd = new HashMap<>(), swingCd = new HashMap<>();
     private final Map<UUID, Swing> swings = new HashMap<>();
+    /** Last left click with the anchor out: without the client mod, clicking on keeps it spinning. */
+    private final Map<UUID, Long> lastClick = new HashMap<>();
+    private final Map<UUID, Integer> heldFor = new HashMap<>();
 
     public HadalMelee(Plugin plugin, Settings settings, HadalKnell hadal, Sweep sweep, BubbleFx fx) {
         this.plugin = plugin;
@@ -111,29 +119,46 @@ public final class HadalMelee implements Listener {
         at.getWorld().playSound(at, "block.heavy_core.fall", 1.2f, 0.5f);
     }
 
+    /** He keeps left click down (client mod 0.3.7), or keeps clicking. */
+    private boolean holding(UUID id) {
+        Long c = lastClick.get(id);
+        return hadal.attackHeld(id) || c != null && System.currentTimeMillis() - c < 650;
+    }
+
     void startSwing(Player p) {
         long now = System.currentTimeMillis();
+        lastClick.put(p.getUniqueId(), now);
         Long cd = swingCd.get(p.getUniqueId());
         if ((cd != null && now < cd) || swings.containsKey(p.getUniqueId())) return;
         HadalKnell.Anchor a = hadal.anchor(p);
-        if (a.state == HadalKnell.State.HAND || a.state == HadalKnell.State.CARRIED) return;
+        if (a.state == HadalKnell.State.HAND || a.state == HadalKnell.State.CARRIED || a.ripped || a.tow && a.towPull) return;
         swingCd.put(p.getUniqueId(), now + s.swingCooldownMs());
         if (a.state == HadalKnell.State.STUCK) a.world.playSound(a.pos.toLocation(a.world), "block.chain.break", 1f, 0.7f);
         hadal.release(a);
         hadal.unline(a);
         a.hooked = null;
-        a.ripped = a.slung = false;
+        a.ripped = a.tow = a.towPull = false;
         a.vel = new Vector();
         a.swinging = true;
         a.state = HadalKnell.State.LYING;   // the swing drives it from here
         Swing sw = new Swing();
         Vector rel = a.pos.clone().subtract(p.getLocation().toVector());
         sw.startAngle = Math.atan2(rel.getZ(), rel.getX());
+        sw.startRadius = Math.max(1.5, Math.hypot(rel.getX(), rel.getZ()));
         swings.put(p.getUniqueId(), sw);
         p.getWorld().playSound(p.getLocation(), "entity.player.attack.sweep", 1f, 0.5f);
     }
 
     private void tick() {
+        for (Player p : Bukkit.getOnlinePlayers()) {   // held down from the start, or through the last swing's cooldown
+            UUID id = p.getUniqueId();
+            if (!hadal.attackHeld(id) || !hadal.holdsWeapon(p)) {
+                heldFor.remove(id);
+                continue;
+            }
+            HadalKnell.Anchor a = hadal.anchors.get(id);
+            if (heldFor.merge(id, 1, Integer::sum) > 4 && a != null && a.state != HadalKnell.State.HAND && !swings.containsKey(id)) startSwing(p);
+        }
         for (var it = swings.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
             Player p = hadal.player(e.getKey());
@@ -145,15 +170,31 @@ public final class HadalMelee implements Listener {
             }
             sw.t++;
             Vector c = p.getLocation().add(0, 1.0, 0).toVector();
+            boolean hold = holding(e.getKey());
             if (!sw.spent) {
-                double f = Math.min(1, sw.t / (double) s.swingTicks());   // heaved into motion, let go at full speed
-                sw.angle = sw.startAngle + Math.PI * 2 * (1.5 * f * f - 0.5 * f * f * f);
-                a.face = new Vector(Math.cos(sw.angle), 0, Math.sin(sw.angle));   // crown out, the chain holds the ring
-                a.pos = c.clone().add(a.face.clone().multiply(s.swingRadius()));
-                if (f >= 1) {
-                    sw.spent = true;
-                    sw.spin = Math.PI * 3 / s.swingTicks();   // what is left of the swing
+                double f = Math.min(1, sw.t / (double) s.swingTicks());
+                double r = s.swingRadius(), reel = Math.min(1, sw.t / (12 + Math.max(0, sw.startRadius - r) * 0.4));
+                if (f < 1) {
+                    sw.angle = sw.startAngle + Math.PI * 2 * (1.5 * f * f - 0.5 * f * f * f);   // heaved into motion
+                    r = sw.startRadius + (r - sw.startRadius) * reel * reel * (3 - 2 * reel);
+                } else {
+                    double k = Math.min(1, (sw.t - s.swingTicks()) / (double) Math.max(1, s.spinTicks() - s.swingTicks()));
+                    sw.spin = Math.PI * 3 / s.swingTicks() + 0.2 * k;                            // faster and wider while he holds
+                    r += (s.spinRadius() - r) * k;
+                    if (!hold && !sw.spinning) sw.spent = true;
+                    else if (!sw.spinning) sw.spinning = true;
+                    if (!hold) sw.spent = true;
+                    if (!sw.spent) sw.angle += sw.spin;
                 }
+                if (!sw.spent) {
+                    sweepTo(p, a, sw, c, r, f);
+                    if (hold && sw.t > 5) hadal.marks.show(p, 3.0 * sw.t / s.spinTicks());
+                    if (sw.t >= s.spinTicks() && hold && launch(p, a, sw)) {
+                        hadal.marks.hide(p);
+                        it.remove();
+                        continue;
+                    }
+                } else hadal.marks.hide(p);
             } else if (!coast(a, sw, c)) {
                 it.remove();
                 continue;
@@ -161,7 +202,7 @@ public final class HadalMelee implements Listener {
             if (sw.t % 6 == 0 && !sw.down) p.getWorld().playSound(a.pos.toLocation(a.world), "entity.player.attack.sweep", 0.8f, 0.4f);
             for (Entity m : a.world.getNearbyEntities(a.pos.toLocation(a.world), 1.6, 1.6, 1.6)) {
                 if (!sweep.hittable(m) || !sw.hit.add(m.getUniqueId())) continue;
-                sweep.damage((LivingEntity) m, p, sw.spent ? s.swingDamage() * 0.5 : s.swingDamage());
+                sweep.damage((LivingEntity) m, p, sw.spinning ? s.spinDamage() : sw.spent ? s.swingDamage() * 0.5 : s.swingDamage());
                 if (sw.hit.size() <= 5) hadal.feedPressure(p.getUniqueId(), s.feed());
                 Vector out = m.getLocation().toVector().subtract(c).setY(0);
                 if (out.lengthSquared() > 1e-4) m.setVelocity(out.normalize().multiply(s.swingKnockback()).setY(0.4));
@@ -177,6 +218,52 @@ public final class HadalMelee implements Listener {
             if (on && !has) kb.addModifier(new AttributeModifier(BALLAST, 1, AttributeModifier.Operation.ADD_NUMBER));
             else if (!on && has) kb.removeModifier(BALLAST);
         }
+    }
+
+    /**
+     * The anchor at {@code r} and sw.angle. It starts where it lay, dragged scraping over the ground, and only rises to
+     * his height as it gets fast (Kyle 2026-12-16: "it levitates above ground ... we need the same for the beginning").
+     */
+    private void sweepTo(Player p, HadalKnell.Anchor a, Swing sw, Vector c, double r, double f) {
+        Vector flat = new Vector(Math.cos(sw.angle), 0, Math.sin(sw.angle));
+        Vector next = c.clone().add(flat.clone().multiply(r));
+        double lift = Math.max(0, Math.min(1, (f - 0.4) / 0.6));
+        lift = lift * lift * (3 - 2 * lift);
+        double floor = a.pos.getY() - 0.6;
+        var g = a.world.rayTraceBlocks(next.clone().setY(Math.max(c.getY(), a.pos.getY()) + 0.6).toLocation(a.world), new Vector(0, -1, 0), 8,
+                org.bukkit.FluidCollisionMode.NEVER, true);
+        if (g != null) floor = g.getHitPosition().getY() + 0.2;
+        double want = floor + (c.getY() - floor) * lift, step = 0.7;
+        next.setY(a.pos.getY() + Math.max(-step, Math.min(step, want - a.pos.getY())));
+        a.pos = next;
+        boolean scraping = lift < 0.15 && Math.abs(next.getY() - floor) < 0.3;
+        a.face = flat.setY(-0.35 * (1 - lift) * (scraping ? 0 : 1)).normalize();   // crown out, the chain holds the ring
+        if (scraping) {
+            hadal.fx().groundDust(next.toLocation(a.world), 6, 0.3, 0.08);
+            if (sw.t % 3 == 0) p.getWorld().playSound(next.toLocation(a.world), "block.heavy_core.step", 0.9f, 0.5f);
+        }
+        if (sw.spinning) {
+            sw.round += sw.spin;
+            if (sw.round >= Math.PI * 2) {   // every round hits again
+                sw.round -= Math.PI * 2;
+                sw.hit.clear();
+            }
+        }
+    }
+
+    /** Fully charged: it goes when it swings through the side from which it flies toward his cursor. @return gone. */
+    private boolean launch(Player p, HadalKnell.Anchor a, Swing sw) {
+        Vector eye = p.getEyeLocation().toVector(), dir = p.getEyeLocation().getDirection();
+        double leave = Math.atan2(dir.getZ(), dir.getX()) - Math.PI / 2;
+        double off = Math.abs(Math.IEEEremainder(sw.angle - leave, Math.PI * 2));
+        if (off > sw.spin * 0.6 && sw.t < s.spinTicks() + 24) return false;
+        var hit = a.world.rayTraceBlocks(p.getEyeLocation(), dir, 100, org.bukkit.FluidCollisionMode.NEVER, true);
+        Vector target = hit == null ? eye.add(dir.clone().multiply(100)) : hit.getHitPosition();
+        if (target.distance(a.pos) < 8) target = a.pos.clone().add(dir.clone().multiply(20));   // a wall right in front: just that way
+        hadal.startTow(a, p, target);
+        swingCd.put(p.getUniqueId(), System.currentTimeMillis() + s.swingCooldownMs());
+        heldFor.put(p.getUniqueId(), -40);
+        return true;
     }
 
     /**
@@ -249,5 +336,7 @@ public final class HadalMelee implements Listener {
         AttributeInstance kb = event.getPlayer().getAttribute(Attribute.KNOCKBACK_RESISTANCE);
         if (kb != null) kb.removeModifier(BALLAST);
         swings.remove(event.getPlayer().getUniqueId());
+        lastClick.remove(event.getPlayer().getUniqueId());
+        heldFor.remove(event.getPlayer().getUniqueId());
     }
 }

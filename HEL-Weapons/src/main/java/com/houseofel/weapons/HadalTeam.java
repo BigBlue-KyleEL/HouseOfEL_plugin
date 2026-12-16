@@ -64,6 +64,7 @@ public final class HadalTeam implements Listener {
                 continue;
             }
             List<Vector> pts = hadal.points(a, kyle);
+            Set<UUID> before = Set.copyOf(held);
             held.clear();
             for (Player p : a.world.getPlayers()) {
                 if (p.equals(kyle) || !p.isSneaking() || p.hasMetadata("NPC")) continue;
@@ -77,6 +78,13 @@ public final class HadalTeam implements Listener {
                     p.getWorld().playSound(p.getLocation(), "block.chain.place", 1f, 1f);
                     p.sendActionBar(net.kyori.adventure.text.Component.text("You caught the anchor - right click to throw it once",
                             net.kyori.adventure.text.format.TextColor.color(0x4696DC)));
+                    continue;
+                }
+                // a great throw: crouched close to him as it goes is enough, and nobody riding along slips off
+                double near = p.getLocation().distanceSquared(kyle.getLocation());
+                if ((a.swinging || a.tow) && near < 9 || a.tow && before.contains(p.getUniqueId()) && near < 400) {
+                    held.add(p.getUniqueId());
+                    hadal.safe(p);
                     continue;
                 }
                 for (int i = 1; i < pts.size(); i++) {
@@ -134,8 +142,11 @@ public final class HadalTeam implements Listener {
     private void moveHolders(Player kyle, Vector v) {
         for (UUID id : holders.getOrDefault(kyle.getUniqueId(), Set.of())) {
             Player h = Bukkit.getPlayer(id);
-            if (h == null) continue;
-            h.setVelocity(v);
+            if (h == null || h.equals(kyle) || h.getWorld() != kyle.getWorld()) continue;
+            Vector behind = kyle.getLocation().add(0, 1.1, 0).toVector().subtract(v.clone().normalize().multiply(1.6));
+            double gap = behind.distance(h.getLocation().add(0, 1.1, 0).toVector());
+            if (gap < 1) h.setVelocity(v);
+            else hadal.tug(h, behind, Math.min(2.9, v.length() + gap * 0.12));
             hadal.safe(h);
         }
     }

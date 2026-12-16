@@ -111,8 +111,8 @@ public final class NarashiTest {
         String which = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "all";
         if (!prefix.isEmpty() && !which.equals("all") && !which.startsWith(prefix)) which = prefix + which;
         World w = Bukkit.getWorlds().get(0);
-        // a sealed test spot: 40 blocks above spawn, away from anything built; chunk kept loaded while testing
-        Location base = w.getSpawnLocation().clone().add(0.5, 40, 0.5 + 48 * (runs++ % 6));   // each run its own row
+        // a sealed test spot: 90 blocks above spawn, away from anything built; chunk kept loaded while testing
+        Location base = w.getSpawnLocation().clone().add(0.5, 90, 0.5 + 48 * (runs++ % 6));   // each run its own row
         base.getChunk().addPluginChunkTicket(plugin);
         int n = 0;
         long delay = 0;

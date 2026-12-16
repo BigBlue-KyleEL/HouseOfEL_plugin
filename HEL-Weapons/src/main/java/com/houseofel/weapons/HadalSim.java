@@ -123,25 +123,60 @@ final class HadalSim {
         });
     }
 
-    /** Note 9: step aside while it comes at full speed. */
-    static void sling(NarashiTest.Ctx ctx, HadalKnell hadal) {
-        play(ctx, hadal, 160, s -> {
-            s.wall();
-            s.a.pos = ctx.at.toVector().add(new Vector(7, 1, 0));
-            s.a.face = new Vector(1, 0, 0);
-            s.a.state = HadalKnell.State.STUCK;
-            s.a.testPull = true;
-            boolean[] stepped = {false}, slung = {false};
-            for (int t = 45; t < 75; t++) {
+    /** 2026-12-16 note 3: held left click: spins, fills the marks, lets go toward the cursor, then drags him after it. */
+    static void tow(NarashiTest.Ctx ctx, HadalKnell hadal, HadalMelee melee) {
+        play(ctx, hadal, 260, s -> {
+            Location look = s.p.getLocation();
+            for (int c = 0; c < 9; c++) {   // nobody is online to load the way
+                for (int x = -1; x <= 1; x++) {
+                    ctx.at.getWorld().addPluginChunkTicket((ctx.at.getBlockX() >> 4) + x, (ctx.at.getBlockZ() >> 4) + c, org.bukkit.Bukkit.getPluginManager().getPlugin("HEL-Weapons"));
+                }
+            }
+            look.setYaw(0);      // +z, a little up
+            look.setPitch(-12);
+            s.p.teleport(look);
+            s.a.pos = ctx.at.toVector().add(new Vector(4, 0.2, 0));
+            s.a.state = HadalKnell.State.LYING;
+            for (int t = 0; t < 100; t += 5) ctx.later(t + 1, () -> hadal.attackHeld(s.p.getUniqueId(), !s.a.tow));
+            melee.startSwing(s.p);
+            double[] low = {0}, far = {0, 0, 0};
+            ctx.later(5, () -> low[0] = s.a.pos.getY() - ctx.at.getY());
+            ctx.later(45, () -> ctx.check(low[0] < 0.5 && s.a.swinging && s.a.pos.getY() > ctx.at.getY() + 0.8,
+                    "starts on the ground (" + BigBubble.round(low[0]) + "), keeps spinning while held"));
+            for (int t = 60; t < 250; t++) {
                 ctx.later(t, () -> {
-                    if (s.a.ripped && s.dist() < 6 && !stepped[0]) {
-                        stepped[0] = true;
-                        s.p.teleport(s.p.getLocation().add(0, 0, 2.5));
-                    }
-                    slung[0] |= s.a.slung;
+                    if (!s.a.tow) return;
+                    if (!s.a.towPull) far[0] = s.a.towFlown;
+                    far[1] = Math.max(far[1], s.a.towFlown);
+                    far[2] = Math.max(far[2], s.p.getLocation().distance(look));
                 });
             }
-            ctx.later(80, () -> ctx.check(stepped[0] && slung[0], "stepped aside: it shot past him (stepped " + stepped[0] + ", slung " + slung[0] + ", " + s.a.state + ")"));
+            ctx.later(252, () -> ctx.check(far[0] >= 18 && far[1] >= 95 && far[2] > 60, "let go by itself; flew " + Math.round(far[0])
+                    + " blocks before it took him, " + Math.round(far[1]) + " in all, dragged him " + Math.round(far[2])));
+        });
+    }
+
+    /** 2026-12-16 note 7: hauled to an anchor behind a 3-high wall: he gets over it. */
+    static void climb(NarashiTest.Ctx ctx, HadalKnell hadal) {
+        play(ctx, hadal, 200, s -> {
+            for (int y = 0; y < 3; y++) for (int z = -6; z <= 6; z++) s.block(4, y, z);
+            s.a.pos = ctx.at.toVector().add(new Vector(8.5, 0.15, 0));
+            s.a.face = new Vector(0, -1, 0);
+            s.a.state = HadalKnell.State.STUCK;
+            s.a.testPull = s.a.testSneak = true;
+            boolean[] there = {false};
+            int[] when = {0};
+            for (int t = 2; t < 150; t++) {
+                int k = t;
+                ctx.later(t, () -> {
+                    if (!there[0] && hadal.perch.on(s.a.owner)) {
+                        there[0] = true;
+                        when[0] = k;
+                    }
+                });
+            }
+            ctx.later(152, () -> ctx.check(there[0], "over the wall and onto the anchor (" + when[0] + " ticks, now "
+                    + s.p.getLocation().toVector().subtract(ctx.at.toVector()) + ", " + s.a.bends.size() + " bends)"));
         });
     }
 

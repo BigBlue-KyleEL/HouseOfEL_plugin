@@ -286,9 +286,10 @@ hadal:
       swing-ticks: 26           # his arm swing (a normal item: 6)
       attack-speed-hand: 0.6    # swings a second the game allows; a little slower than melee's cooldowns, so every
       attack-speed-out: 0.29    #   swing he sees is a hit (Heavy Bash / Wrecking Swing)
-    chain-length: 16            # Kyle 2026-10-13: past this a slingshot drags him; wrapping uses it up
-    throw-chain-length: 64      # a thrown anchor may take this much
+    chain-length: 16            # Kyle 2026-10-13: past this a heavy mob running off with it drags him; wrapping uses it up
+    throw-chain-length: 50      # the farthest a thrown anchor gets (Kyle 2026-12-16)
     pull: {ramp-ticks: 50, min-speed: 0.12, max-speed: 1.15, rip-speed: 1.5, catch-radius: 1.3}   # rip-speed: torn loose from a wall / the ground
+    tow: {range: 100, free-blocks: 20, start-speed: 0.95, speed: 1.9}   # the great throw (held left click, anchor out): blocks it flies, how far before it drags him, blocks a tick
     impact: {base: 3, per-charge: 4, per-block-fallen: 0.4}
     return-strike: {base: 2}    # up to damage-cap at full speed
     damage-cap: 9               # below Narashi's top burst (Big Bubble explosion 10)
@@ -306,7 +307,7 @@ hadal:
     carrier-throw-speed: 1.2
   melee:                        # left click: Heavy Bash (in hand) / Wrecking Swing (anchor out); Ballast passive
     heavy-bash: {damage: 9, reach: 4, arc-degrees: 120, cooldown-ms: 1500, knockback: 1.2, windup-ticks: 9}   # lands when the swing comes down
-    wrecking-swing: {radius: 5, ticks: 26, damage: 7, knockback: 1.1, cooldown-ms: 3300}
+    wrecking-swing: {radius: 5, ticks: 26, damage: 7, knockback: 1.1, cooldown-ms: 3300, hold-seconds: 3, hold-radius: 6.5, hold-damage: 4}   # hold-*: left click held: spins until full, then the great throw
     pressure-per-hit: 5         # per mob, up to 5 a swing
     ballast: {enabled: true, damage-reduction: 0.15}   # anchor in hand: knockback immunity + 15% less damage
   f-key:                        # F: Breakwater (anchor in hand, plants it) / Ship's Bell (anchor out); sneak + F = Kraken's Maw

@@ -53,27 +53,6 @@ public final class AnchorFx {
         return c.add(new Vector(0, 0.35 + 0.65 * Math.abs(Math.min(0, face.getY())), 0));
     }
 
-    /** Segments cut into pieces of about 2 blocks that hang down in between, never into the ground. */
-    private static List<Vector> sagged(World w, List<Vector> pts, double slack) {
-        if (slack < 0.02) return pts;
-        List<Vector> out = new ArrayList<>();
-        out.add(pts.get(0));
-        for (int i = 1; i < pts.size(); i++) {
-            Vector a = pts.get(i - 1), b = pts.get(i);
-            double len = a.distance(b), sag = slack * Math.min(1.4, len * 0.11);
-            int k = (int) Math.min(12, Math.max(1, Math.round(len / 2)));
-            for (int q = 1; q < k; q++) {
-                double t = q / (double) k;
-                Vector v = a.clone().multiply(1 - t).add(b.clone().multiply(t));
-                Vector low = v.clone().setY(v.getY() - sag * 4 * t * (1 - t));
-                for (int c = 0; c < 4 && !low.toLocation(w).getBlock().isPassable(); c++) low.add(v).multiply(0.5);
-                out.add(low);
-            }
-            out.add(b);
-        }
-        return out;
-    }
-
     public enum Pose { FLY, STUCK, LIE }
 
     private final Plugin plugin;
@@ -103,7 +82,70 @@ public final class AnchorFx {
         private final List<ItemDisplay> links = new ArrayList<>(), rings = new ArrayList<>();
         private final List<Piece> pieces = new ArrayList<>(), ringPieces = new ArrayList<>();
 
+        /** The hanging chain, one entry a node: offset from the tight line, its speed, where the tight line was. */
+        private final List<Vector[]> rope = new ArrayList<>();
+
         private Drawn() {
+        }
+
+        /**
+         * The chain with weight (Kyle 2026-12-16: "could be improved more"): between the points it is held at, its nodes
+         * hang down as far as the spare length allows, lie on the ground, and lag behind when the line moves, so it
+         * swings. {@code slack} 0 = pulled tight; {@code capacity} = its length (the nearer he is, the more hangs loose).
+         */
+        private List<Vector> hang(World w, List<Vector> pts, double slack, double capacity) {
+            double total = 0;
+            for (int i = 1; i < pts.size(); i++) total += pts.get(i - 1).distance(pts.get(i));
+            double spare = total >= capacity ? 0 : 0.5 * Math.sqrt(capacity * capacity - total * total);
+            List<Vector> out = new ArrayList<>();
+            out.add(pts.get(0));
+            int n = 0;
+            for (int i = 1; i < pts.size(); i++) {
+                Vector a = pts.get(i - 1), b = pts.get(i);
+                double len = a.distance(b);
+                double deep = slack * Math.max(Math.min(1.2, len * 0.11), Math.min(3, spare * len / Math.max(1, total) * 0.8));
+                int k = (int) Math.min(40, Math.max(1, Math.round(len / 1.4)));
+                for (int q = 1; q < k; q++, n++) {
+                    double t = q / (double) k, most = deep * 4 * t * (1 - t);
+                    Vector base = a.clone().multiply(1 - t).add(b.clone().multiply(t));
+                    if (n == rope.size()) rope.add(new Vector[]{new Vector(), new Vector(), base.clone()});
+                    Vector[] r = rope.get(n);
+                    Vector off = r[0], v = r[1], shift = base.clone().subtract(r[2]);
+                    r[2] = base.clone();
+                    if (shift.lengthSquared() > 9) shift.zero();
+                    double loose = 0.05 + 0.5 * Math.min(1, most);
+                    off.subtract(shift.multiply(Math.min(0.7, loose)));                 // it lags behind the moving line
+                    v.setY(v.getY() - 0.07).multiply(0.82);
+                    off.add(v);
+                    double h = Math.hypot(off.getX(), off.getZ());
+                    if (h > 1e-6) {
+                        double keep = Math.min(h, loose) / h * 0.84;                    // and swings back under it
+                        off.setX(off.getX() * keep).setZ(off.getZ() * keep);
+                    }
+                    if (off.getY() < -most) {
+                        off.setY(off.getY() + (-most - off.getY()) * 0.5);              // the rest is pulled up, not snapped up
+                        v.setY(0);
+                    }
+                    if (off.getY() > 0.4) off.setY(0.4);
+                    Vector at = base.clone().add(off);
+                    for (int c = 0; c < 4; c++) {                                       // it lies on what is under it
+                        var block = at.toLocation(w).getBlock();
+                        if (block.isPassable()) break;
+                        double top = block.getBoundingBox().getMaxY() + 0.09;
+                        if (top > base.getY() + 0.01) {                                 // a wall, not a floor: stay on the line
+                            at = base.clone();
+                            break;
+                        }
+                        if (at.getY() >= top) break;
+                        at.setY(top);
+                    }
+                    off.copy(at.clone().subtract(base));
+                    out.add(at);
+                }
+                out.add(b);
+            }
+            while (rope.size() > n) rope.remove(rope.size() - 1);
+            return out;
         }
 
         /**
@@ -159,8 +201,8 @@ public final class AnchorFx {
          * The chain along {@code pts} (ring, bends, looped mobs, his hand), drawn with {@code slack} 0..1 (it sags until
          * he pulls it taut), and a loop of it round every mob in {@code loops}.
          */
-        public void chain(World w, List<Vector> pts, double slack, List<Loop> loops) {
-            List<Vector> line = sagged(w, pts, slack);
+        public void chain(World w, List<Vector> pts, double slack, List<Loop> loops, double capacity) {
+            List<Vector> line = hang(w, pts, slack, capacity);
             int n = 0, m = 0;
             for (int i = 1; i < line.size(); i++) {
                 Vector a = line.get(i - 1), d = line.get(i).clone().subtract(a);
@@ -169,12 +211,12 @@ public final class AnchorFx {
                 d.multiply(1 / len);
                 int k = (int) Math.max(1, Math.round(len));
                 double seg = len / k;
-                for (int q = 0; q < k && n < 64; q++) {
+                for (int q = 0; q < k && n < 110; q++) {
                     Location at = a.clone().add(d.clone().multiply((q + 0.5) * seg)).toLocation(w);
                     if (link(links, n, at, "hel_weapons:fx/hadal_chain", turned(d, 0.9, seg * 1.02))) n++;
                 }
                 int kb = (int) Math.max(1, Math.ceil(len / 2 - 0.05));
-                for (int q = 0; q < kb && m < 28; q++) {
+                for (int q = 0; q < kb && m < 52; q++) {
                     Location at = a.clone().add(d.clone().multiply((q + 0.5) * len / kb)).toLocation(w);
                     Vector up = d.getY() < 0 ? d.clone().multiply(-1) : d;
                     int step = (int) Math.round(Math.toDegrees(Math.asin(Math.min(1, up.getY()))) / 15);
@@ -198,6 +240,7 @@ public final class AnchorFx {
         }
 
         private boolean link(List<ItemDisplay> list, int n, Location at, String model, Transformation t) {
+            if (!at.isChunkLoaded()) return false;
             List<Player> j = viewers(at, false);
             ItemDisplay l = n < list.size() ? list.get(n) : null;
             if (l != null && (!l.isValid() || l.getWorld() != at.getWorld())) {
@@ -219,7 +262,7 @@ public final class AnchorFx {
         }
 
         private boolean piece(List<Piece> list, int n, Location at, String entity, double scale) {
-            if (!WeaponFxEvent.listened()) return false;
+            if (!WeaponFxEvent.listened() || !at.isChunkLoaded()) return false;
             List<Player> b = viewers(at, true);
             if (b.isEmpty()) return false;
             Piece old = n < list.size() ? list.get(n) : null;
@@ -258,6 +301,7 @@ public final class AnchorFx {
             trim(rings, 0);
             trimPieces(pieces, 0);
             trimPieces(ringPieces, 0);
+            rope.clear();
             if (bedrock != null) endCarrier(bedrock);
             bedrock = null;
         }

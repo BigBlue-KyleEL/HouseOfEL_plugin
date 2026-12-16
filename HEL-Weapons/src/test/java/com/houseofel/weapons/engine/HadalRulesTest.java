@@ -12,8 +12,9 @@ class HadalRulesTest {
         assertEquals(1, HadalRules.stage(100, 700, 1800), "tap = light");
         assertEquals(2, HadalRules.stage(700, 700, 1800));
         assertEquals(3, HadalRules.stage(5000, 700, 1800), "long hold = far");
-        assertEquals(180, HadalRules.steer(0.5, 3), 1e-9, "slow: follows him");
-        assertEquals(2.5, HadalRules.steer(1.5, 5), 1e-9, "fast and close: he can step aside");
+        assertEquals(0, HadalRules.marks(0, 700, 1800), 1e-9);
+        assertEquals(2, HadalRules.marks(700, 700, 1800), 1e-9, "medium = both chains filled");
+        assertEquals(3, HadalRules.marks(9000, 700, 1800), 1e-9, "far = the anchor too");
         assertEquals(0.3, HadalRules.pullSpeed(0, 30, 0.3, 1.6), 1e-9);
         assertEquals(1.6, HadalRules.pullSpeed(60, 30, 0.3, 1.6), 1e-9, "ramps up while held");
     }

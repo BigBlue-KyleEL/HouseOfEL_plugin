@@ -295,7 +295,13 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         HadalMelee hadalMelee = new HadalMelee(this, HadalMelee.Settings.from(section(had, "melee")), hadal, sweep, bubbleFx);
         pm.registerEvents(hadalMelee, this);
         narashiTest.add("hadal-pull", ctx -> HadalSim.pull(ctx, hadal));
-        narashiTest.add("hadal-sling", ctx -> HadalSim.sling(ctx, hadal));
+        // what the client mod tells us (0.3.7+): one byte, 1 = left click is down, 0 = up
+        getServer().getMessenger().registerIncomingPluginChannel(this, ClientChannel.INPUT,
+                (channelName, player, data) -> {
+                    if (data.length > 0) hadal.attackHeld(player.getUniqueId(), data[0] == 1);
+                });
+        narashiTest.add("hadal-tow", ctx -> HadalSim.tow(ctx, hadal, hadalMelee));
+        narashiTest.add("hadal-climb", ctx -> HadalSim.climb(ctx, hadal));
         narashiTest.add("hadal-wrap", ctx -> HadalSim.wrap(ctx, hadal));
         narashiTest.add("hadal-perch", ctx -> HadalSim.perch(ctx, hadal));
         narashiTest.add("hadal-far", ctx -> HadalSim.far(ctx, hadal));
@@ -460,6 +466,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
         if (channel != null) channel.unregister();
+        getServer().getMessenger().unregisterIncomingPluginChannel(this);
     }
 
     private static org.bukkit.configuration.ConfigurationSection section(org.bukkit.configuration.ConfigurationSection parent,

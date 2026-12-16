@@ -12,9 +12,12 @@ public final class HadalRules {
         return heldMs >= farMs ? 3 : heldMs >= mediumMs ? 2 : 1;
     }
 
-    /** Degrees the returning anchor can turn this tick: a slow one follows him, a fast one close by can't (slingshot). */
-    public static double steer(double speed, double distance) {
-        return speed < 0.8 ? 180 : distance > 8 ? 14 : 2.5;
+    /** The three charge marks (chain, chain, anchor), 0..3: one per throw stage, filling as he holds. */
+    public static double marks(long heldMs, long mediumMs, long farMs) {
+        double light = mediumMs * 0.4;
+        if (heldMs < light) return heldMs / light;
+        if (heldMs < mediumMs) return 1 + (heldMs - light) / (mediumMs - light);
+        return Math.min(3, 2 + (heldMs - mediumMs) / (double) (farMs - mediumMs));
     }
 
     /** Pull speed ramps up the longer the pull is held. */

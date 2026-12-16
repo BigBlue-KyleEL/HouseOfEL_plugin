@@ -30,6 +30,8 @@ import java.nio.charset.StandardCharsets;
  */
 public final class ClientChannel {
     public static final String CHANNEL = "houseofel:weapon";
+    /** Client mod -> server (0.3.7+): one byte while the Hadal Knell is in hand, 1 = left click held, 0 = let go. */
+    public static final String INPUT = "houseofel:weapon_input";
     public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5, OP_CAMERA = 6, OP_THUMP = 7;
 
     /** Op 7: a camera kick, strength 0..1. */
