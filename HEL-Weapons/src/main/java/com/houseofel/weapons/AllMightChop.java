@@ -53,7 +53,7 @@ public final class AllMightChop implements Listener {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getBoolean("enabled", true), (int) Math.round(c.getDouble("max-stance-seconds", 3.9) * 20),
-                    c.getDouble("damage-cap", 39), c.getDouble("radius", 3.9), c.getDouble("slam-distance", 3),
+                    c.getDouble("damage-cap", 39), c.getDouble("radius", 6), c.getDouble("slam-distance", 3),
                     c.getDouble("knockback", 0.9), c.getLong("cooldown-ms", 9000),
                     c.getDouble("impact-width", 9));
         }

@@ -249,7 +249,7 @@ ducky:
     enabled: true
     max-stance-seconds: 3.9     # proposed in the kit; slams on its own then
     damage-cap: 39              # the Chop deals what he took in the stance (no base damage), at most this
-    radius: 3.9
+    radius: 6                   # damage area (was 3.9; Kyle 2026-12-16, to match the wide impact)
     slam-distance: 3            # impact point in front of him
     impact-width: 9             # how far the shockwave's dirt and ring roll out (look only, 2026-12-15; damage = radius)
     knockback: 0.9

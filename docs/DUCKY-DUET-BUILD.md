@@ -166,3 +166,5 @@ Bedrock viewers see the giant leek for the first time (`leek_rise`, `leek_slam`,
 - Impact wider: dirt jumps along the leek and 3.6 blocks to both sides, then a shockwave rolls out to `chop.impact-width`
   (9 blocks) over 9 ticks, following the ground, with rings and 12 bigger bolts. Look only: damage stays `radius` 3.9.
 - Bedrock's leek lay flat: the sprite's quarter turn had the wrong sign (+45 -> -45).
+
+2026-12-16: Chop damage radius 3.9 -> 6 (Kyle), to match the 9-block impact look.
