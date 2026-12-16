@@ -16,7 +16,8 @@ base {
 // 0.3.4: the Chop camera sits twice as far back and pulls out to 3.5x while the leek grows (CameraDistanceMixin)
 // 0.3.5: Hadal Knell dragged / bashed with weight (HadalHold), camera kick on heavy impacts (op 7, Thump)
 // 0.3.6: KyutiCorgi's Wind Gauge bar (op 8, WindHud); miriyoku's voxel scythe (WeaponModels)
-version = "0.3.6"
+// 0.3.7: Hadal Knell: held left click is told to the server, one click = one hit (HadalInput)
+version = "0.3.7"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }

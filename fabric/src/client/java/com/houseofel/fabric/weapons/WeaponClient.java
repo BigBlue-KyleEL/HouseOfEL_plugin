@@ -171,6 +171,7 @@ public final class WeaponClient {
             else if (p.op() == 7) Thump.kick(p.a());
         });
         ChopCamera.init();
+        HadalInput.init();
         ClientPlayNetworking.registerGlobalReceiver(SpikeTpPayload.TYPE, (p, ctx) -> {
             String clip = p.clip();
             if (clip.equals("swing")) clip = SPIKE_SIDE.merge(p.entityId(), 1, (a, b) -> 1 - a) == 0 ? "swing_right" : "swing_left";
