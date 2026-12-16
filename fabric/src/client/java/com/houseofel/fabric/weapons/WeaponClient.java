@@ -51,7 +51,8 @@ public final class WeaponClient {
      * op 4: Pact link (VarInt entity id, byte cubes = a (0 removes it), byte form);
      * op 5: Pact pulse (VarInt from entity id, VarInt to entity id = a, byte form, byte travel ticks = b);
      * op 6: camera (byte mode = a: 1 third person for ducky's Chop stance, 0 back to his own; ChopCamera);
-     * op 7: a heavy thud near him (byte strength 0..100 = a; Thump).
+     * op 7: a heavy thud near him (byte strength 0..100 = a; Thump);
+     * op 8: KyutiCorgi's Wind Gauge (float value = x, float max = y, byte 1 while Eye of the Storm runs; max 0 hides it).
      * Unknown ops (a newer server) are skipped whole.
      */
     public record WeaponPayload(byte op, int entityId, String clip, float x, float y, float z, boolean eclipse, int a, int b)
@@ -67,7 +68,7 @@ public final class WeaponClient {
                     if (p.op == 1) {
                         buf.writeVarInt(p.entityId);
                         buf.writeUtf(p.clip);
-                    } else if (p.op == 3) {
+                    } else if (p.op == 3 || p.op == 8) {
                         buf.writeFloat(p.x);
                         buf.writeFloat(p.y);
                         buf.writeByte(p.eclipse ? 1 : 0);
@@ -93,7 +94,7 @@ public final class WeaponClient {
                     byte op = buf.readByte();
                     if (op == 1) return new WeaponPayload(op, buf.readVarInt(), buf.readUtf(), 0, 0, 0, false);
                     if (op == 2) return new WeaponPayload(op, 0, "", buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readByte() != 0);
-                    if (op == 3) return new WeaponPayload(op, 0, "", buf.readFloat(), buf.readFloat(), 0, buf.readByte() != 0);
+                    if (op == 3 || op == 8) return new WeaponPayload(op, 0, "", buf.readFloat(), buf.readFloat(), 0, buf.readByte() != 0);
                     if (op == 4) {
                         int id = buf.readVarInt(), cubes = buf.readByte();
                         return new WeaponPayload(op, id, "", 0, 0, 0, buf.readByte() != 0, cubes, 0);
@@ -163,6 +164,7 @@ public final class WeaponClient {
             if (p.op() == 1) play(p.entityId(), p.clip());
             else if (p.op() == 2) EclipseTransform.spark(p.x(), p.y(), p.z(), p.eclipse());
             else if (p.op() == 3) UmbraHud.update(p.x(), p.y(), p.eclipse());
+            else if (p.op() == 8) WindHud.update(p.x(), p.y(), p.eclipse());   // KyutiCorgi's Wind Gauge
             else if (p.op() == 4) PactLinks.link(p.entityId(), p.a(), p.eclipse());
             else if (p.op() == 5) PactLinks.pulse(p.entityId(), p.a(), p.eclipse(), p.b());
             else if (p.op() == 6) ChopCamera.apply(p.a());
@@ -178,6 +180,7 @@ public final class WeaponClient {
             CURRENT.clear();
             SPIKE_SIDE.clear();
             UmbraHud.clear();
+            WindHud.clear();
             PactLinks.clear();
         });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) -> dispatcher.register(
@@ -187,6 +190,7 @@ public final class WeaponClient {
                         .then(Grip.command())));
         EclipseTransform.init();
         UmbraHud.init();
+        WindHud.init();
         PactLinks.init();
     }
 
