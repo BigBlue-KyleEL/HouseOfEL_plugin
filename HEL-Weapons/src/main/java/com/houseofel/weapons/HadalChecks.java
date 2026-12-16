@@ -34,7 +34,8 @@ final class HadalChecks {
             var stack = items.create(knell, knell.form(form).orElseThrow());
             var swing = HadalKnell.ARM_SWING.isEmpty() ? null : stack.getData(HadalKnell.ARM_SWING.get(0));
             var use = stack.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE);
-            ctx.check(swing != null && swing.duration() >= 20 && use != null, "form " + form + ": slow swing ("
+            ctx.check(swing != null && swing.duration() >= 20 && use != null
+                    && stack.hasData(io.papermc.paper.datacomponent.DataComponentTypes.MINIMUM_ATTACK_CHARGE), "form " + form + ": slow swing ("
                     + (swing == null ? "none" : swing.duration() + " ticks") + "), hold = " + (use == null ? "none" : use.animation()));
             ctx.check(items.read(stack).map(h -> h.isForm(form)).orElse(false), "form " + form + " reads back");
         }

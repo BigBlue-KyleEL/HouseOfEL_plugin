@@ -9,9 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class HadalRulesTest {
     @Test
     void throwAndPull() {
-        assertEquals(0.8, HadalRules.throwSpeed(100, 250, 1000, 0.8, 1.8), 1e-9, "tap = short throw");
-        assertEquals(1.3, HadalRules.throwSpeed(500, 250, 1000, 0.8, 1.8), 1e-9);
-        assertEquals(1.8, HadalRules.throwSpeed(5000, 250, 1000, 0.8, 1.8), 1e-9);
+        assertEquals(1, HadalRules.stage(100, 700, 1800), "tap = light");
+        assertEquals(2, HadalRules.stage(700, 700, 1800));
+        assertEquals(3, HadalRules.stage(5000, 700, 1800), "long hold = far");
+        assertEquals(180, HadalRules.steer(0.5, 3), 1e-9, "slow: follows him");
+        assertEquals(2.5, HadalRules.steer(1.5, 5), 1e-9, "fast and close: he can step aside");
         assertEquals(0.3, HadalRules.pullSpeed(0, 30, 0.3, 1.6), 1e-9);
         assertEquals(1.6, HadalRules.pullSpeed(60, 30, 0.3, 1.6), 1e-9, "ramps up while held");
     }

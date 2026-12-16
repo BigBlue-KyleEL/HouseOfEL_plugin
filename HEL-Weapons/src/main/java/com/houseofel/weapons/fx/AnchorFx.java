@@ -28,8 +28,8 @@ import java.util.Map;
 /**
  * The Hadal Knell out of his hand, as a real 3D anchor (tools/weapons/make_anchor3d.py; Kyle 2026-12-14: rusted, chunky,
  * as big as the character). Java: an item_display turned crown first along its flight, plus one display a block of
- * chain. Bedrock: the pack's anchor3d_&lt;fly|stuck|lie&gt; entity on a carrier (an entity there only turns by yaw, so each
- * pose is its own entity); its chain stays the textured particle quads.
+ * chain. Bedrock: the pack's anchor3d_&lt;p0..p6|lie&gt; entity on a carrier (an entity there only turns by yaw, so every 30
+ * degrees of pitch is its own entity), and its chain is chain3d_0..6 the same way (2 blocks a piece, every 15 degrees).
  */
 public final class AnchorFx {
     /** Drawn size (the model is 2.4 blocks tall at 1). */
@@ -37,7 +37,42 @@ public final class AnchorFx {
     /** Ring and crown tip, blocks from the model's centre at SCALE. */
     private static final double RING = 14 / 16.0 * SCALE, TIP = 21 / 16.0 * SCALE;
     /** How deep the crown bites in. */
-    private static final double BITE = 0.45;
+    private static final double BITE = 0.85;
+
+    /** A loop of chain round a mob. */
+    public record Loop(Vector at, double radius) {
+    }
+
+    private record Piece(TextDisplay e, String entity) {
+    }
+
+    /** Where he can stand on an anchor stuck at {@code pos} with its crown pointing along {@code face}. */
+    public static Vector perch(Vector pos, Vector face) {
+        Vector c = pos.clone().subtract(face.clone().multiply(TIP - BITE));
+        if (face.getY() > 0.8) return c.subtract(new Vector(0, 0.9, 0));                  // in a ceiling: on the ring
+        return c.add(new Vector(0, 0.35 + 0.65 * Math.abs(Math.min(0, face.getY())), 0));
+    }
+
+    /** Segments cut into pieces of about 2 blocks that hang down in between, never into the ground. */
+    private static List<Vector> sagged(World w, List<Vector> pts, double slack) {
+        if (slack < 0.02) return pts;
+        List<Vector> out = new ArrayList<>();
+        out.add(pts.get(0));
+        for (int i = 1; i < pts.size(); i++) {
+            Vector a = pts.get(i - 1), b = pts.get(i);
+            double len = a.distance(b), sag = slack * Math.min(1.4, len * 0.11);
+            int k = (int) Math.min(12, Math.max(1, Math.round(len / 2)));
+            for (int q = 1; q < k; q++) {
+                double t = q / (double) k;
+                Vector v = a.clone().multiply(1 - t).add(b.clone().multiply(t));
+                Vector low = v.clone().setY(v.getY() - sag * 4 * t * (1 - t));
+                for (int c = 0; c < 4 && !low.toLocation(w).getBlock().isPassable(); c++) low.add(v).multiply(0.5);
+                out.add(low);
+            }
+            out.add(b);
+        }
+        return out;
+    }
 
     public enum Pose { FLY, STUCK, LIE }
 
@@ -51,6 +86,10 @@ public final class AnchorFx {
         this.viewRange = viewRange;
     }
 
+    public SeaDome dome(Location at, double radius) {
+        return new SeaDome(this, plugin, at, radius);
+    }
+
     public Drawn drawn() {
         return new Drawn();
     }
@@ -61,7 +100,8 @@ public final class AnchorFx {
         private TextDisplay bedrock;
         private String bedrockPose = "";
         private Vector lastFace = new Vector(0, -1, 0);
-        private final List<ItemDisplay> links = new ArrayList<>();
+        private final List<ItemDisplay> links = new ArrayList<>(), rings = new ArrayList<>();
+        private final List<Piece> pieces = new ArrayList<>(), ringPieces = new ArrayList<>();
 
         private Drawn() {
         }
@@ -99,8 +139,8 @@ public final class AnchorFx {
 
         private void bedrock(Location at, Vector face, Pose pose, List<Player> viewers) {
             if (!WeaponFxEvent.listened()) return;
-            // stuck into a wall reads as "flying": crown level, not down
-            String p = pose == Pose.LIE ? "lie" : pose == Pose.STUCK && face.getY() < -0.55 ? "stuck" : "fly";
+            double pitch = Math.toDegrees(Math.asin(Math.max(-1, Math.min(1, face.getY()))));
+            String p = pose == Pose.LIE ? "lie" : "p" + Math.round((pitch + 90) / 30);
             Location l = at.clone();
             l.setYaw(Math.hypot(face.getX(), face.getZ()) < 0.05 ? (bedrock == null ? 0 : bedrock.getYaw()) : VoidFx.yaw(face));
             l.setPitch(0);
@@ -110,55 +150,97 @@ public final class AnchorFx {
                 return;
             }
             TextDisplay old = bedrock;
-            bedrock = null;
-            if (!viewers.isEmpty()) {
-                bedrock = l.getWorld().spawn(l, TextDisplay.class, e -> {
-                    e.setPersistent(false);
-                    e.setVisibleByDefault(false);
-                    e.setText("");
-                    e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
-                    e.setTeleportDuration(1);
-                    e.addScoreboardTag("hel_weapons_carrier");
-                    WeaponFxEvent.fire(Map.of("type", "carrier", "uuid", e.getUniqueId(), "entity", "hel_weapons:anchor3d_" + p, "scale", SCALE));
-                });
-                bedrockPose = p;
-                for (Player v : viewers) v.showEntity(plugin, bedrock);
-            }
+            bedrock = viewers.isEmpty() ? null : carrier(l, "hel_weapons:anchor3d_" + p, SCALE, viewers);
+            bedrockPose = p;
             if (old != null) endCarrier(old);
         }
 
-        /** Java's chain: one block of links per display along {@code pts} (ring, bends, his hand). */
-        public void chain(World w, List<Vector> pts) {
-            int n = 0;
-            for (int i = 1; i < pts.size(); i++) {
-                Vector a = pts.get(i - 1), d = pts.get(i).clone().subtract(a);
+        /**
+         * The chain along {@code pts} (ring, bends, looped mobs, his hand), drawn with {@code slack} 0..1 (it sags until
+         * he pulls it taut), and a loop of it round every mob in {@code loops}.
+         */
+        public void chain(World w, List<Vector> pts, double slack, List<Loop> loops) {
+            List<Vector> line = sagged(w, pts, slack);
+            int n = 0, m = 0;
+            for (int i = 1; i < line.size(); i++) {
+                Vector a = line.get(i - 1), d = line.get(i).clone().subtract(a);
                 double len = d.length();
                 if (len < 0.05) continue;
                 d.multiply(1 / len);
                 int k = (int) Math.max(1, Math.round(len));
                 double seg = len / k;
-                for (int q = 0; q < k && n < 40; q++) {
+                for (int q = 0; q < k && n < 64; q++) {
                     Location at = a.clone().add(d.clone().multiply((q + 0.5) * seg)).toLocation(w);
-                    ItemDisplay l = n < links.size() ? links.get(n) : null;
-                    if (l != null && (!l.isValid() || l.getWorld() != w)) {
-                        l.remove();
-                        l = null;
-                    }
-                    if (l == null) {
-                        if (viewers(at, false).isEmpty()) return;
-                        l = display(at, "hel_weapons:fx/hadal_chain", 1);
-                        if (n < links.size()) links.set(n, l);
-                        else links.add(l);
-                    }
-                    l.teleport(at);
-                    l.setInterpolationDelay(0);
-                    l.setInterpolationDuration(1);
-                    l.setTransformation(turned(d, 0.9, seg * 1.02));
-                    show(l, viewers(at, false));
-                    n++;
+                    if (link(links, n, at, "hel_weapons:fx/hadal_chain", turned(d, 0.9, seg * 1.02))) n++;
+                }
+                int kb = (int) Math.max(1, Math.ceil(len / 2 - 0.05));
+                for (int q = 0; q < kb && m < 28; q++) {
+                    Location at = a.clone().add(d.clone().multiply((q + 0.5) * len / kb)).toLocation(w);
+                    Vector up = d.getY() < 0 ? d.clone().multiply(-1) : d;
+                    int step = (int) Math.round(Math.toDegrees(Math.asin(Math.min(1, up.getY()))) / 15);
+                    at.setYaw(step == 6 ? 0 : VoidFx.yaw(up));
+                    if (piece(pieces, m, at, "hel_weapons:chain3d_" + step, 1)) m++;
                 }
             }
-            while (links.size() > n) links.remove(links.size() - 1).remove();
+            trim(links, n);
+            trimPieces(pieces, m);
+            n = 0;
+            m = 0;
+            for (Loop l : loops) {
+                Location at = l.at().toLocation(w);
+                double k = l.radius() / (9 / 16.0);
+                if (link(rings, n, at, "hel_weapons:fx/hadal_ring", new Transformation(new Vector3f(), new Quaternionf(),
+                        new Vector3f((float) k, (float) Math.min(1.2, k), (float) k), new Quaternionf()))) n++;
+                if (piece(ringPieces, m, at, "hel_weapons:chain3d_ring", k)) m++;
+            }
+            trim(rings, n);
+            trimPieces(ringPieces, m);
+        }
+
+        private boolean link(List<ItemDisplay> list, int n, Location at, String model, Transformation t) {
+            List<Player> j = viewers(at, false);
+            ItemDisplay l = n < list.size() ? list.get(n) : null;
+            if (l != null && (!l.isValid() || l.getWorld() != at.getWorld())) {
+                l.remove();
+                l = null;
+            }
+            if (l == null) {
+                if (j.isEmpty()) return false;
+                l = display(at, model, 1);
+                if (n < list.size()) list.set(n, l);
+                else list.add(l);
+            }
+            l.teleport(at);
+            l.setInterpolationDelay(0);
+            l.setInterpolationDuration(1);
+            l.setTransformation(t);
+            show(l, j);
+            return true;
+        }
+
+        private boolean piece(List<Piece> list, int n, Location at, String entity, double scale) {
+            if (!WeaponFxEvent.listened()) return false;
+            List<Player> b = viewers(at, true);
+            if (b.isEmpty()) return false;
+            Piece old = n < list.size() ? list.get(n) : null;
+            if (old != null && old.e().isValid() && old.e().getWorld() == at.getWorld() && old.entity().equals(entity)) {
+                old.e().teleport(at);
+                show(old.e(), b);
+                return true;
+            }
+            if (old != null) endCarrier(old.e());
+            Piece now = new Piece(carrier(at, entity, scale, b), entity);
+            if (n < list.size()) list.set(n, now);
+            else list.add(now);
+            return true;
+        }
+
+        private void trim(List<ItemDisplay> list, int n) {
+            while (list.size() > n) list.remove(list.size() - 1).remove();
+        }
+
+        private void trimPieces(List<Piece> list, int n) {
+            while (list.size() > n) endCarrier(list.remove(list.size() - 1).e());
         }
 
         private void show(Entity e, List<Player> viewers) {
@@ -172,8 +254,10 @@ public final class AnchorFx {
 
         public void remove() {
             dropJava();
-            links.forEach(Entity::remove);
-            links.clear();
+            trim(links, 0);
+            trim(rings, 0);
+            trimPieces(pieces, 0);
+            trimPieces(ringPieces, 0);
             if (bedrock != null) endCarrier(bedrock);
             bedrock = null;
         }
@@ -201,7 +285,22 @@ public final class AnchorFx {
         for (Player v : viewers(at, false)) v.spawnParticle(Particle.BLOCK, at, n, spread, 0.1, spread, speed, data);
     }
 
-    private ItemDisplay display(Location at, String model, int glide) {
+    /** A Bedrock-only carrier drawn as the pack's {@code entity}. */
+    TextDisplay carrier(Location at, String entity, double scale, List<Player> viewers) {
+        TextDisplay d = at.getWorld().spawn(at, TextDisplay.class, e -> {
+            e.setPersistent(false);
+            e.setVisibleByDefault(false);
+            e.setText("");
+            e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+            e.setTeleportDuration(1);
+            e.addScoreboardTag("hel_weapons_carrier");
+            WeaponFxEvent.fire(Map.of("type", "carrier", "uuid", e.getUniqueId(), "entity", entity, "scale", scale));
+        });
+        for (Player v : viewers) v.showEntity(plugin, d);
+        return d;
+    }
+
+    ItemDisplay display(Location at, String model, int glide) {
         ItemStack stack = new ItemStack(Material.PAPER);
         ItemMeta meta = stack.getItemMeta();
         meta.setItemModel(NamespacedKey.fromString(model));
@@ -219,12 +318,12 @@ public final class AnchorFx {
         });
     }
 
-    private static void endCarrier(Entity carrier) {
+    static void endCarrier(Entity carrier) {
         carrier.remove();
         WeaponFxEvent.fire(Map.of("type", "carrier_end", "uuid", carrier.getUniqueId()));
     }
 
-    private List<Player> viewers(Location at, boolean bedrock) {
+    List<Player> viewers(Location at, boolean bedrock) {
         List<Player> out = new ArrayList<>(2);
         for (Player v : at.getWorld().getPlayers()) {
             if (platforms.isBedrock(v) == bedrock && v.getLocation().distanceSquared(at) <= viewRange * viewRange) out.add(v);

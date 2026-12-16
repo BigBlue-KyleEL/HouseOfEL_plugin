@@ -276,7 +276,14 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         narashiTest.add("hadal-snare", ctx -> HadalChecks.snare(ctx, hadal));
         narashiTest.add("hadal-heavy", ctx -> HadalChecks.heavy(ctx, items, weapons.get(HADAL_KNELL).orElseThrow()));
         pm.registerEvents(new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal), this);
-        pm.registerEvents(new HadalMelee(this, HadalMelee.Settings.from(section(had, "melee")), hadal, sweep, bubbleFx), this);
+        HadalMelee hadalMelee = new HadalMelee(this, HadalMelee.Settings.from(section(had, "melee")), hadal, sweep, bubbleFx);
+        pm.registerEvents(hadalMelee, this);
+        narashiTest.add("hadal-pull", ctx -> HadalSim.pull(ctx, hadal));
+        narashiTest.add("hadal-sling", ctx -> HadalSim.sling(ctx, hadal));
+        narashiTest.add("hadal-wrap", ctx -> HadalSim.wrap(ctx, hadal));
+        narashiTest.add("hadal-perch", ctx -> HadalSim.perch(ctx, hadal));
+        narashiTest.add("hadal-far", ctx -> HadalSim.far(ctx, hadal));
+        narashiTest.add("hadal-swing", ctx -> HadalSim.swing(ctx, hadal, hadalMelee));
         hadalShield = new HadalShield(this, HadalShield.Settings.from(section(had, "f-key")), hadal, bubbleFx, platforms,
                 settings.viewRange);
         pm.registerEvents(hadalShield, this);
@@ -372,6 +379,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bubbleCarry != null) bubbleCarry.clear();
         if (twinRifts != null) twinRifts.clear();
         if (hadal != null) hadal.clear();
+        if (hadalShield != null) hadalShield.clear();
         if (threat != null) threat.clear();
         if (krakensMaw != null) krakensMaw.clear();
         if (anchorBoat != null) anchorBoat.clear();

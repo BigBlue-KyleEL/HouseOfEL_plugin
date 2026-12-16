@@ -120,3 +120,23 @@ New Geyser mapping `custom_mappings/hadal_knell.json`. Uses ducky's `CombatListe
 | (with it) | Anchor out = only a loop of chain in his hand (form `out`). Thrown anchor is the same 3D model, crown first, biting into what it hits; Java's chain is real links. Impacts throw dirt and rust and kick nearby cameras (Bedrock shake, mod op 7). |
 
 Not changed: damage numbers and caps; walking speed while carrying it (Ballast, "no slowdown", Kyle 2026-10-13).
+
+## Round 2 (2026-12-16, Kyle's 14 test notes of 2026-12-15) - pack 1.0.37
+| # | Kyle's note | Done |
+|---|---|---|
+| 1 | The throw is delayed after letting go | No wind-up any more: it leaves his hand the tick he lets go. |
+| 2 | Three hold stages, the third farther; being dragged is anti-climactic | Light (tap, 0.65), Medium (0.7 s, 1.3 = the old maximum), Far (1.8 s, 2.1; about 35+ blocks at 45 degrees). Marks on the action bar and a click per stage. A thrown anchor takes up to 64 blocks of chain and never drags him; slingshots and fleeing heavies still do (past 16). |
+| 3 | Sticks flat on a wall like a sticker | Keeps its flight direction and bites in 0.85 deep (was 0.45). Bedrock: one entity per 30 degrees of pitch (`anchor3d_p0..p6`), it only had "level" and "down". |
+| 4 | Stand on the anchor after a sneak-pull | `HadalPerch`: he is put on top; an invisible shulker on a display holds him, gone when the anchor moves or he leaves. |
+| 5 | Chain wraps nothing | Blocks: the corner is now found between the last clear line and the cut one (the old bend point sat in front of the wall and the next piece ran through it). Mobs: any enemy the line touches is looped (up to 8): the chain runs round it, with a ring of chain drawn on it, and slows it a little. |
+| 6 | Bedrock chain lies crosswise | Real 3D links: `chain3d_0..6` (2 blocks each, every 15 degrees) instead of the textured particle. |
+| 7, 8 | Right click does nothing on a stuck anchor; the flow he wants | 1.3 s pulling taut (slack visibly goes, rising creaks) -> snap: 4 damage + root to every looped mob -> 1 s straining (crush) -> tears loose and shoots back by itself at 1.5 b/t through everything it held. Right clicks on a block in reach count as pulling too. Coming back, blocks no longer stop it. |
+| 9 | Full-speed pull + step aside | Close and fast it can only turn 2.5 degrees a tick: step aside and it flies past him and drags him when the chain runs out. |
+| 10 | Anchor in wall, zombies between | Medium and far throws go through normal mobs (they used to hook the first one, so the anchor never reached the wall). Light throws still hook. |
+| 11 | Clicks that animate without a hit | `minimum_attack_charge` + attack speed per form: the game doesn't start a swing until it can hit. Heavy Bash every 1.5 s (was 2.2). |
+| 12 | Anchor hangs in the air after the swing | Leftover spin: it keeps circling, sinks, scrapes along the ground to a stop (half damage to mobs it hadn't hit). |
+| 13 | Breakwater +250 % range, proper effect | Radius 4 -> 14. `make_dome3d.py` + `fx/SeaDome`: a dome of dithered dark water with light crawling over it and foam at the foot, dripping, and a leviathan silhouette with a glowing lure swimming round inside the wall. |
+| 14 | Pressure barely rises | It only filled from snares (10 a mob), hooks, the Bell and soaked damage; hits gave nothing. Now every mob hit feeds it: Bash / Swing 5, landing / through-throw / way back 4; soaked damage counts double. |
+
+Headless: `HadalSim` plays him with a Citizens stand-in through the real tick loop (pull, slingshot, wrap, perch, far throw, swing).
+Dev backup: `plugin-backups/hadal-r2-20261216/`. Rollback = copy those five files back.

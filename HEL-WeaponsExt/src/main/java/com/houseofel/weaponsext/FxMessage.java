@@ -89,8 +89,14 @@ sealed interface FxMessage {
             "hel_weapons:ducky_aura", "hel_weapons:ducky_bolt_0", "hel_weapons:ducky_bolt_1", "hel_weapons:ducky_bolt_2",
             "hel_weapons:ducky_bolt_3", "hel_weapons:ducky_bolt_4", "hel_weapons:ducky_bolt_5",
             // Hadal Knell thrown (flying / stuck / lying), ducky's giant Chop leek (pack 1.0.35)
-            "hel_weapons:anchor3d_fly", "hel_weapons:anchor3d_stuck", "hel_weapons:anchor3d_lie",
-            "hel_weapons:leek_rise", "hel_weapons:leek_slam");
+            "hel_weapons:anchor3d_lie",
+            "hel_weapons:leek_rise", "hel_weapons:leek_slam",
+            // Hadal Knell round 2 (pack 1.0.37): thrown anchor by pitch, 3D chain by pitch + loop, Breakwater dome
+            "hel_weapons:anchor3d_p0", "hel_weapons:anchor3d_p1", "hel_weapons:anchor3d_p2", "hel_weapons:anchor3d_p3",
+            "hel_weapons:anchor3d_p4", "hel_weapons:anchor3d_p5", "hel_weapons:anchor3d_p6",
+            "hel_weapons:chain3d_0", "hel_weapons:chain3d_1", "hel_weapons:chain3d_2", "hel_weapons:chain3d_3",
+            "hel_weapons:chain3d_4", "hel_weapons:chain3d_5", "hel_weapons:chain3d_6", "hel_weapons:chain3d_ring",
+            "hel_weapons:breakwater3d", "hel_weapons:leviathan3d");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;

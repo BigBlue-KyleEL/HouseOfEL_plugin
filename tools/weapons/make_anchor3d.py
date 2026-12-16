@@ -11,6 +11,7 @@ Axes: x = across the arms, y = up (ring on top), z = thickness. Centred on the o
 
   anchor_*   the anchor (item in hand, thrown, stuck)
   chain_*    one block of chain (two links), along y: the line between the anchor and Kyle
+  ring_*     two turns of chain round a mob the line has caught
   grip_*     a short loop of chain: what is in his hand while the anchor is out
   icon()     32 x 32 front view of the same model (inventory icon)
 
@@ -197,7 +198,21 @@ def grip_voxels():
     return out
 
 
-SHAPES = {"anchor": anchor_voxels, "chain": chain_voxels, "grip": grip_voxels}
+@lru_cache(maxsize=None)
+def ring_voxels():
+    """Two turns of chain lying round something (a mob the chain has looped): radius 9 px, round y."""
+    path = [(9 * math.cos(a), -3 + 6 * a / (4 * math.pi) + 0.8 * math.sin(a * 1.5), 9 * math.sin(a)) for a in np.linspace(0, 4 * math.pi, 49)]
+    links = _links(path, size=1.3, wire=0.6, every=2.7)
+    out = {}
+    for x in range(-13, 13):
+        for y in range(-7, 7):
+            for z in range(-13, 13):
+                if 6 < math.hypot(x + 0.5, z + 0.5) < 12.5 and _in_links(links, np.array([x + 0.5, y + 0.5, z + 0.5])):
+                    out[(x, y, z)] = "chain"
+    return out
+
+
+SHAPES = {"anchor": anchor_voxels, "chain": chain_voxels, "grip": grip_voxels, "ring": ring_voxels}
 
 # ------------------------------------------------------------------ paint
 

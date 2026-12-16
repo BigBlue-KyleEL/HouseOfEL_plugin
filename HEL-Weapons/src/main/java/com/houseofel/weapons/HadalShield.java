@@ -3,9 +3,7 @@ package com.houseofel.weapons;
 import com.houseofel.weapons.fx.BedrockFx;
 import com.houseofel.weapons.fx.BubbleFx;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.entity.Entity;
@@ -39,7 +37,7 @@ public final class HadalShield implements Listener {
                            long bellCooldownMs) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
-            return new Settings(c.getDouble("breakwater.radius", 4), Math.round(c.getDouble("breakwater.seconds", 8) * 1000),
+            return new Settings(c.getDouble("breakwater.radius", 14), Math.round(c.getDouble("breakwater.seconds", 8) * 1000),
                     c.getDouble("breakwater.damage-reduction", 0.3), c.getLong("breakwater.cooldown-ms", 15000),
                     c.getDouble("ships-bell.range", 12), Math.round(c.getDouble("ships-bell.taunt-seconds", 5) * 1000),
                     c.getLong("ships-bell.cooldown-ms", 10000));
@@ -50,15 +48,15 @@ public final class HadalShield implements Listener {
         final UUID owner;
         final Location at;
         final long until;
+        final com.houseofel.weapons.fx.SeaDome dome;
 
         Wall(UUID owner, Location at, long until) {
             this.owner = owner;
             this.at = at;
             this.until = until;
+            this.dome = hadal.fx().dome(at, s.radius());
         }
     }
-
-    private static final Color FOAM = Color.fromRGB(214, 240, 236), SEA = Color.fromRGB(70, 150, 220);
 
     private final Settings s;
     private final HadalKnell hadal;
@@ -118,7 +116,8 @@ public final class HadalShield implements Listener {
         a.state = HadalKnell.State.STUCK;   // planted: pull to get it back
         a.face = new Vector(0, -1, 0);
         a.vel = new Vector();
-        a.bends.clear();
+        hadal.unline(a);
+        hadal.thump.accept(feet, 0.8);
         plant(p.getUniqueId(), feet, now);
         ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.TANK, "Breakwater");
         p.getWorld().playSound(feet, "block.anvil.land", 1f, 0.5f);
@@ -129,7 +128,7 @@ public final class HadalShield implements Listener {
     Wall plant(UUID owner, Location at, long now) {
         Wall w = new Wall(owner, at.clone(), now + s.ms());
         walls.add(w);
-        fx.chunks(at.getWorld(), at.toVector().add(new Vector(0, 0.3, 0)), "abyss", 16, s.radius() * 0.5, 4, 0.11, 0.4, -6);
+        fx.chunks(at.getWorld(), at.toVector().add(new Vector(0, 0.3, 0)), "abyss", 24, 2, 4, 0.11, 0.4, -6);
         return w;
     }
 
@@ -172,9 +171,15 @@ public final class HadalShield implements Listener {
     private void tick() {
         ticks++;
         long now = System.currentTimeMillis();
-        walls.removeIf(w -> now > w.until);
+        walls.removeIf(w -> {
+            if (now <= w.until) return false;
+            w.dome.remove();
+            w.at.getWorld().playSound(w.at, "ambient.underwater.exit", 2f, 0.6f);
+            return true;
+        });
         for (Wall w : walls) {
-            if (ticks % 5 == 0) drawWall(w);
+            w.dome.tick((int) ((w.until - now) / 50));
+            if (ticks % 10 == 0) BedrockFx.particleVars(w.at, "hel_weapons:breakwater", viewRange, Map.of("r", s.radius()));
             double r = s.radius();
             for (Entity e : w.at.getWorld().getNearbyEntities(w.at, r, r, r)) {   // incoming mob projectiles stop dead
                 if (e instanceof Projectile pr && !(pr.getShooter() instanceof Player) && e.getLocation().distanceSquared(w.at) <= r * r) {
@@ -192,16 +197,9 @@ public final class HadalShield implements Listener {
         }
     }
 
-    private void drawWall(Wall w) {
-        BedrockFx.particleVars(w.at.clone().add(0, 0.5, 0), "hel_weapons:breakwater", viewRange, Map.of("r", s.radius()));
-        for (Player v : w.at.getWorld().getPlayers()) {
-            if (platforms.isBedrock(v) || v.getLocation().distanceSquared(w.at) > viewRange * viewRange) continue;
-            for (int i = 0; i < 24; i++) {
-                double a = i * Math.PI / 12 + ticks * 0.02;
-                Location l = w.at.clone().add(Math.cos(a) * s.radius(), 0.3 + (i % 3) * 0.7, Math.sin(a) * s.radius());
-                v.spawnParticle(Particle.DUST, l, 1, 0, 0, 0, 0, new Particle.DustOptions(i % 2 == 0 ? SEA : FOAM, 1.1f), true);
-            }
-        }
+    void clear() {
+        walls.forEach(w -> w.dome.remove());
+        walls.clear();
     }
 
     /** Behind the Breakwater: players inside take less damage (and it fills Kyle's Pressure meter). */
@@ -212,7 +210,7 @@ public final class HadalShield implements Listener {
             if (w.at.getWorld() != p.getWorld() || p.getLocation().distanceSquared(w.at) > s.radius() * s.radius()) continue;
             double cut = event.getDamage() * s.reduction();
             event.setDamage(event.getDamage() - cut);
-            hadal.feedPressure(w.owner, cut);
+            hadal.feedPressure(w.owner, cut * 2);
             return;
         }
     }

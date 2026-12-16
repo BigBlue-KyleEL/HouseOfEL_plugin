@@ -116,7 +116,8 @@ public final class KrakensMaw implements Listener {
             a.pos = at.toVector().add(new Vector(0, 0.3, 0));
             a.state = HadalKnell.State.STUCK;   // planted at his feet
             a.vel = new Vector();
-            a.bends.clear();
+            a.face = new Vector(0, -1, 0);
+            hadal.unline(a);
         } else at = a.pos.toLocation(a.world);
         start(p.getUniqueId(), at);
     }

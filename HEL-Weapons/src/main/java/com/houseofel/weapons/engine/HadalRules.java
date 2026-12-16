@@ -7,14 +7,14 @@ public final class HadalRules {
     private HadalRules() {
     }
 
-    /** Tap (held shorter than tapMs) = short throw; hold + release = charged throw, up to max at chargeMs. */
-    public static double throwSpeed(long heldMs, long tapMs, long chargeMs, double min, double max) {
-        if (heldMs < tapMs) return min;
-        return min + (max - min) * charge(heldMs, chargeMs);
+    /** How hard he throws: 1 light, 2 medium, 3 far (Kyle 2026-12-15: three stages of holding). */
+    public static int stage(long heldMs, long mediumMs, long farMs) {
+        return heldMs >= farMs ? 3 : heldMs >= mediumMs ? 2 : 1;
     }
 
-    public static double charge(long heldMs, long chargeMs) {
-        return chargeMs <= 0 ? 1 : Math.max(0, Math.min(1, heldMs / (double) chargeMs));
+    /** Degrees the returning anchor can turn this tick: a slow one follows him, a fast one close by can't (slingshot). */
+    public static double steer(double speed, double distance) {
+        return speed < 0.8 ? 180 : distance > 8 ? 14 : 2.5;
     }
 
     /** Pull speed ramps up the longer the pull is held. */
