@@ -120,7 +120,9 @@ public final class NarashiTest {
             if (!e.getKey().startsWith(prefix)) continue;
             if (!which.equals("all") && !e.getKey().equals(which)) continue;
             Location at = base.clone().add(n * 16, 0, 0);   // one spot per part, 16 blocks apart
-            at.getChunk().addPluginChunkTicket(plugin);
+            for (int cx = -1; cx <= 1; cx++) {   // the neighbours too: mobs in them stand frozen otherwise (no player near)
+                for (int cz = -1; cz <= 1; cz++) w.addPluginChunkTicket((at.getBlockX() >> 4) + cx, (at.getBlockZ() >> 4) + cz, plugin);
+            }
             Ctx ctx = new Ctx(e.getKey(), sender, at);
             long start = delay;
             Bukkit.getScheduler().runTaskLater(plugin, () -> {

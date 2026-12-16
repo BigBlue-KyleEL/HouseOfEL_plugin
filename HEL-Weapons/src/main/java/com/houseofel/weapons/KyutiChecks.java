@@ -188,6 +188,9 @@ final class KyutiChecks {
         LivingEntity edge = ctx.mobAi(EntityType.ZOMBIE, 5.5, 0, 0);
         LivingEntity outer = ctx.mobAi(EntityType.ZOMBIE, 0, 0, -6.8);
         LivingEntity cow = ctx.mob(EntityType.COW, -3, 0, 0);
+        ((org.bukkit.entity.Mob) outer).setAware(false);   // it would wander off in the 8 s
+        edge.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(60);   // 16 hits of 1.5 would kill it before the toss
+        edge.setHealth(60);
         double hp = edge.getHealth(), cowHp = cow.getHealth();
         var spot = edge.getLocation();
         var center = ctx.at.clone();
