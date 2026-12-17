@@ -1301,8 +1301,7 @@ public final class HadalKnell implements Listener {
         }
         if (a.state == State.FLYING && sp > 0.8) at = at.clone().add(a.vel.clone().multiply(1.5));   // drawn where it will be when the picture arrives
         Vector ring = a.drawn.draw(a.world, at, face, pose);
-        a.age++;
-        if (a.state == State.CARRIED) return;
+        a.age++;   // carried by a teammate too: the chain runs from their hands to his (Kyle 2026-12-17: it vanished)
         List<Vector> pts = points(a, p);
         pts.set(0, ring);
         if (p != null) pts.set(pts.size() - 1, fist(p));
