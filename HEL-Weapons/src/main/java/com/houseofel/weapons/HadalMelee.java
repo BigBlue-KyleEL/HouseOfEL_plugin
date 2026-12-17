@@ -236,6 +236,7 @@ public final class HadalMelee implements Listener {
         if (g != null) floor = g.getHitPosition().getY() + 0.2;
         double want = floor + (c.getY() - floor) * lift, step = 0.7;
         next.setY(a.pos.getY() + Math.max(-step, Math.min(step, want - a.pos.getY())));
+        next = free(a.world, next, c, flat, r);
         a.pos = next;
         boolean scraping = lift < 0.15 && Math.abs(next.getY() - floor) < 0.3;
         a.face = flat.setY(-0.35 * (1 - lift) * (scraping ? 0 : 1)).normalize();   // crown out, the chain holds the ring
@@ -252,6 +253,28 @@ public final class HadalMelee implements Listener {
         }
     }
 
+    /**
+     * Never inside terrain (Kyle 2026-12-16: next to a mountain it went through the rock and got stuck in it): up and over
+     * what is there, else swung in closer to him.
+     */
+    private static Vector free(org.bukkit.World w, Vector at, Vector c, Vector flat, double r) {
+        if (open(w, at)) return at;
+        for (double up = 0.5; up <= 2.5; up += 0.5) {
+            Vector v = at.clone().add(new Vector(0, up, 0));
+            if (open(w, v)) return v;
+        }
+        for (double rr = r - 0.5; rr >= 1.2; rr -= 0.5) {
+            Vector v = c.clone().add(flat.clone().multiply(rr)).setY(at.getY());
+            if (open(w, v)) return v;
+            if (open(w, v.clone().add(new Vector(0, 1, 0)))) return v.add(new Vector(0, 1, 0));
+        }
+        return c.clone();
+    }
+
+    private static boolean open(org.bukkit.World w, Vector v) {
+        return v.toLocation(w).getBlock().isPassable();
+    }
+
     /** Fully charged: it goes when it swings through the side from which it flies toward his cursor. @return gone. */
     private boolean launch(Player p, HadalKnell.Anchor a, Swing sw) {
         Vector eye = p.getEyeLocation().toVector(), dir = p.getEyeLocation().getDirection();
@@ -261,6 +284,13 @@ public final class HadalMelee implements Listener {
         var hit = a.world.rayTraceBlocks(p.getEyeLocation(), dir, 100, org.bukkit.FluidCollisionMode.NEVER, true);
         Vector target = hit == null ? eye.add(dir.clone().multiply(100)) : hit.getHitPosition();
         if (target.distance(a.pos) < 8) target = a.pos.clone().add(dir.clone().multiply(20));   // a wall right in front: just that way
+        Vector chest = p.getLocation().add(0, 1.1, 0).toVector(), to = a.pos.clone().subtract(chest);
+        var cut = to.lengthSquared() < 1e-4 ? null : a.world.rayTraceBlocks(chest.toLocation(a.world), to.clone().normalize(), to.length(),
+                org.bukkit.FluidCollisionMode.NEVER, true);
+        if (cut != null || !open(a.world, a.pos)) {   // never let go from inside rock or from behind a wall: from his side
+            Vector aim = target.clone().subtract(chest).normalize();
+            a.pos = chest.clone().add(aim.multiply(1.2));
+        }
         hadal.startTow(a, p, target);
         swingCd.put(p.getUniqueId(), System.currentTimeMillis() + s.swingCooldownMs());
         heldFor.put(p.getUniqueId(), -40);

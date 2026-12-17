@@ -156,6 +156,36 @@ final class HadalSim {
         });
     }
 
+    /** 2026-12-17: spinning beside a "mountain" (a wall 3 blocks to his side): never inside it, and let go clear of it. */
+    static void mountain(NarashiTest.Ctx ctx, HadalKnell hadal, HadalMelee melee) {
+        play(ctx, hadal, 200, s -> {
+            for (int x = 3; x <= 8; x++) for (int y = 0; y < 8; y++) for (int z = -8; z <= 8; z++) s.block(x, y, z);
+            for (int c = 0; c < 9; c++) {
+                for (int x = -1; x <= 1; x++) {
+                    ctx.at.getWorld().addPluginChunkTicket((ctx.at.getBlockX() >> 4) + x, (ctx.at.getBlockZ() >> 4) + c, org.bukkit.Bukkit.getPluginManager().getPlugin("HEL-Weapons"));
+                }
+            }
+            Location look = s.p.getLocation();
+            look.setYaw(0);
+            look.setPitch(-10);
+            s.p.teleport(look);
+            s.a.pos = ctx.at.toVector().add(new Vector(-3, 0.2, 0));
+            s.a.state = HadalKnell.State.LYING;
+            for (int t = 0; t < 100; t += 5) ctx.later(t + 1, () -> hadal.attackHeld(s.p.getUniqueId(), !s.a.tow));
+            melee.startSwing(s.p);
+            int[] inside = {0};
+            boolean[] went = {false};
+            for (int t = 1; t < 130; t++) {
+                ctx.later(t, () -> {
+                    if ((s.a.swinging || s.a.tow) && !s.a.pos.toLocation(ctx.at.getWorld()).getBlock().isPassable()) inside[0]++;
+                    went[0] |= s.a.tow && s.a.towFlown > 8;
+                });
+            }
+            ctx.later(132, () -> ctx.check(inside[0] == 0 && went[0], "spun beside the wall without entering it (" + inside[0]
+                    + " ticks inside) and flew off clear of it (" + went[0] + ")"));
+        });
+    }
+
     /** 2026-12-16 note 7: hauled to an anchor behind a 3-high wall: he gets over it. */
     static void climb(NarashiTest.Ctx ctx, HadalKnell hadal) {
         play(ctx, hadal, 200, s -> {

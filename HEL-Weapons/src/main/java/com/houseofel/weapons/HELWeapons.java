@@ -303,6 +303,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 });
         narashiTest.add("hadal-tow", ctx -> HadalSim.tow(ctx, hadal, hadalMelee));
         narashiTest.add("hadal-climb", ctx -> HadalSim.climb(ctx, hadal));
+        narashiTest.add("hadal-mountain", ctx -> HadalSim.mountain(ctx, hadal, hadalMelee));
         narashiTest.add("hadal-wrap", ctx -> HadalSim.wrap(ctx, hadal));
         narashiTest.add("hadal-perch", ctx -> HadalSim.perch(ctx, hadal));
         narashiTest.add("hadal-far", ctx -> HadalSim.far(ctx, hadal));
