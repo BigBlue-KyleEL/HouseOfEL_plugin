@@ -705,3 +705,4 @@ java-pack:                    # the weapons resource pack for Java players, stac
 # to find why an underwater tap on open water doesn't attack. Turn off again once found.
 debug:
   trace-bedrock-input: false
+  self-tests: true              # /hel weapon duet-test spawns mobs and places blocks above spawn: false on the live server

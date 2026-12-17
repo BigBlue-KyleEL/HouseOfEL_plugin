@@ -69,6 +69,7 @@ public final class WeaponCommand implements TabExecutor {
             }
             case "narashi-test", "duet-test" -> {   // Narashi Duet 2026-12-11: headless code-path checks of the Sunset Bubbler kit
                 if (narashiTest != null) narashiTest.run(sender, args);
+                else sender.sendMessage("Self-tests are off on this server (debug.self-tests).");
             }
             case "scythe-style" -> {   // /hel weapon scythe-style <voxel|classic>: until the next restart (then config.yml)
                 if (args.length < 2 || !List.of("voxel", "classic").contains(args[1].toLowerCase(Locale.ROOT))) {
@@ -82,6 +83,7 @@ public final class WeaponCommand implements TabExecutor {
             }
             case "kyuti-test" -> {   // KyutiCorgi's staff (Claude Code 2026-12-14): only her parts
                 if (narashiTest != null) narashiTest.run(sender, args, "kyuti-");
+                else sender.sendMessage("Self-tests are off on this server (debug.self-tests).");
             }
             case "kyuti-gauge" -> {   // /hel weapon kyuti-gauge <player> <0-100>: set the Wind Gauge (testing)
                 Player t = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;

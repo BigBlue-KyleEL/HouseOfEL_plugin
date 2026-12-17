@@ -182,7 +182,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(soap, this);
         bubbleStream.soap(soap);
         NarashiTest narashiTest = new NarashiTest(this);
-        WeaponCommand.narashiTest = narashiTest;
+        // the self-tests spawn mobs and place blocks above spawn: dev only (debug.self-tests: false on live)
+        if (cfg.getBoolean("debug.self-tests", true)) WeaponCommand.narashiTest = narashiTest;
         narashiTest.add("lather", ctx -> NarashiChecks.lather(ctx, soap, sweep));
         bubbleStream.controls(BubbleStream.Controls.from(nar == null || nar.getConfigurationSection("controls") == null
                 ? new org.bukkit.configuration.MemoryConfiguration() : nar.getConfigurationSection("controls")));
