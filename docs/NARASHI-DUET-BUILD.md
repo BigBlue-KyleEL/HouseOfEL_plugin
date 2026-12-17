@@ -260,3 +260,11 @@ Headless: `duet-test all` 117 OK / 0 FAIL (raft placed, stood on, removed, Slow 
 - Round 6: Java's lift bubbles leaned toward a nearby viewer who looked up (their rise was a translation inside the
   face-the-viewer transform, so the billboard turned it); they now rise by a client-glided teleport (up stays up).
 - Round 7: round 6's long glided teleport blinked on Java ("looks cheap"). Back to the smooth in-transform rise, with the face-the-viewer billboard off for these small foam bubbles (that turn was what leaned them) and a slow spin while rising.
+
+## The staff itself (2026-12-17, Kyle: "out of every weapon the Sunset Bubbler is the one out of style") - pack 1.0.41
+It was still the placeholder (a blaze rod on Java, a flat icon on Bedrock). Now `tools/weapons/make_staff3d.py`: the
+approved Sunset Seedburst concept (MC 3D Assets/Members/Narashi, 2026-11-06) as a chunky voxel staff in the Hadal Knell
+anchor's style, 1 px a voxel in her hand: plum shaft with a gold spiral, gold cap and point; gold flower over magenta
+leaves; gold ring with three sun-ray teeth and a plum crescent; a cage lantern with the purple-to-orange sunset glass;
+a bead and leaf tassel. 1347 voxels, 427 faces, one 64 px texture. Java: 3D in hand, its front view as the icon
+(56 px). Bedrock: an attachable on the hand bone (third person by the same hold; first person a guess until seen).
