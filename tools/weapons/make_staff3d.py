@@ -187,8 +187,21 @@ DISPLAY = {   # third person checked against the player model, first person solv
 BEDROCK = {"tilt": 15, "scale": 0.75, "first": {"rotation": [-15, 25, 10], "position": [-1, 4, -4], "scale": 0.4}}
 
 
+# Java keeps a model inside -16..32 (it threw the 56 px staff away: the purple-black cube, Kyle 2026-12-17), so its
+# elements are stored at half size and every display scale is doubled: the same staff, the same place in the hand.
+JAVA_SHRINK = 0.5
+
+
+def java_elements() -> list[dict]:
+    els = a3.java_elements("staff")
+    for e in els:
+        for k in ("from", "to"):
+            e[k] = [round(8 + (q - 8) * JAVA_SHRINK, 4) for q in e[k]]
+    return els
+
+
 def display() -> dict:
-    d = {k: dict(v) for k, v in DISPLAY.items()}
+    d = {k: {**v, "scale": [round(q / JAVA_SHRINK, 4) for q in v["scale"]]} for k, v in DISPLAY.items()}
     for hand in ("thirdperson", "firstperson"):
         d[f"{hand}_lefthand"] = dict(d[f"{hand}_righthand"])
     return d
@@ -199,7 +212,11 @@ def icon() -> Image.Image:
     vox = staff_voxels()
     xs, ys = [k[0] for k in vox], [k[1] for k in vox]
     side = max(max(xs) - min(xs), max(ys) - min(ys)) + 3
-    return a3.icon("staff", side)
+    im = a3.icon("staff", side)
+    size = 1 << (side - 1).bit_length()                  # a power of two (Bedrock's item atlas): 64
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.paste(im, ((size - side) // 2, (size - side) // 2))
+    return out
 
 
 def preview() -> Image.Image:
