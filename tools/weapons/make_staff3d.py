@@ -49,7 +49,7 @@ def staff_voxels():
                 ang = math.atan2(pz, px)
                 spiral = abs(((y + .5) * 0.42 - ang / (2 * math.pi) * 2.6) % 2.6 - 1.3) < 0.36   # a strip round the outside
                 v[(x, y, z)] = "gold" if spiral and r > 1.0 else "wood"
-    for y, rr in ((FOOT - 1, 2.05), (FOOT, 2.05), (TOP_SHAFT - 2, 2.1), (TOP_SHAFT - 1, 2.3), (TOP_SHAFT, 2.3)):   # cap, collar
+    for y, rr in ((FOOT - 1, 2.05), (FOOT, 2.05), (TOP_SHAFT - 1, 2.05), (TOP_SHAFT, 2.05)):   # cap, collar
         for x in range(-3, 3):
             for z in range(-3, 3):
                 if math.hypot(x + .5, z + .5) < rr:
@@ -68,57 +68,42 @@ def staff_voxels():
         base = np.array(RC) + c * (R_OUT - 0.4)
         quad = [tuple(base - d * 1.1), tuple(base - d * 1.1 + c * 2.6), tuple(base + d * 1.1 + c * 2.6), tuple(base + d * 1.1)]
         s.plate(quad, [], 1.6, base=1.6)
-    # the plum crescent hugging the ring's left inside, from the flower up to the top, gold-edged with an inlay swirl
-    s.moon((RC[0] - 2.6, RC[1] - 0.4), 6.7, (RC[0] + 0.3, RC[1] + 0.4), 5.0, 1.9, part="lacq", rim=0.9, base=1.4,
+    # the plum crescent hugging the ring's left inside, from the flower up to the top, one gold line on its inner edge
+    s.moon((RC[0] - 2.6, RC[1] - 0.4), 6.7, (RC[0] + 0.3, RC[1] + 0.4), 5.0, 1.6, part="lacq", rim=0.8, base=1.4,
            keep=lambda x, y: x < RC[0] - 0.8 and math.hypot(x - RC[0], y - RC[1]) < R_IN + 0.2)
-    for t in np.linspace(0.15, 0.85, 14):                                              # inlay swirl
-        ang = math.radians(195 + 120 * t)
-        r = 6.0 - 0.4 * math.sin(t * 9)
-        x, y = RC[0] - 2.6 + 0.9 * math.cos(ang) + (r - 3.4) * math.cos(ang), RC[1] + (r - 3.4) * math.sin(ang)
-        if (int(x), int(y), 1) in v:
-            v[(math.floor(x), math.floor(y), 1)] = v[(math.floor(x), math.floor(y), -2)] = "gold"
-    # lantern: chain from the ring's top, dome cap, glass bubble in a cage of gold bars, finial below
+    # lantern hanging free in the ring: a straight chain, a small cap, the sunset glass in a plain cross of gold bars
+    cx, cy, r = LANTERN[0], LANTERN[1] + 0.6, 3.5
     top = int(RC[1] + R_IN)
-    for y in range(int(LANTERN[1] + 5), top + 1):
-        v[(0, y, 0 if y % 2 else -1)] = "gold"
-        v[(1, y, 0 if y % 2 else -1)] = "gold" if y % 2 else v.get((1, y, -1), "gold")
-    cx, cy, r = LANTERN[0], LANTERN[1], 3.9
-    for x in range(-5, 7):
-        for y in range(int(cy - 6), int(cy + 7)):
+    for y in range(int(cy + r) + 1, top + 1):
+        v[(0, y, -1 if y % 2 else 0)] = "chain"
+    for x in range(-5, 6):
+        for y in range(int(cy - 5), int(cy + 6)):
             for z in range(-5, 5):
                 px, py, pz = x + .5 - cx, y + .5 - cy, z + .5
-                d = math.sqrt(px * px + (py * 0.9) ** 2 + pz * pz)
+                d = math.sqrt(px * px + py * py + pz * pz)
                 if d < r:
-                    # four thin ribs and a band round the middle; the glass shows between them
-                    rib = d > r - 0.9 and (min(abs(px - pz), abs(px + pz)) < 0.55 or abs(py) < 0.45)
-                    v[(x, y, z)] = "gold" if rib else "glass"
-                elif py > r * 0.78 and math.hypot(px, pz) < 2.4 - (py - r * 0.78) * 0.8:      # dome cap
+                    bar = d > r - 1 and (abs(px) < 0.5 or abs(pz) < 0.5 or abs(py) < 0.5)
+                    v[(x, y, z)] = "gold" if bar else "glass"
+                elif r - 0.3 < py < r + 1 and math.hypot(px, pz) < 1.6:   # cap
                     v[(x, y, z)] = "gold"
-                elif py < -r * 0.9 and math.hypot(px, pz) < 1.5 + (py + r) * 0.5:            # finial
+                elif -r - 1 < py < -r + 0.3 and math.hypot(px, pz) < 1:   # a short point below
                     v[(x, y, z)] = "gold"
-    for y in range(TOP_SHAFT + 1, int(cy - r)):                                          # neck from the flower up to it
-        for x in (0, 1):
-            for z in (-1, 0):
-                v[(x, y, z)] = "gold"
-    # gold flower on the collar: six petals with gaps, a round heart; two magenta leaves fanning out behind it
-    fc = (0.5, TOP_SHAFT + 3.0)
-    for x in range(-8, 9):
-        for y in range(int(fc[1] - 7), int(fc[1] + 6)):
+    # gold flower on the collar: four broad petals, a polished heart, four magenta leaves between them
+    fc = (0.5, TOP_SHAFT + 2.5)
+    for x in range(-7, 8):
+        for y in range(int(fc[1] - 6), int(fc[1] + 6)):
             px, py = x + .5 - fc[0], y + .5 - fc[1]
             a, d = math.atan2(py, px), math.hypot(px, py)
-            k = (a / (math.pi / 3)) % 1                                   # where in its petal this angle is
-            petal = d < 1.4 + 2.8 * math.sin(math.pi * k) ** 1.3 and d < 4.3
-            heart = d < 1.5
-            kl = ((a + math.pi / 6) / (math.pi / 3)) % 1                  # leaves sit between the petals, behind
-            if d < 1.8 + 3.6 * math.sin(math.pi * kl) ** 1.6 and d < 5.6 and py < 2.5:
-                for z in (-1, 0):
-                    v.setdefault((x, y, z), "leaf")
-            if heart:
+            k = (a / (math.pi / 2)) % 1
+            if d < 1.2:
                 for z in range(-1, 4):
                     v[(x, y, z)] = "bead"
-            elif petal:
-                for z in range(1, 3 if d < 3.0 else 2):
+            elif d < 1 + 2.9 * math.sin(math.pi * k) ** 2:
+                for z in (1, 2):
                     v[(x, y, z)] = "gold"
+            elif d < 1 + 4.3 * math.sin(math.pi * ((k + 0.5) % 1)) ** 3 and py < 2:
+                for z in (0,):
+                    v.setdefault((x, y, z), "leaf")
     # bead + leaf tassel hanging from the ring's lower right
     hx = int(RC[0] + R_IN * 0.62) + 1
     hy = int(RC[1] - R_IN * 0.72)
@@ -147,7 +132,7 @@ _prev = a3.colour
 
 def colour(vox, key, normal):
     part = vox[key]
-    if part not in ("wood", "lacq", "leaf", "glass", "bead") and not (part == "gold" and vox is staff_voxels()):
+    if part not in ("wood", "lacq", "leaf", "glass", "bead", "chain") and not (part == "gold" and vox is staff_voxels()):
         return _prev(vox, key, normal)
     x, y, z = key
     n = lambda sc, o=0: a3.noise(x, y, z + o, sc)
@@ -157,7 +142,9 @@ def colour(vox, key, normal):
     if part == "bead":                                   # the flower's heart: polished
         return a3._pick(GOLD, .62 + .3 * edge + .1 * grain)
     if part == "gold":
-        return a3._pick(GOLD, .30 + .30 * n(2.2, 30) + .28 * edge + .14 * grain - .04)
+        return a3._pick(GOLD, .42 + .14 * n(2.2, 30) + .30 * edge + .06 * grain)   # calm: an even polish, bright edges
+    if part == "chain":
+        return GOLD[1] if y % 2 else GOLD[2]
     if part == "wood":                                   # plum wood, grain running along the shaft
         return a3._pick(PLUM, .22 + .42 * a3.noise(x * 3, y * .35, z * 3, 1.4) + .14 * edge + .12 * grain)
     if part == "lacq":
@@ -165,10 +152,10 @@ def colour(vox, key, normal):
     if part == "leaf":
         return a3._pick(LEAF, .25 + .3 * n(1.6, 3) + .35 * edge + .1 * grain)
     # sunset glass: purple at the top to warm orange at the bottom, a bright spot top left
-    py = (y + .5 - LANTERN[1]) / 3.4
-    t = min(.999, max(0, 0.5 - py * 0.55 + 0.12 * (n(1.6, 11) - .5)))
-    if (x + .5 - LANTERN[0]) < -0.6 and py > 0.25 and z >= 0:
-        return GLASS[6]
+    py = (y + .5 - LANTERN[1] - 0.6) / 3.5
+    t = min(.999, max(0, 0.5 - py * 0.6))                # clean bands, purple on top to orange below
+    if -1.7 < (x + .5 - LANTERN[0]) < -0.6 and 0.3 < py < 0.65 and z >= 0:
+        return (255, 236, 226)                           # one small glint
     return GLASS[min(5, int(t * 6))]
 
 
