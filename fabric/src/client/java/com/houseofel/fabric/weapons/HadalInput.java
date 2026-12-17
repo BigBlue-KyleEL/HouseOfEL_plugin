@@ -14,8 +14,9 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Kyle's Hadal Knell, left click (Kyle 2026-12-16):
  * <ul>
- *   <li>"Fast left clicks still attack early": vanilla lets a click on a block, or one made half way through a swing,
- *       start the arm swing again although the server's next hit isn't due. A click before that does nothing here.</li>
+ *   <li>"Fast left clicks still attack early": the item's minimum attack charge (HEL-Weapons) makes one click one hit;
+ *       a click on a block didn't restart that cooldown, so it swung again at once. It does now (blockClick). 0.3.7 had
+ *       its own click timer on top, which ate clicks the game then refused too: dead clicks for seconds (0.3.8).</li>
  *   <li>Holding left click keeps the thrown anchor spinning. Minecraft never tells the server that a button is held, so
  *       this does: houseofel:weapon_input, one byte, 1 = down (repeated twice a second), 0 = let go.</li>
  * </ul>
@@ -23,8 +24,6 @@ import net.minecraft.world.item.ItemStack;
 public final class HadalInput {
     private static final Identifier ANCHOR = Identifier.fromNamespaceAndPath("hel_weapons", "hadal_knell"),
             CHAIN = Identifier.fromNamespaceAndPath("hel_weapons", "hadal_chain");
-    /** A little over HEL-Weapons' cooldowns (heavy-bash 1500 ms, wrecking-swing 3300 ms), so an allowed click always hits. */
-    private static final long BASH_MS = 1560, SWING_MS = 3360;
 
     public record Held(boolean down) implements CustomPacketPayload {
         public static final Type<Held> TYPE = new Type<>(Identifier.fromNamespaceAndPath("houseofel", "weapon_input"));
@@ -37,7 +36,6 @@ public final class HadalInput {
         }
     }
 
-    private static long bashed, swung;
     private static boolean sent;
     private static int ticks;
 
@@ -69,19 +67,12 @@ public final class HadalInput {
         if (ClientPlayNetworking.canSend(Held.TYPE)) ClientPlayNetworking.send(new Held(down));
     }
 
-    /** A left click just came in. @return true = not yet: no swing, no attack. */
-    public static boolean tooEarly(Minecraft mc) {
-        Identifier model = held(mc);
-        if (model == null) return false;
-        long now = System.currentTimeMillis();
-        if (ANCHOR.equals(model)) {
-            if (now - bashed < BASH_MS) return true;
-            bashed = now;
-        } else {
-            if (now - swung < SWING_MS) return true;
-            swung = now;
+    /** A left click on a block with it in hand: the game doesn't restart the attack cooldown for a block hit, so the
+     *  next click could swing again at once. It does now, like a hit. */
+    public static void blockClick(Minecraft mc) {
+        if (held(mc) != null && mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            mc.player.resetAttackStrengthTicker();
         }
-        return false;
     }
 
     /** With it in hand, holding left click on a block doesn't dig (that swung the arm over and over). */
