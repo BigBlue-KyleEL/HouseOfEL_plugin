@@ -207,6 +207,8 @@ public final class HadalKnell implements Listener {
     private final Map<UUID, Long> tuggedAt = new HashMap<>();
     final HadalCharge marks;
     final HadalPerch perch;
+    /** Set by HadalMelee: is a Wrecking Swing running for this owner? (a swing flag left behind froze the anchor) */
+    java.util.function.Predicate<UUID> swingRunning = id -> false;
     private final Map<UUID, Location> lastSpot = new HashMap<>();
     private long ticks;
     /** duet-test stand-ins (HadalSim): players Bukkit doesn't list. */
@@ -425,6 +427,7 @@ public final class HadalKnell implements Listener {
 
     /** One tick of an anchor that is out (also driven by duet-test with a stand-in player). */
     void tickAnchor(Anchor a, Player p, boolean pull, boolean sneaking, long now) {
+        if (a.swinging && !swingRunning.test(a.owner)) a.swinging = false;   // never stuck "swinging" with no swing
         if (pull && !a.pulling) a.sneakPull = sneaking;
         a.pulling = pull;
         a.pullTicks = pull ? a.pullTicks + 1 : 0;

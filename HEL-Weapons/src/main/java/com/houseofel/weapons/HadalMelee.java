@@ -85,6 +85,7 @@ public final class HadalMelee implements Listener {
         this.fx = fx;
         hadal.onSwing("hand", this::bash);
         hadal.onSwing("out", this::startSwing);
+        hadal.swingRunning = swings::containsKey;
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
