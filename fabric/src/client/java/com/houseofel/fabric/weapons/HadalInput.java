@@ -72,11 +72,16 @@ public final class HadalInput {
     public static void blockClick(Minecraft mc) {
         if (held(mc) != null && mc.hitResult != null && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
             mc.player.resetAttackStrengthTicker();
+            if (mc.gameMode != null) mc.gameMode.stopDestroyBlock();   // and no digging starts: while "digging", right click does nothing
         }
     }
 
-    /** With it in hand, holding left click on a block doesn't dig (that swung the arm over and over). */
-    public static boolean noDigging(Minecraft mc) {
-        return held(mc) != null;
+    /** With it in hand, holding left click on a block doesn't dig (that swung the arm over and over); letting go still
+     *  runs the game's own end of digging. */
+    public static boolean noDigging(Minecraft mc, boolean down) {
+        if (held(mc) == null) return false;
+        if (!down) return false;                            // let go: the game ends any digging (0.3.7/0.3.8 skipped that: right click went dead)
+        if (mc.gameMode != null) mc.gameMode.stopDestroyBlock();
+        return true;
     }
 }

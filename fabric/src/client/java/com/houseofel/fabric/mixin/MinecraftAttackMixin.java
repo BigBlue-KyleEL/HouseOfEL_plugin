@@ -18,6 +18,6 @@ public abstract class MinecraftAttackMixin {
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void houseofel$hadalHold(boolean down, CallbackInfo ci) {
-        if (HadalInput.noDigging((Minecraft) (Object) this)) ci.cancel();
+        if (HadalInput.noDigging((Minecraft) (Object) this, down)) ci.cancel();
     }
 }
