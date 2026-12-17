@@ -621,7 +621,9 @@ public final class HadalKnell implements Listener {
             endTow(a, p);
             return;
         }
-        double speed = flying ? Math.max(0.6, Math.min(2.6, s.towSpeed() + (left - s.towFree()) * 0.08)) : Math.min(s.towSpeed(), 0.45 + left * 0.1);
+        // never faster than the anchor flies (he overtook it on live): a little slower while he is closer than free-blocks
+        double flies = a.towFlown < s.towFree() ? s.towStart() : s.towSpeed();
+        double speed = flying ? flies * (left < s.towFree() - 3 ? 0.85 : 1) : Math.min(s.towSpeed(), 0.45 + left * 0.1);
         if (!tug(p, onward(a, p, a.pos), speed)) {
             home(a, p, "lava / void ahead");
             return;
@@ -1294,6 +1296,7 @@ public final class HadalKnell implements Listener {
             var r = java.util.concurrent.ThreadLocalRandom.current();
             at = at.clone().add(new Vector(r.nextDouble(-0.05, 0.05), r.nextDouble(-0.03, 0.05), r.nextDouble(-0.05, 0.05)));
         }
+        if (a.state == State.FLYING && sp > 0.8) at = at.clone().add(a.vel.clone().multiply(1.5));   // drawn where it will be when the picture arrives
         Vector ring = a.drawn.draw(a.world, at, face, pose);
         a.age++;
         if (a.state == State.CARRIED) return;

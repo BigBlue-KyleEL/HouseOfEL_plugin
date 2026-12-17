@@ -203,25 +203,30 @@ public final class AnchorFx {
          */
         public void chain(World w, List<Vector> pts, double slack, List<Loop> loops, double capacity) {
             List<Vector> line = hang(w, pts, slack, capacity);
+            // a long chain is drawn with fewer, longer pieces: each one is a packet to every viewer every tick, and a
+            // 100-block great throw flooded the players' connections (Kyle on live, 2026-12-17: the anchor stuttered)
+            double total = 0;
+            for (int i = 1; i < line.size(); i++) total += line.get(i - 1).distance(line.get(i));
+            double javaLink = Math.max(1, total / 40), bedrockPiece = Math.max(2, total / 22);
             int n = 0, m = 0;
             for (int i = 1; i < line.size(); i++) {
                 Vector a = line.get(i - 1), d = line.get(i).clone().subtract(a);
                 double len = d.length();
                 if (len < 0.05) continue;
                 d.multiply(1 / len);
-                int k = (int) Math.max(1, Math.round(len));
+                int k = (int) Math.max(1, Math.round(len / javaLink));
                 double seg = len / k;
                 for (int q = 0; q < k && n < 110; q++) {
                     Location at = a.clone().add(d.clone().multiply((q + 0.5) * seg)).toLocation(w);
                     if (link(links, n, at, "hel_weapons:fx/hadal_chain", turned(d, 0.9, seg * 1.02))) n++;
                 }
-                int kb = (int) Math.max(1, Math.ceil(len / 2 - 0.05));
+                int kb = (int) Math.max(1, Math.ceil(len / bedrockPiece - 0.05));
                 for (int q = 0; q < kb && m < 52; q++) {
                     Location at = a.clone().add(d.clone().multiply((q + 0.5) * len / kb)).toLocation(w);
                     Vector up = d.getY() < 0 ? d.clone().multiply(-1) : d;
                     int step = (int) Math.round(Math.toDegrees(Math.asin(Math.min(1, up.getY()))) / 15);
                     at.setYaw(step == 6 ? 0 : VoidFx.yaw(up));
-                    if (piece(pieces, m, at, "hel_weapons:chain3d_" + step, 1)) m++;
+                    if (piece(pieces, m, at, "hel_weapons:chain3d_" + step, Math.min(2.5, len / kb / 2))) m++;
                 }
             }
             trim(links, n);
@@ -253,10 +258,12 @@ public final class AnchorFx {
                 if (n < list.size()) list.set(n, l);
                 else list.add(l);
             }
-            l.teleport(at);
-            l.setInterpolationDelay(0);
-            l.setInterpolationDuration(1);
-            l.setTransformation(t);
+            if (l.getLocation().distanceSquared(at) > 4e-4) l.teleport(at);    // only what changed is sent
+            if (!t.equals(l.getTransformation())) {
+                l.setInterpolationDelay(0);
+                l.setInterpolationDuration(1);
+                l.setTransformation(t);
+            }
             show(l, j);
             return true;
         }
@@ -267,7 +274,7 @@ public final class AnchorFx {
             if (b.isEmpty()) return false;
             Piece old = n < list.size() ? list.get(n) : null;
             if (old != null && old.e().isValid() && old.e().getWorld() == at.getWorld() && old.entity().equals(entity)) {
-                old.e().teleport(at);
+                if (old.e().getLocation().distanceSquared(at) > 4e-4 || Math.abs(old.e().getLocation().getYaw() - at.getYaw()) > 0.5) old.e().teleport(at);
                 show(old.e(), b);
                 return true;
             }
