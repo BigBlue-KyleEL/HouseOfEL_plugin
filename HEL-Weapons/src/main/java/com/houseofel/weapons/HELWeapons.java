@@ -317,10 +317,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         hadalShield = new HadalShield(this, HadalShield.Settings.from(section(had, "f-key")), hadal, bubbleFx, platforms,
                 settings.viewRange);
         pm.registerEvents(hadalShield, this);
-        narashiTest.add("hadal-shield", ctx -> HadalChecks.shield(ctx, hadalShield));
+        narashiTest.add("hadal-shield", ctx -> HadalChecks.shield(ctx));
         narashiTest.addAlone("hadal-bell", ctx -> HadalSim.bell(ctx, hadal, hadalShield));
         krakensMaw = new KrakensMaw(this, KrakensMaw.Settings.from(section(had, "krakens-maw")), hadal, hadalShield, sweep,
                 bubbleFx, platforms, settings.viewRange);
+        krakensMaw.slam = this::slam;
         pm.registerEvents(krakensMaw, this);
         narashiTest.add("krakens-maw", ctx -> HadalChecks.maw(ctx, krakensMaw));
         DrownedFear drownedFear = new DrownedFear(this, had == null || had.getBoolean("drowned-fear.enabled", true),
@@ -436,6 +437,24 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     }
 
     /** Something very heavy hit the ground at {@code at}: a short camera kick for players nearby, weaker with distance. */
+    /** Kraken's Maw lands: the whole screen shakes, felt up to 40 blocks away, with a second, softer jolt. */
+    private void slam(org.bukkit.Location at) {
+        for (int jolt = 0; jolt < 2; jolt++) {
+            double strength = jolt == 0 ? 1 : 0.45;
+            org.bukkit.Bukkit.getScheduler().runTaskLater(this, () -> {
+                for (var p : at.getWorld().getPlayers()) {
+                    double d = p.getLocation().distance(at);
+                    if (d > 40) continue;
+                    double k = strength * Math.min(1, 1.25 - d / 40);
+                    if (platforms.isBedrock(p)) {
+                        com.houseofel.weapons.fx.BedrockFx.shake(p, 1.1 * k, 0.7, false);
+                        com.houseofel.weapons.fx.BedrockFx.shake(p, 0.7 * k, 0.6, true);
+                    } else channel.send(p, ClientChannel.thumpBytes(1.27 * k));   // over 100%: the mod's long shake (0.4.1+)
+                }
+            }, 8L * jolt);
+        }
+    }
+
     private void thump(org.bukkit.Location at, double strength) {
         for (var p : at.getWorld().getPlayers()) {
             double d = p.getLocation().distance(at);

@@ -70,6 +70,16 @@ public final class KrakensMaw implements Listener {
     /** Drawn a little longer than the Maw itself: the tentacles sink back. */
     private final List<MawFx> drawn = new ArrayList<>();
     private long ticks;
+    /** The big camera shake of the slam; set by HELWeapons. */
+    java.util.function.Consumer<Location> slam = at -> { };
+
+    /** The thrown-up ground never becomes blocks. */
+    @EventHandler
+    public void onDebrisLands(org.bukkit.event.entity.EntityChangeBlockEvent event) {
+        if (!event.getEntity().getScoreboardTags().contains(MawFx.DEBRIS)) return;
+        event.setCancelled(true);
+        event.getEntity().remove();
+    }
 
     public KrakensMaw(Plugin plugin, Settings settings, HadalKnell hadal, HadalShield shield, Sweep sweep, BubbleFx fx,
                       PlatformService platforms, double viewRange) {
@@ -190,7 +200,7 @@ public final class KrakensMaw implements Listener {
 
     /** It erupts out and crashes down: a huge Impact. @return enemies hit. */
     int crash(Maw m, Player kyle) {
-        hadal.thump.accept(m.at, 1.0);
+        slam.accept(m.at);
         fx.chunks(m.at.getWorld(), m.at.toVector().add(new Vector(0, 1, 0)), "abyss", 24, 0.6, 7, 0.13, 0.45, -5);
         m.at.getWorld().playSound(m.at, "entity.generic.explode", 1f, 0.6f);
         m.at.getWorld().playSound(m.at, "block.anvil.land", 1f, 0.5f);

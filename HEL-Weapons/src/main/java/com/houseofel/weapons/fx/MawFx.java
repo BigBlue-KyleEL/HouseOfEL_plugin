@@ -98,7 +98,7 @@ public final class MawFx {
             move(swirl, new Vector3f(), new Quaternionf().rotateY(a), new Vector3f(scale * k, scale * 0.2f * k, scale * k), TURN_TICKS);
             move(core, new Vector3f(), new Quaternionf().rotateY(a * 1.86f), new Vector3f(scale * 0.45f * k, scale * 0.2f * k, scale * 0.45f * k), TURN_TICKS);
         }
-        boolean lash = now > 6.95 && now < 8.1;
+        boolean lash = now > 6.65 && now < 8.1;
         int every = lash ? 2 : POSE_TICKS;   // few packets while they only sway
         for (int n = 0; n < foot.length; n++) {
             if (now < KrakenPose.start(n) - 0.4) continue;
@@ -141,13 +141,56 @@ public final class MawFx {
             }
         }
         if (t % 30 == 4 && now < 7) at.getWorld().playSound(at, "block.bubble_column.whirlpool_ambient", 1.6f, 0.6f);
-        if (t == 141) at.getWorld().playSound(at, "entity.ravager.roar", 1.2f, 0.5f);       // they rear back
-        if (t == 153) at.getWorld().playSound(at, "entity.player.attack.sweep", 2f, 0.5f);  // and lash
+        if (t == 135) at.getWorld().playSound(at, "entity.ravager.roar", 1.2f, 0.5f);       // they rear back
+        if (t == 155) at.getWorld().playSound(at, "entity.player.attack.sweep", 2f, 0.5f);  // and lash
         if (t == 159) {
             chunks.chunks(at.getWorld(), at.toVector().add(new Vector(0, 0.5, 0)), "goo", 40, 1.6, 9, 0.16, 0.7, -11);
             at.getWorld().playSound(at, "block.slime_block.break", 2f, 0.5f);
         }
+        if (t == 160) slam();
+        if (t == 165) at.getWorld().playSound(at, "entity.warden.sonic_boom", 1.6f, 0.5f);   // the echo
     }
+
+    /** Six tons of tentacle (Kyle 2026-12-19): the ground is thrown up along every one of them, a wave runs out, deep sounds. */
+    private void slam() {
+        var w = at.getWorld();
+        w.playSound(at, "item.mace.smash_ground_heavy", 4f, 0.5f);
+        w.playSound(at, "entity.generic.explode", 3f, 0.5f);
+        w.playSound(at, "entity.iron_golem.death", 2f, 0.5f);
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        for (Location f : foot) {
+            Vector along = at.toVector().subtract(f.toVector());
+            for (int i = 1; i <= 4; i++) {
+                Location spot = ground(f.clone().add(along.clone().multiply(i / 5.0)).add(0, 2, 0), 5);
+                fx.groundDust(spot, 22, 0.6, 0.25);
+                var block = spot.clone().subtract(0, 0.5, 0).getBlock();
+                if (!block.getType().isSolid() || !block.getType().isOccluding()) continue;
+                // real falling blocks, so Bedrock sees them too; gone before they land, and never placed (KrakensMaw)
+                var thrown = w.spawn(spot.clone().add(0, 0.2, 0), org.bukkit.entity.FallingBlock.class, b -> {
+                    b.setBlockData(block.getBlockData());
+                    b.setDropItem(false);
+                    b.setCancelDrop(true);
+                    b.setHurtEntities(false);
+                    b.setPersistent(false);
+                    b.addScoreboardTag(DEBRIS);
+                });
+                thrown.setVelocity(new Vector(r.nextDouble(-0.12, 0.12), r.nextDouble(0.35, 0.6), r.nextDouble(-0.12, 0.12)));
+                org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, thrown::remove, 16);
+            }
+        }
+        List<Player> b = fx.viewers(at, true);
+        Location ring = at.clone().add(0, 0.1, 0);
+        if (!b.isEmpty() && WeaponFxEvent.listened()) bedrock.add(fx.carrier(ring, "hel_weapons:ground_wave", 6, b));
+        if (!java.isEmpty()) {
+            ItemDisplay d = spawn(ring, "wave_water", new Vector3f(1, 5, 1));
+            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (d.isValid()) move(d, new Vector3f(), new Quaternionf(), new Vector3f(11, 0.3f, 11), 16);
+            }, 2);
+        }
+    }
+
+    /** Scoreboard tag of the blocks a slam throws up. */
+    public static final String DEBRIS = "hel_weapons_debris";
 
     private ItemDisplay spawn(Location l, String model, Vector3f size) {
         ItemDisplay d = fx.display(l, "hel_weapons:fx/" + model, 0);

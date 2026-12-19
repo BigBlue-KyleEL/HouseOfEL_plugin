@@ -279,7 +279,7 @@ final class HadalSim {
         });
     }
 
-    /** 2026-12-19: the Ship's Bell brings a zombie in from 24 blocks, faster than it walks, and stops its arrows near him. */
+    /** 2026-12-19: the Ship's Bell brings a husk 24 blocks to the bell (not to him, 6 blocks aside), faster, and stops arrows. */
     static void bell(NarashiTest.Ctx ctx, HadalKnell hadal, HadalShield shield) {
         play(ctx, hadal, 220, s -> {
             for (int x = -1; x <= 26; x++) for (int z = -1; z <= 1; z++) s.block(x, -1, z);
@@ -287,11 +287,13 @@ final class HadalSim {
             ctx.later(20, () -> {
                 org.bukkit.entity.Mob z = (org.bukkit.entity.Mob) ctx.mobAi(EntityType.HUSK, 24, 0, 0);
                 double plain = z.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).getValue();
-                int n = shield.ring(s.p, s.p.getLocation(), System.currentTimeMillis());
+                Location bell = s.p.getLocation();
+                int n = shield.ring(s.p, bell, System.currentTimeMillis());
+                s.p.teleport(bell.clone().add(-5, 0, 5));
                 ctx.later(15, () -> ctx.check(n >= 1 && Math.abs(z.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).getValue() / plain - 1.5) < 0.01,
                         "bell: called " + n + ", it runs 50% faster (" + BigBubble.round(plain) + " -> " + z.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).getValue() + ", " + z.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).getModifiers() + " " + z.getActivePotionEffects() + ")"));
-                ctx.later(120, () -> ctx.check(z.isValid() && z.getLocation().distance(s.p.getLocation()) < 12, "came in from 24 blocks to "
-                        + BigBubble.round(z.getLocation().distance(s.p.getLocation()))));
+                ctx.later(120, () -> ctx.check(z.isValid() && z.getLocation().distance(bell) < 4 && z.getTarget() == null, "came from 24 blocks to "
+                        + BigBubble.round(z.getLocation().distance(bell)) + " from the bell, after nobody"));
                 org.bukkit.entity.Arrow arrow = ctx.at.getWorld().spawnArrow(s.p.getLocation().add(0, 1.5, 10), new Vector(0, 0, -1), 0.6f, 0);
                 arrow.setShooter((org.bukkit.projectiles.ProjectileSource) z);
                 arrow.setGravity(false);

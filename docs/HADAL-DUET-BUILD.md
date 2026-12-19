@@ -172,3 +172,11 @@ New simulation: `hadal-hold`. The lash is baked at 8 s: changing `krakens-maw.se
 
 Self-test `hadal-bell` reaches across the whole test area, so `all` skips it: run it by name.
 The anchor's and chain's held geometry files still say format 1.12.0, so Bedrock ignores their hand binding like it did the staff's; left alone because Kyle said it looks okay.
+
+## Third round 2026-12-19 - pack 1.0.48
+| Kyle's note | Done |
+|---|---|
+| Bedrock: anchor stuck on his head | Anchor and chain geometry now format 1.16.0 (hand binding) + first-person copy. |
+| Boat stutters; anchor should point where he looks; rides again by itself after sneaking off | Seat = display with 3-tick glide, gathers way; `a.face` = his look; no remount until he was 2 blocks away. |
+| Maw slam heavier | Longer rear-back, faster lash (`KrakenPose` + `make_maw3d`), ground thrown up (falling blocks), wave, deep sounds, long shake to 40 blocks with a second jolt. |
+| F = only the rusted bell, in hand too (planted first); mobs go to the anchor, not him | Breakwater dome removed from F (`SeaDome` + its art still in the repo); `HadalTaunt` walks them to the bell, no targets meanwhile. |

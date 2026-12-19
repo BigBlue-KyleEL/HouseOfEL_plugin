@@ -241,10 +241,13 @@ def slerp(P, Q, w):
 
 # ------------------------------------------------------------------ Narashi's staff
 
+STAFF_DOWN = 6.0                                         # px further down the staff than the plain hold (Kyle 2026-12-19, marked on a picture)
+
+
 def staff(pose, rest_tilt):
     """One held pose: channels. rest_tilt = how far the staff leans ahead in a hanging hand with no animation."""
     if pose == "idle":                                   # across the body, head up at her left shoulder (picture 2)
-        d, body, c0, hands = np.array([-0.60, 0.78, -0.18]), 0, np.array([0, 17.5, -7.5]), (5.5, -5.5)
+        d, body, c0, hands = np.array([-0.60, 0.78, -0.18]), 0, np.array([0, 16.5, -7.5]), (5.5, -5.5)
     else:                                                # thrust at what she aims at (picture 1)
         d, body, c0, hands = np.array([-0.10, 0.10, -1.0]), 24, np.array([4, 21, -12]), (5.5, 0)
     d = d / np.linalg.norm(d)
@@ -267,7 +270,7 @@ def staff(pose, rest_tilt):
     up, side = np.array([0, 1.0, 0]), np.array([1.0, 0, 0])
     W = frame(d, side - np.dot(side, d) * d) @ frame(up, side).T
     rest = bs.M((-rest_tilt, 0, 0))
-    ch["scythe"] = one(*place(Rb, W @ rest.T, fists["rightArm"], FIST))
+    ch["scythe"] = one(*place(Rb, W @ rest.T, fists["rightArm"], FIST - STAFF_DOWN * rest @ up))
     return 0.0, ch
 
 
@@ -324,8 +327,16 @@ def hold_angles(name):
     return {b: np.array(c["rotation"][0][1], float) for b, c in bb.bake(rig(), *clips[name]).items()}
 
 
-def to_animation(baked, starts, ends, tweak=None):
-    """bb.bake output -> Bedrock bones."""
+def alone(v):
+    """Angles that replace what the game itself does with that bone ("- this", as vanilla's own bow and shield holds do)."""
+    return [f"v.is_first_person ? 0 : ({round(float(x), 3)} - this)" for x in v]
+
+
+def to_animation(baked, starts, ends, tweak=None, own=True):
+    """bb.bake output -> Bedrock bones. own: the arms and the weapon are ours alone. Bedrock ADDS a clip to its own
+    animations, and its attack (animation.player.attack.rotations) throws the right arm 30 degrees aside in the very
+    frame she clicks and 60 the other way after it; "holding an item" adds 18 more. That was the jank left on Bedrock
+    (Kyle 2026-12-19); Java's player animations replace instead of adding."""
     bones = {}
     for bone, chans in baked.items():
         ts = [k[0] for k in chans["rotation"]]
@@ -334,9 +345,12 @@ def to_animation(baked, starts, ends, tweak=None):
         ks = steady(ts, rots, starts.get(bone, zero), ends.get(bone, zero))
         e = {}
         expr = lambda v: [bb._expr(x) for x in v]
-        if any(np.abs(v).max() > 1e-3 for _, _, v in ks):
-            e["rotation"] = expr(ks[0][2]) if len(ts) == 1 else {
-                f"{q:.4f}": expr(v) if p is None else {"pre": expr(p), "post": expr(v)} for q, p, v in ks}
+        ours = own and bone in ("rightArm", "leftArm", "rightItem")
+        # of the body only its turn: leaning forward stays the game's (sneaking)
+        turned = alone if ours else (lambda v: [bb._expr(v[0]), alone(v)[1], bb._expr(v[2])]) if own and bone == "body" else expr
+        if ours or any(np.abs(v).max() > 1e-3 for _, _, v in ks):
+            e["rotation"] = turned(ks[0][2]) if len(ts) == 1 else {
+                f"{q:.4f}": turned(v) if p is None else {"pre": turned(p), "post": turned(v)} for q, p, v in ks}
         pos = [np.array(k[1], float) for k in chans["position"]]
         if any(np.abs(v).max() > 1e-3 for v in pos):
             # the weapon's place belongs to its turn: the same keys, and some between
@@ -368,12 +382,11 @@ def bedrock_clips() -> dict:
             out[f"animation.hel_weapons.tp.{name}"] = {"loop": "hold_on_last_frame", "animation_length": length, "bones": bones}
         # the forehand's carry must be written like the backhand's start: cut there too
         for name in ("idle_ready", "idle_relaxed"):
-            out[f"animation.hel_weapons.tp.{name}"] = {"loop": True, "bones": to_animation(bb.bake(rig(), *clips[name]), hold_angles(name), hold_angles(name))}
+            out[f"animation.hel_weapons.tp.{name}"] = {"loop": True, "bones": to_animation(bb.bake(rig(), *clips[name]), hold_angles(name), hold_angles(name), own=name == "idle_ready")}
 
         def look(bone, e):                               # she points where she looks
             if bone == "rightArm" and "rotation" in e:
-                x = e["rotation"][0].split(": ")[1]
-                e["rotation"][0] = f"v.is_first_person ? 0 : ({x} + 0.9 * q.target_x_rotation)"
+                e["rotation"][0] = e["rotation"][0].replace(" - this", " + 0.9 * q.target_x_rotation - this")
         first = None
         for name in ("idle", "point"):
             data = bb.bake(rig(), *staff(name, STAFF_TILT["bedrock"]))
@@ -388,7 +401,7 @@ def bedrock_clips() -> dict:
 
 def check_clips(anims: dict) -> list[str]:
     """What a player would see between the keys: the worst turn of a bone in one 60th of a second, and the joins."""
-    val = lambda x: float(x) if not isinstance(x, str) else float(x.split(": ")[1].split(" +")[0].strip("()"))
+    val = lambda x: float(x) if not isinstance(x, str) else float(x.split(": ")[1].strip("()").split(" ")[0])
 
     def read(n, b):
         q = anims[f"animation.hel_weapons.tp.{n}"]["bones"].get(b, {}).get("rotation", [0, 0, 0])

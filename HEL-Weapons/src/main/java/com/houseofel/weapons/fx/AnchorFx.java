@@ -91,6 +91,16 @@ public final class AnchorFx {
         private TextDisplay bedrock;
         private String bedrockPose = "";
         private Vector lastFace = new Vector(0, -1, 0);
+        private int glide = 1;
+
+        /** Over how many ticks clients glide it to its next place (1 = at once; the Anchor Boat: as smooth as its seat). */
+        public void glide(int ticks) {
+            if (ticks == glide) return;
+            glide = ticks;
+            if (java != null) java.setTeleportDuration(ticks == 1 ? 2 : ticks);
+            if (bedrock != null) bedrock.setTeleportDuration(ticks);
+        }
+
         private final List<ItemDisplay> links = new ArrayList<>(), rings = new ArrayList<>();
         private final List<Piece> pieces = new ArrayList<>(), ringPieces = new ArrayList<>();
 

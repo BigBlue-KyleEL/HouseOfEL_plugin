@@ -281,3 +281,9 @@ a bead and leaf tassel. 1347 voxels, 427 faces, one 64 px texture. Java: 3D in h
 | Staff through her head, doesn't follow the arms, invisible in first person | The geometry file said format 1.12.0: Bedrock ignores `binding` there. Now 1.16.0, hand copy + first-person copy on the body. |
 | Elevator twice the area, light purple lines | Radius 1.5 -> 2.1, floor 2.5 -> 3.5, `FlowFx.line`. |
 | Big Bubble: drops into it, subtle waves on the ground | `FlowFx.gather`, `FlowFx.wave`. |
+
+## Third round 2026-12-19 - pack 1.0.48, client mod 0.4.1
+| Kyle's note | Done |
+|---|---|
+| Hands lower on the staff (his marks) | `STAFF_DOWN` = 6 px. |
+| Java view: sneaking bends the legs only | Our clips overwrote vanilla's crouch for the upper body: `CrouchedClipMixin` bends it too (scythe as well). |

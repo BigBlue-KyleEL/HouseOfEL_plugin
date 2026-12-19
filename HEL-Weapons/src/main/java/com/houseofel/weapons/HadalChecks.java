@@ -47,19 +47,10 @@ final class HadalChecks {
         ctx.check(ok, "thrown anchor points its crown where it flies");
     }
 
-    /** Breakwater: a skeleton arrow entering the dome stops dead; Ship's Bell taunts mobs in range, not beyond. */
-    static void shield(NarashiTest.Ctx ctx, HadalShield shield) {
-        long now = System.currentTimeMillis();
-        shield.plant(UUID.randomUUID(), ctx.at, now);
-        ctx.check(shield.inside(ctx.at.clone().add(1, 0, 1)) && !shield.inside(ctx.at.clone().add(shield.settings().radius() + 2, 0, 0)),
-                "dome covers its radius");
-        LivingEntity skel = ctx.mob(EntityType.SKELETON, 0, 0, 10);
-        org.bukkit.entity.Arrow arrow = ctx.at.getWorld().spawnArrow(ctx.at.clone().add(0, 1, 6), new Vector(0, 0, -1), 0.6f, 0);
-        arrow.setShooter((org.bukkit.entity.Skeleton) skel);
-        arrow.setGravity(false);
-        ctx.later(12, () -> ctx.check(!arrow.isValid(), "mob arrow entering the Breakwater stopped"));
-        LivingEntity near = ctx.mob(EntityType.ZOMBIE, 3, 0, -3), cow = ctx.mob(EntityType.COW, 3, 0, 3), villager = ctx.mob(EntityType.VILLAGER, 4, 0, 3);
-        ctx.check(HadalTaunt.comes(near, 90) && HadalTaunt.comes(skel, 90) && !HadalTaunt.comes(cow, 3) && !HadalTaunt.comes(villager, 4),
+    /** Ship's Bell: who comes. (The rest: HadalSim.bell.) */
+    static void shield(NarashiTest.Ctx ctx) {
+        LivingEntity zombie = ctx.mob(EntityType.ZOMBIE, 3, 0, -3), cow = ctx.mob(EntityType.COW, 3, 0, 3), villager = ctx.mob(EntityType.VILLAGER, 4, 0, 3);
+        ctx.check(HadalTaunt.comes(zombie, 90) && !HadalTaunt.comes(cow, 3) && !HadalTaunt.comes(villager, 4),
                 "Ship's Bell calls hostile mobs, not animals or villagers");
     }
 

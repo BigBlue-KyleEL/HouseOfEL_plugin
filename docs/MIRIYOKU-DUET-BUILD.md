@@ -167,3 +167,9 @@ Possibly worth trying on the tablet: Bedrock's touch control scheme with a cross
 | Bedrock third person: movement spikes | Three causes: the solver jumped from one side of her body to the other in mid-cut (`smooth`), Bedrock's angle blending near the pole, and clips ending a full turn away from the next one (`steady`, `check_clips`). |
 | First person flies side to side; show what Java shows | `seen()`: the third-person cleave's own angles, turning round her hands. |
 | Cooldown icon top right | Bedrock: HUD icon (`veil_icon`, tip `helskill:`). Java: the Bad Luck effect redrawn and renamed. |
+
+## Third round 2026-12-19 - pack 1.0.48
+| Kyle's note | Done |
+|---|---|
+| Attacks on Bedrock still the same | Bedrock ADDS our clips to its own attack and item-holding poses (`animation.player.attack.rotations` jumps 30 degrees at the click). Arms, weapon and body turn now end in "- this": ours alone. |
+| Veil Step icon not displayed | Moved from the HUD root into the skill bar panel, where the other countdowns work. Why it didn't show at the root isn't known. |

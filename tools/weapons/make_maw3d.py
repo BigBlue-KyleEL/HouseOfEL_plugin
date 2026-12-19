@@ -230,11 +230,11 @@ a3.colour = colour
 
 # ------------------------------------------------------------------ how a tentacle moves (= fx/KrakenPose.java)
 MAW_SECONDS = 8                                          # krakens-maw.seconds; the whip lands exactly then
-RISE, BACK, WHIP = 1.3, 7.05, 7.6                        # seconds: rising takes; rears back from; lashes from
+RISE, BACK, WHIP = 1.3, 6.75, 7.72                       # seconds: rising takes; rears back from; lashes from
 #            start, blocks a piece, two phases (degrees)
 TENTACLES = [(1.2, 1.60, 0, 40), (2.6, 1.30, 130, 200), (1.8, 1.75, 250, 310), (3.4, 1.40, 60, 100), (2.2, 1.60, 190, 10), (4.0, 1.25, 310, 260)]
 SWAY = [3, 4, 6, 8, 10, 12]
-REAR = [-16, -12, -8, -4, 2, 6]
+REAR = [-20, -15, -11, -8, -4, 0]
 HIT = [60, 16, 12, 8, 4, 2]
 
 
@@ -243,11 +243,11 @@ def kraken_bones(n: int) -> dict:
     t = "q.life_time"
     up = f"math.sin(90 * math.clamp(({t} - {start}) / {RISE}, 0, 1))"
     down = f"math.clamp(({t} - {MAW_SECONDS + .6}) / 0.8, 0, 1)"
-    w = f"math.clamp(({t} - {BACK}) / 0.45, 0, 1)"
+    w = f"math.clamp(({t} - {BACK}) / 0.8, 0, 1)"
     bones = {"root": {"position": [0, f"-104 * (1 - {up} * (1 - {down}))", 0]},
              "goo": {"scale": f"math.clamp(({t} - {start - .4}) / 0.6, 0, 1) * (1 - {down})"}}
     for i in range(SEGMENTS):
-        h = f"math.pow(math.clamp(({t} - {WHIP + .02 * i:.2f}) / 0.25, 0, 1), 2)"
+        h = f"math.pow(math.clamp(({t} - {WHIP + .015 * i:.3f}) / 0.2, 0, 1), 3)"
         idle = f"({REST[i]} + {SWAY[i]} * math.sin(110 * {t} + {p1 - 50 * i}))"
         bones[f"k{i}"] = {"rotation": [f"({idle} * (1 - {w}) + {REAR[i]} * {w}) * (1 - {h}) + {HIT[i]} * {h}", 0,
                                        f"{round(SWAY[i] * .8, 1)} * math.sin(80 * {t} + {p2 - 40 * i}) * (1 - {w})"]}
@@ -284,9 +284,9 @@ def pose(n: int, t: float):
     start, s, p1, _ = TENTACLES[n]
     c01 = lambda q: max(0, min(1, q))
     up = math.sin(math.pi / 2 * c01((t - start) / RISE))
-    w, lean, x, y, out = c01((t - BACK) / .45), 0, 0, -6.5 * s * (1 - up), []
+    w, lean, x, y, out = c01((t - BACK) / .8), 0, 0, -6.5 * s * (1 - up), []
     for i in range(SEGMENTS):
-        h = c01((t - WHIP - .02 * i) / .25) ** 2
+        h = c01((t - WHIP - .015 * i) / .2) ** 3
         a = ((REST[i] + SWAY[i] * math.sin(math.radians(110 * t + p1 - 50 * i))) * (1 - w) + REAR[i] * w) * (1 - h) + HIT[i] * h
         lean += math.radians(a)
         out.append((x + math.sin(lean) * s / 2, y + math.cos(lean) * s / 2, lean))

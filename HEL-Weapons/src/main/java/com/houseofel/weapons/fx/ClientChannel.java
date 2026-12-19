@@ -34,9 +34,9 @@ public final class ClientChannel {
     public static final String INPUT = "houseofel:weapon_input";
     public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5, OP_CAMERA = 6, OP_THUMP = 7;
 
-    /** Op 7: a camera kick, strength 0..1. */
+    /** Op 7: a camera kick, strength 0..1; up to 1.27 = a long, hard shake (mod 0.4.1+; older ones stop at 1). */
     public static byte[] thumpBytes(double strength) {
-        return new byte[]{OP_THUMP, (byte) Math.max(0, Math.min(100, Math.round(strength * 100)))};
+        return new byte[]{OP_THUMP, (byte) Math.max(0, Math.min(127, Math.round(strength * 100)))};
     }
 
     /** Op 6: third person (true) or his own camera back (false). */
