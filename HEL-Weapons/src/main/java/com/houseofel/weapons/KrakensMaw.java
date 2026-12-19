@@ -73,14 +73,6 @@ public final class KrakensMaw implements Listener {
     /** The big camera shake of the slam; set by HELWeapons. */
     java.util.function.Consumer<Location> slam = at -> { };
 
-    /** The thrown-up ground never becomes blocks. */
-    @EventHandler
-    public void onDebrisLands(org.bukkit.event.entity.EntityChangeBlockEvent event) {
-        if (!event.getEntity().getScoreboardTags().contains(MawFx.DEBRIS)) return;
-        event.setCancelled(true);
-        event.getEntity().remove();
-    }
-
     public KrakensMaw(Plugin plugin, Settings settings, HadalKnell hadal, HadalShield shield, Sweep sweep, BubbleFx fx,
                       PlatformService platforms, double viewRange) {
         this.plugin = plugin;

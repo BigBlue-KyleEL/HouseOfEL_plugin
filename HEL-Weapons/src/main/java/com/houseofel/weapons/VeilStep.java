@@ -43,8 +43,8 @@ import java.util.function.Function;
  *   <li>0.5 s invulnerable from the moment she dashes; 5 s cooldown; one dash in mid-air until she lands.</li>
  *   <li>Eclipse Form: every enemy she dashes through takes damage once per dash (same target filter as Reaping Arc).</li>
  *   <li>Cooling down: its icon top right, like a potion effect (Kyle 2026-12-19), gone with a soft chime when it is ready.
- *       Bedrock: our own HUD icon with the seconds (hidden tip {@code helskill:v<digit>}); Java: the Bad Luck effect,
- *       renamed and redrawn by our Java pack (it only touches loot luck).</li>
+ *       Bedrock: the Oozing effect, shown on her screen only, so without its effect; Java: the Bad Luck effect (it only
+ *       touches loot luck). Both renamed and redrawn by our packs.</li>
  * </ul>
  * Effects: Bedrock pack particles {@code hel_weapons:veil_burst[_e]} at both ends and {@code veil_trail[_e]} along the
  * path, crisp crimson pixels (Weapon Effects Style Guide); Java viewers get crimson dust. Sound for everyone nearby.
@@ -167,7 +167,8 @@ public final class VeilStep implements Listener {
                 + ": key " + key + ", " + distance + " b over " + settings.veilStepDashTicks + " ticks"
                 + (onGround ? "" : ", in the air"));
         waiting.add(id);
-        if (!platforms.isBedrock(p)) {
+        if (platforms.isBedrock(p)) BedrockFx.cooldownEffect(p, (int) (settings.veilStepCooldownMs / 50));
+        else {
             p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.UNLUCK,
                     (int) (settings.veilStepCooldownMs / 50), 0, false, false, true));
         }
@@ -190,7 +191,6 @@ public final class VeilStep implements Listener {
             Dash dash = dashing.get(id);
             if (dash != null) step(p, dash);
             if (p.isOnGround() && !dashing.containsKey(id)) airDashUsed.remove(id);
-            hud(p, now);
             if (waiting.contains(id) && states.apply(p).cooldowns.remainingMs(COOLDOWN, now) <= 0) {
                 waiting.remove(id);
                 if (scythe(p).isPresent()) p.playSound(p.getLocation(), "block.amethyst_block.chime", 0.5f, 1.6f);
@@ -346,21 +346,6 @@ public final class VeilStep implements Listener {
         }
     }
 
-    /** The last digit her HUD was sent, and until when it is repeated (a lost 0 would leave the icon up). */
-    private final Map<UUID, String> hudSent = new HashMap<>();
-    private final Map<UUID, Long> hudUntil = new HashMap<>();
-
-    private void hud(Player p, long now) {
-        UUID id = p.getUniqueId();
-        if (!platforms.isBedrock(p)) return;
-        long left = states.apply(p).cooldowns.remainingMs(COOLDOWN, now);
-        if (left > 0) hudUntil.put(id, now + left + 3000);
-        else if (now > hudUntil.getOrDefault(id, 0L)) return;
-        String code = VeilStepRules.code(left);
-        // repeated on tick 10 of each second: two tips in one tick can overwrite each other (Umbra's is on tick 0)
-        if (!code.equals(hudSent.put(id, code)) || ticks % 20 == 10) BedrockFx.hudText(p, VeilStepRules.TIP_PREFIX + code);
-    }
-
     // ---- invulnerability ----
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -380,8 +365,6 @@ public final class VeilStep implements Listener {
         invulnerableUntil.remove(id);
         dashing.remove(id);
         waiting.remove(id);
-        hudSent.remove(id);
-        hudUntil.remove(id);
     }
 
     /** Clears every per-player trace (plugin disable). */

@@ -15,6 +15,7 @@ import org.cloudburstmc.protocol.bedrock.data.entity.EntityDamageCause;
 import org.cloudburstmc.protocol.bedrock.data.entity.EntityEventType;
 import org.cloudburstmc.protocol.bedrock.packet.AnimateEntityPacket;
 import org.cloudburstmc.protocol.bedrock.packet.EntityEventPacket;
+import org.cloudburstmc.protocol.bedrock.packet.MobEffectPacket;
 import org.cloudburstmc.protocol.bedrock.packet.SpawnParticleEffectPacket;
 import org.cloudburstmc.protocol.bedrock.packet.TextPacket;
 import org.geysermc.event.subscribe.Subscribe;
@@ -29,6 +30,7 @@ import org.geysermc.geyser.api.event.lifecycle.GeyserDefineEntitiesEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserPostInitializeEvent;
 import org.geysermc.geyser.api.extension.Extension;
 import org.geysermc.geyser.api.util.Identifier;
+import org.geysermc.geyser.level.EffectType;
 import org.geysermc.geyser.session.GeyserSession;
 
 import java.util.Map;
@@ -63,7 +65,7 @@ public class HelWeaponsExtension implements Extension {
     private record Drawn(CustomEntityDefinition def, float scale) {}
     private Plugin host;
     private Listener hook;
-    private long animations, particles, swapped;
+    private long animations, particles, swapped, effects;
 
     @Subscribe
     public void onDefineEntities(GeyserDefineEntitiesEvent event) {
@@ -72,7 +74,7 @@ public class HelWeaponsExtension implements Extension {
             event.register(def);
             defs.put(id, def);
         }
-        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*, gold_dust, bubble3d_*, orb3d_*, rift_tear*, void_bolt_*, ducky_aura, ducky_bolt_*, anchor3d_*, leek_*, chain3d_*, breakwater3d, leviathan3d, wind_cubes, pinwheel, kraken_*, maw_swirl, soul, eclipse_ring, ship_bell, lift_line, ground_wave)");
+        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*, gold_dust, bubble3d_*, orb3d_*, rift_tear*, void_bolt_*, ducky_aura, ducky_bolt_*, anchor3d_*, leek_*, chain3d_*, breakwater3d, leviathan3d, wind_cubes, pinwheel, kraken_*, maw_swirl, soul, eclipse_ring, ship_bell, lift_line, ground_wave, wave_ring)");
     }
 
     /** Input diagnostics (InputTap): off unless dataFolder/input-tap exists. */
@@ -134,6 +136,7 @@ public class HelWeaponsExtension implements Extension {
                 case FxMessage.Animate a -> animate(a);
                 case FxMessage.Particle p -> particle(p);
                 case FxMessage.Hud h -> hud(h);
+                case FxMessage.Effect e -> effect(e);
                 case FxMessage.Hurt h -> hurt(h);
                 case FxMessage.Shake s -> shake(s);
             }
@@ -180,6 +183,25 @@ public class HelWeaponsExtension implements Extension {
             conn.camera().shakeCamera(s.intensity(), s.seconds(), s.rotational()
                     ? org.geysermc.geyser.api.bedrock.camera.CameraShake.ROTATIONAL
                     : org.geysermc.geyser.api.bedrock.camera.CameraShake.POSITIONAL);
+        }
+    }
+
+    /**
+     * The same packet Geyser sends for a real effect (JavaUpdateMobEffectTranslator), only to her own client: Oozing,
+     * whose icon and name our pack turns into Veil Step's. The server knows nothing of it, so it does nothing.
+     */
+    private void effect(FxMessage.Effect e) {
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            if (!e.target().equals(conn.javaUuid())) continue;
+            MobEffectPacket packet = new MobEffectPacket();
+            packet.setRuntimeEntityId(conn.playerEntity().geyserId());
+            packet.setEvent(e.ticks() > 0 ? MobEffectPacket.Event.ADD : MobEffectPacket.Event.REMOVE);
+            packet.setEffectId(EffectType.OOZING.getBedrockId());
+            packet.setAmplifier(0);
+            packet.setDuration(Math.max(0, e.ticks()));
+            packet.setParticles(true);
+            ((GeyserSession) conn).sendUpstreamPacket(packet);
+            if (++effects % 20 == 1) logger().info("sent the Veil Step cooldown effect (#" + effects + ", " + e.ticks() + " ticks) to " + conn.bedrockUsername());
         }
     }
 

@@ -3,8 +3,9 @@
   ship_bell     the Ship's Bell as a big ghostly hologram: a rusted bell from a wreck (dents, a torn hole, barnacles, weed)
   bell_yoke     the broken beam it hangs from
   bell_clapper  its clapper, swinging late
-  wave_bell     a ring running out over the ground at every toll
-  wave_water    the same ring in water: gentle pulses round Narashi's feet while a Big Bubble grows
+  wave_crest    one stretch of a breaking wave, curling over outward; 24 of them run out from the bell at every toll and
+                from Kraken's Maw's slam (Kyle 2026-12-19: "an actual wave? not just expanding the object")
+  wave_water    a flat ring of water: gentle pulses round Narashi's feet while a Big Bubble grows
   lift_line     one flowing line of light purple light, rising out of the Bubble Lift
 
 Models are solid colours; alpha() makes the texture see-through (0..255 a part), with the hologram's scan lines.
@@ -87,8 +88,8 @@ def yoke():
             for z in range(-2, 2):
                 if not (jag and _hash(x, y, z) > .4):
                     out[(x, y, z)] = "wood"
-    for x in (-5, -4, 3, 4):                             # iron straps down to the crown
-        for y in range(-4, 3):
+    for x in (-5, -4, 3, 4):                             # iron straps round it (not into the bell: that flickered on Java)
+        for y in range(-2, 3):
             for z in (-3, 2):
                 out[(x, y, z)] = "bband"
     return out
@@ -103,6 +104,27 @@ def clapper():
                 d = math.hypot(x + .5, z + .5)
                 if d < 1.2 or math.dist((x + .5, y + .5, z + .5), (0, -11.5, 0)) < 3.3:
                     out[(x, y, z)] = "bband"
+    return out
+
+
+CREST_W = 18
+
+
+@lru_cache(maxsize=None)
+def crest():
+    """Outward = -z. A long back, a steep hollow front, the lip thrown over it."""
+    out = {}
+    for x in range(-CREST_W // 2, CREST_W // 2):
+        tall = 1 + .13 * math.sin(x * .9 + 1) + .10 * math.sin(x * 2.3)
+        for z in range(-6, 8):
+            d = -(z + .5)                                # outward
+            for y in range(0, 10):
+                h = (y + .5) / tall
+                body = h < 7.2 * math.exp(-((d - .5) / (4.2 if d < .5 else 1.9)) ** 2)
+                lip = math.hypot(d - 2.2, (h - 5.4) * .95) < 3.1 and h > 4.6
+                hollow = math.hypot(d - 3.6, h - 3.9) < 2.3
+                if (body or lip) and not hollow:
+                    out[(x, y, z)] = "wcrest"
     return out
 
 
@@ -133,10 +155,10 @@ def line():
     return out
 
 
-a3.SHAPES.update(ship_bell=bell, bell_yoke=yoke, bell_clapper=clapper, wave_bell=lambda: _ring("wbell"),
+a3.SHAPES.update(ship_bell=bell, bell_yoke=yoke, bell_clapper=clapper, wave_crest=crest,
                  wave_water=lambda: _ring("wwater"), lift_line=line)
 _prev = a3.colour
-PARTS = ("bell", "bband", "barn", "weed", "wood", "wbell", "wwater", "light")
+PARTS = ("bell", "bband", "barn", "weed", "wood", "wcrest", "wwater", "light")
 
 
 def colour(vox, key, normal):
@@ -158,15 +180,18 @@ def colour(vox, key, normal):
         return WEED[grain > .5]
     if part == "wood":
         return a3._pick(WOOD, .2 + .5 * a3.noise(x * .3, y * 2, z * 2, 1.6) + .3 * grain)
-    if part == "wbell":
-        return PALE if grain > .7 else VERDIGRIS[2]
+    if part == "wcrest":
+        top = (x, y + 1, z) not in vox
+        if (top and y >= 5 and grain > .12) or (y >= 4 and (x, y, z - 1) not in vox and grain > .45) or (y == 0 and grain > .8):
+            return (236, 248, 246) if grain > .5 else (186, 222, 232)
+        return a3._pick([(16, 44, 80), (24, 70, 124), (40, 104, 164), (74, 148, 196)], .04 + y * .085 + .35 * n + .12 * grain)
     ramp = WATER if part == "wwater" else LIGHT
     return a3._pick(ramp, .2 + .5 * n + .35 * grain)
 
 
 a3.colour = colour
 
-ALPHA = {"ship_bell": 150, "bell_yoke": 140, "bell_clapper": 165, "wave_bell": 130, "wave_water": 95, "lift_line": 165, "maw_swirl": 102}
+ALPHA = {"ship_bell": 150, "bell_yoke": 140, "bell_clapper": 165, "wave_crest": 190, "wave_water": 95, "lift_line": 165, "maw_swirl": 102}
 
 
 @lru_cache(maxsize=None)
@@ -192,13 +217,13 @@ TOLL, RINGS, SWING = 2.0, 8, 24                          # seconds between tolls
 
 
 def bell_geometry(ident: str):
-    """bell + clapper swing under the yoke; the wave runs out on the ground. Atlases side by side."""
-    names = ["ship_bell", "bell_yoke", "bell_clapper", "wave_bell"]
+    """bell + clapper swing under the yoke. Atlases side by side."""
+    names = ["ship_bell", "bell_yoke", "bell_clapper"]
     size = max(a3.layout(s)[0] for s in names)
-    atlas = Image.new("RGBA", (size * 4, size), (0, 0, 0, 0))
+    atlas = Image.new("RGBA", (size * 3, size), (0, 0, 0, 0))
     # the crown hangs 46 px over the ground (times the entity's scale)
     hang = 40
-    lift = {"ship_bell": hang - BELL_TOP, "bell_yoke": hang + 2, "bell_clapper": hang - BELL_TOP, "wave_bell": 0}
+    lift = {"ship_bell": hang - BELL_TOP, "bell_yoke": hang + 3, "bell_clapper": hang - BELL_TOP}
     bones = []
     for i, s in enumerate(names):
         atlas.paste(alpha(s), (size * i, 0))
@@ -206,7 +231,7 @@ def bell_geometry(ident: str):
         for c in g["cubes"]:
             for f in c["uv"].values():
                 f["uv"] = [f["uv"][0] + size * i, f["uv"][1]]
-        g["pivot"] = [0, hang if s != "wave_bell" else 0, 0]
+        g["pivot"] = [0, hang, 0]
         bones.append(g)
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": ident, "texture_width": atlas.width, "texture_height": atlas.height,
@@ -217,18 +242,37 @@ def bell_geometry(ident: str):
 def bell_animation() -> dict:
     t, end = "q.life_time", TOLL * RINGS
     show = f"math.sin(90 * math.clamp({t} / 0.6, 0, 1)) * (1 - math.clamp(({t} - {end}) / 0.5, 0, 1))"
-    k = f"(math.mod({t} + {TOLL / 2}, {TOLL}) / {TOLL})"    # it tolls at the end of every swing: 1 s, 3 s, 5 s ...
-    on = f"({t} < {TOLL / 2} ? 0 : {show})"
     return {"ship_bell": {"rotation": [f"{SWING} * math.sin({t} * {180 / TOLL})", 0, 0], "scale": show},
             "bell_yoke": {"scale": show},
-            "bell_clapper": {"rotation": [f"{SWING * 1.5} * math.sin({t} * {180 / TOLL} - 35)", 0, 0], "scale": show},
-            "wave_bell": {"position": [0, 1, 0], "scale": [f"(0.1 + 6 * {k}) * {on}", f"(1 - 0.8 * {k}) * {on}", f"(0.1 + 6 * {k}) * {on}"]}}
+            "bell_clapper": {"rotation": [f"{SWING * 1.5} * math.sin({t} * {180 / TOLL} - 35)", 0, 0], "scale": show}}
+
+
+# ---- the ring of breaking waves (= fx/WaveFx.java): 24 crests, each running straight out; only its width follows the circle
+CRESTS, WAVE_SECONDS, HALF_OUT, OUT = 24, 1.7, 6.5, 12.0
+
+
+def wave_ring(ident: str):
+    """(geometry, bones of the animation)"""
+    size = a3.layout("wave_crest")[0]
+    cubes = a3.bedrock_geometry("wave_crest", "x")["minecraft:geometry"][0]["bones"][0]["cubes"]
+    bones, anim = [], {}
+    wide = lambda r: round(2 * math.pi * r / CRESTS * 1.18 / (CREST_W / 16), 3)
+    for i in range(CRESTS):
+        bones += [{"name": f"r{i}", "pivot": [0, 0, 0], "rotation": [0, 360 / CRESTS * i, 0]},
+                  {"name": f"w{i}", "parent": f"r{i}", "pivot": [0, 0, 0], "cubes": cubes}]
+        tall = 2.7 if i % 2 else 2.2
+        end = f"{WAVE_SECONDS}"
+        anim[f"w{i}"] = {"position": {"0.0": [0, 0, -16], f"{WAVE_SECONDS / 2}": [0, 0, -16 * HALF_OUT], end: [0, 0, -16 * OUT]},
+                         "scale": {"0.0": [wide(1), .3, 1], f"{WAVE_SECONDS / 2}": [wide(HALF_OUT), tall, 2.3], end: [wide(OUT), .05, 2.6]}}
+    return {"format_version": "1.12.0", "minecraft:geometry": [{
+        "description": {"identifier": ident, "texture_width": size, "texture_height": size, "visible_bounds_width": 30,
+                        "visible_bounds_height": 6, "visible_bounds_offset": [0, 1, 0]}, "bones": bones}]}, anim
 
 
 def preview() -> Image.Image:
     px = 420
     tiles = [a3.render("ship_bell", 30, 12, px, 40), a3.render("ship_bell", -60, 12, px, 40), a3.render("bell_yoke", 30, 12, px, 40),
-             a3.render("wave_water", 0, 55, px, 52), a3.render("lift_line", 20, 0, px, 44)]
+             a3.render("wave_crest", 35, 18, px, 24), a3.render("wave_crest", 90, 0, px, 24)]
     out = Image.new("RGB", (px * len(tiles), px))
     for i, t in enumerate(tiles):
         out.paste(t, (px * i, 0))
@@ -236,7 +280,7 @@ def preview() -> Image.Image:
 
 
 if __name__ == "__main__":
-    for s in ("ship_bell", "bell_yoke", "bell_clapper", "wave_bell", "wave_water", "lift_line"):
+    for s in ("ship_bell", "bell_yoke", "bell_clapper", "wave_crest", "wave_water", "lift_line"):
         print(s, len(a3.SHAPES[s]()), "voxels", len(a3.rects(s)), "faces, atlas", a3.layout(s)[0], "checked", a3.check_java(s))
     p = Path(__file__).resolve().parents[2] / "build" / "weapons-packs" / "bell3d-preview.png"
     preview().save(p)

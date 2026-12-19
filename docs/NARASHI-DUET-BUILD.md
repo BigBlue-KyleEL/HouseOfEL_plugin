@@ -287,3 +287,7 @@ a bead and leaf tassel. 1347 voxels, 427 faces, one 64 px texture. Java: 3D in h
 |---|---|
 | Hands lower on the staff (his marks) | `STAFF_DOWN` = 6 px. |
 | Java view: sneaking bends the legs only | Our clips overwrote vanilla's crouch for the upper body: `CrouchedClipMixin` bends it too (scythe as well). |
+
+## Fourth round 2026-12-19
+Hands and sneaking still old in Java view: his client still had mod 0.4.0 (live log: "mod v0.4.0"); both fixes are in 0.4.1.
+Both fine on Bedrock.

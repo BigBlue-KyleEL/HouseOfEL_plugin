@@ -180,3 +180,10 @@ The anchor's and chain's held geometry files still say format 1.12.0, so Bedrock
 | Boat stutters; anchor should point where he looks; rides again by itself after sneaking off | Seat = display with 3-tick glide, gathers way; `a.face` = his look; no remount until he was 2 blocks away. |
 | Maw slam heavier | Longer rear-back, faster lash (`KrakenPose` + `make_maw3d`), ground thrown up (falling blocks), wave, deep sounds, long shake to 40 blocks with a second jolt. |
 | F = only the rusted bell, in hand too (planted first); mobs go to the anchor, not him | Breakwater dome removed from F (`SeaDome` + its art still in the repo); `HadalTaunt` walks them to the bell, no targets meanwhile. |
+
+## Fourth round 2026-12-19 - pack 1.0.49
+| Kyle's note | Done |
+|---|---|
+| Java: the bell's beam flickers | Bell, beam and clapper were see-through displays in the very same spot, with no order to draw them in: each stands at its own height now (`GhostBell.STANDS`); straps no longer cut into the bell. |
+| F: an actual wave instead of an expanding ring | `WaveFx`: 24 curling crests (`make_bell3d.crest`), one Bedrock entity `wave_ring`. Also used by the Maw's slam. |
+| Flying ground blocks too much; cracks or a splash | Gone. Water bursts + the game's own break cracks for 3 s + a big wave. |

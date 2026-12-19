@@ -173,3 +173,9 @@ Possibly worth trying on the tablet: Bedrock's touch control scheme with a cross
 |---|---|
 | Attacks on Bedrock still the same | Bedrock ADDS our clips to its own attack and item-holding poses (`animation.player.attack.rotations` jumps 30 degrees at the click). Arms, weapon and body turn now end in "- this": ours alone. |
 | Veil Step icon not displayed | Moved from the HUD root into the skill bar panel, where the other countdowns work. Why it didn't show at the root isn't known. |
+
+## Fourth round 2026-12-19 - pack 1.0.49
+| Kyle's note | Done |
+|---|---|
+| Java keeps the cleave, Bedrock back to the original attack | Bedrock's scythe files are the 1.0.45 ones again, byte for byte (Kyle's Blockbench clips + first person). `make_cleave.py` makes the Java clips only. |
+| Cooldown like a real potion effect (still nothing shown) | The HUD icon is gone. HEL-WeaponsExt sends her client an Oozing effect (display only) with our icon and name. |
