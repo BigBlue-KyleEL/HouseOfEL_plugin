@@ -49,6 +49,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private PactService pact;
     private ScytheNoMining noMining;
     private VeilStep veilStep;
+    private EclipseShroud eclipseShroud;
     private ReapersHook reapersHook;
     private CleavingCrescent crescent;
     private PactFx pactFx;
@@ -305,6 +306,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         narashiTest.add("hadal-climb", ctx -> HadalSim.climb(ctx, hadal));
         narashiTest.add("hadal-mountain", ctx -> HadalSim.mountain(ctx, hadal, hadalMelee));
         narashiTest.add("hadal-wrap", ctx -> HadalSim.wrap(ctx, hadal));
+        narashiTest.add("hadal-hold", ctx -> HadalSim.hold(ctx, hadal));
         narashiTest.add("hadal-perch", ctx -> HadalSim.perch(ctx, hadal));
         narashiTest.add("hadal-far", ctx -> HadalSim.far(ctx, hadal));
         narashiTest.add("hadal-swing", ctx -> HadalSim.swing(ctx, hadal, hadalMelee));
@@ -391,16 +393,18 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(veilStep, this);
         reapersHook = new ReapersHook(this, settings, items, platforms, sweep, this::state, MIRIYOKU_SCYTHE);
         pm.registerEvents(reapersHook, this);
-        skillBar.bind("Veil Step", settings.skillBarVeilStepSlot, () -> settings.veilStepEnabled, p -> {
-            reapersHook.release(p, "Veil Step");   // a dash lets go of the hook (both would steer her)
-            veilStep.press(p);
-        });
+        veilStep.onDash(p -> reapersHook.release(p, "Veil Step"));   // a dash lets go of the hook (both would steer her)
         skillBar.bind("Reaper's Hook", settings.skillBarReapersHookSlot, () -> settings.hookEnabled, reapersHook::press);
         crescent = new CleavingCrescent(this, settings, items, platforms, sweep, reapingArc, channel, this::state, effectCap,
                 MIRIYOKU_SCYTHE);
         crescent.onUmbraChange(forms::afterUmbraChange);
         pm.registerEvents(crescent, this);
         skillBar.bind("Cleaving Crescent", settings.skillBarCrescentSlot, () -> settings.crescentEnabled, crescent::press);
+        eclipseShroud = new EclipseShroud(this, new com.houseofel.weapons.fx.AnchorFx(this, platforms, settings.viewRange),
+                p -> items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE) && it.isForm("eclipse")).isPresent());
+        pm.registerEvents(eclipseShroud, this);
+        pm.registerEvents(new StaffPose(this, p -> items.held(p).filter(it -> it.weapon().id().equals(NARASHI_STAFF)).isPresent(),
+                p -> items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), bubbleStream::lastShot, channel), this);
         noMining = new ScytheNoMining(this, settings, items, platforms, java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF, KYUTI_STAFF));
         pm.registerEvents(noMining, this);
         pm.registerEvents(new ScytheHold(this, settings, items, platforms, reapingArc, this::state, MIRIYOKU_SCYTHE), this);
@@ -443,6 +447,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (pactFx != null) pactFx.clear();
         if (noMining != null) noMining.clearAll();
         if (veilStep != null) veilStep.clear();
+        if (eclipseShroud != null) eclipseShroud.clear();
         if (reapersHook != null) reapersHook.clear();
         if (crescent != null) crescent.clear();
         if (bigBubble != null) bigBubble.clear();

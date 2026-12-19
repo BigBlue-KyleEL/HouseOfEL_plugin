@@ -69,6 +69,14 @@ public final class AnchorFx {
         return new SeaDome(this, plugin, at, radius);
     }
 
+    public MawFx maw(BubbleFx chunks, Location at, double radius) {
+        return new MawFx(this, chunks, plugin, at, radius);
+    }
+
+    public EclipseVeil veil() {
+        return new EclipseVeil(this, plugin);
+    }
+
     public Drawn drawn() {
         return new Drawn();
     }

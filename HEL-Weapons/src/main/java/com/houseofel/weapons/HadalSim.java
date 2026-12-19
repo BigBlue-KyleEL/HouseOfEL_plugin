@@ -241,6 +241,44 @@ final class HadalSim {
         });
     }
 
+    /** 2026-12-19: a chained mob is never let go, however far round he walks; the Ship's Bell lock pins it, then frees it. */
+    static void hold(NarashiTest.Ctx ctx, HadalKnell hadal) {
+        play(ctx, hadal, 200, s -> {
+            s.a.pos = ctx.at.toVector().add(new Vector(8, 0.3, 0));
+            s.a.state = HadalKnell.State.STUCK;
+            LivingEntity m = ctx.mob(EntityType.HUSK, 4, 0, 0);
+            m.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(200);
+            m.setHealth(200);
+            boolean[] lost = {false};
+            for (int t = 5; t <= 45; t++) {
+                int k = t;
+                ctx.later(t, () -> {
+                    double ang = Math.toRadians((k - 5) * 5);   // 200 degrees round the anchor, 8 blocks out
+                    s.p.teleport(ctx.at.clone().add(8 - 8 * Math.cos(ang), 0, 8 * Math.sin(ang)));
+                    if (k > 6 && !s.a.holds(m)) lost[0] = true;
+                });
+            }
+            ctx.later(48, () -> {
+                ctx.check(!lost[0] && s.a.holds(m), "chained husk still held after he walked 200 degrees round");
+                List<Vector> pts = hadal.points(s.a, s.p);
+                ctx.check(pts.stream().anyMatch(v -> v.distance(m.getLocation().add(0, m.getHeight() / 2, 0).toVector()) < 0.1), "the chain still runs through it");
+                Location spot = m.getLocation();
+                int n = hadal.lockAll(s.a, System.currentTimeMillis(), 1500);
+                double[] far = {0};
+                for (int t = 1; t < 22; t++) {
+                    ctx.later(t, () -> {
+                        m.setVelocity(new Vector(0.5, 0.3, 0.2));
+                        far[0] = Math.max(far[0], m.getLocation().distance(spot));
+                    });
+                }
+                var speed = m.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED);
+                ctx.later(22, () -> ctx.check(n == 1 && far[0] < 0.8 && speed.getValue() == 0, "Ship's Bell: shoved every tick, it stays put ("
+                        + BigBubble.round(far[0]) + " blocks off at most)"));
+                ctx.later(45, () -> ctx.check(speed.getValue() > 0 && s.a.holds(m), "lock over: it can move again, still on the chain"));
+            });
+        });
+    }
+
     /** Note 4: standing on an anchor stuck in a wall; note 2: a far throw leaves him where he is. */
     static void perch(NarashiTest.Ctx ctx, HadalKnell hadal) {
         play(ctx, hadal, 160, s -> {

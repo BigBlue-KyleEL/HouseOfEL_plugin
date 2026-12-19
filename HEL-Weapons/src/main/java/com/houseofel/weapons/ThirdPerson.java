@@ -85,14 +85,21 @@ public final class ThirdPerson {
         }
     }
 
-    /** A swing starts now: draw first if the weapon is put away, else this hit's clips. */
-    public void swing(Player p, WeaponSettings.ComboHit hit, long now, long swingMs) {
+    /** The forehand ends carried on her left; its clip then takes this long to come back to the ready hold (make_cleave.py). */
+    private static final long CARRY_BACK_MS = 460;
+
+    /**
+     * A swing starts now: draw first if the weapon is put away, else this hit's clips. {@code javaAttacker}: her slash
+     * comes later (0.5 s after a Java click), so Java viewers see the clip timed for that.
+     */
+    public void swing(Player p, WeaponSettings.ComboHit hit, long now, long swingMs, boolean javaAttacker) {
         Tp s = states.get(p.getUniqueId());
         if (s == null || !p.isOnline()) return;
         if (s.state == State.RELAXED || s.state == State.SHEATHE) {
             set(p, s, State.DRAW, "unsheathe", "unsheathe", now, settings.tpDrawMs);
         } else {
-            set(p, s, State.SWING, hit.javaClip(), hit.bedrockClip(), now, swingMs);
+            String java = hit.javaClip() + (javaAttacker && hit.javaClip().startsWith("swing_") ? "_slow" : "");
+            set(p, s, State.SWING, java, hit.bedrockClip(), now, swingMs + (hit.bedrockClip().equals("swing") ? CARRY_BACK_MS : 0));
         }
     }
 

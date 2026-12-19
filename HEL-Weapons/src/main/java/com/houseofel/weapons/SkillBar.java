@@ -25,8 +25,7 @@ import java.util.function.Consumer;
 
 /**
  * Bedrock skill buttons (Kyle 2026-11-06). The HEL-Weapons Bedrock pack draws one button per skill on the right of the
- * HUD, each selecting a reserved hotbar slot: Veil Step slot 8 ({@code skill-bar.veil-step-slot}), Reaper's Hook slot 7
- * ({@code skill-bar.reapers-hook-slot}, the button above it, 2026-11-21), Cleaving Crescent slot 9
+ * HUD, each selecting a reserved hotbar slot: Reaper's Hook slot 7 ({@code skill-bar.reapers-hook-slot}, 2026-11-21), Cleaving Crescent slot 9
  * ({@code skill-bar.cleaving-crescent-slot}, 2026-12-09). With the scythe in hand that switch is
  * cancelled, so the scythe stays in her hand, and it counts as a press of that skill. Tapping the real slot does the
  * same. A skill that is switched off in its config shows a "pressed" chat line instead.
@@ -36,7 +35,7 @@ import java.util.function.Consumer;
  * The scythe is kept OUT of the reserved slots (Kyle 2026-11-21: the hook button did nothing): a button that selects the
  * slot she is already on sends nothing, so with the scythe in slot 7 Reaper's Hook could never fire. When a Bedrock
  * player holds the scythe in a reserved slot, it is moved to an empty slot (else swapped with slot 9) and selected.
- * The pack also covers the real hotbar slots 7 and 8 while the scythe is held, so only the drawn buttons trigger skills.
+ * The pack also covers the real hotbar slots 7 and 9 while the scythe is held, so only the drawn buttons trigger skills.
  */
 public final class SkillBar implements Listener {
     private static final TextColor COLOR = TextColor.color(0xC8102E);
@@ -140,8 +139,8 @@ public final class SkillBar implements Listener {
             inv.setItem(held, other);
             inv.setHeldItemSlot(target);
             plugin.getLogger().info("[skill-bar] " + p.getName() + ": scythe moved from slot " + (held + 1) + " to slot "
-                    + (target + 1) + (empty[target] ? "" : ", swapped with its item") + " (slots 7-9 are the skill buttons')");
-            p.sendMessage(Component.text("Slots 7, 8 and 9 belong to the skill buttons, so your scythe moved to slot "
+                    + (target + 1) + (empty[target] ? "" : ", swapped with its item") + " (slots 7 and 9 are the skill buttons')");
+            p.sendMessage(Component.text("Slots 7 and 9 belong to the skill buttons, so your scythe moved to slot "
                     + (target + 1) + ".", COLOR));
         }
     }

@@ -141,8 +141,15 @@ public final class HadalKnell implements Listener {
         /** Wrecking Swing moves it. */
         boolean swinging;
         boolean testPull, testSneak;
-        /** Mobs the line has caught: it runs round them. */
-        final List<LivingEntity> loops = new ArrayList<>();
+        /** Mobs the line has caught, in order along it from the anchor: it runs round them wherever they or he go. */
+        final List<Held> loops = new ArrayList<>();
+        /** Ship's Bell: until then (ms) everything it holds cannot move. */
+        long lockedUntil;
+
+        boolean holds(Entity e) {
+            for (Held h : loops) if (h.mob.equals(e)) return true;
+            return false;
+        }
         /** The last line from its last bend to him that nothing cut. */
         Vector clearLast, clearMe;
         final List<LivingEntity> snared = new ArrayList<>();
@@ -168,6 +175,19 @@ public final class HadalKnell implements Listener {
 
         public World world() {
             return world;
+        }
+    }
+
+    /** A mob on the chain; {@code slot} = how many bends lie between the anchor and it. */
+    static final class Held {
+        final LivingEntity mob;
+        int slot;
+        /** Where the Ship's Bell pinned it (null = free to struggle). */
+        Location pin;
+
+        Held(LivingEntity mob, int slot) {
+            this.mob = mob;
+            this.slot = slot;
         }
     }
 
@@ -437,7 +457,8 @@ public final class HadalKnell implements Listener {
         }
         wrap(a, p);
         if (a.state == State.STUCK || a.state == State.HOOKED && a.heavy) catchLoops(a, p);
-        else if (!a.loops.isEmpty()) a.loops.clear();
+        else if (!a.loops.isEmpty()) letGo(a);
+        lock(a, now);
         step(a, p, now);
         perch.tick(a, p);
     }
@@ -907,37 +928,146 @@ public final class HadalKnell implements Listener {
         return e.getLocation().add(0, e.getHeight() / 2, 0).toVector();
     }
 
-    /** Any mob the line touches is caught: from then on the chain runs round it, until it gets 4.5 blocks off the line. */
+    /**
+     * Any mob the line touches is caught: from then on the chain runs round it and never lets go, wherever he walks
+     * (Kyle 2026-12-19: it used to drop a mob 4.5 blocks off the straight line). Only its death, the anchor coming out
+     * or the rip frees it.
+     */
     void catchLoops(Anchor a, Player p) {
-        List<Vector> base = line(a, p);
-        a.loops.removeIf(m -> !m.isValid() || m.isDead() || m.getWorld() != a.world || off(base, middle(m)) > 4.5);
-        List<Vector> pts = points(a, p);
-        for (int i = 1; i < pts.size() && a.loops.size() < s.maxLoops(); i++) {
-            Vector A = pts.get(i - 1), B = pts.get(i);
-            double r = A.distance(B) / 2 + 1.5;
+        if (a.loops.removeIf(h -> {
+            boolean gone = !h.mob.isValid() || h.mob.isDead() || h.mob.getWorld() != a.world;
+            if (gone) unpin(h);
+            return gone;
+        })) a.clearLast = null;
+        for (int i = 1; a.loops.size() < s.maxLoops(); i++) {
+            List<Vector> pts = points(a, p);
+            if (i >= pts.size()) break;
+            Vector A = pts.get(i - 1), B = pts.get(i), d = B.clone().subtract(A);
+            double r = A.distance(B) / 2 + 1.5, first = Double.MAX_VALUE;
+            LivingEntity next = null;
             for (Entity e : a.world.getNearbyEntities(A.clone().add(B).multiply(0.5).toLocation(a.world), r, r, r)) {
-                if (a.loops.size() >= s.maxLoops()) break;
-                if (!sweep.hittable(e) || a.loops.contains(e) || e.equals(a.hooked)) continue;
-                if (HadalRules.toSegment(xyz(middle(e)), xyz(A), xyz(B)) > s.snareRadius() + e.getWidth() / 2) continue;
-                a.loops.add((LivingEntity) e);
-                a.world.playSound(e.getLocation(), "block.chain.place", 0.9f, 0.8f);
+                if (!sweep.hittable(e) || a.holds(e) || e.equals(a.hooked)) continue;
+                Vector m = middle(e);
+                if (HadalRules.toSegment(xyz(m), xyz(A), xyz(B)) > s.snareRadius() + e.getWidth() / 2) continue;
+                double along = m.subtract(A).dot(d);
+                if (along < first) {
+                    first = along;
+                    next = (LivingEntity) e;
+                }
             }
+            if (next == null) continue;
+            insert(a, next, i);   // the next round looks from this mob on
+            a.world.playSound(next.getLocation(), "block.chain.place", 0.9f, 0.8f);
         }
-        if (ticks % 10 == 0) a.loops.forEach(m -> m.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 15, 1, true, false, false)));
+        if (ticks % 10 == 0) a.loops.forEach(h -> h.mob.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 15, 1, true, false, false)));
     }
 
-    /** Distance from {@code m} to the line through {@code pts}. */
-    private static double off(List<Vector> pts, Vector m) {
-        double best = Double.MAX_VALUE;
-        for (int i = 1; i < pts.size(); i++) best = Math.min(best, HadalRules.toSegment(xyz(m), xyz(pts.get(i - 1)), xyz(pts.get(i))));
-        return best;
+    /** Puts {@code m} on the chain between its points {@code i - 1} and {@code i} (see {@link #points}). */
+    private void insert(Anchor a, LivingEntity m, int i) {
+        int slot = 0, index = 0;
+        for (Object o : nodes(a)) {
+            if (--i <= 0) break;
+            if (o instanceof Held h) index = a.loops.indexOf(h) + 1;
+            else slot++;
+        }
+        if (index == 0 && !a.loops.isEmpty() && a.loops.get(0).mob.equals(a.hooked)) index = 1;
+        a.loops.add(index, new Held(m, slot));
+        a.clearLast = null;
+    }
+
+    /** Bends and held mobs in order from the anchor (without the mob the anchor itself is in). */
+    private List<Object> nodes(Anchor a) {
+        List<Object> out = new ArrayList<>();
+        int k = 0;
+        for (int i = 0; i <= a.bends.size(); i++) {
+            for (; k < a.loops.size() && a.loops.get(k).slot <= i; k++) if (!a.loops.get(k).mob.equals(a.hooked)) out.add(a.loops.get(k));
+            if (i < a.bends.size()) out.add(a.bends.get(i));
+        }
+        return out;
+    }
+
+    private static Vector at(Object node) {
+        return node instanceof Held h ? middle(h.mob) : ((Vector) node).clone();
+    }
+
+    /** Every mob on the chain is free again. */
+    private void letGo(Anchor a) {
+        a.loops.forEach(HadalKnell::unpin);
+        a.loops.clear();
+        a.clearLast = null;
+    }
+
+    // ------------------------------------------------------------------ the Ship's Bell lock
+
+    private static final NamespacedKey PINNED = new NamespacedKey(WeaponItems.NAMESPACE, "hadal_pinned");
+    private static final List<org.bukkit.attribute.Attribute> PIN = List.of(org.bukkit.attribute.Attribute.MOVEMENT_SPEED,
+            org.bukkit.attribute.Attribute.FLYING_SPEED, org.bukkit.attribute.Attribute.JUMP_STRENGTH);
+
+    /** F with the anchor out (Kyle 2026-12-19): everything on the chain cannot move for {@code ms}. @return how many. */
+    int lockAll(Anchor a, long now, long ms) {
+        a.lockedUntil = now + ms;
+        lock(a, now);
+        return a.loops.size();
+    }
+
+    /** Holds every chained mob on its spot while the lock lasts (one caught meanwhile too); it may still fall. */
+    private void lock(Anchor a, long now) {
+        boolean on = now < a.lockedUntil;
+        for (Held h : a.loops) {
+            if (!on) {
+                unpin(h);
+                continue;
+            }
+            Location l = h.mob.getLocation();
+            if (h.pin == null) {
+                h.pin = l.clone();
+                for (var attribute : PIN) {
+                    var inst = h.mob.getAttribute(attribute);
+                    if (inst == null) continue;
+                    inst.removeModifier(PINNED);
+                    inst.addTransientModifier(new org.bukkit.attribute.AttributeModifier(PINNED, -1,
+                            org.bukkit.attribute.AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+                }
+                a.world.playSound(l, "block.chain.hit", 1.2f, 0.5f);
+                a.world.playSound(l, "block.heavy_core.place", 1f, 0.6f);
+                chunks.chunks(a.world, middle(h.mob), "rust", 8, 0.4, 2.5, 0.09, 0.35, -8);
+            }
+            h.pin.setY(Math.min(h.pin.getY(), l.getY()));
+            h.mob.setVelocity(new Vector(0, Math.min(0, h.mob.getVelocity().getY()), 0));
+            if (l.distanceSquared(h.pin) > 0.01) {
+                Location back = h.pin.clone();
+                back.setYaw(l.getYaw());
+                back.setPitch(l.getPitch());
+                h.mob.teleport(back);
+            }
+        }
+    }
+
+    private static void unpin(Held h) {
+        if (h.pin == null) return;
+        h.pin = null;
+        for (var attribute : PIN) {
+            var inst = h.mob.getAttribute(attribute);
+            if (inst != null) inst.removeModifier(PINNED);
+        }
+    }
+
+    /** A pinned enderman / shulker doesn't blink away. */
+    @EventHandler(ignoreCancelled = true)
+    public void onPinnedTeleport(org.bukkit.event.entity.EntityTeleportEvent event) {
+        for (Anchor a : anchors.values()) {
+            for (Held h : a.loops) {
+                if (h.pin != null && h.mob.equals(event.getEntity()) && event.getTo() != null
+                        && (event.getTo().getWorld() != h.pin.getWorld() || event.getTo().distanceSquared(h.pin) > 1)) event.setCancelled(true);
+            }
+        }
     }
 
     /** The chain snaps tight: everything it loops is rooted + takes the initial damage. */
     void snare(Anchor a, Player p, long now) {
         catchLoops(a, p);
         a.snared.clear();
-        a.snared.addAll(a.loops);
+        a.loops.forEach(h -> a.snared.add(h.mob));
         for (LivingEntity le : a.snared) {
             le.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, s.ripTicks() + 6, 9, true, false, false));
             if (p != null) sweep.damage(le, p, s.snareDamage());
@@ -983,7 +1113,8 @@ public final class HadalKnell implements Listener {
     /** Forgets the line: bends, loops, the last clear view. */
     void unline(Anchor a) {
         a.bends.clear();
-        a.loops.clear();
+        letGo(a);
+        a.lockedUntil = 0;
         a.clearLast = a.clearMe = a.passed = null;
     }
 
@@ -1005,7 +1136,7 @@ public final class HadalKnell implements Listener {
             }
             if (a.sneakPull) haul(a, p, a.pos, speed);
             else {
-                if (!a.loops.contains(a.hooked)) a.loops.add(a.hooked);   // the one it is in takes the snap too
+                if (!a.holds(a.hooked)) a.loops.add(0, new Held(a.hooked, 0));   // the one it is in takes the snap too
                 tension(a, p, now);
             }
             return;
@@ -1084,21 +1215,31 @@ public final class HadalKnell implements Listener {
     void wrap(Anchor a, Player p) {
         if (a.state == State.CARRIED || a.ripped || a.swinging) return;
         Vector me = chest(p);
-        // pulled tight: a bend whose neighbours see each other, with nothing in between, is let go (any bend, not just the last)
+        // pulled tight: a bend whose neighbours (corners or held mobs) see each other, with nothing in between, is let go
         for (int i = a.bends.size() - 1; i >= 0; i--) {
-            Vector b = a.bends.get(i), before = i == 0 ? a.pos : a.bends.get(i - 1), after = i == a.bends.size() - 1 ? me : a.bends.get(i + 1);
+            Vector b = a.bends.get(i);
+            List<Object> nodes = nodes(a);
+            int n = 0;
+            while (nodes.get(n) != b) n++;
+            Vector before = n == 0 ? a.pos : at(nodes.get(n - 1)), after = n == nodes.size() - 1 ? me : at(nodes.get(n + 1));
             if (clear(a.world, before, after) && clear(a.world, middle(before, b), middle(b, after))) {
                 a.bends.remove(i);
+                for (Held h : a.loops) if (h.slot > i) h.slot--;
                 a.clearLast = null;
             }
         }
         // the anchor's own end got behind something (it moved, or a block was placed)
-        if (!a.bends.isEmpty() && a.bends.size() < s.maxBends() && (a.age % 5 == 0) && !clear(a.world, a.pos, a.bends.get(0))) {
-            Bend way = detour(a.world, a.pos, a.bends.get(0));
-            if (way != null) a.bends.add(0, way);
+        if (!a.bends.isEmpty() && a.bends.size() < s.maxBends() && (a.age % 5 == 0)) {
+            Vector first = at(nodes(a).get(0));
+            Bend way = clear(a.world, a.pos, first) ? null : detour(a.world, a.pos, first);
+            if (way != null) {
+                a.bends.add(0, way);
+                for (Held h : a.loops) if (!h.mob.equals(a.hooked)) h.slot++;
+            }
         }
         for (int guard = 0; guard < 3; guard++) {   // a fast corner can need two
-            Vector last = a.bends.isEmpty() ? a.pos : a.bends.get(a.bends.size() - 1);
+            List<Object> nodes = nodes(a);
+            Vector last = nodes.isEmpty() ? a.pos : at(nodes.get(nodes.size() - 1));
             if (clear(a.world, last, me)) {
                 a.clearLast = last.clone();
                 a.clearMe = me;
@@ -1181,41 +1322,13 @@ public final class HadalKnell implements Listener {
         return cut(w, a, b) == null;
     }
 
-    /** Anchor, bends, him. */
-    private List<Vector> line(Anchor a, Player p) {
+    /** The whole chain: anchor, bends and held mobs in order along it, him. */
+    List<Vector> points(Anchor a, Player p) {
         List<Vector> pts = new ArrayList<>();
         pts.add(a.pos.clone());
-        a.bends.forEach(b -> pts.add(b.clone()));
+        for (Object o : nodes(a)) pts.add(at(o));
         if (p != null) pts.add(chest(p));
         return pts;
-    }
-
-    private record At(double along, Vector v) {
-    }
-
-    /** The whole chain: anchor, bends and looped mobs in order along it, him. */
-    List<Vector> points(Anchor a, Player p) {
-        List<Vector> base = line(a, p);
-        if (a.loops.isEmpty() || base.size() < 2) return base;
-        List<At> all = new ArrayList<>();
-        for (int i = 0; i < base.size(); i++) all.add(new At(i, base.get(i)));
-        for (LivingEntity m : a.loops) {
-            if (m.equals(a.hooked)) continue;
-            Vector c = middle(m);
-            double best = Double.MAX_VALUE, along = 0;
-            for (int i = 1; i < base.size(); i++) {
-                Vector A = base.get(i - 1), d = base.get(i).clone().subtract(A);
-                double t = Math.max(0.001, Math.min(0.999, c.clone().subtract(A).dot(d) / Math.max(1e-6, d.lengthSquared())));
-                double q = A.clone().add(d.multiply(t)).distanceSquared(c);
-                if (q < best) {
-                    best = q;
-                    along = i - 1 + t;
-                }
-            }
-            all.add(new At(along, c));
-        }
-        all.sort(java.util.Comparator.comparingDouble(At::along));
-        return new ArrayList<>(all.stream().map(At::v).toList());
     }
 
     static double[] xyz(Vector v) {
@@ -1308,8 +1421,8 @@ public final class HadalKnell implements Listener {
         double slack = a.tow ? a.towPull ? 0 : 0.25 : a.state == State.FLYING ? a.returning ? 0 : 0.4
                 : a.tense > 0 ? Math.max(0, 1 - a.tense / (double) s.tautTicks()) : a.pulling || a.swinging ? 0 : 1;
         List<AnchorFx.Loop> loops = new ArrayList<>();
-        for (LivingEntity m : a.loops) {
-            loops.add(new AnchorFx.Loop(middle(m), (m.getWidth() / 2 + 0.22) * (1 + 0.35 * slack)));   // it bites in as it tightens
+        for (Held h : a.loops) {
+            loops.add(new AnchorFx.Loop(middle(h.mob), (h.mob.getWidth() / 2 + 0.22) * (1 + 0.35 * (h.pin != null ? 0 : slack))));   // it bites in as it tightens
         }
         a.drawn.chain(a.world, pts, slack, loops, s.chain());
         if (a.returning && sp > 0.5 && a.age % 3 == 0) fx.groundDust(a.pos.toLocation(a.world), 6, 0.3, 0.1);

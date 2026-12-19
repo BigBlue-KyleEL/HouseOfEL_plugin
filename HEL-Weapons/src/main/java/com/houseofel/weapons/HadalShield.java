@@ -29,18 +29,20 @@ import java.util.function.Consumer;
  * Hadal Knell's F key (context-sensitive, kit 2026-10-12): anchor in hand = <b>Breakwater</b>: he slams the anchor into
  * the ground at his feet (it stays planted there: pull it to get it back) and a water-wall dome rises around it for a
  * while: players inside take less damage, and mob projectiles entering it stop dead. Anchor out = <b>Ship's Bell</b>: he
- * rings it where it lies, and every mob within range is forced onto him for a few seconds (hard taunt). Tank chain: F
+ * rings it where it lies: every mob on his chain is locked in place for a few seconds (Kyle 2026-12-19), and every mob
+ * within range of the anchor is forced onto him (hard taunt). Tank chain: F
  * plants the shield, F again rings the bell, enemies charge the wall. Sneak + F is Kraken's Maw (handed off).
  */
 public final class HadalShield implements Listener {
     public record Settings(double radius, long ms, double reduction, long cooldownMs, double bellRange, long tauntMs,
-                           long bellCooldownMs) {
+                           long bellCooldownMs, long lockMs) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getDouble("breakwater.radius", 14), Math.round(c.getDouble("breakwater.seconds", 8) * 1000),
                     c.getDouble("breakwater.damage-reduction", 0.3), c.getLong("breakwater.cooldown-ms", 15000),
                     c.getDouble("ships-bell.range", 12), Math.round(c.getDouble("ships-bell.taunt-seconds", 5) * 1000),
-                    c.getLong("ships-bell.cooldown-ms", 10000));
+                    c.getLong("ships-bell.cooldown-ms", 10000),
+                    Math.round(c.getDouble("ships-bell.lock-seconds", 5) * 1000));
         }
     }
 
@@ -143,13 +145,16 @@ public final class HadalShield implements Listener {
         bellCd.put(p.getUniqueId(), now + s.bellCooldownMs());
         Location at = a.pos.toLocation(a.world);
         int n = ring(p, at, now);
+        int held = hadal.lockAll(a, now, s.lockMs());
+        p.sendActionBar(net.kyori.adventure.text.Component.text(held == 0 ? "Ship's Bell: nothing on the chain" : "Ship's Bell: "
+                + held + " locked in place", net.kyori.adventure.text.format.TextColor.color(0x4696DC)));
         ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.TANK, "Ship's Bell");
         at.getWorld().playSound(at, "block.bell.use", 2f, 0.5f);
         at.getWorld().playSound(at, "block.bell.resonate", 1f, 0.7f);
         BedrockFx.particleVars(at, "hel_weapons:breakwater", viewRange, Map.of("r", 1.5));
         fx.chunks(at.getWorld(), at.toVector(), "abyss", 14, 0.8, 5, 0.1, 0.35, -3);
         hadal.feedPressure(p.getUniqueId(), 5);
-        Bukkit.getLogger().info("[hadal] " + p.getName() + " rings the Ship's Bell: " + n + " mobs taunted");
+        Bukkit.getLogger().info("[hadal] " + p.getName() + " rings the Ship's Bell: " + held + " chained mobs locked, " + n + " taunted");
     }
 
     /** Hard taunt: every mob in range targets {@code kyle} for taunt-seconds. @return how many. */

@@ -170,11 +170,9 @@ DISPLAY = {   # third person checked against the player model, first person solv
     "fixed": {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [0.4] * 3},
     "head": {"rotation": [0, 0, 0], "translation": [0, 10, 0], "scale": [0.5] * 3},
 }
-# Bedrock (attachable): the same hold on its hand bone; first person is a guess until it's seen on a phone
-# first person: miriyoku's Eclipse scythe's first-person grip spot and angle (its geometry bone scythe_fp + fp.rest),
-# at 0.47 of the staff's model size (the scythe there is 0.63 of its third-person size; the staff's third person is 0.75)
-BEDROCK = {"tilt": 15, "scale": 0.75,
-           "first": {"spot": [16.3844, 13.5879, 15.8289], "rotation": [0.0, 60.3783, -10.0], "position": [4, 0, 6], "scale": 0.47}}
+# Bedrock (attachable): the same hold on its hand bone; first person = the Hadal Knell's pose turned round (its crown
+# points down the arm, the staff's head up)
+BEDROCK = {"tilt": 15, "scale": 0.75, "first": {"rotation": [120, 20, 0], "position": [-2, 6, -6], "scale": 0.5}}
 
 
 # Java keeps a model inside -16..32 (it threw the 56 px staff away: the purple-black cube, Kyle 2026-12-17), so its

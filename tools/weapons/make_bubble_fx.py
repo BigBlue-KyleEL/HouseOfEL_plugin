@@ -214,6 +214,8 @@ def all_sheets() -> dict[str, Image.Image]:
         # KyutiCorgi's wind staff (make_wind_fx): gust hits (wind), heals (mint, rising), Garden Breath (leaf)
         "chunks_wind": chunks(_wind.WIND_CHUNKS), "chunks_mint": chunks(_wind.MINT_CHUNKS),
         "chunks_leaf": chunks(_wind.LEAF_CHUNKS),
+        # the Kraken tentacles' goo (make_maw3d.GOO_CHUNKS, 2026-12-19)
+        "chunks_goo": chunks([(150, 176, 190), (30, 34, 48), (10, 10, 18), (4, 4, 9)]),
         "spark": spark(), "gold_cube": gold_cube(),
     }
 

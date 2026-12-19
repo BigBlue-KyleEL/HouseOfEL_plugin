@@ -10,33 +10,33 @@ class VeilStepRulesTest {
     private static final double E = 1e-6;
 
     @Test
-    void movingWinsOverLook() {
-        // moving +x while looking +z (yaw 0)
-        var d = VeilStepRules.direction(0.9, 0, 0.2, false, false, false, false, 0f);
-        assertEquals(VeilStepRules.Source.MOVING, d.source());
-        assertEquals(1, d.x(), E);
-        assertEquals(0, d.z(), E);
+    void dashGoesTheWayOfTheArrow() {
+        var f = VeilStepRules.direction(DoubleTap.FORWARD, 90f);   // yaw 90 = looking -x
+        assertEquals(-1, f.x(), E);
+        assertEquals(0, f.z(), E);
+        assertEquals(-1, VeilStepRules.direction(DoubleTap.BACK, 0f).z(), E);   // yaw 0 looks +z
+        assertEquals(1, VeilStepRules.direction(DoubleTap.LEFT, 0f).x(), E);    // strafing left goes +x
+        assertEquals(-1, VeilStepRules.direction(DoubleTap.RIGHT, 0f).x(), E);
     }
 
     @Test
-    void standingStillUsesLook() {
-        var d = VeilStepRules.direction(0.05, 0.05, 0.2, false, false, false, false, 90f);   // yaw 90 = looking -x
-        assertEquals(VeilStepRules.Source.LOOK, d.source());
-        assertEquals(-1, d.x(), E);
-        assertEquals(0, d.z(), E);
-    }
-
-    @Test
-    void inputUsedWhenNotMovingYet() {
-        // yaw 0 looks +z; strafing left in Minecraft goes +x
-        var left = VeilStepRules.direction(0, 0, 0.2, false, false, true, false, 0f);
-        assertEquals(VeilStepRules.Source.INPUT, left.source());
-        assertEquals(1, left.x(), E);
-        var back = VeilStepRules.direction(0, 0, 0.2, false, true, false, false, 0f);
-        assertEquals(-1, back.z(), E);
-        var diag = VeilStepRules.direction(0, 0, 0.2, true, false, false, true, 0f);   // forward + right
-        assertEquals(1, Math.hypot(diag.x(), diag.z()), E);
-        assertTrue(diag.x() < 0 && diag.z() > 0);
+    void doubleTap() {
+        DoubleTap t = new DoubleTap();
+        assertEquals(0, t.update(DoubleTap.FORWARD, 1000, 350));
+        assertEquals(0, t.update(0, 1100, 350));
+        assertEquals(DoubleTap.FORWARD, t.update(DoubleTap.FORWARD, 1250, 350));
+        t.update(0, 1300, 350);
+        assertEquals(0, t.update(DoubleTap.FORWARD, 1400, 350), "a third tap starts over");
+        t.update(0, 5000, 350);
+        assertEquals(0, t.update(DoubleTap.FORWARD, 5100, 350), "walking, stopping, walking on");
+        t = new DoubleTap();
+        t.update(DoubleTap.LEFT, 1000, 350);
+        t.update(DoubleTap.RIGHT, 1100, 350);
+        assertEquals(0, t.update(DoubleTap.LEFT, 1200, 350), "strafing side to side");
+        t = new DoubleTap();   // joystick: the second flick comes with a little left
+        t.update(DoubleTap.FORWARD, 1000, 350);
+        t.update(0, 1100, 350);
+        assertEquals(DoubleTap.FORWARD, t.update(DoubleTap.FORWARD | DoubleTap.LEFT, 1200, 350));
     }
 
     @Test
@@ -47,13 +47,10 @@ class VeilStepRulesTest {
     }
 
     @Test
-    void buttonDigit() {
-        assertEquals("v0", VeilStepRules.code(0));
-        assertEquals("v0", VeilStepRules.code(-5));
-        assertEquals("v5", VeilStepRules.code(5000));
-        assertEquals("v5", VeilStepRules.code(4001));
-        assertEquals("v1", VeilStepRules.code(1));
-        assertEquals("v9", VeilStepRules.code(60_000));
+    void shownSeconds() {
+        assertEquals(0, VeilStepRules.shownSeconds(-5));
+        assertEquals(5, VeilStepRules.shownSeconds(4001));
+        assertEquals(9, VeilStepRules.shownSeconds(60_000));
     }
 
     @Test

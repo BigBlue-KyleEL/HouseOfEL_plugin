@@ -12,9 +12,7 @@ class SkillSlotTest {
     void shippedConfig() {
         WeaponSettings s = EngineTest.shipped();
         assertTrue(s.skillBarPreview);
-        assertEquals(8, s.skillBarVeilStepSlot);
         assertEquals(250, s.skillBarDebounceMs);
-        assertEquals("Veil Step button pressed", s.skillBarVeilStepMessage);
     }
 
     @Test

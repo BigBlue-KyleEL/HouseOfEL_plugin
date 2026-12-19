@@ -78,10 +78,8 @@ public final class WeaponSettings {
 
     // Bedrock skill bar (PREVIEW, Kyle 2026-11-06): a drawn button selects a reserved hotbar slot
     public final boolean skillBarPreview;
-    public final int skillBarVeilStepSlot;
     public final int skillBarReapersHookSlot, skillBarCrescentSlot;
     public final long skillBarDebounceMs;
-    public final String skillBarVeilStepMessage;
     public final boolean bedrockScytheNoMining;
     public final boolean bedrockScytheHoldAttacks;
 
@@ -90,10 +88,11 @@ public final class WeaponSettings {
     public final double veilStepDistance, veilStepEclipseDistance;
     public final int veilStepDashTicks;
     public final long veilStepInvulnerableMs, veilStepCooldownMs;
-    public final double veilStepMinMoved, veilStepEndCarry;
+    public final double veilStepEndCarry;
     public final double veilStepEclipseDamage, veilStepEclipseHitRadius;
     public final Set<String> veilStepExcludedCauses;
-    public final boolean veilStepDenySound, veilStepBedrockHud;
+    public final boolean veilStepDenySound;
+    public final long veilStepDoubleTapMs;
     public final double veilStepTrailSpacing;
     /** First person (Kyle 2026-11-09: the dasher should see something too): pixel streaks around her view + a kick. */
     public final boolean veilStepFirstPersonStreaks;
@@ -176,7 +175,7 @@ public final class WeaponSettings {
         bedrockDedupeMs = c.getLong("input.swing-dedupe-ms.bedrock", 250);
         ignoreAfterUseMs = c.getLong("input.ignore-swing-after-use-ms", 250);
         javaAttacker = timing(c, "timing.java-attacker", 500, 500, 500, 300);
-        bedrockAttacker = timing(c, "timing.bedrock-attacker", 400, 300, 0, 300);
+        bedrockAttacker = timing(c, "timing.bedrock-attacker", 400, 300, 300, 300);
 
         maxEffectsPerPlayer = c.getInt("effects.max-per-player", 3);
         maxEffectsServer = c.getInt("effects.max-server", 24);
@@ -223,11 +222,9 @@ public final class WeaponSettings {
         pactPulseMaxPoints = Math.max(2, c.getInt("effects.pact-pulse.max-points", 24));
 
         skillBarPreview = c.getBoolean("skill-bar.preview", true);
-        skillBarVeilStepSlot = c.getInt("skill-bar.veil-step-slot", 8);
         skillBarReapersHookSlot = c.getInt("skill-bar.reapers-hook-slot", 7);
         skillBarCrescentSlot = c.getInt("skill-bar.cleaving-crescent-slot", 9);
         skillBarDebounceMs = c.getLong("skill-bar.press-debounce-ms", 250);
-        skillBarVeilStepMessage = c.getString("skill-bar.veil-step-message", "Veil Step button pressed");
         bedrockScytheNoMining = c.getBoolean("bedrock.scythe-no-mining", true);
         bedrockScytheHoldAttacks = c.getBoolean("bedrock.scythe-hold-attacks", true);
 
@@ -237,7 +234,6 @@ public final class WeaponSettings {
         veilStepDashTicks = Math.max(1, c.getInt("veil-step.dash-ticks", 4));
         veilStepInvulnerableMs = c.getLong("veil-step.invulnerable-ms", 500);
         veilStepCooldownMs = c.getLong("veil-step.cooldown-ms", 5000);
-        veilStepMinMoved = c.getDouble("veil-step.min-moved", 0.25);
         veilStepEndCarry = c.getDouble("veil-step.end-carry", 0.25);
         veilStepEclipseDamage = c.getDouble("veil-step.eclipse-damage", 6);
         veilStepEclipseHitRadius = c.getDouble("veil-step.eclipse-hit-radius", 0.8);
@@ -245,7 +241,7 @@ public final class WeaponSettings {
                 List.of("VOID", "KILL", "SUICIDE", "WORLD_BORDER")).stream()
                 .map(s -> s.toUpperCase(java.util.Locale.ROOT)).toList());
         veilStepDenySound = c.getBoolean("veil-step.deny-sound", true);
-        veilStepBedrockHud = c.getBoolean("veil-step.bedrock-cooldown-on-button", true);
+        veilStepDoubleTapMs = c.getLong("veil-step.double-tap-ms", 350);
         veilStepTrailSpacing = Math.max(0.25, c.getDouble("veil-step.trail-spacing", 0.5));
         veilStepFirstPersonStreaks = c.getBoolean("veil-step.first-person.streaks", true);
         veilStepShakeIntensity = c.getDouble("veil-step.first-person.shake", 0.06);

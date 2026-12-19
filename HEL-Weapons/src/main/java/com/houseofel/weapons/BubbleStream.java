@@ -312,11 +312,24 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         // Kyle 2026-12-11: tap / short hold = Stream, longer hold = Big Bubble, crouch + hold = Lift, crouched = no stream
         switch (com.houseofel.weapons.engine.BubbleRules.action(p.isSneaking(), heldMs, controls.bigAfterMs(),
                 controls.liftAfterMs(), !hooks.hasBigBubble(p.getUniqueId()))) {
-            case STREAM -> tap(p, now);
-            case BIG_BUBBLE -> hooks.growBigBubble(p, heldMs - controls.bigAfterMs());
+            case STREAM -> {
+                shot.put(p.getUniqueId(), now);
+                tap(p, now);
+            }
+            case BIG_BUBBLE -> {
+                shot.put(p.getUniqueId(), now);
+                hooks.growBigBubble(p, heldMs - controls.bigAfterMs());
+            }
             case LIFT -> hooks.lift(p);
             case NOTHING -> { }
         }
+    }
+
+    private final Map<UUID, Long> shot = new java.util.HashMap<>();
+
+    /** When she last shot or fed a Big Bubble (ms; 0 = never): {@link StaffPose} points the staff then. */
+    public long lastShot(UUID id) {
+        return shot.getOrDefault(id, 0L);
     }
 
     /** Is a hold going on: the hand raised (hold-to-use item), or a hold-type input within the gap. */

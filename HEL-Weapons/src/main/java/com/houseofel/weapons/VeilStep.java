@@ -1,5 +1,6 @@
 package com.houseofel.weapons;
 
+import com.houseofel.weapons.engine.DoubleTap;
 import com.houseofel.weapons.engine.PlayerWeaponState;
 import com.houseofel.weapons.engine.SkillDefinition;
 import com.houseofel.weapons.engine.SkillTag;
@@ -23,8 +24,6 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -36,16 +35,14 @@ import java.util.function.Function;
 /**
  * Veil Step, miriyoku's dash (Kyle 2026-11-06 starting values, all in config {@code veil-step}):
  * <ul>
- *   <li>Input: the Bedrock skill button above jump (reserved hotbar slot, {@link SkillBar}); tapping the real slot also
- *       works.</li>
- *   <li>Dashes the way she is moving (her actual movement over the last 3 ticks, else the movement keys / joystick if
- *       the client reports them); standing still, the way she is looking. Horizontal.</li>
+ *   <li>Input: double tap of a movement arrow / key with the scythe in hand (Kyle 2026-12-19; it had its own button
+ *       before). The dash goes the way of that arrow, relative to where she looks. Horizontal. Bedrock + Java.</li>
+ *   <li>She keeps running out of the dash while the arrow stays held (forward: sprinting).</li>
  *   <li>7 blocks (Eclipse 10) over 4 ticks: she is moved a slice each tick, stopping early at a wall and stepping up
  *       slabs / stairs. In the air she keeps her height during the dash. A little speed is kept at the end.</li>
  *   <li>0.5 s invulnerable from the moment she dashes; 5 s cooldown; one dash in mid-air until she lands.</li>
  *   <li>Eclipse Form: every enemy she dashes through takes damage once per dash (same target filter as Reaping Arc).</li>
- *   <li>Bedrock: the button dims and counts down the seconds left (hidden tip {@code helskill:v<digit>}, the same data
- *       path as the Umbra bar).</li>
+ *   <li>A soft chime when it is ready again (only she hears it).</li>
  * </ul>
  * Effects: Bedrock pack particles {@code hel_weapons:veil_burst[_e]} at both ends and {@code veil_trail[_e]} along the
  * path, crisp crimson pixels (Weapon Effects Style Guide); Java viewers get crimson dust. Sound for everyone nearby.
@@ -53,7 +50,6 @@ import java.util.function.Function;
 public final class VeilStep implements Listener {
     public static final SkillDefinition DEFINITION = new SkillDefinition("veil_step", "Veil Step", Set.of(SkillTag.UTILITY));
     private static final String COOLDOWN = DEFINITION.id();
-    private static final int HISTORY = 4;   // positions kept: now and the 3 ticks before
     private static final double SUBSTEP = 0.25;
     private static final double STEP_UP = 0.6;
 
@@ -68,11 +64,13 @@ public final class VeilStep implements Listener {
     /** Round 2 (Kyle 2026-12-13): the dash leaves 3D void streaks in the standard style. */
     private final com.houseofel.weapons.fx.VoidFx voidFx;
 
-    private final Map<UUID, Deque<Vector>> history = new HashMap<>();
+    private final Map<UUID, DoubleTap> taps = new HashMap<>();
     private final Set<UUID> airDashUsed = new HashSet<>();
     private final Map<UUID, Long> invulnerableUntil = new HashMap<>();
     private final Map<UUID, Dash> dashing = new HashMap<>();
-    private final Map<UUID, String> hudSent = new HashMap<>();
+    /** Whose cooldown runs: they get the ready chime. */
+    private final Set<UUID> waiting = new HashSet<>();
+    private java.util.function.Consumer<Player> onDash = p -> { };
     private long ticks, dashes;
 
     private static final class Dash {
@@ -115,8 +113,23 @@ public final class VeilStep implements Listener {
         return items.held(p).filter(h -> h.weapon().id().equals(weaponId));
     }
 
-    /** A counted skill-button press (already debounced by {@link SkillBar}). */
-    public void press(Player p) {
+    /** Called just before she dashes. */
+    void onDash(java.util.function.Consumer<Player> handler) {
+        onDash = handler;
+    }
+
+    @EventHandler
+    public void onInput(org.bukkit.event.player.PlayerInputEvent event) {
+        Player p = event.getPlayer();
+        var in = event.getInput();
+        int key = taps.computeIfAbsent(p.getUniqueId(), k -> new DoubleTap()).update(
+                DoubleTap.keys(in.isForward(), in.isBackward(), in.isLeft(), in.isRight()), System.currentTimeMillis(),
+                settings.veilStepDoubleTapMs);
+        if (key != 0 && settings.veilStepEnabled && !p.isInsideVehicle() && !p.isFlying() && !p.isGliding() && !p.isDead()) press(p, key);
+    }
+
+    /** {@code key} ({@link DoubleTap}) was double-tapped. */
+    void press(Player p, int key) {
         var held = scythe(p);
         if (held.isEmpty()) return;
         long now = System.currentTimeMillis();
@@ -124,18 +137,15 @@ public final class VeilStep implements Listener {
         PlayerWeaponState st = states.apply(p);
         long left = st.cooldowns.remainingMs(COOLDOWN, now);
         if (left > 0 || dashing.containsKey(id)) {
-            deny(p, left > 0 ? "on cooldown, " + left + " ms left" : "already dashing");
-            return;
+            return;   // silent: a double tap is also how she starts to sprint
         }
         boolean onGround = p.isOnGround();
         if (!VeilStepRules.allowed(onGround, airDashUsed.contains(id))) {
             deny(p, "air dash already used (lands to reset)");
             return;
         }
-        Vector moved = moved(p);
-        var in = p.getCurrentInput();
-        VeilStepRules.Direction dir = VeilStepRules.direction(moved.getX(), moved.getZ(), settings.veilStepMinMoved,
-                in.isForward(), in.isBackward(), in.isLeft(), in.isRight(), p.getLocation().getYaw());
+        onDash.accept(p);
+        VeilStepRules.Direction dir = VeilStepRules.direction(key, p.getLocation().getYaw());
         boolean eclipse = held.get().isForm("eclipse");
         double distance = eclipse ? settings.veilStepEclipseDistance : settings.veilStepDistance;
         if (!onGround) airDashUsed.add(id);
@@ -152,10 +162,9 @@ public final class VeilStep implements Listener {
         w.playSound(start, "entity.illusioner.mirror_move", 0.9f, eclipse ? 0.8f : 1.3f);
         w.playSound(start, "entity.breeze.wind_burst", 0.35f, 1.6f);
         plugin.getLogger().info("[veil_step] " + p.getName() + " dash #" + dashes + (eclipse ? " Eclipse" : "")
-                + ": " + dir.source().name().toLowerCase() + " (moved " + String.format("%.2f", moved.length())
-                + " b), " + distance + " b over " + settings.veilStepDashTicks + " ticks"
+                + ": key " + key + ", " + distance + " b over " + settings.veilStepDashTicks + " ticks"
                 + (onGround ? "" : ", in the air"));
-        sendHud(p, now, true);
+        waiting.add(id);
         if (settings.veilStepShakeIntensity > 0 && platforms.isBedrock(p)) {
             BedrockFx.shake(p, settings.veilStepShakeIntensity, settings.veilStepShakeSeconds, false);
         }
@@ -167,15 +176,6 @@ public final class VeilStep implements Listener {
         if (settings.veilStepDenySound) p.playSound(p.getLocation(), "block.note_block.hat", 0.4f, 0.6f);
     }
 
-    /** Horizontal movement over the last 3 ticks (zero until there is enough history). */
-    private Vector moved(Player p) {
-        Deque<Vector> h = history.get(p.getUniqueId());
-        if (h == null || h.size() < 2) return new Vector();
-        Vector now = p.getLocation().toVector();
-        Vector then = h.peekFirst();
-        return new Vector(now.getX() - then.getX(), 0, now.getZ() - then.getZ());
-    }
-
     private void tick() {
         ticks++;
         long now = System.currentTimeMillis();
@@ -184,15 +184,9 @@ public final class VeilStep implements Listener {
             Dash dash = dashing.get(id);
             if (dash != null) step(p, dash);
             if (p.isOnGround() && !dashing.containsKey(id)) airDashUsed.remove(id);
-            boolean holds = scythe(p).isPresent();
-            if (holds) {
-                Deque<Vector> h = history.computeIfAbsent(id, k -> new ArrayDeque<>());
-                h.addLast(p.getLocation().toVector());
-                while (h.size() > HISTORY) h.removeFirst();
-                sendHud(p, now, false);
-            } else {
-                history.remove(id);
-                hudSent.remove(id);
+            if (waiting.contains(id) && states.apply(p).cooldowns.remainingMs(COOLDOWN, now) <= 0) {
+                waiting.remove(id);
+                if (scythe(p).isPresent()) p.playSound(p.getLocation(), "block.amethyst_block.chime", 0.5f, 1.6f);
             }
         }
         invulnerableUntil.values().removeIf(until -> until < now);
@@ -247,6 +241,8 @@ public final class VeilStep implements Listener {
             burst(end, dash.eclipse);
             p.setVelocity(new Vector(dash.dx * settings.veilStepEndCarry, p.isOnGround() ? 0 : -0.05,
                     dash.dz * settings.veilStepEndCarry));
+            DoubleTap keys = taps.get(id);
+            if (keys != null && (keys.held() & DoubleTap.FORWARD) != 0) p.setSprinting(true);   // she runs on out of it
             plugin.getLogger().info("[veil_step] " + p.getName() + " dash done: " + String.format("%.1f", dash.travelled)
                     + " b" + (dash.blocked ? " (stopped at a wall)" : "")
                     + (dash.eclipse ? ", " + dash.hits + " enemy hit(s)" : ""));
@@ -343,20 +339,6 @@ public final class VeilStep implements Listener {
         }
     }
 
-    // ---- Bedrock button cooldown ----
-
-    /** Sends the button's cooldown digit when it changes, and every second as a heartbeat (stale tips come back). */
-    private void sendHud(Player p, long now, boolean force) {
-        if (!settings.veilStepBedrockHud || !platforms.isBedrock(p)) return;
-        String code = VeilStepRules.code(states.apply(p).cooldowns.remainingMs(COOLDOWN, now));
-        String before = hudSent.put(p.getUniqueId(), code);
-        // heartbeat on tick 10 of each second: the Umbra bar's heartbeat is on tick 0, and two tips in one tick can
-        // overwrite each other before the HUD reads the first
-        if (force || !code.equals(before) || ticks % 20 == 10) {
-            BedrockFx.hudText(p, VeilStepRules.TIP_PREFIX + code);
-        }
-    }
-
     // ---- invulnerability ----
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -371,19 +353,19 @@ public final class VeilStep implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        history.remove(id);
+        taps.remove(id);
         airDashUsed.remove(id);
         invulnerableUntil.remove(id);
         dashing.remove(id);
-        hudSent.remove(id);
+        waiting.remove(id);
     }
 
     /** Clears every per-player trace (plugin disable). */
     public void clear() {
-        history.clear();
+        taps.clear();
         airDashUsed.clear();
         invulnerableUntil.clear();
         dashing.clear();
-        hudSent.clear();
+        waiting.clear();
     }
 }

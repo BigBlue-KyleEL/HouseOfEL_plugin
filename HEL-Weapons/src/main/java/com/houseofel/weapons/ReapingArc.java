@@ -74,7 +74,7 @@ public final class ReapingArc {
         HitTiming t = settings.timing(pf);
         long start = swing.ticksUntilStart(now);
 
-        later(start, () -> thirdPerson.swing(p, hit, swing.startMs(), swingMs));
+        later(start, () -> thirdPerson.swing(p, hit, swing.startMs(), swingMs, pf == Platform.JAVA));
         if (cap.tryAcquire(p.getUniqueId(), settings.maxEffectsPerPlayer, settings.maxEffectsServer)) {
             later(start + t.slashTicks(Platform.JAVA), () -> slashes.fire(p, hit.javaSlash(), eclipse, Platform.JAVA, 0));
             later(start + t.slashTicks(Platform.BEDROCK), () -> slashes.fire(p, hit.bedrockSlash(), eclipse, Platform.BEDROCK, 0));

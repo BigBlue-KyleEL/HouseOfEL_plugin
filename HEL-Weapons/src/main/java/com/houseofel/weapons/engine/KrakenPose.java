@@ -1,0 +1,71 @@
+package com.houseofel.weapons.engine;
+
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/**
+ * How the six tentacles of Kraken's Maw move (Kyle 2026-12-19): each rises at its own time, hangs over in an arch and
+ * sways, all rear back together and lash into the middle at {@link #SECONDS}, then sink. The same formula and numbers as
+ * tools/weapons/make_maw3d.py (kraken_bones), which bakes it into the Bedrock entities: change both together.
+ */
+public final class KrakenPose {
+    public static final int SEGMENTS = 6, TENTACLES = 6;
+    /** The lash lands; everything is gone at {@link #END}. */
+    public static final double SECONDS = 8, END = 9.5;
+    private static final double RISE = 1.3, BACK = 7.05, WHIP = 7.6;
+    /** Start (s), blocks a piece, two phases (degrees). */
+    private static final double[][] T = {{1.2, 1.60, 0, 40}, {2.6, 1.30, 130, 200}, {1.8, 1.75, 250, 310}, {3.4, 1.40, 60, 100},
+            {2.2, 1.60, 190, 10}, {4.0, 1.25, 310, 260}};
+    private static final double[] REST = {-8, 6, 22, 34, 42, 40}, SWAY = {3, 4, 6, 8, 10, 12}, REAR = {-16, -12, -8, -4, 2, 6},
+            HIT = {60, 16, 12, 8, 4, 2};
+
+    /** One piece: its centre from the tentacle's foot (blocks, world axes) and its turn. */
+    public record Piece(Vector3f at, Quaternionf turn) {
+    }
+
+    private KrakenPose() {
+    }
+
+    public static double start(int n) {
+        return T[n][0];
+    }
+
+    /** Blocks a piece (the model's scale). */
+    public static double size(int n) {
+        return T[n][1];
+    }
+
+    /** How far from the middle it stands, so its tip lands there. */
+    public static double reach(int n) {
+        return SEGMENTS * size(n) * 0.965;
+    }
+
+    public static double angle(int n) {
+        return Math.toRadians(n * 60 + (n % 2 == 0 ? -7 : 9));
+    }
+
+    /** Tentacle {@code n} at {@code t} seconds, the middle lying along ({@code dx}, {@code dz}) from its foot. */
+    public static Piece[] at(int n, double t, double dx, double dz) {
+        double s = size(n), w = c((t - BACK) / 0.45);
+        double up = Math.sin(Math.PI / 2 * c((t - T[n][0]) / RISE)) * (1 - c((t - SECONDS - 0.6) / 0.8));
+        Quaternionf q = new Quaternionf().rotateY((float) Math.atan2(-dx, -dz));   // its front (-z) to the middle
+        Vector3f joint = new Vector3f(0, (float) (-6.5 * s * (1 - up)), 0);
+        Piece[] out = new Piece[SEGMENTS];
+        for (int i = 0; i < SEGMENTS; i++) {
+            double h = Math.pow(c((t - WHIP - 0.02 * i) / 0.25), 2);
+            double idle = REST[i] + SWAY[i] * Math.sin(Math.toRadians(110 * t + T[n][2] - 50 * i));
+            double lean = (idle * (1 - w) + REAR[i] * w) * (1 - h) + HIT[i] * h;
+            double side = SWAY[i] * 0.8 * Math.sin(Math.toRadians(80 * t + T[n][3] - 40 * i)) * (1 - w);
+            q.rotateZ((float) Math.toRadians(side)).rotateX((float) -Math.toRadians(lean));
+            Vector3f half = q.transform(new Vector3f(0, (float) s / 2, 0));
+            joint.add(half);
+            out[i] = new Piece(new Vector3f(joint), new Quaternionf(q));
+            joint.add(half);
+        }
+        return out;
+    }
+
+    private static double c(double v) {
+        return Math.max(0, Math.min(1, v));
+    }
+}

@@ -98,7 +98,10 @@ sealed interface FxMessage {
             "hel_weapons:chain3d_4", "hel_weapons:chain3d_5", "hel_weapons:chain3d_6", "hel_weapons:chain3d_ring",
             "hel_weapons:breakwater3d", "hel_weapons:leviathan3d",
             // KyutiCorgi's wind staff (pack 1.0.34): 3D wind cubes (Whirl, Eye of the Storm's tornado), Pinwheel Post
-            "hel_weapons:wind_cubes", "hel_weapons:pinwheel");
+            "hel_weapons:wind_cubes", "hel_weapons:pinwheel",
+            // Kraken's Maw tentacles + swirl, Eclipse Form's souls + void ring (pack 1.0.46)
+            "hel_weapons:kraken_0", "hel_weapons:kraken_1", "hel_weapons:kraken_2", "hel_weapons:kraken_3",
+            "hel_weapons:kraken_4", "hel_weapons:kraken_5", "hel_weapons:maw_swirl", "hel_weapons:soul", "hel_weapons:eclipse_ring");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;

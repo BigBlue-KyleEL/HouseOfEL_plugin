@@ -84,7 +84,7 @@ class EngineTest {
         assertEquals(10, java.slashTicks(Platform.JAVA));
         assertEquals(6, java.slashTicks(Platform.BEDROCK), "Bedrock viewers: the cut of Kyle's clip");
         assertEquals(8, bedrock.damageTicks(), "Bedrock attackers keep the spike timing");
-        assertEquals(0, bedrock.slashTicks(Platform.JAVA));
+        assertEquals(6, bedrock.slashTicks(Platform.JAVA), "the cut of our own cleave clip");
         assertTrue(bedrock.damageTicks() < java.damageTicks());
         assertEquals(1500, s.swingMs(Platform.JAVA));
         assertEquals(690, s.swingMs(Platform.BEDROCK));
