@@ -853,6 +853,8 @@ def validate_bedrock(out: dict[str, bytes]):
     texts = {p: b.decode("utf-8") for p, b in out.items() if p.endswith(".json")}
     for p, t in texts.items():
         d = json.loads(t)
+        if isinstance(d, list):                          # texts/languages.json
+            continue
         for g in d.get("minecraft:geometry", []):
             defined["geometry"].add(g["description"]["identifier"])
         defined["animation"].update(d.get("animations", {}).keys())
