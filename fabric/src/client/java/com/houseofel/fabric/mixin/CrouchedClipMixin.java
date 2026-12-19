@@ -1,0 +1,45 @@
+package com.houseofel.fabric.mixin;
+
+import com.houseofel.fabric.weapons.WeaponClient;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Sneaking with one of our body clips (Kyle 2026-12-19: legs bent, upper body bolt upright). The clips place the body and
+ * arms as if she stood, over vanilla's crouch, while legs and head do crouch: so what the clip placed is bent over the
+ * same way vanilla does it. After Player Animation Library (priority 2001).
+ */
+@Mixin(value = PlayerModel.class, priority = 3000)
+public abstract class CrouchedClipMixin {
+    /** Vanilla's crouch: the neck 3.2 px lower, the body 0.5 rad forward. */
+    @Unique private static final float DOWN = 3.2f, BEND = 0.5f;
+
+    @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("RETURN"))
+    private void houseofel$crouch(AvatarRenderState state, CallbackInfo ci) {
+        if (!state.isCrouching || !WeaponClient.posesArms(state.id)) return;
+        PlayerModel m = (PlayerModel) (Object) this;
+        houseofel$bend(m.rightArm);
+        houseofel$bend(m.leftArm);
+        if (WeaponClient.posesBody(state.id)) houseofel$bend(m.body);
+    }
+
+    @Unique
+    private static void houseofel$bend(ModelPart p) {
+        Vector3f at = new Vector3f(p.x, p.y, p.z).rotateX(BEND);
+        p.x = at.x;
+        p.y = at.y + DOWN;
+        p.z = at.z;
+        Vector3f a = new Quaternionf().rotationX(BEND).mul(new Quaternionf().rotationZYX(p.zRot, p.yRot, p.xRot)).getEulerAnglesZYX(new Vector3f());
+        p.xRot = a.x;
+        p.yRot = a.y;
+        p.zRot = a.z;
+    }
+}

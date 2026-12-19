@@ -21,7 +21,8 @@ base {
 // 0.3.9: Hadal Knell: a left click on a block no longer leaves the game "digging" (right click went dead)
 // 0.4.0: miriyoku's own scythe cleaves (right to left, left to right), Better Combat's no longer used unless /hoel style
 //        bettercombat; Narashi's staff held across the body / pointed forward
-version = "0.4.0"
+// 0.4.1: sneaking with the scythe / staff poses bends the upper body too; staff held lower; long camera shake (Maw)
+version = "0.4.1"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }

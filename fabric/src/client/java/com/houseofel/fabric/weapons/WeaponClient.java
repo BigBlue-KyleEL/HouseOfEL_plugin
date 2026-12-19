@@ -208,6 +208,17 @@ public final class WeaponClient {
         return 1;
     }
 
+    /** One of our own clips holds this player's arms (all but the put-away hold). */
+    public static boolean posesArms(int entityId) {
+        String clip = CURRENT.get(entityId);
+        return clip != null && (!betterCombat || clip.startsWith("staff_")) && !clip.equals("idle_relaxed") && !clip.equals("none") && !clip.equals("pose");
+    }
+
+    /** ... and the body too. */
+    public static boolean posesBody(int entityId) {
+        return posesArms(entityId) && (CURRENT.get(entityId).startsWith("swing_") || CURRENT.get(entityId).startsWith("staff_"));
+    }
+
     /** Better Combat mode and one of its animations is on this player (the weapon is out) */
     static boolean betterCombatPosing(int entityId) {
         return betterCombat && "pose".equals(CURRENT.get(entityId));
