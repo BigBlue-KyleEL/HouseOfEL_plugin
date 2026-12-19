@@ -58,12 +58,9 @@ final class HadalChecks {
         arrow.setShooter((org.bukkit.entity.Skeleton) skel);
         arrow.setGravity(false);
         ctx.later(12, () -> ctx.check(!arrow.isValid(), "mob arrow entering the Breakwater stopped"));
-        LivingEntity near = ctx.mob(EntityType.ZOMBIE, 3, 0, -3), far = ctx.mob(EntityType.ZOMBIE, shield.settings().bellRange() + 6, 0, 0);
-        ctx.later(2, () -> {
-            int n = shield.ring(null, ctx.at, System.currentTimeMillis());
-            ctx.check(n >= 2, "Ship's Bell reached the mobs in range (" + n + "; skeleton " + skel.isValid()
-                    + " " + BigBubble.round(skel.getLocation().distance(ctx.at)) + ", zombie " + near.isValid() + ", far " + far.isValid() + ")");
-        });
+        LivingEntity near = ctx.mob(EntityType.ZOMBIE, 3, 0, -3), cow = ctx.mob(EntityType.COW, 3, 0, 3), villager = ctx.mob(EntityType.VILLAGER, 4, 0, 3);
+        ctx.check(HadalTaunt.comes(near, 90) && HadalTaunt.comes(skel, 90) && !HadalTaunt.comes(cow, 3) && !HadalTaunt.comes(villager, 4),
+                "Ship's Bell calls hostile mobs, not animals or villagers");
     }
 
     /** Kraken's Maw: Pressure fills to full from role actions; the whirlpool drags a husk inward; the crash hits it. */

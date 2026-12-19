@@ -50,9 +50,9 @@ public final class BubbleLift implements BubbleStream.Hooks {
                            double raftRadius, int levitationLevel, int slowFallingTicks, long finishMs) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
-            return new Settings(c.getBoolean("enabled", true), c.getDouble("radius", 1.5), c.getDouble("height", 12),
+            return new Settings(c.getBoolean("enabled", true), c.getDouble("radius", 2.1), c.getDouble("height", 12),
                     Math.round(c.getDouble("max-cast-seconds", 20) * 1000), c.getLong("cast-grace-ms", 400),
-                    Math.round(c.getDouble("hold-seconds", 7) * 1000), c.getDouble("raft-radius", 2.5),
+                    Math.round(c.getDouble("hold-seconds", 7) * 1000), c.getDouble("raft-radius", 3.5),
                     c.getInt("levitation-level", 4), (int) Math.round(c.getDouble("slow-falling-seconds", 6) * 20),
                     Math.round(c.getDouble("finish-seconds", 5) * 1000));
         }
@@ -99,6 +99,11 @@ public final class BubbleLift implements BubbleStream.Hooks {
     private final File raftFile;
     final Map<UUID, Column> columns = new HashMap<>();
     private long ticks, lifts;
+    private com.houseofel.weapons.fx.FlowFx flow;
+
+    void flow(com.houseofel.weapons.fx.FlowFx fx) {
+        flow = fx;
+    }
 
     public BubbleLift(Plugin plugin, Settings settings, BubbleFx fx) {
         this.plugin = plugin;
@@ -299,6 +304,10 @@ public final class BubbleLift implements BubbleStream.Hooks {
     private void draw(Column c) {
         Vector base = c.base.toVector();
         double h = c.top() - c.base.getY();
+        if (flow != null && ticks % 4 == 0) {   // light purple lines flowing up its edge and out above (Kyle 2026-12-19)
+            double a = ticks * 0.61, r = s.radius() * (0.75 + 0.3 * java.util.concurrent.ThreadLocalRandom.current().nextDouble());
+            flow.line(c.base.clone().add(Math.cos(a) * r, 0.1, Math.sin(a) * r), h);
+        }
         if (ticks % 3 == 0) {   // small foam bubbles streaming up from its base (Java: real 3D bubbles too, round 3)
             double spd = 4;
             fx.mini(c.world, base.clone().add(new Vector(0, 0.1, 0)), 5, s.radius() * 0.9, spd, 0, h / spd);

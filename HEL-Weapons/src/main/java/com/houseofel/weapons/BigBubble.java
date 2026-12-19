@@ -95,6 +95,11 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
     final List<Bubble> live = new ArrayList<>();
     private final List<Runnable> chainQueue = new ArrayList<>();
     private long pops, chainPops;
+    private com.houseofel.weapons.fx.FlowFx flow;
+
+    void flow(com.houseofel.weapons.fx.FlowFx fx) {
+        flow = fx;
+    }
 
     public BigBubble(Plugin plugin, Settings settings, Sweep sweep, Soap soap, BubbleStream stream, BubbleFx fx,
                      WeaponItems items, String staffId) {
@@ -140,6 +145,8 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
             p.getWorld().playSound(p.getLocation(), "block.bubble_column.whirlpool_inside", 0.6f, 1.6f);
             plugin.getLogger().info("[big_bubble] " + p.getName() + " starts a Big Bubble");
         }
+        if (flow != null && p.getTicksLived() % 3 == 0) flow.gather(b.location(), b.radius + 1.5);   // Kyle 2026-12-19
+        if (flow != null && p.getTicksLived() % 24 == 0 && p.isOnGround()) flow.wave(p.getLocation());
         double before = b.radius;
         b.radius = BubbleRules.radius(grownMs, s.growMs(), s.startRadius(), s.maxRadius());
         if (b.radius > before + 0.2 || (b.radius >= s.maxRadius() && before < s.maxRadius())) {

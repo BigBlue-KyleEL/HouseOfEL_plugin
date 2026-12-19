@@ -73,6 +73,10 @@ public final class AnchorFx {
         return new MawFx(this, chunks, plugin, at, radius);
     }
 
+    public GhostBell bell(Location at) {
+        return new GhostBell(this, plugin, at);
+    }
+
     public EclipseVeil veil() {
         return new EclipseVeil(this, plugin);
     }

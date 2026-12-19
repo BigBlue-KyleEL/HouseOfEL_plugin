@@ -206,6 +206,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         bubbleStream.addHooks(bubbleShield);
         narashiTest.add("shield", ctx -> NarashiChecks.shield(ctx, bubbleShield));
         bubbleLift = new BubbleLift(this, BubbleLift.Settings.from(section(nar, "lift")), bubbleFx);
+        var flow = new com.houseofel.weapons.fx.FlowFx(this, new com.houseofel.weapons.fx.AnchorFx(this, platforms,
+                cfg.getDouble("narashi.effects.view-range", 64)), cfg.getDouble("narashi.effects.view-range", 64));
+        bubbleLift.flow(flow);
+        bigBubble.flow(flow);
         bubbleStream.addHooks(bubbleLift);
         narashiTest.add("lift", ctx -> NarashiChecks.lift(ctx, bubbleLift));
         DeepBreath deepBreath = new DeepBreath(this, DeepBreath.Settings.from(section(nar, "deep-breath")), bubbleFx, items,
@@ -314,6 +318,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 settings.viewRange);
         pm.registerEvents(hadalShield, this);
         narashiTest.add("hadal-shield", ctx -> HadalChecks.shield(ctx, hadalShield));
+        narashiTest.addAlone("hadal-bell", ctx -> HadalSim.bell(ctx, hadal, hadalShield));
         krakensMaw = new KrakensMaw(this, KrakensMaw.Settings.from(section(had, "krakens-maw")), hadal, hadalShield, sweep,
                 bubbleFx, platforms, settings.viewRange);
         pm.registerEvents(krakensMaw, this);

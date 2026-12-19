@@ -111,14 +111,14 @@ narashi:
     shell-radius: 1.05          # drawn size (blocks)
   lift:                         # Bubble Lift (crouch + hold): a bubble column at her feet the whole team can ride
     enabled: true
-    radius: 1.5
+    radius: 2.1                 # twice the area of the old 1.5 (Kyle 2026-12-19)
     height: 12                  # blocks (round 2, Kyle 2026-12-13; was 8)
     # round 3 (Kyle 2026-12-13): it lifts while she holds, then holds everyone up on a raft they can walk on
     max-cast-seconds: 20        # longest she can keep it lifting
     cast-grace-ms: 400          # a gap in her hold shorter than this doesn't count as letting go
     finish-seconds: 5           # round 4: after she lets go, riders keep rising (at most this long) until all are up
     hold-seconds: 7             # after she lets go: a floor at the top (invisible barriers in empty air only)
-    raft-radius: 2.5            # blocks: the floor's size (about 5 x 5)
+    raft-radius: 3.5            # blocks: the floor's size (about 7 x 7)
     levitation-level: 4         # Levitation IV rises about 4 blocks a second
     slow-falling-seconds: 6     # at the top, and for anyone leaving it mid-air or still in it when it ends
   deep-breath:                  # always on while she carries the staff: underwater allies near her get air back
@@ -312,7 +312,7 @@ hadal:
     ballast: {enabled: true, damage-reduction: 0.15}   # anchor in hand: knockback immunity + 15% less damage
   f-key:                        # F: Breakwater (anchor in hand, plants it) / Ship's Bell (anchor out); sneak + F = Kraken's Maw
     breakwater: {radius: 14, seconds: 8, damage-reduction: 0.3, cooldown-ms: 15000}
-    ships-bell: {range: 12, taunt-seconds: 5, cooldown-ms: 10000, lock-seconds: 5}   # lock: chained mobs can't move; taunt: mobs within range of the ANCHOR go for him
+    ships-bell: {range: 100, taunt-seconds: 16, cooldown-ms: 30000, lock-seconds: 5, speed-bonus: 0.5, max-mobs: 80}   # lock: chained mobs can't move; every hostile mob in range runs to him while it tolls (16 s, baked into the Bedrock bell)
   krakens-maw:                  # big moment: sneak + F at full Pressure
     pressure:                   # snare 10 a mob, every hit 4-5 a mob, hook 5, Ship's Bell 5, crush 2, 2 x damage soaked behind Breakwater
       max: 100

@@ -101,7 +101,9 @@ sealed interface FxMessage {
             "hel_weapons:wind_cubes", "hel_weapons:pinwheel",
             // Kraken's Maw tentacles + swirl, Eclipse Form's souls + void ring (pack 1.0.46)
             "hel_weapons:kraken_0", "hel_weapons:kraken_1", "hel_weapons:kraken_2", "hel_weapons:kraken_3",
-            "hel_weapons:kraken_4", "hel_weapons:kraken_5", "hel_weapons:maw_swirl", "hel_weapons:soul", "hel_weapons:eclipse_ring");
+            "hel_weapons:kraken_4", "hel_weapons:kraken_5", "hel_weapons:maw_swirl", "hel_weapons:soul", "hel_weapons:eclipse_ring",
+            // ghost Ship's Bell, Bubble Lift light lines, Big Bubble ground waves (pack 1.0.47)
+            "hel_weapons:ship_bell", "hel_weapons:lift_line", "hel_weapons:ground_wave");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;

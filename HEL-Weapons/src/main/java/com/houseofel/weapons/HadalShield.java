@@ -7,7 +7,6 @@ import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
@@ -29,20 +28,23 @@ import java.util.function.Consumer;
  * Hadal Knell's F key (context-sensitive, kit 2026-10-12): anchor in hand = <b>Breakwater</b>: he slams the anchor into
  * the ground at his feet (it stays planted there: pull it to get it back) and a water-wall dome rises around it for a
  * while: players inside take less damage, and mob projectiles entering it stop dead. Anchor out = <b>Ship's Bell</b>: he
- * rings it where it lies: every mob on his chain is locked in place for a few seconds (Kyle 2026-12-19), and every mob
- * within range of the anchor is forced onto him (hard taunt). Tank chain: F
+ * rings it where it lies: every mob on his chain is locked in place for a few seconds (Kyle 2026-12-19), and a big
+ * ghost of a wreck's bell ({@link com.houseofel.weapons.fx.GhostBell}) tolls over it: every hostile mob within 100 blocks
+ * runs to him, 50% faster ({@link HadalTaunt}). While it tolls, Breakwater's protection (less damage, mob projectiles stop)
+ * covers him and the space round the bell too. Tank chain: F
  * plants the shield, F again rings the bell, enemies charge the wall. Sneak + F is Kraken's Maw (handed off).
  */
 public final class HadalShield implements Listener {
     public record Settings(double radius, long ms, double reduction, long cooldownMs, double bellRange, long tauntMs,
-                           long bellCooldownMs, long lockMs) {
+                           long bellCooldownMs, long lockMs, double hurry, int maxCalled) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getDouble("breakwater.radius", 14), Math.round(c.getDouble("breakwater.seconds", 8) * 1000),
                     c.getDouble("breakwater.damage-reduction", 0.3), c.getLong("breakwater.cooldown-ms", 15000),
-                    c.getDouble("ships-bell.range", 12), Math.round(c.getDouble("ships-bell.taunt-seconds", 5) * 1000),
-                    c.getLong("ships-bell.cooldown-ms", 10000),
-                    Math.round(c.getDouble("ships-bell.lock-seconds", 5) * 1000));
+                    c.getDouble("ships-bell.range", 100), Math.round(c.getDouble("ships-bell.taunt-seconds", 16) * 1000),
+                    c.getLong("ships-bell.cooldown-ms", 30000),
+                    Math.round(c.getDouble("ships-bell.lock-seconds", 5) * 1000),
+                    c.getDouble("ships-bell.speed-bonus", 0.5), c.getInt("ships-bell.max-mobs", 80));
         }
     }
 
@@ -67,8 +69,27 @@ public final class HadalShield implements Listener {
     private final double viewRange;
     final List<Wall> walls = new ArrayList<>();
     private final Map<UUID, Long> wallCd = new HashMap<>(), bellCd = new HashMap<>();
-    /** mob -> (Kyle, until) */
-    private final Map<UUID, Object[]> taunted = new HashMap<>();
+
+    /** A tolling bell. */
+    private static final class Ring {
+        final UUID owner;
+        final Location at;
+        final long until;
+        final com.houseofel.weapons.fx.GhostBell bell;
+
+        Ring(UUID owner, Location at, long until, com.houseofel.weapons.fx.GhostBell bell) {
+            this.owner = owner;
+            this.at = at;
+            this.until = until;
+            this.bell = bell;
+        }
+    }
+
+    private record Zone(UUID owner, Location at) {
+    }
+
+    private final List<Ring> rings = new ArrayList<>();
+    final HadalTaunt taunt;
     private Consumer<Player> sneakF = p -> { };
     private long ticks;
 
@@ -78,6 +99,7 @@ public final class HadalShield implements Listener {
         this.fx = fx;
         this.platforms = platforms;
         this.viewRange = viewRange;
+        this.taunt = new HadalTaunt(settings.hurry(), 5, settings.maxCalled(), hadal::player);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
@@ -149,28 +171,29 @@ public final class HadalShield implements Listener {
         p.sendActionBar(net.kyori.adventure.text.Component.text(held == 0 ? "Ship's Bell: nothing on the chain" : "Ship's Bell: "
                 + held + " locked in place", net.kyori.adventure.text.format.TextColor.color(0x4696DC)));
         ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.TANK, "Ship's Bell");
-        at.getWorld().playSound(at, "block.bell.use", 2f, 0.5f);
-        at.getWorld().playSound(at, "block.bell.resonate", 1f, 0.7f);
-        BedrockFx.particleVars(at, "hel_weapons:breakwater", viewRange, Map.of("r", 1.5));
+        at.getWorld().playSound(at, "ambient.underwater.enter", 2f, 0.5f);
         fx.chunks(at.getWorld(), at.toVector(), "abyss", 14, 0.8, 5, 0.1, 0.35, -3);
         hadal.feedPressure(p.getUniqueId(), 5);
         Bukkit.getLogger().info("[hadal] " + p.getName() + " rings the Ship's Bell: " + held + " chained mobs locked, " + n + " taunted");
     }
 
-    /** Hard taunt: every mob in range targets {@code kyle} for taunt-seconds. @return how many. */
+    /** Rings the bell at {@code at} for {@code kyle}. @return how many mobs come. */
     int ring(Player kyle, Location at, long now) {
-        int n = 0;
-        double r = s.bellRange();
-        for (Entity e : at.getWorld().getNearbyEntities(at, r, r, r)) {
-            if (!(e instanceof Mob m) || e.hasMetadata("NPC") || e.getLocation().distanceSquared(at) > r * r) continue;
-            if (kyle != null) {
-                m.setTarget(kyle);
-                ThreatService.force(m, kyle, s.tauntMs());   // the Bell beats the threat counters (Masterfile 3.A)
-            }
-            taunted.put(m.getUniqueId(), new Object[]{kyle == null ? null : kyle.getUniqueId(), now + s.tauntMs()});
-            n++;
+        rings.add(new Ring(kyle.getUniqueId(), at.clone(), now + s.tauntMs(), hadal.fx().bell(at)));
+        return taunt.call(kyle.getUniqueId(), at, s.bellRange(), now + s.tauntMs());
+    }
+
+    /** Where Breakwater's protection holds now: in the domes, round a tolling bell and round whoever rang it. */
+    private List<Zone> zones(long now) {
+        List<Zone> out = new ArrayList<>();
+        for (Wall w : walls) out.add(new Zone(w.owner, w.at));
+        for (Ring r : rings) {
+            if (now > r.until) continue;
+            out.add(new Zone(r.owner, r.at));
+            Player p = hadal.player(r.owner);
+            if (p != null) out.add(new Zone(r.owner, p.getLocation()));
         }
-        return n;
+        return out;
     }
 
     private void tick() {
@@ -185,37 +208,37 @@ public final class HadalShield implements Listener {
         for (Wall w : walls) {
             w.dome.tick((int) ((w.until - now) / 50));
             if (ticks % 10 == 0) BedrockFx.particleVars(w.at, "hel_weapons:breakwater", viewRange, Map.of("r", s.radius()));
-            double r = s.radius();
-            for (Entity e : w.at.getWorld().getNearbyEntities(w.at, r, r, r)) {   // incoming mob projectiles stop dead
-                if (e instanceof Projectile pr && !(pr.getShooter() instanceof Player) && e.getLocation().distanceSquared(w.at) <= r * r) {
+        }
+        double r = s.radius();
+        for (Zone z : zones(now)) {   // incoming mob projectiles stop dead
+            for (Entity e : z.at().getWorld().getNearbyEntities(z.at(), r, r, r)) {
+                if (e instanceof Projectile pr && !(pr.getShooter() instanceof Player) && e.getLocation().distanceSquared(z.at()) <= r * r) {
                     fx.chunks(e.getWorld(), e.getLocation().toVector(), "abyss", 5, 0.2, 1.5, 0.08, 0.25, -6);
                     e.remove();
                 }
             }
         }
-        if (ticks % 10 == 0) {   // keep the taunt on
-            taunted.entrySet().removeIf(en -> (long) en.getValue()[1] < now);
-            for (var en : taunted.entrySet()) {
-                if (Bukkit.getEntity(en.getKey()) instanceof Mob m && en.getValue()[0] instanceof UUID k
-                        && Bukkit.getPlayer(k) instanceof Player kyle && kyle.getWorld() == m.getWorld()) m.setTarget(kyle);
-            }
-        }
+        rings.removeIf(x -> !x.bell.tick() && now > x.until);
+        taunt.tick(now);
     }
 
     void clear() {
         walls.forEach(w -> w.dome.remove());
         walls.clear();
+        rings.forEach(r -> r.bell.remove());
+        rings.clear();
+        taunt.clear();
     }
 
     /** Behind the Breakwater: players inside take less damage (and it fills Kyle's Pressure meter). */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onHurt(EntityDamageEvent event) {
-        if (!(event.getEntity() instanceof Player p) || walls.isEmpty()) return;
-        for (Wall w : walls) {
-            if (w.at.getWorld() != p.getWorld() || p.getLocation().distanceSquared(w.at) > s.radius() * s.radius()) continue;
+        if (!(event.getEntity() instanceof Player p) || walls.isEmpty() && rings.isEmpty()) return;
+        for (Zone z : zones(System.currentTimeMillis())) {
+            if (z.at().getWorld() != p.getWorld() || p.getLocation().distanceSquared(z.at()) > s.radius() * s.radius()) continue;
             double cut = event.getDamage() * s.reduction();
             event.setDamage(event.getDamage() - cut);
-            hadal.feedPressure(w.owner, cut * 2);
+            hadal.feedPressure(z.owner(), cut * 2);
             return;
         }
     }

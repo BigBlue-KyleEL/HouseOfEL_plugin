@@ -279,6 +279,27 @@ final class HadalSim {
         });
     }
 
+    /** 2026-12-19: the Ship's Bell brings a zombie in from 24 blocks, faster than it walks, and stops its arrows near him. */
+    static void bell(NarashiTest.Ctx ctx, HadalKnell hadal, HadalShield shield) {
+        play(ctx, hadal, 220, s -> {
+            for (int x = -1; x <= 26; x++) for (int z = -1; z <= 1; z++) s.block(x, -1, z);
+            for (int c = 0; c < 4; c++) ctx.at.getWorld().addPluginChunkTicket((ctx.at.getBlockX() >> 4) + c, ctx.at.getBlockZ() >> 4, org.bukkit.Bukkit.getPluginManager().getPlugin("HEL-Weapons"));
+            ctx.later(20, () -> {
+                org.bukkit.entity.Mob z = (org.bukkit.entity.Mob) ctx.mobAi(EntityType.HUSK, 24, 0, 0);
+                double plain = z.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).getValue();
+                int n = shield.ring(s.p, s.p.getLocation(), System.currentTimeMillis());
+                ctx.later(15, () -> ctx.check(n >= 1 && Math.abs(z.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).getValue() / plain - 1.5) < 0.01,
+                        "bell: called " + n + ", it runs 50% faster (" + BigBubble.round(plain) + " -> " + z.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).getValue() + ", " + z.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).getModifiers() + " " + z.getActivePotionEffects() + ")"));
+                ctx.later(120, () -> ctx.check(z.isValid() && z.getLocation().distance(s.p.getLocation()) < 12, "came in from 24 blocks to "
+                        + BigBubble.round(z.getLocation().distance(s.p.getLocation()))));
+                org.bukkit.entity.Arrow arrow = ctx.at.getWorld().spawnArrow(s.p.getLocation().add(0, 1.5, 10), new Vector(0, 0, -1), 0.6f, 0);
+                arrow.setShooter((org.bukkit.projectiles.ProjectileSource) z);
+                arrow.setGravity(false);
+                ctx.later(8, () -> ctx.check(!arrow.isValid(), "its arrow stopped near him while the bell rings"));
+            });
+        });
+    }
+
     /** Note 4: standing on an anchor stuck in a wall; note 2: a far throw leaves him where he is. */
     static void perch(NarashiTest.Ctx ctx, HadalKnell hadal) {
         play(ctx, hadal, 160, s -> {

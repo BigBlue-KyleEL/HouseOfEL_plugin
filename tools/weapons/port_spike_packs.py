@@ -30,7 +30,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 46]   # 1.0.46 (Kyle 2026-12-19): Kraken tentacles + swirl, Eclipse souls + void ring, Veil Step button gone (double tap), own scythe cleave both ways, Sunset Bubbler held across the body / pointed forward, one staff model only; 1.0.45: Sunset Bubbler + Hadal Knell: other players' held weapons no longer drawn as first person (Kyle 2026-12-18); 1.0.44: Sunset Bubbler head cleaned up (Kyle 2026-12-17); 1.0.43: Sunset Bubbler first person bound to the body like the scythe's; 1.0.42: Sunset Bubbler icon 64 px (56 px kept it from showing on Bedrock?), Java model inside its size limit; 1.0.41: Narashi's Sunset Bubbler as a chunky voxel staff (make_staff3d.py; Kyle 2026-12-17); 1.0.40: no Bedrock change but the number (Java: Hadal Knell charge marks font); 1.0.39: miriyoku's scythe also as a chunky voxel model (miriyoku_scythe_*_v, make_scythe3d.py; Kyle 2026-12-16); 1.0.38: + KyutiCorgi's wind staff (her branch called it 1.0.34): pinwheel icon, gust / ring / kite particles, wind_cubes + pinwheel entities, wind / mint / leaf chunks, Wind Gauge bar + her skill buttons; 1.0.37: Hadal Knell round 2 (Kyle 2026-12-15): Breakwater dome + leviathan, 3D chain pieces by angle (the flat particle chain lay crosswise), chain loops, thrown anchor at any angle; 1.0.36: Chop leek upright on Bedrock, fuller chop_ring for the wider impact (Kyle 2026-12-15); 1.0.35: Hadal Knell as a real 3D rusted anchor (held: attachable; thrown: anchor3d_* entities; rusted chain; rust chunks) + ducky's giant Chop leek for Bedrock (leek_rise / leek_slam) (Kyle 2026-12-14/15); 1.0.34: ducky aura rings flatter (foot to waist, Kyle 2026-12-14); 1.0.33: ducky round 2 (Kyle 2026-12-14): Aura Mode aura (ducky_aura: 3D notes + cubes on spinning rings), electric teal bolts (ducky_bolt_0..5), animated Aura leek; 1.0.32: Veil Step bolts longer, stay twice as long (Kyle 2026-12-13); 1.0.31: miriyoku round 3: Veil Step zigzag void bolts (void_bolt_0..5), slash/smear/crescent drawn cut-out (didn't clear water), skill buttons as see-through as the game's own; Narashi round 4: white foam bubbles on Java's lift; 1.0.30: miriyoku round 2 (Kyle 2026-12-13): Veil Step void streaks + Twin Rifts diamond tear as 3D entities (void_streak*, rift_tear*); Narashi round 3: gold glitter on Sunset Shimmer bubbles; 1.0.29: Narashi round 2 (Kyle 2026-12-13): 3D pixel bubbles (bubble3d_* / orb3d_* entities, gold glitter full feed), wand water droplets, Bubble Lift wind, bigger foam; 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 47]   # 1.0.47 (Kyle 2026-12-19, second round): Sunset Bubbler really bound to the hand (geometry format 1.16.0), steady scythe clips, first person = the same cleave, Veil Step cooldown icon top right, ghost Ship's Bell, lower see-through Maw water, Bubble Lift light lines, Big Bubble water waves; 1.0.46 (Kyle 2026-12-19): Kraken tentacles + swirl, Eclipse souls + void ring, Veil Step button gone (double tap), own scythe cleave both ways, Sunset Bubbler held across the body / pointed forward, one staff model only; 1.0.45: Sunset Bubbler + Hadal Knell: other players' held weapons no longer drawn as first person (Kyle 2026-12-18); 1.0.44: Sunset Bubbler head cleaned up (Kyle 2026-12-17); 1.0.43: Sunset Bubbler first person bound to the body like the scythe's; 1.0.42: Sunset Bubbler icon 64 px (56 px kept it from showing on Bedrock?), Java model inside its size limit; 1.0.41: Narashi's Sunset Bubbler as a chunky voxel staff (make_staff3d.py; Kyle 2026-12-17); 1.0.40: no Bedrock change but the number (Java: Hadal Knell charge marks font); 1.0.39: miriyoku's scythe also as a chunky voxel model (miriyoku_scythe_*_v, make_scythe3d.py; Kyle 2026-12-16); 1.0.38: + KyutiCorgi's wind staff (her branch called it 1.0.34): pinwheel icon, gust / ring / kite particles, wind_cubes + pinwheel entities, wind / mint / leaf chunks, Wind Gauge bar + her skill buttons; 1.0.37: Hadal Knell round 2 (Kyle 2026-12-15): Breakwater dome + leviathan, 3D chain pieces by angle (the flat particle chain lay crosswise), chain loops, thrown anchor at any angle; 1.0.36: Chop leek upright on Bedrock, fuller chop_ring for the wider impact (Kyle 2026-12-15); 1.0.35: Hadal Knell as a real 3D rusted anchor (held: attachable; thrown: anchor3d_* entities; rusted chain; rust chunks) + ducky's giant Chop leek for Bedrock (leek_rise / leek_slam) (Kyle 2026-12-14/15); 1.0.34: ducky aura rings flatter (foot to waist, Kyle 2026-12-14); 1.0.33: ducky round 2 (Kyle 2026-12-14): Aura Mode aura (ducky_aura: 3D notes + cubes on spinning rings), electric teal bolts (ducky_bolt_0..5), animated Aura leek; 1.0.32: Veil Step bolts longer, stay twice as long (Kyle 2026-12-13); 1.0.31: miriyoku round 3: Veil Step zigzag void bolts (void_bolt_0..5), slash/smear/crescent drawn cut-out (didn't clear water), skill buttons as see-through as the game's own; Narashi round 4: white foam bubbles on Java's lift; 1.0.30: miriyoku round 2 (Kyle 2026-12-13): Veil Step void streaks + Twin Rifts diamond tear as 3D entities (void_streak*, rift_tear*); Narashi round 3: gold glitter on Sunset Shimmer bubbles; 1.0.29: Narashi round 2 (Kyle 2026-12-13): 3D pixel bubbles (bubble3d_* / orb3d_* entities, gold glitter full feed), wand water droplets, Bubble Lift wind, bigger foam; 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -677,7 +677,7 @@ def skill_button(out: dict[str, bytes]):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import make_skill_button
     for name, data in make_skill_button.build().items():
-        if name.startswith("skill_veil"):
+        if name == "skill_veil_pressed.png":
             continue
         out[f"textures/ui/hel_weapons/{name}"] = data
     shown = "(not (#preserved_text = 'helumbra:x') and not (#preserved_text = ''))"   # same rule as the Umbra bar
@@ -735,6 +735,13 @@ def skill_button(out: dict[str, bytes]):
     # keep their spot. Reaper's Hook: hidden tip "helhook:h<digit>" (ReapersHookRules)
     ui["hook_cooldown"] = cooldown_overlay("hook_cd", "helhook:", "h", SKILL_LIFT)
     ui["hook_button"] = skill_button_control("skill_hook", HOOK_SLOT_INDEX)
+    # Veil Step's cooldown (Kyle 2026-12-19: "like a potion effect on the top right"): its icon with the seconds left,
+    # only while it cools down; left of where the game lists potion effects. Hidden tip "helskill:v<digit>".
+    icon = cooldown_overlay("veil_cd", "helskill:", "v", SKILL_LIFT)
+    icon.update(size=[26, 26], anchor_from="top_right", anchor_to="top_right", offset=[-34, 6])
+    icon["controls"][1]["dim"].update(texture="textures/ui/hel_weapons/skill_veil", alpha=1.0)
+    icon["controls"][2]["seconds"].update(font_scale_factor=1.0, anchor_from="bottom_right", anchor_to="bottom_right", offset=[-3, -1])
+    ui["veil_icon"] = icon
     # Cleaving Crescent: hidden tip "helcres:c<digit>" (CrescentRules)
     ui["crescent_cooldown"] = cooldown_overlay("crescent_cd", "helcres:", "c", SKILL_LIFT)
     ui["crescent_button"] = skill_button_control("skill_crescent", CRESCENT_SLOT_INDEX)
@@ -839,7 +846,7 @@ def skill_button(out: dict[str, bytes]):
     out["ui/_ui_defs.json"] = dumps(defs)
     hud = json.loads(out["ui/hud_screen.json"])
     hud["root_panel"] = {"modifications": [{"array_name": "controls", "operation": "insert_back",
-                                            "value": [{"hel_skill_bar@hel_skill.skill_bar": {}}]}]}
+                                            "value": [{"hel_skill_bar@hel_skill.skill_bar": {}}, {"hel_veil_icon@hel_skill.veil_icon": {}}]}]}
     hud["hotbar_panel_pocket"] = {"modifications": [{"array_name": "controls", "operation": "replace",
                                                      "control_name": "hotbar_grid", "value": pocket_grid}]}
     hud["hotbar_grid_frame"] = {"modifications": [{"array_name": "controls", "operation": "insert_back",
@@ -2094,13 +2101,21 @@ def narashi_staff(bedrock: dict[str, bytes], java: dict[str, bytes]):
     b = st3.BEDROCK
     bedrock["textures/entity/hel_weapons/narashi/staff3d.png"] = atlas
     g = a3.bedrock_geometry("staff", geo, hand={"grip": st3.GRIP, "out": 0.4})
-    # One model, held like the Hadal Knell (Kyle 2026-12-18/19: on Bedrock it stuck to her body in third person). From
-    # 1.0.43 a second copy was bound to the body for first person, and that copy was what showed in third person too.
-    # First person = the anchor's pose, turned round because the staff's head points the other way.
+    # 1.0.47 (Kyle 2026-12-19: stuck in her body through her head, doesn't follow the arms, not visible in first person):
+    # the file said format_version 1.12.0, where Bedrock ignores a bone's "binding" altogether, so the staff was drawn at
+    # her neck in every version so far. Bindings need 1.16.0 (the scythe's file has it). Third person: bound to the hand.
+    # First person: a second copy on the body at the scythe's first-person spot; each view hides the other.
+    g["format_version"] = "1.16.0"
+    G = g["minecraft:geometry"][0]
+    spot, k = b["first"]["spot"], b["first"]["scale"]
+    fp = [{"origin": [round(spot[i] + (c["origin"][i] - (24 if i == 1 else 0)) * k, 4) for i in range(3)],
+           "size": [round(q * k, 4) for q in c["size"]], "uv": c["uv"]} for c in G["bones"][1]["cubes"]]
+    G["bones"] += [{"name": "fp", "pivot": [0, 24, 0], "binding": "'body'"},
+                   {"name": "fp_model", "parent": "fp", "pivot": spot, "rotation": b["first"]["rotation"], "cubes": fp}]
     bedrock["models/entity/hel_weapons/narashi/staff_held.geo.json"] = dumps(g)
     bedrock["animations/hel_weapons_narashi_staff.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
-        f"{anim}.third": {"loop": True, "bones": {"hand": {"rotation": [b["tilt"], 0, 0], "scale": b["scale"]}}},
-        f"{anim}.first": {"loop": True, "bones": {"hand": b["first"]}}}})
+        f"{anim}.third": {"loop": True, "bones": {"hand": {"rotation": [b["tilt"], 0, 0], "scale": b["scale"]}, "fp": {"scale": 0}}},
+        f"{anim}.first": {"loop": True, "bones": {"hand": {"scale": 0}, "fp": {"position": b["first"]["position"]}}}}})
     bedrock["attachables/hel_weapons/narashi/narashi_staff.json"] = dumps({"format_version": "1.10.0", "minecraft:attachable": {
         "description": {"identifier": "hel_weapons:narashi_staff",
                         "materials": {"default": "entity_alphatest", "enchanted": "entity_alphatest_glint"},
@@ -2139,6 +2154,61 @@ def body_clips(out: dict[str, bytes]):
     out[file] = dumps(d)
 
 
+def ghost_fx(bedrock: dict[str, bytes], java: dict[str, bytes], entity):
+    """See-through art (make_bell3d.py, Kyle 2026-12-19 second round): the Maw's water at 40% (60% see-through), the ghost
+    Ship's Bell, the waves, the Bubble Lift's light lines; and the Java side of the Veil Step cooldown icon."""
+    import make_anchor3d as a3
+    import make_bell3d as b3
+    import make_skill_button as sb
+    from PIL import Image
+    blend = "entity_alphablend"
+    java["assets/hel_weapons/textures/item/maw/maw_swirl.png"] = a3.png(b3.alpha("maw_swirl"))
+    bedrock["textures/entity/hel_weapons/maw/maw_swirl.png"] = a3.png(b3.alpha("maw_swirl"))
+    d = json.loads(bedrock["entity/hel_weapons/maw_swirl.entity.json"])
+    d["minecraft:client_entity"]["description"]["materials"]["default"] = blend
+    bedrock["entity/hel_weapons/maw_swirl.entity.json"] = dumps(d)
+    for shape in ("ship_bell", "bell_yoke", "bell_clapper", "wave_bell", "wave_water", "lift_line"):
+        tex = f"hel_weapons:item/maw/{shape}"
+        java[f"assets/hel_weapons/textures/item/maw/{shape}.png"] = a3.png(b3.alpha(shape))
+        java[f"assets/hel_weapons/models/item/maw/{shape}.json"] = dumps({"textures": {"a": tex, "particle": tex}, "elements": a3.java_elements(shape)})
+        java[f"assets/hel_weapons/items/fx/{shape}.json"] = dumps({"model": {"type": "minecraft:model", "model": f"hel_weapons:item/maw/{shape}"}})
+    geo, atlas = b3.bell_geometry("geometry.hel_weapons.ship_bell")
+    bedrock["models/entity/hel_weapons/maw/ship_bell.geo.json"] = dumps(geo)
+    bedrock["textures/entity/hel_weapons/maw/ship_bell.png"] = a3.png(atlas)
+    entity("ship_bell", "geometry.hel_weapons.ship_bell", "ship_bell", b3.bell_animation(), blend)
+    t = "q.life_time"
+    k = f"math.clamp({t} / 1.1, 0, 1)"                   # = FlowFx.WAVE_TICKS
+    up = f"math.clamp({t} / 2.4, 0, 1)"                  # = FlowFx.LINE_TICKS; 12 blocks of lift and a little above
+    for name, shape, bones in (
+            ("ground_wave", "wave_water", {"scale": [f"0.15 + 1.75 * {k}", f"0.8 - 0.7 * {k}", f"0.15 + 1.75 * {k}"]}),
+            ("lift_line", "lift_line", {"position": [0, f"16 + 208 * {up}", 0], "rotation": [0, f"{t} * 110", 0],
+                                        "scale": f"math.min(1, 5 * {up}) * math.min(1, 4 * (1 - {up}))"})):
+        g = a3.bedrock_geometry(shape, f"geometry.hel_weapons.{name}", bone="body")
+        g["minecraft:geometry"][0]["description"].update(visible_bounds_width=10, visible_bounds_height=34, visible_bounds_offset=[0, 8, 0])
+        bedrock[f"models/entity/hel_weapons/maw/{name}.geo.json"] = dumps(g)
+        bedrock[f"textures/entity/hel_weapons/maw/{name}.png"] = a3.png(b3.alpha(shape))
+        entity(name, f"geometry.hel_weapons.{name}", name, {"body": bones}, blend)
+    # water drawn into a growing Big Bubble: r = from how far out
+    bedrock["particles/hel_weapons/gather_drop.particle.json"] = _bb_particle("gather_drop", "textures/particle/hel_weapons_pix", {
+        "minecraft:emitter_rate_instant": {"num_particles": 5},
+        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+        "minecraft:emitter_shape_sphere": {"radius": "variable.r", "surface_only": True, "direction": "inwards"},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": 0.55},
+        "minecraft:particle_initial_speed": "variable.r * 1.7",
+        "minecraft:particle_motion_dynamic": {},
+        "minecraft:particle_appearance_billboard": {"size": ["0.03 + 0.03 * v.particle_random_1", "0.03 + 0.03 * v.particle_random_1"],
+            "facing_camera_mode": "rotate_xyz", "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
+        "minecraft:particle_appearance_tinting": {"color": {"interpolant": "v.particle_random_2",
+            "gradient": {"0.0": [0.55, 0.78, 1, 1], "0.5": [0.78, 0.9, 1, 1], "1.0": [0.74, 0.62, 0.98, 1]}}}})
+    # Java: the "Bad Luck" effect (does nothing in a fight) is Veil Step's cooldown, with its icon and name
+    im = Image.new("RGBA", (18, 18))
+    for y in range(18):
+        for x in range(18):
+            im.putpixel((x, y), tuple(sb.COLORS[sb.VEIL_STEP[y + 1][x + 1]]))
+    java["assets/minecraft/textures/mob_effect/unluck.png"] = a3.png(im)
+    java["assets/minecraft/lang/en_us.json"] = dumps({"effect.minecraft.unluck": "Veil Step (cooling down)"})
+
+
 def maw_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
     """Kraken's Maw (swirl, six tentacles with goo) and the Eclipse aura (souls, void ring): make_maw3d.py, Kyle 2026-12-19.
     Java: one item model a piece, moved by MawFx / EclipseVeil. Bedrock: entities that move by themselves."""
@@ -2150,11 +2220,11 @@ def maw_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
         java[f"assets/hel_weapons/models/item/maw/{shape}.json"] = dumps({"textures": {"a": tex, "particle": tex}, "elements": a3.java_elements(shape)})
         java[f"assets/hel_weapons/items/fx/{shape}.json"] = dumps({"model": {"type": "minecraft:model", "model": f"hel_weapons:item/maw/{shape}"}})
 
-    def entity(name: str, geo: str, texture: str, bones: dict):
+    def entity(name: str, geo: str, texture: str, bones: dict, material: str = "entity_alphatest"):
         bedrock[f"animations/hel_weapons_{name}.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
             f"animation.hel_weapons.{name}": {"loop": True, "bones": bones}}})
         bedrock[f"entity/hel_weapons/{name}.entity.json"] = dumps({"format_version": "1.10.0", "minecraft:client_entity": {
-            "description": {"identifier": f"hel_weapons:{name}", "materials": {"default": "entity_alphatest"},
+            "description": {"identifier": f"hel_weapons:{name}", "materials": {"default": material},
                             "textures": {"default": f"textures/entity/hel_weapons/maw/{texture}"},
                             "geometry": {"default": geo}, "animations": {"move": f"animation.hel_weapons.{name}"},
                             "scripts": {"animate": ["move"]}, "render_controllers": ["controller.render.hel_weapons.solid"]}}})
@@ -2174,8 +2244,9 @@ def maw_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
     t = "q.life_time"
     size = f"math.sin(90 * math.clamp({t} / 1.2, 0, 1)) * (1 - math.clamp(({t} - {m3.MAW_SECONDS}) / 0.7, 0, 1))"
     entity("maw_swirl", "geometry.hel_weapons.maw_swirl", "maw_swirl", {
-        "body": {"rotation": [0, f"-{t} * 70", 0], "scale": [size, f"0.6 * {size}", size]},
-        "core": {"rotation": [0, f"-{t} * 130", 0], "position": [0, 0.7, 0], "scale": [f"0.45 * {size}", f"0.6 * {size}", f"0.45 * {size}"]}})
+        "body": {"rotation": [0, f"-{t} * 70", 0], "scale": [size, f"0.2 * {size}", size]},
+        "core": {"rotation": [0, f"-{t} * 130", 0], "position": [0, 0.25, 0], "scale": [f"0.45 * {size}", f"0.2 * {size}", f"0.45 * {size}"]}})
+    ghost_fx(bedrock, java, entity)
     # a soul: out of the ground 2.4 blocks off, in toward her (-z), gone at waist height (= EclipseVeil.SOUL_TICKS, 1.6 s)
     k = f"math.clamp({t} / 1.6, 0, 1)"
     entity("soul", "geometry.hel_weapons.soul", "soul", {"body": {

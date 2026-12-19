@@ -8,6 +8,8 @@ package com.houseofel.weapons.engine;
  * </ul>
  */
 public final class VeilStepRules {
+    public static final String TIP_PREFIX = "helskill:";
+
     private VeilStepRules() {
     }
 
@@ -35,6 +37,11 @@ public final class VeilStepRules {
     public static int shownSeconds(long remainingMs) {
         if (remainingMs <= 0) return 0;
         return (int) Math.min(9, (remainingMs + 999) / 1000);
+    }
+
+    /** The hidden-tip code for the cooldown icon: {@code v} + the shown seconds digit, 0 = ready (no icon). */
+    public static String code(long remainingMs) {
+        return "v" + shownSeconds(remainingMs);
     }
 
     /** How far each tick of the dash moves, so {@code distance} is covered in {@code ticks} ticks. */

@@ -101,6 +101,14 @@ public final class NarashiTest {
         checks.put(part, check);
     }
 
+    /** Parts that reach across the whole test area: "all" leaves them out, they are run by name afterwards. */
+    private final java.util.Set<String> alone = new java.util.HashSet<>();
+
+    public void addAlone(String part, Check check) {
+        alone.add(part);
+        checks.put(part, check);
+    }
+
     public void run(CommandSender sender, String[] args) {
         run(sender, args, "");
     }
@@ -119,6 +127,10 @@ public final class NarashiTest {
         for (Map.Entry<String, Check> e : checks.entrySet()) {
             if (!e.getKey().startsWith(prefix)) continue;
             if (!which.equals("all") && !e.getKey().equals(which)) continue;
+            if (which.equals("all") && alone.contains(e.getKey())) {
+                plugin.getLogger().info("[narashi-test] not in \"all\", run it by name: " + e.getKey());
+                continue;
+            }
             Location at = base.clone().add(n * 16, 0, 0);   // one spot per part, 16 blocks apart
             for (int cx = -1; cx <= 1; cx++) {   // the neighbours too: mobs in them stand frozen otherwise (no player near)
                 for (int cz = -1; cz <= 1; cz++) w.addPluginChunkTicket((at.getBlockX() >> 4) + cx, (at.getBlockZ() >> 4) + cz, plugin);

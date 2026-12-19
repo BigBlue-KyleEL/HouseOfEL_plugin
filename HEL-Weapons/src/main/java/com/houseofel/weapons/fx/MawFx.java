@@ -73,7 +73,7 @@ public final class MawFx {
         }
         List<Player> j = fx.viewers(at, false), b = fx.viewers(at, true);
         if (t == 0 && !b.isEmpty() && WeaponFxEvent.listened()) {
-            bedrock.add(fx.carrier(at.clone().add(0, 0.05, 0), "hel_weapons:maw_swirl", scale, b));
+            bedrock.add(fx.carrier(at.clone().add(0, 0.02, 0), "hel_weapons:maw_swirl", scale, b));
             for (int n = 0; n < foot.length; n++) {
                 Location l = foot[n].clone();
                 l.setYaw(VoidFx.yaw(at.toVector().subtract(l.toVector())));
@@ -91,12 +91,12 @@ public final class MawFx {
         boolean over = now >= KrakenPose.SECONDS;
         if (swirl == null) {
             if (over) return;
-            swirl = spawn(at.clone().add(0, 0.05, 0), "maw_swirl", new Vector3f(0.1f, 0.1f, 0.1f));
-            core = spawn(at.clone().add(0, 0.35, 0), "maw_swirl", new Vector3f(0.1f, 0.1f, 0.1f));
+            swirl = spawn(at.clone().add(0, 0.02, 0), "maw_swirl", new Vector3f(0.1f, 0.1f, 0.1f));
+            core = spawn(at.clone().add(0, 0.12, 0), "maw_swirl", new Vector3f(0.1f, 0.1f, 0.1f));
         } else if (t % TURN_TICKS == 1) {
             float k = over ? 0.02f : 1, a = (float) Math.toRadians(3.5 * (t + TURN_TICKS));
-            move(swirl, new Vector3f(), new Quaternionf().rotateY(a), new Vector3f(scale * k, scale * 0.6f * k, scale * k), TURN_TICKS);
-            move(core, new Vector3f(), new Quaternionf().rotateY(a * 1.86f), new Vector3f(scale * 0.45f * k, scale * 0.6f * k, scale * 0.45f * k), TURN_TICKS);
+            move(swirl, new Vector3f(), new Quaternionf().rotateY(a), new Vector3f(scale * k, scale * 0.2f * k, scale * k), TURN_TICKS);
+            move(core, new Vector3f(), new Quaternionf().rotateY(a * 1.86f), new Vector3f(scale * 0.45f * k, scale * 0.2f * k, scale * 0.45f * k), TURN_TICKS);
         }
         boolean lash = now > 6.95 && now < 8.1;
         int every = lash ? 2 : POSE_TICKS;   // few packets while they only sway

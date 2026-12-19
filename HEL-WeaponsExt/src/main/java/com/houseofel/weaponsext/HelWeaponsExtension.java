@@ -72,7 +72,7 @@ public class HelWeaponsExtension implements Extension {
             event.register(def);
             defs.put(id, def);
         }
-        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*, gold_dust, bubble3d_*, orb3d_*, rift_tear*, void_bolt_*, ducky_aura, ducky_bolt_*, anchor3d_*, leek_*, chain3d_*, breakwater3d, leviathan3d, wind_cubes, pinwheel, kraken_*, maw_swirl, soul, eclipse_ring)");
+        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*, gold_dust, bubble3d_*, orb3d_*, rift_tear*, void_bolt_*, ducky_aura, ducky_bolt_*, anchor3d_*, leek_*, chain3d_*, breakwater3d, leviathan3d, wind_cubes, pinwheel, kraken_*, maw_swirl, soul, eclipse_ring, ship_bell, lift_line, ground_wave)");
     }
 
     /** Input diagnostics (InputTap): off unless dataFolder/input-tap exists. */
