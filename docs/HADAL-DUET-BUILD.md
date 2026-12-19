@@ -163,3 +163,12 @@ New simulations: `hadal-tow` (spin, launch, 20 free blocks, drag), `hadal-climb`
 | H3 | Maw effects: water circling in, tentacles rising at the edge at different heights and times, all whipping in with the damage, sticky goo, about 10 blocks | `make_maw3d.py` (art), `KrakenPose` (motion, same formula baked into the Bedrock entities), `MawFx`. Radius and crash radius 10. |
 
 New simulation: `hadal-hold`. The lash is baked at 8 s: changing `krakens-maw.seconds` needs a new pack.
+
+## Second round 2026-12-19 - pack 1.0.47
+| Kyle's note | Done |
+|---|---|
+| Maw water lower, about 60% transparent | Height a third of before; texture alpha 40% (`make_bell3d.alpha`). |
+| Taunt: big see-through rusted wreck's bell, deep, rings a while; 100 blocks; mobs come 50% faster; damage reduction and projectile protection still apply | `GhostBell` (16 s, 8 tolls) + `HadalTaunt` (hostile mobs only, nearest 80; far ones are walked in 12-block stretches). Breakwater's protection covers him and the bell while it tolls. Cooldown 10 -> 30 s. |
+
+Self-test `hadal-bell` reaches across the whole test area, so `all` skips it: run it by name.
+The anchor's and chain's held geometry files still say format 1.12.0, so Bedrock ignores their hand binding like it did the staff's; left alone because Kyle said it looks okay.

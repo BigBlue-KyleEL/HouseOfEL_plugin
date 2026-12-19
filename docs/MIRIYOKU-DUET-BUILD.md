@@ -160,3 +160,10 @@ Possibly worth trying on the tablet: Bedrock's touch control scheme with a cross
 | M1 | Attack animation janky: make your own, left to right and back, synced with the slash | `make_cleave.py`: forehand ends carried on her left, the backhand starts there. Arms solved onto the shaft. Bedrock third + first person, Java through the mod (`_slow` clips for Java attackers, whose slash comes at 0.5 s). Better Combat's slashes only with `/hoel style bettercombat`. |
 | M2 | Veil Step without a button: double tap an arrow | `DoubleTap` on PlayerInputEvent (350 ms), dash the way of that arrow, sprint on while held. Slot 8 is free. Chime when ready. |
 | M3 | Eclipse aura: souls from the ground, void-like, view clear | `EclipseVeil`: void ribbons foot to waist + souls that climb out 2.4 blocks away and fade at her waist. |
+
+## Second round 2026-12-19 - pack 1.0.47 (client mod unchanged)
+| Kyle's note | Done |
+|---|---|
+| Bedrock third person: movement spikes | Three causes: the solver jumped from one side of her body to the other in mid-cut (`smooth`), Bedrock's angle blending near the pole, and clips ending a full turn away from the next one (`steady`, `check_clips`). |
+| First person flies side to side; show what Java shows | `seen()`: the third-person cleave's own angles, turning round her hands. |
+| Cooldown icon top right | Bedrock: HUD icon (`veil_icon`, tip `helskill:`). Java: the Bad Luck effect redrawn and renamed. |

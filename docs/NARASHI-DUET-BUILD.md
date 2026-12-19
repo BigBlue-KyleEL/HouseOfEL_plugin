@@ -274,3 +274,10 @@ a bead and leaf tassel. 1347 voxels, 427 faces, one 64 px texture. Java: 3D in h
 |---|---|---|
 | N1 | Bedrock: staff stuck on her body in third person | The second copy bound to the body (1.0.43, for first person) is gone: one model, held like the Hadal Knell. |
 | N2 | Hold it across her body, point it forward to attack | Body clips `staff_idle` / `staff_point` (`make_cleave.py`), chosen by `StaffPose`. |
+
+## Second round 2026-12-19 - pack 1.0.47
+| Kyle's note | Done |
+|---|---|
+| Staff through her head, doesn't follow the arms, invisible in first person | The geometry file said format 1.12.0: Bedrock ignores `binding` there. Now 1.16.0, hand copy + first-person copy on the body. |
+| Elevator twice the area, light purple lines | Radius 1.5 -> 2.1, floor 2.5 -> 3.5, `FlowFx.line`. |
+| Big Bubble: drops into it, subtle waves on the ground | `FlowFx.gather`, `FlowFx.wave`. |
