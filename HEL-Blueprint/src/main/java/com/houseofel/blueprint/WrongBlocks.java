@@ -354,7 +354,7 @@ final class WrongBlocks implements org.bukkit.event.Listener {
                 normCache.clear();
             }
             for (Player player : Bukkit.getOnlinePlayers()) {
-                if (!plugin.isBedrock(player) || !plugin.canView(player)) {
+                if (!plugin.seesBlueprints(player) || !plugin.canView(player)) {
                     continue;
                 }
                 List<Hit> hits = hitsFor(player, null, settings.maxBlocks(), true);
@@ -452,7 +452,7 @@ final class WrongBlocks implements org.bukkit.event.Listener {
     }
 
     private void changed(Player player, Block block) {
-        if (!settings.enabled() || !plugin.isBedrock(player) || !inActiveBuild(block)) {
+        if (!settings.enabled() || !plugin.seesBlueprints(player) || !inActiveBuild(block)) {
             return;
         }
         if (recheck.add(player.getUniqueId()) && recheck.size() == 1) {

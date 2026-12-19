@@ -48,7 +48,9 @@ import java.util.concurrent.TimeUnit;
  *       defines houseofel:blueprint_&lt;slot&gt; and slot-suffixed HoloPrint ids, so several tiles' packs never fight
  *       over the same definitions (before slots, every carrier drew one tile's hologram: 2026-11-20). Per session, so
  *       changing tiles never touches Geyser's global packs.</li>
- *   <li>Sessions on slim-devices (default: Switch) get each copy's slim variant instead ({@link SlimPack}: 3 opacity
+ *   <li>Sessions on skip-devices (default: Switch, which likely runs out of memory with them: 2026-12-19) get no packs and no
+ *       holograms; HEL-Blueprint has the same setting and hides the carriers and markers from them.</li>
+ *   <li>Sessions on slim-devices that aren't skipped get each copy's slim variant instead ({@link SlimPack}: 3 opacity
  *       textures instead of 7). It defines the same ids, so everything after the download is the same.</li>
  *   <li>When a tile's Java carrier spawns for a Bedrock player whose session loaded that tile's copy, it is sent as
  *       houseofel:blueprint_&lt;slot&gt; instead of Geyser's usual text_display stand-in. A session without it (the tile
@@ -83,7 +85,9 @@ public class HelBlueprintExtension implements Extension {
 
     private Properties config;
     private int poolSize = SlotPacks.DEFAULT_POOL;
-    private SlimRule slimRule;
+    /** Sessions that get no blueprint packs or holograms at all. */
+    private DeviceRule skipRule;
+    private DeviceRule slimRule;
     /** Slot -> its entity definition / properties; slot -1 is the legacy plain houseofel:blueprint. Startup only. */
     private final Map<Integer, CustomEntityDefinition> defs = new ConcurrentHashMap<>();
     private final Map<Integer, Props> props = new ConcurrentHashMap<>();
@@ -116,7 +120,8 @@ public class HelBlueprintExtension implements Extension {
         if (config == null) {
             config = readConfig();
             poolSize = SlotPacks.poolSize(config.getProperty("slot-pool-size"));
-            slimRule = SlimRule.from(config, logger()::warning);
+            skipRule = DeviceRule.from(config, "skip", logger()::warning);
+            slimRule = DeviceRule.from(config, "slim", logger()::warning);
         }
     }
 
@@ -176,8 +181,10 @@ public class HelBlueprintExtension implements Extension {
         ActiveFile.Snapshot now = active.get();
         logger().info("Packs from " + packsDir + "; active.json at " + locateActiveFile()
                 + "; active tiles: " + (now.tiles().isEmpty() ? "none" : tileIds(now)));
-        logger().info("Slim blueprint packs for devices " + slimRule.devices()
-                + (slimRule.players().isEmpty() ? "" : " and players " + slimRule.players()));
+        logger().info("No blueprint holograms for " + skipRule);
+        if (slimRule.addsTo(skipRule)) {
+            logger().info("Slim blueprint packs for " + slimRule + " (unless skipped)");
+        }
         viewPoller = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "HEL-BlueprintExt views");
             t.setDaemon(true);
@@ -272,7 +279,7 @@ public class HelBlueprintExtension implements Extension {
     /**
      * Optional dataFolder/config.properties: active-file=&lt;path&gt; for unusual folder layouts, and
      * slot-pool-size=&lt;n&gt; (default 32; keep it equal to HEL-Blueprint's slot-pool-size), and
-     * slim-devices / slim-players ({@link SlimRule}). Read at startup only.
+     * skip-devices / skip-players and slim-devices / slim-players ({@link DeviceRule}). Read at startup only.
      */
     private Properties readConfig() {
         Properties p = new Properties();
@@ -314,8 +321,14 @@ public class HelBlueprintExtension implements Extension {
         if (active == null) {
             return;
         }
-        ActiveFile.Snapshot s = active.get();
         String who = event.connection().bedrockUsername();
+        if (skipRule.applies(event.connection().platform(), who)) {
+            loaded.remove(event.connection());   // nothing loaded, so onSpawn never sends them a blueprint entity
+            converted.remove(event.connection());
+            logger().info(who + ": on " + event.connection().platform() + ", blueprint holograms not sent");
+            return;
+        }
+        ActiveFile.Snapshot s = active.get();
         List<ActiveFile.Tile> withPacks = s.withPacks();
         if (withPacks.isEmpty()) {
             if (active.problem() != null) {
@@ -410,7 +423,7 @@ public class HelBlueprintExtension implements Extension {
                         if (copy != null) {
                             pack(copy);
                         }
-                        Path slim = copy == null || !slimRule.used() ? null : slimCopy(source, t.slot());
+                        Path slim = copy == null || !slimRule.addsTo(skipRule) ? null : slimCopy(source, t.slot());
                         if (slim != null) {
                             pack(slim);
                         }
@@ -461,6 +474,9 @@ public class HelBlueprintExtension implements Extension {
             return;
         }
         GeyserConnection conn = event.connection();
+        if (skipRule.applies(conn.platform(), conn.bedrockUsername())) {
+            return;   // HEL-Blueprint hides carriers from them; if one still comes it stays Geyser's invisible stand-in
+        }
         int slot = tile.slot() == null ? -1 : tile.slot();
         Kind kind = kind(slot);
         Map<Integer, String> got = loaded.get(conn);

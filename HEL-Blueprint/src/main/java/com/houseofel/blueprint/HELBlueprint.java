@@ -84,6 +84,8 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     private ActiveState state = ActiveState.NONE;
     private BlueprintSelector.Decision lastDecision;
     private boolean floodgate;
+    /** Bedrock players who get no blueprints (skip-devices / skip-players). Startup only, like the extension's. */
+    private SkipRule skip = SkipRule.NONE;
     /** Bedrock player -> packs (packKey) their session has: those active when they joined, plus ones they were told about. */
     private final Map<UUID, Set<String>> packsSeen = new HashMap<>();
 
@@ -122,6 +124,12 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             getLogger().warning("Floodgate not found: no player counts as Bedrock, so nobody will see the blueprints.");
         } else {
             form = new BlueprintForm(this);
+            skip = SkipRule.of(getConfig().getStringList("skip-devices"), getConfig().getStringList("skip-players"));
+            for (String device : skip.unknown(FloodgateCheck.allDeviceNames())) {
+                getLogger().warning("config.yml: skip-devices: unknown device '" + device + "'");
+            }
+            getLogger().info("No blueprints for devices " + skip.devices()
+                    + (skip.players().isEmpty() ? "" : " and players " + skip.players()));
         }
         markers = new BlueprintMarkers(new MarkerEntities(this));
         int leftovers = markers.removeLeftovers();
@@ -416,7 +424,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         Component line = Component.text("[Blueprint] ", NamedTextColor.GOLD)
                 .append(Component.text("New blueprint: " + tile.id() + " — rejoin to see it.", NamedTextColor.AQUA));
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (isBedrock(player) && packsSeen.computeIfAbsent(player.getUniqueId(), k -> new HashSet<>()).add(key)) {
+            if (seesBlueprints(player) && packsSeen.computeIfAbsent(player.getUniqueId(), k -> new HashSet<>()).add(key)) {
                 player.sendMessage(line);
             }
         }
@@ -481,7 +489,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
                 writeState(next);
                 int shown = 0;
                 for (Player player : Bukkit.getOnlinePlayers()) {
-                    if (isBedrock(player)) {
+                    if (seesBlueprints(player)) {
                         carrier.showTo(player);
                         shown++;
                     }
@@ -517,7 +525,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     private List<BlueprintMarkers.Viewer> viewers() {
         List<BlueprintMarkers.Viewer> out = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            out.add(new BlueprintMarkers.Viewer(p.getUniqueId(), isBedrock(p)));
+            out.add(new BlueprintMarkers.Viewer(p.getUniqueId(), seesBlueprints(p)));
         }
         return out;
     }
@@ -597,7 +605,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             return;
         }
         Tile tile = activeTile(tileId);
-        if (tile == null || form == null || !isBedrock(player)) {
+        if (tile == null || form == null || !seesBlueprints(player)) {
             return;
         }
         if (!canView(player)) {
@@ -620,12 +628,17 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         return floodgate && FloodgateCheck.isBedrock(player.getUniqueId());
     }
 
+    /** Bedrock and not skipped: everyone else gets no carriers, markers, outlines, controls or blueprint messages. */
+    boolean seesBlueprints(Player player) {
+        return floodgate && FloodgateCheck.seesBlueprints(player.getUniqueId(), skip);
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        markers.joined(new BlueprintMarkers.Viewer(player.getUniqueId(), isBedrock(player)));   // Java: hide them all
+        markers.joined(new BlueprintMarkers.Viewer(player.getUniqueId(), seesBlueprints(player)));   // Java or skipped: hide them all
         Bukkit.getScheduler().runTaskLater(this, () -> {
-            if (player.isOnline() && isBedrock(player)) {
+            if (player.isOnline() && seesBlueprints(player)) {
                 // The extension gave this session every pack that was active while it loaded its packs.
                 Set<String> seen = new HashSet<>();
                 for (BlueprintSelector.Active a : selector.active()) {
@@ -674,7 +687,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
     private void toBedrock(String message) {
         Component line = Component.text("[Blueprint] ", NamedTextColor.GOLD).append(Component.text(message, NamedTextColor.AQUA));
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (isBedrock(player)) {
+            if (seesBlueprints(player)) {
                 player.sendMessage(line);
             }
         }
@@ -682,6 +695,7 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
 
     // ------------------------------------------------------------------ /blueprint
 
+    private static final String SKIPPED = "Blueprint holograms are switched off on your device for now.";
     private static final List<String> VIEW_SUBS = List.of("menu", "layer", "mode", "opacity", "toggle", "status");
     private static final List<String> ADMIN_SUBS = List.of("clear", "reload");
 
@@ -721,7 +735,9 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             if (isAdmin(sender)) {
                 status(sender);
             }
-            if (sender instanceof Player p && isBedrock(p)) {
+            if (sender instanceof Player p && isBedrock(p) && !seesBlueprints(p)) {
+                line(sender, SKIPPED);
+            } else if (sender instanceof Player p && isBedrock(p)) {
                 Tile tile = targetTile(p);
                 line(sender, "Your view" + (tile == null ? "" : " of " + tile.id()) + ": " + describe(viewOf(p, tile), tile));
                 String wrong = wrongBlocks == null ? null : wrongBlocks.statusLine(p, tile);
@@ -739,6 +755,10 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
         }
         if (!(sender instanceof Player player) || !isBedrock(player)) {
             line(sender, "These hologram controls are for Bedrock players. On Java, use Litematica's own layer controls.");
+            return true;
+        }
+        if (!seesBlueprints(player)) {
+            line(sender, SKIPPED);
             return true;
         }
         Tile tile = targetTile(player);
@@ -939,7 +959,9 @@ public final class HELBlueprint extends JavaPlugin implements Listener {
             line(s, "placements.json not found at " + placementsFile);
         }
         long bedrock = Bukkit.getOnlinePlayers().stream().filter(this::isBedrock).count();
-        line(s, "Bedrock players online: " + bedrock + (floodgate ? "" : " (Floodgate missing)"));
+        long seeing = Bukkit.getOnlinePlayers().stream().filter(this::seesBlueprints).count();
+        line(s, "Bedrock players online: " + bedrock + (seeing == bedrock ? "" : " (" + (bedrock - seeing) + " without blueprints: skip-devices/skip-players)")
+                + (floodgate ? "" : " (Floodgate missing)"));
     }
 
     private void clear(CommandSender s, String tileId) {

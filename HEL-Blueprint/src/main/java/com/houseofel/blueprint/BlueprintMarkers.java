@@ -27,7 +27,7 @@ final class BlueprintMarkers {
     record Spec(String tile, String name, String world, double x, double y, double z) {
     }
 
-    /** An online player, as far as markers care. */
+    /** An online player, as far as markers care. bedrock: Bedrock and not skipped ({@link SkipRule}). */
     record Viewer(UUID id, boolean bedrock) {
     }
 
@@ -39,7 +39,7 @@ final class BlueprintMarkers {
 
         void remove(UUID marker);
 
-        /** Hide this marker from this player (Java players never see markers). */
+        /** Hide this marker from this player (Java and skipped players never see markers). */
         void hide(UUID viewer, UUID marker);
 
         /** Tagged marker entities that exist right now (leftovers from a crash or reload are among them). */

@@ -176,7 +176,7 @@ final class ItemControls implements Listener {
         }
         Player player = event.getPlayer();
         Action action = settings.action(player.getInventory().getItemInMainHand().getType(), player.isSneaking());
-        if (action == null || !plugin.isBedrock(player) || !plugin.canView(player)) {
+        if (action == null || !plugin.seesBlueprints(player) || !plugin.canView(player)) {
             return;
         }
         Block block = event.getClickedBlock();

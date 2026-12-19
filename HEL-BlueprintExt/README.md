@@ -24,15 +24,20 @@ Optional `extensions/helblueprint/config.properties`:
 - `active-file=<absolute path>` if `plugins/HEL-Blueprint/active.json` can't be found by walking up from the extension's folder;
 - `slot-pool-size=<n>` (default 32, read at startup): how many blueprint entities to register. Keep it equal to
   `slot-pool-size` in HEL-Blueprint's `config.yml`;
-- `slim-devices=<names>` (default `NX`, the Nintendo Switch): devices that get slim packs, comma separated, as Geyser
-  `BedrockPlatform` names (`NX`, `GOOGLE` Android, `IOS`, `UWP` Windows, `XBOX`, `PS4`, ...). Empty = nobody;
+- `skip-devices=<names>` (default `Switch`): devices that get no blueprint packs or holograms at all, comma separated, as
+  Geyser `BedrockPlatform` names or their display names (`NX`/`Switch`, `GOOGLE`/`Android`, `IOS`, `UWP`/`Windows`,
+  `XBOX`, `PS4`, ...). Empty = nobody. Keep it equal to `skip-devices` in HEL-Blueprint's `config.yml`, which hides the
+  carriers, markers, wrong-block outlines and controls from the same players;
+- `skip-players=<names>` (default empty, for testing): Bedrock names that are always skipped, whatever the device. Also
+  set it in HEL-Blueprint's `config.yml`;
+- `slim-devices=<names>` (default `NX`): devices that get slim packs, if they aren't skipped. Empty = nobody;
 - `slim-players=<names>` (default empty, for testing): Bedrock names that always get slim packs, whatever the device.
 
 All of it is read at startup only.
 
-## Slim packs (Switch)
+## Slim packs
 
-A slim pack is a slot copy with 3 hologram opacity textures instead of 7 (`SlimPack`). The render controller's 7-entry
+Only used for devices or players that aren't skipped, so with the default settings nobody gets them. A slim pack is a slot copy with 3 hologram opacity textures instead of 7 (`SlimPack`). The render controller's 7-entry
 texture array stays 7 long but repeats the kept textures, so `houseofel:opacity` 0..6 still works: 0-2 draw 50%,
 3-5 draw 80% (the default, 4) and 6 draws 100%. The server, the menus and `views.json` don't know about it. Slim copies
 have their own UUIDs and are cached in `slot-packs/` as `<pack>.slim<slot>.<hash>.mcpack`. A pack wired differently
