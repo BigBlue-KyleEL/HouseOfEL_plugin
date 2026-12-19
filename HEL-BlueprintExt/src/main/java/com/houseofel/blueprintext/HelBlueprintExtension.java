@@ -48,6 +48,8 @@ import java.util.concurrent.TimeUnit;
  *       defines houseofel:blueprint_&lt;slot&gt; and slot-suffixed HoloPrint ids, so several tiles' packs never fight
  *       over the same definitions (before slots, every carrier drew one tile's hologram: 2026-11-20). Per session, so
  *       changing tiles never touches Geyser's global packs.</li>
+ *   <li>Sessions on slim-devices (default: Switch) get each copy's slim variant instead ({@link SlimPack}: 3 opacity
+ *       textures instead of 7). It defines the same ids, so everything after the download is the same.</li>
  *   <li>When a tile's Java carrier spawns for a Bedrock player whose session loaded that tile's copy, it is sent as
  *       houseofel:blueprint_&lt;slot&gt; instead of Geyser's usual text_display stand-in. A session without it (the tile
  *       came after they joined) keeps the invisible stand-in until they rejoin.</li>
@@ -81,6 +83,7 @@ public class HelBlueprintExtension implements Extension {
 
     private Properties config;
     private int poolSize = SlotPacks.DEFAULT_POOL;
+    private SlimRule slimRule;
     /** Slot -> its entity definition / properties; slot -1 is the legacy plain houseofel:blueprint. Startup only. */
     private final Map<Integer, CustomEntityDefinition> defs = new ConcurrentHashMap<>();
     private final Map<Integer, Props> props = new ConcurrentHashMap<>();
@@ -113,6 +116,7 @@ public class HelBlueprintExtension implements Extension {
         if (config == null) {
             config = readConfig();
             poolSize = SlotPacks.poolSize(config.getProperty("slot-pool-size"));
+            slimRule = SlimRule.from(config, logger()::warning);
         }
     }
 
@@ -172,6 +176,8 @@ public class HelBlueprintExtension implements Extension {
         ActiveFile.Snapshot now = active.get();
         logger().info("Packs from " + packsDir + "; active.json at " + locateActiveFile()
                 + "; active tiles: " + (now.tiles().isEmpty() ? "none" : tileIds(now)));
+        logger().info("Slim blueprint packs for devices " + slimRule.devices()
+                + (slimRule.players().isEmpty() ? "" : " and players " + slimRule.players()));
         viewPoller = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "HEL-BlueprintExt views");
             t.setDaemon(true);
@@ -265,7 +271,8 @@ public class HelBlueprintExtension implements Extension {
 
     /**
      * Optional dataFolder/config.properties: active-file=&lt;path&gt; for unusual folder layouts, and
-     * slot-pool-size=&lt;n&gt; (default 32; keep it equal to HEL-Blueprint's slot-pool-size; read at startup only).
+     * slot-pool-size=&lt;n&gt; (default 32; keep it equal to HEL-Blueprint's slot-pool-size), and
+     * slim-devices / slim-players ({@link SlimRule}). Read at startup only.
      */
     private Properties readConfig() {
         Properties p = new Properties();
@@ -319,6 +326,7 @@ public class HelBlueprintExtension implements Extension {
         Map<Integer, String> got = new ConcurrentHashMap<>();
         List<String> added = new ArrayList<>();
         long bytes = 0;
+        boolean slim = slimRule.applies(event.connection().platform(), who);
         for (ActiveFile.Tile t : withPacks) {
             if (t.slot() != null && t.slot() >= poolSize) {
                 logger().warning(t.tile() + " is in slot " + t.slot() + " but this extension only has " + poolSize
@@ -326,7 +334,8 @@ public class HelBlueprintExtension implements Extension {
                 continue;
             }
             Path source = packsDir.resolve(t.pack());
-            Path file = t.slot() == null ? source : slotCopy(source, t.slot());
+            Path slimFile = slim && t.slot() != null ? slimCopy(source, t.slot()) : null;
+            Path file = slimFile != null ? slimFile : t.slot() == null ? source : slotCopy(source, t.slot());
             ResourcePack pack = file == null ? null : pack(file);
             if (pack == null) {
                 continue;
@@ -342,7 +351,8 @@ public class HelBlueprintExtension implements Extension {
                 // Non-deprecated form (the boolean register(pack) is deprecated in 2.11.3); no options = Geyser defaults.
                 event.register(pack, new ResourcePackOption<?>[0]);
                 got.put(t.slot() == null ? -1 : t.slot(), t.loadKey());
-                added.add(t.tile() + (t.slot() == null ? "" : " [" + t.slot() + "]"));
+                added.add(t.tile() + (t.slot() == null ? "" : " [" + t.slot() + "]")
+                        + (slim && slimFile == null ? " (full: no slim copy)" : ""));
                 bytes += pack.codec().size();
             } catch (ResourcePackException e) {
                 logger().warning(who + ": Geyser refused " + file.getFileName() + " (" + e.cause()
@@ -352,7 +362,8 @@ public class HelBlueprintExtension implements Extension {
         loaded.put(event.connection(), got);
         converted.remove(event.connection());
         if (!added.isEmpty()) {
-            logger().info(who + ": added " + added.size() + " blueprint pack(s), " + mib(bytes) + " MiB in all: "
+            logger().info(who + " (" + event.connection().platform() + "): added " + added.size()
+                    + (slim ? " slim" : "") + " blueprint pack(s), " + mib(bytes) + " MiB in all: "
                     + String.join(", ", added));
         }
     }
@@ -375,6 +386,19 @@ public class HelBlueprintExtension implements Extension {
         }
     }
 
+    /** The slim variant of a pack's slot copy, or null (logged) when it can't be made: the full copy is sent then. */
+    private Path slimCopy(Path source, int slot) {
+        if (!Files.isRegularFile(source)) {
+            return null;   // slotCopy reports it
+        }
+        try {
+            return slotPacks.getSlim(source, slot);
+        } catch (IOException | RuntimeException e) {
+            logger().error("Could not build the slim slot " + slot + " copy of " + source.getFileName(), e);
+            return null;
+        }
+    }
+
     /** Poller thread, every few seconds: make sure every active tile's slot copy exists (and is loaded) before anyone joins. */
     private void prebuild() {
         try {
@@ -385,6 +409,10 @@ public class HelBlueprintExtension implements Extension {
                         Path copy = slotCopy(source, t.slot());
                         if (copy != null) {
                             pack(copy);
+                        }
+                        Path slim = copy == null || !slimRule.used() ? null : slimCopy(source, t.slot());
+                        if (slim != null) {
+                            pack(slim);
                         }
                     }
                 }

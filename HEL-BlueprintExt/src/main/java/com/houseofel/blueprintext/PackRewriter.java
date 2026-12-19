@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -62,7 +63,7 @@ final class PackRewriter {
     static final String SLOT_TEXTURE_DIR = "textures/holoprint/entity/";
 
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
-    private static final List<String> TEXTURE_EXTS = List.of(".png", ".tga", ".jpg", ".jpeg");
+    static final List<String> TEXTURE_EXTS = List.of(".png", ".tga", ".jpg", ".jpeg");
 
     private PackRewriter() {
     }
@@ -205,7 +206,7 @@ final class PackRewriter {
             String name = f.getKey();
             byte[] bytes = f.getValue();
             if (name.equals("manifest.json")) {
-                bytes = manifest(bytes, slot);
+                bytes = manifest(bytes, uuid -> slotUuid(uuid, slot), " [slot " + slot + "]");
             } else if (name.endsWith(".json") && mayReference(bytes)) {
                 bytes = renameRefs(bytes, renames);
             }
@@ -290,7 +291,8 @@ final class PackRewriter {
         return e;
     }
 
-    private static byte[] manifest(byte[] bytes, int slot) {
+    /** The manifest with every UUID derived from its old one, and a label after the pack name. */
+    static byte[] manifest(byte[] bytes, UnaryOperator<UUID> derive, String label) {
         JsonElement root = parse(bytes);
         if (root == null || !root.isJsonObject()) {
             throw new IllegalArgumentException("manifest.json is not readable JSON");
@@ -300,19 +302,23 @@ final class PackRewriter {
         if (header == null || str(header, "uuid") == null) {
             throw new IllegalArgumentException("manifest.json has no header uuid");
         }
-        header.addProperty("uuid", slotUuid(UUID.fromString(str(header, "uuid")), slot).toString());
+        header.addProperty("uuid", derive.apply(UUID.fromString(str(header, "uuid"))).toString());
         String name = str(header, "name");
-        header.addProperty("name", (name == null ? "blueprint" : name) + " [slot " + slot + "]");
+        header.addProperty("name", (name == null ? "blueprint" : name) + label);
         JsonElement modules = m.get("modules");
         if (modules != null && modules.isJsonArray()) {
             for (JsonElement mod : modules.getAsJsonArray()) {
                 if (mod.isJsonObject() && str(mod.getAsJsonObject(), "uuid") != null) {
                     JsonObject mo = mod.getAsJsonObject();
-                    mo.addProperty("uuid", slotUuid(UUID.fromString(str(mo, "uuid")), slot).toString());
+                    mo.addProperty("uuid", derive.apply(UUID.fromString(str(mo, "uuid"))).toString());
                 }
             }
         }
-        return GSON.toJson(m).getBytes(StandardCharsets.UTF_8);
+        return toBytes(m);
+    }
+
+    static byte[] toBytes(JsonElement json) {
+        return GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
     }
 
     /** Stable per (pack uuid, slot): the same copy always has the same uuid, different slots never share one. */
@@ -365,7 +371,7 @@ final class PackRewriter {
         }
     }
 
-    private static JsonObject obj(JsonObject o, String key) {
+    static JsonObject obj(JsonObject o, String key) {
         if (o == null) {
             return null;
         }
