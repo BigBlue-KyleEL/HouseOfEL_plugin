@@ -161,7 +161,7 @@ public final class MawFx {
         w.playSound(at, "entity.generic.explode", 3f, 0.5f);
         w.playSound(at, "entity.player.splash.high_speed", 3f, 0.5f);
         w.playSound(at, "entity.iron_golem.death", 2f, 0.5f);
-        WaveFx.run(fx, plugin, at, 1.25f);
+        WaveFx.run(fx, plugin, at, 1.25f, WaveFx.SLAM);
         List<Player> viewers = fx.viewers(at, false);
         ThreadLocalRandom r = ThreadLocalRandom.current();
         java.util.Set<Location> cracks = new java.util.HashSet<>();

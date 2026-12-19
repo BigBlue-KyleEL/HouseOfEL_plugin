@@ -74,7 +74,7 @@ public class HelWeaponsExtension implements Extension {
             event.register(def);
             defs.put(id, def);
         }
-        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*, gold_dust, bubble3d_*, orb3d_*, rift_tear*, void_bolt_*, ducky_aura, ducky_bolt_*, anchor3d_*, leek_*, chain3d_*, breakwater3d, leviathan3d, wind_cubes, pinwheel, kraken_*, maw_swirl, soul, eclipse_ring, ship_bell, lift_line, ground_wave, wave_ring)");
+        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*, gold_dust, bubble3d_*, orb3d_*, rift_tear*, void_bolt_*, ducky_aura, ducky_bolt_*, anchor3d_*, leek_*, chain3d_*, breakwater3d, leviathan3d, wind_cubes, pinwheel, kraken_*, maw_swirl, soul, eclipse_ring, ship_bell, lift_line, ground_wave, wave_ring*)");
     }
 
     /** Input diagnostics (InputTap): off unless dataFolder/input-tap exists. */
@@ -187,22 +187,28 @@ public class HelWeaponsExtension implements Extension {
     }
 
     /**
-     * The same packet Geyser sends for a real effect (JavaUpdateMobEffectTranslator), only to her own client: Oozing,
-     * whose icon and name our pack turns into Veil Step's. The server knows nothing of it, so it does nothing.
+     * The same packet Geyser sends for a real effect (JavaUpdateMobEffectTranslator), only to the player's own client:
+     * effects whose icon and name our pack turns into a skill's. The server knows nothing of them, so they do nothing.
      */
     private void effect(FxMessage.Effect e) {
+        int id = EffectType.valueOf(e.effect()).getBedrockId();
         for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
             if (!e.target().equals(conn.javaUuid())) continue;
-            MobEffectPacket packet = new MobEffectPacket();
-            packet.setRuntimeEntityId(conn.playerEntity().geyserId());
-            packet.setEvent(e.ticks() > 0 ? MobEffectPacket.Event.ADD : MobEffectPacket.Event.REMOVE);
-            packet.setEffectId(EffectType.OOZING.getBedrockId());
-            packet.setAmplifier(0);
-            packet.setDuration(Math.max(0, e.ticks()));
-            packet.setParticles(true);
-            ((GeyserSession) conn).sendUpstreamPacket(packet);
-            if (++effects % 20 == 1) logger().info("sent the Veil Step cooldown effect (#" + effects + ", " + e.ticks() + " ticks) to " + conn.bedrockUsername());
+            send(conn, id, MobEffectPacket.Event.REMOVE, 0);   // first: a shorter time doesn't replace a longer one
+            if (e.ticks() > 0) send(conn, id, MobEffectPacket.Event.ADD, e.ticks());
+            if (++effects % 40 == 1) logger().info("cooldown effect " + e.effect() + ", " + e.ticks() + " ticks (#" + effects + ") to " + conn.bedrockUsername());
         }
+    }
+
+    private static void send(GeyserConnection conn, int effect, MobEffectPacket.Event event, int ticks) {
+        MobEffectPacket packet = new MobEffectPacket();
+        packet.setRuntimeEntityId(conn.playerEntity().geyserId());
+        packet.setEvent(event);
+        packet.setEffectId(effect);
+        packet.setAmplifier(0);
+        packet.setDuration(ticks);
+        packet.setParticles(true);
+        ((GeyserSession) conn).sendUpstreamPacket(packet);
     }
 
     private void hud(FxMessage.Hud h) {

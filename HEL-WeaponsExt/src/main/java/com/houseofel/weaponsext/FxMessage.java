@@ -57,8 +57,8 @@ sealed interface FxMessage {
     record Shake(UUID target, float intensity, float seconds, boolean rotational) implements FxMessage {}
 
     /** A hidden "tip" text to one player, read by the pack's HUD (the Umbra bar). */
-    /** Veil Step's cooldown on her own screen, as a potion effect's icon; 0 ticks = take it away. */
-    record Effect(UUID target, int ticks) implements FxMessage {
+    /** A skill's cooldown on the player's own screen, as a potion effect's icon (a Geyser EffectType name); 0 ticks = take it away. */
+    record Effect(UUID target, String effect, int ticks) implements FxMessage {
     }
 
     record Hud(UUID target, String text) implements FxMessage {}
@@ -109,7 +109,7 @@ sealed interface FxMessage {
             // ghost Ship's Bell, Bubble Lift light lines, Big Bubble ground waves (pack 1.0.47)
             "hel_weapons:ship_bell", "hel_weapons:lift_line", "hel_weapons:ground_wave",
             // ring of breaking waves (pack 1.0.49)
-            "hel_weapons:wave_ring");
+            "hel_weapons:wave_ring", "hel_weapons:wave_ring_big");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;
@@ -121,7 +121,7 @@ sealed interface FxMessage {
                 case "animate" -> new Animate((UUID) m.get("target"), str(m, "animation"), str(m, "controller"),
                         str(m, "stop"), ((Number) m.getOrDefault("blend", 0.15f)).floatValue());
                 case "hurt" -> m.get("target") instanceof UUID t ? new Hurt(t) : null;
-                case "effect" -> new Effect((UUID) m.get("target"), (int) num(m, "ticks"));
+                case "effect" -> new Effect((UUID) m.get("target"), str(m, "effect"), (int) num(m, "ticks"));
                 case "hud" -> new Hud((UUID) m.get("target"), str(m, "text"));
                 case "particle" -> new Particle((UUID) m.get("world"), num(m, "x"), num(m, "y"), num(m, "z"),
                         str(m, "id"), num(m, "range"), m.get("viewer") instanceof UUID v ? v : null, vars(m.get("vars")),

@@ -93,6 +93,12 @@ public final class TwinRifts implements Listener {
     private final Map<UUID, Long> cooldownUntil = new HashMap<>(), lastPress = new HashMap<>(), passedAt = new HashMap<>();
     private long ticks, passes;
 
+    private CooldownIcon icons;
+
+    void icons(CooldownIcon icons) {
+        this.icons = icons;
+    }
+
     public TwinRifts(Plugin plugin, Settings settings, WeaponItems items, PlatformService platforms, String scytheId,
                      double viewRange) {
         this.plugin = plugin;
@@ -153,6 +159,7 @@ public final class TwinRifts implements Listener {
         pair.b = b;
         pair.linkedAt = now;
         cooldownUntil.put(p.getUniqueId(), now + s.openMs() + s.cooldownMs());
+        if (icons != null) icons.show(p, CooldownIcon.Skill.TWIN_RIFTS, s.openMs() + s.cooldownMs());
         p.getWorld().playSound(b.at, "block.respawn_anchor.charge", 0.8f, 0.6f);
         plugin.getLogger().info("[twin_rifts] " + p.getName() + " links rift B at " + b.at.toVector().toBlockVector()
                 + " (" + Math.round(pair.a.at.distance(b.at)) + " blocks)");
@@ -192,7 +199,11 @@ public final class TwinRifts implements Listener {
                 it.remove();
                 burst(pair.a, true);
                 if (linked) burst(pair.b, true);
-                else cooldownUntil.put(e.getKey(), now + s.unlinkedCooldownMs());
+                else {
+                    cooldownUntil.put(e.getKey(), now + s.unlinkedCooldownMs());
+                    Player owner = Bukkit.getPlayer(e.getKey());
+                    if (owner != null && icons != null) icons.show(owner, CooldownIcon.Skill.TWIN_RIFTS, s.unlinkedCooldownMs());
+                }
                 continue;
             }
             if (ticks % 2 == 0) {

@@ -72,6 +72,11 @@ public final class CleavingCrescent implements Listener {
     private final EffectCap cap;
     private final String weaponId;
     private Consumer<Player> afterUmbraChange;
+    private CooldownIcon icons;
+
+    void icons(CooldownIcon icons) {
+        this.icons = icons;
+    }
 
     private final List<Throw> throwsActive = new ArrayList<>();
     private final Map<UUID, String> hudSent = new HashMap<>();
@@ -174,6 +179,7 @@ public final class CleavingCrescent implements Listener {
         Throw t = new Throw(p, eclipse, fx);
         throwsActive.add(t);
         st.cooldowns.start(COOLDOWN, now, settings.crescentCooldownMs);
+        if (icons != null) icons.show(p, CooldownIcon.Skill.CLEAVING_CRESCENT, settings.crescentCooldownMs);
         thrown++;
         Location eye = p.getEyeLocation();
         World w = p.getWorld();

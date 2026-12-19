@@ -187,3 +187,9 @@ The anchor's and chain's held geometry files still say format 1.12.0, so Bedrock
 | Java: the bell's beam flickers | Bell, beam and clapper were see-through displays in the very same spot, with no order to draw them in: each stands at its own height now (`GhostBell.STANDS`); straps no longer cut into the bell. |
 | F: an actual wave instead of an expanding ring | `WaveFx`: 24 curling crests (`make_bell3d.crest`), one Bedrock entity `wave_ring`. Also used by the Maw's slam. |
 | Flying ground blocks too much; cracks or a splash | Gone. Water bursts + the game's own break cracks for 3 s + a big wave. |
+
+## Fifth round 2026-12-19 - pack 1.0.50
+| Kyle's note | Done |
+|---|---|
+| Bell's wave lower and a bit transparent | Half as high (`TALL_BELL` / `WaveFx.BELL`), alpha 190 -> 115. The Maw slam keeps its high wave (`wave_ring_big`), same alpha. |
+| No maximum of chained mobs | `max-loops` is gone. Self-test `hadal-many`: 20 at once. |

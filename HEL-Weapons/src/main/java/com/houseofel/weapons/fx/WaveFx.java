@@ -23,17 +23,20 @@ public final class WaveFx {
     private static final int CRESTS = 24, HALF = 17;
     private static final float HALF_OUT = 6.5f, OUT = 12, MODEL_WIDTH = 18 / 16f;
 
+    /** The bell's low wave (Kyle 2026-12-19: "a bit lower"), and the Maw slam's high one. */
+    static final float BELL = 1.15f, SLAM = 2.5f;
+
     private WaveFx() {
     }
 
-    /** {@code size} 1 = 12 blocks far, about 1.4 high. */
-    static void run(AnchorFx fx, Plugin plugin, Location at, float size) {
+    /** {@code size} 1 = 12 blocks far; {@code high} = {@link #BELL} or {@link #SLAM}, 1 = 0.6 blocks. */
+    static void run(AnchorFx fx, Plugin plugin, Location at, float size, float high) {
         Location l = at.clone();
         l.setYaw(0);
         l.setPitch(0);
         List<Player> b = fx.viewers(l, true), j = fx.viewers(l, false);
         if (!b.isEmpty() && WeaponFxEvent.listened()) {
-            TextDisplay c = fx.carrier(l, "hel_weapons:wave_ring", size, b);
+            TextDisplay c = fx.carrier(l, high == SLAM ? "hel_weapons:wave_ring_big" : "hel_weapons:wave_ring", size, b);
             later(plugin, 2 * HALF, () -> AnchorFx.endCarrier(c));
         }
         if (j.isEmpty()) return;
@@ -49,7 +52,7 @@ public final class WaveFx {
             crests.add(d);
         }
         later(plugin, 2, () -> {
-            for (int i = 0; i < CRESTS; i++) pose(crests.get(i), i, HALF_OUT, i % 2 == 1 ? 2.7f : 2.2f, 2.3f, size, HALF - 2);
+            for (int i = 0; i < CRESTS; i++) pose(crests.get(i), i, HALF_OUT, high * (i % 2 == 1 ? 1.1f : 0.9f), 2.3f, size, HALF - 2);
         });
         later(plugin, HALF, () -> {
             for (int i = 0; i < CRESTS; i++) pose(crests.get(i), i, OUT, 0.05f, 2.6f, size, HALF);

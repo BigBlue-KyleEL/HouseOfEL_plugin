@@ -293,7 +293,7 @@ hadal:
     impact: {base: 3, per-charge: 4, per-block-fallen: 0.4}
     return-strike: {base: 2}    # up to damage-cap at full speed
     damage-cap: 9               # below Narashi's top burst (Big Bubble explosion 10)
-    snare: {taut-seconds: 1.3, damage: 4, rip-seconds: 1.0, crush-damage: 1.5, radius: 0.9, max-loops: 8}   # hold on a stuck anchor: taut, snap (damage), strain (crush), tears loose
+    snare: {taut-seconds: 1.3, damage: 4, rip-seconds: 1.0, crush-damage: 1.5, radius: 0.9}   # hold on a stuck anchor: taut, snap (damage), strain (crush), tears loose
     pressure: {impact: 4, return-strike: 4, snare: 10}   # Pressure per mob hit
     hit-radius: 0.5
     heavy: [RAVAGER, IRON_GOLEM, WARDEN, ELDER_GUARDIAN, WITHER, ENDER_DRAGON]   # act as a moving stuck anchor

@@ -69,6 +69,11 @@ public final class ReapersHook implements Listener {
     private final Map<UUID, Hook> hooks = new HashMap<>();
     private final Map<UUID, String> hudSent = new HashMap<>();
     private long ticks, throwsCount;
+    private CooldownIcon icons;
+
+    void icons(CooldownIcon icons) {
+        this.icons = icons;
+    }
 
     private enum Phase { FLYING, PULL, DRAG, RETRACT }
 
@@ -136,6 +141,7 @@ public final class ReapersHook implements Listener {
                 eclipse ? settings.hookEclipseRange : settings.hookRange, eclipse);
         hooks.put(id, hook);
         st.cooldowns.start(COOLDOWN, now, settings.hookCooldownMs);
+        if (icons != null) icons.show(p, CooldownIcon.Skill.REAPERS_HOOK, settings.hookCooldownMs);
         ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.UTILITY, "Reaper's Hook");
         throwsCount++;
         World w = p.getWorld();
@@ -210,8 +216,9 @@ public final class ReapersHook implements Listener {
         }
         chain(p, hook);
         if (after >= hook.range - 1e-6) {
-            states.apply(p).cooldowns.start(COOLDOWN, System.currentTimeMillis(),
-                    ReapersHookRules.cooldownMs(Catch.MISS, settings.hookCooldownMs, settings.hookMissCooldownMs));
+            long miss = ReapersHookRules.cooldownMs(Catch.MISS, settings.hookCooldownMs, settings.hookMissCooldownMs);
+            states.apply(p).cooldowns.start(COOLDOWN, System.currentTimeMillis(), miss);
+            if (icons != null) icons.show(p, CooldownIcon.Skill.REAPERS_HOOK, miss);
             plugin.getLogger().info("[reapers_hook] " + p.getName() + " missed (nothing within " + hook.range + " b)");
             sendHud(p, System.currentTimeMillis(), true);
             hook.phase = Phase.RETRACT;

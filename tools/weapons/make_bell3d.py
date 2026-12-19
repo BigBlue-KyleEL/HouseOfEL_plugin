@@ -191,7 +191,7 @@ def colour(vox, key, normal):
 
 a3.colour = colour
 
-ALPHA = {"ship_bell": 150, "bell_yoke": 140, "bell_clapper": 165, "wave_crest": 190, "wave_water": 95, "lift_line": 165, "maw_swirl": 102}
+ALPHA = {"ship_bell": 150, "bell_yoke": 140, "bell_clapper": 165, "wave_crest": 115, "wave_water": 95, "lift_line": 165, "maw_swirl": 102}
 
 
 @lru_cache(maxsize=None)
@@ -249,9 +249,10 @@ def bell_animation() -> dict:
 
 # ---- the ring of breaking waves (= fx/WaveFx.java): 24 crests, each running straight out; only its width follows the circle
 CRESTS, WAVE_SECONDS, HALF_OUT, OUT = 24, 1.7, 6.5, 12.0
+TALL_BELL, TALL_SLAM = 1.15, 2.5                         # how high the crests rise (1 = 10 px)
 
 
-def wave_ring(ident: str):
+def wave_ring(ident: str, high: float = TALL_BELL):
     """(geometry, bones of the animation)"""
     size = a3.layout("wave_crest")[0]
     cubes = a3.bedrock_geometry("wave_crest", "x")["minecraft:geometry"][0]["bones"][0]["cubes"]
@@ -260,7 +261,7 @@ def wave_ring(ident: str):
     for i in range(CRESTS):
         bones += [{"name": f"r{i}", "pivot": [0, 0, 0], "rotation": [0, 360 / CRESTS * i, 0]},
                   {"name": f"w{i}", "parent": f"r{i}", "pivot": [0, 0, 0], "cubes": cubes}]
-        tall = 2.7 if i % 2 else 2.2
+        tall = round(high * (1.1 if i % 2 else .9), 3)
         end = f"{WAVE_SECONDS}"
         anim[f"w{i}"] = {"position": {"0.0": [0, 0, -16], f"{WAVE_SECONDS / 2}": [0, 0, -16 * HALF_OUT], end: [0, 0, -16 * OUT]},
                          "scale": {"0.0": [wide(1), .3, 1], f"{WAVE_SECONDS / 2}": [wide(HALF_OUT), tall, 2.3], end: [wide(OUT), .05, 2.6]}}

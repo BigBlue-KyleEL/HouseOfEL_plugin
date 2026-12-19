@@ -241,6 +241,22 @@ final class HadalSim {
         });
     }
 
+    /** 2026-12-19: no maximum: twenty husks along the line, all held, then all locked by the bell. */
+    static void many(NarashiTest.Ctx ctx, HadalKnell hadal) {
+        play(ctx, hadal, 120, s -> {
+            s.a.pos = ctx.at.toVector().add(new Vector(8, 0.3, 0));
+            s.a.state = HadalKnell.State.STUCK;
+            s.p.teleport(ctx.at.clone().add(-4, 0, 0));
+            List<LivingEntity> husks = new ArrayList<>();
+            for (int i = 0; i < 20; i++) husks.add(ctx.mob(EntityType.HUSK, -3 + i * 0.5, 0, i % 2 == 0 ? 0.2 : -0.2));
+            ctx.later(10, () -> {
+                long held = husks.stream().filter(s.a::holds).count();
+                ctx.check(held == 20, "20 husks on the line, " + held + " on the chain");
+                ctx.check(hadal.lockAll(s.a, System.currentTimeMillis(), 500) >= 20, "the bell locks them all");
+            });
+        });
+    }
+
     /** 2026-12-19: a chained mob is never let go, however far round he walks; the Ship's Bell lock pins it, then frees it. */
     static void hold(NarashiTest.Ctx ctx, HadalKnell hadal) {
         play(ctx, hadal, 200, s -> {

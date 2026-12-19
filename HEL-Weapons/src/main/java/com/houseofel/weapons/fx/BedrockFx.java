@@ -21,9 +21,9 @@ public final class BedrockFx {
                 "stop", off ? "query.any_animation_finished" : "0", "blend", 0.15f));
     }
 
-    /** Veil Step's cooldown as a potion effect's icon on her own Bedrock screen, counting down by itself; 0 = take it away. */
-    public static void cooldownEffect(Player target, int ticks) {
-        WeaponFxEvent.fire(Map.of("type", "effect", "target", target.getUniqueId(), "ticks", ticks));
+    /** A cooldown as a potion effect's icon on the player's own Bedrock screen ({@code effect} = Geyser's name); 0 = take it away. */
+    public static void cooldownEffect(Player target, String effect, int ticks) {
+        WeaponFxEvent.fire(Map.of("type", "effect", "target", target.getUniqueId(), "effect", effect, "ticks", ticks));
     }
 
     /** A hidden tip message the Bedrock pack's HUD reads (Geyser's integrated pack keeps tips off the screen). */

@@ -42,9 +42,8 @@ import java.util.function.Function;
  *       slabs / stairs. In the air she keeps her height during the dash. A little speed is kept at the end.</li>
  *   <li>0.5 s invulnerable from the moment she dashes; 5 s cooldown; one dash in mid-air until she lands.</li>
  *   <li>Eclipse Form: every enemy she dashes through takes damage once per dash (same target filter as Reaping Arc).</li>
- *   <li>Cooling down: its icon top right, like a potion effect (Kyle 2026-12-19), gone with a soft chime when it is ready.
- *       Bedrock: the Oozing effect, shown on her screen only, so without its effect; Java: the Bad Luck effect (it only
- *       touches loot luck). Both renamed and redrawn by our packs.</li>
+ *   <li>Cooling down: its icon top right, like a potion effect ({@link CooldownIcon}), gone with a soft chime when it is
+ *       ready.</li>
  * </ul>
  * Effects: Bedrock pack particles {@code hel_weapons:veil_burst[_e]} at both ends and {@code veil_trail[_e]} along the
  * path, crisp crimson pixels (Weapon Effects Style Guide); Java viewers get crimson dust. Sound for everyone nearby.
@@ -115,6 +114,12 @@ public final class VeilStep implements Listener {
         return items.held(p).filter(h -> h.weapon().id().equals(weaponId));
     }
 
+    private CooldownIcon icons;
+
+    void icons(CooldownIcon icons) {
+        this.icons = icons;
+    }
+
     /** Called just before she dashes. */
     void onDash(java.util.function.Consumer<Player> handler) {
         onDash = handler;
@@ -167,11 +172,7 @@ public final class VeilStep implements Listener {
                 + ": key " + key + ", " + distance + " b over " + settings.veilStepDashTicks + " ticks"
                 + (onGround ? "" : ", in the air"));
         waiting.add(id);
-        if (platforms.isBedrock(p)) BedrockFx.cooldownEffect(p, (int) (settings.veilStepCooldownMs / 50));
-        else {
-            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.UNLUCK,
-                    (int) (settings.veilStepCooldownMs / 50), 0, false, false, true));
-        }
+        if (icons != null) icons.show(p, CooldownIcon.Skill.VEIL_STEP, settings.veilStepCooldownMs);
         if (settings.veilStepShakeIntensity > 0 && platforms.isBedrock(p)) {
             BedrockFx.shake(p, settings.veilStepShakeIntensity, settings.veilStepShakeSeconds, false);
         }

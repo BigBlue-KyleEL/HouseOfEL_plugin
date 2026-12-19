@@ -179,3 +179,8 @@ Possibly worth trying on the tablet: Bedrock's touch control scheme with a cross
 |---|---|
 | Java keeps the cleave, Bedrock back to the original attack | Bedrock's scythe files are the 1.0.45 ones again, byte for byte (Kyle's Blockbench clips + first person). `make_cleave.py` makes the Java clips only. |
 | Cooldown like a real potion effect (still nothing shown) | The HUD icon is gone. HEL-WeaponsExt sends her client an Oozing effect (display only) with our icon and name. |
+
+## Fifth round 2026-12-19 - pack 1.0.50
+| Kyle's note | Done |
+|---|---|
+| The potion-effect cooldown for all her skills | `CooldownIcon`: Veil Step (Oozing), Reaper's Hook (Weaving), Cleaving Crescent (Infested), Twin Rifts (Wind Charged), shown to her client only, Bedrock and Java. Bad Luck is no longer used. A real one of those potions would carry the skill's icon and name. |

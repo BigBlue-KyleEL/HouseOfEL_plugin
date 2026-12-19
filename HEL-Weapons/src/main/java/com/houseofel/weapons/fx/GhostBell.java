@@ -85,7 +85,7 @@ public final class GhostBell {
     }
 
     private void toll() {
-        WaveFx.run(fx, plugin, at, 1);
+        WaveFx.run(fx, plugin, at, 1, WaveFx.BELL);
         at.getWorld().playSound(at, "block.bell.use", 6f, 0.5f);
         at.getWorld().playSound(at, "block.bell.resonate", 5f, 0.5f);
         at.getWorld().playSound(at, "block.beacon.ambient", 4f, 0.5f);

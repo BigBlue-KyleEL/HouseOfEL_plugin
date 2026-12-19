@@ -310,6 +310,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         narashiTest.add("hadal-climb", ctx -> HadalSim.climb(ctx, hadal));
         narashiTest.add("hadal-mountain", ctx -> HadalSim.mountain(ctx, hadal, hadalMelee));
         narashiTest.add("hadal-wrap", ctx -> HadalSim.wrap(ctx, hadal));
+        narashiTest.add("hadal-many", ctx -> HadalSim.many(ctx, hadal));
         narashiTest.add("hadal-hold", ctx -> HadalSim.hold(ctx, hadal));
         narashiTest.add("hadal-perch", ctx -> HadalSim.perch(ctx, hadal));
         narashiTest.add("hadal-far", ctx -> HadalSim.far(ctx, hadal));
@@ -411,6 +412,12 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(eclipseShroud, this);
         pm.registerEvents(new StaffPose(this, p -> items.held(p).filter(it -> it.weapon().id().equals(NARASHI_STAFF)).isPresent(),
                 p -> items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), bubbleStream::lastShot, channel), this);
+        CooldownIcon icons = new CooldownIcon(this, platforms);
+        pm.registerEvents(icons, this);
+        veilStep.icons(icons);
+        reapersHook.icons(icons);
+        crescent.icons(icons);
+        twinRifts.icons(icons);
         noMining = new ScytheNoMining(this, settings, items, platforms, java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF, KYUTI_STAFF));
         pm.registerEvents(noMining, this);
         pm.registerEvents(new ScytheHold(this, settings, items, platforms, reapingArc, this::state, MIRIYOKU_SCYTHE), this);

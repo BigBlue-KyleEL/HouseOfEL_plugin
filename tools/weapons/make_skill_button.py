@@ -94,6 +94,24 @@ def _crescent_grid() -> list[str]:
 CLEAVING_CRESCENT = _crescent_grid()
 
 
+# Twin Rifts (Kyle 2026-12-19, for its cooldown): two ragged diamond tears, white-hot cores, a crimson thread between them.
+def _rifts_grid() -> list[str]:
+    g = [list("BB" + "K" * 16 + "BB") for _ in range(20)]
+    g[0] = g[1] = g[18] = g[19] = list("B" * 20)
+    for cx, cy in ((5.5, 7.5), (13.5, 11.5)):
+        for y in range(2, 18):
+            for x in range(2, 18):
+                d = abs(x - cx) / 2.6 + abs(y - cy) / 5.6
+                if d <= 1:
+                    g[y][x] = "W" if d < .42 else "C" if d < .85 else "D"
+    for x, y in ((8, 9), (9, 9), (10, 10)):
+        g[y][x] = "C"
+    return ["".join(row) for row in g]
+
+
+TWIN_RIFTS = _rifts_grid()
+
+
 def png(rows: list[list[tuple[int, int, int]]]) -> bytes:
     h, w = len(rows), len(rows[0])
     raw = b"".join(b"\x00" + b"".join(bytes((r, g, b, 255)) for r, g, b in row) for row in rows)

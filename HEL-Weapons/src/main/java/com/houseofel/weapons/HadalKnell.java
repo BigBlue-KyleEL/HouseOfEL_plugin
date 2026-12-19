@@ -89,7 +89,7 @@ public final class HadalKnell implements Listener {
                            int rampTicks, double pullMin, double pullMax, double ripSpeed, double catchRadius,
                            double impactBase, double impactPerCharge,
                            double impactPerBlock, double damageCap, double strikeBase, double snareDamage, int tautTicks,
-                           int ripTicks, double crushDamage, double snareRadius, int maxLoops, double hitRadius,
+                           int ripTicks, double crushDamage, double snareRadius, double hitRadius,
                            List<String> heavy, int maxBends, double teleportSnap, long recoverMs, double chargeSlow,
                            int swingTicks, double handSpeed, double outSpeed, double[] feeds, double towRange, double towFree,
                            double towStart, double towSpeed) {
@@ -104,7 +104,7 @@ public final class HadalKnell implements Listener {
                     c.getDouble("impact.base", 3), c.getDouble("impact.per-charge", 4), c.getDouble("impact.per-block-fallen", 0.4),
                     c.getDouble("damage-cap", 9), c.getDouble("return-strike.base", 2), c.getDouble("snare.damage", 4),
                     (int) Math.round(c.getDouble("snare.taut-seconds", 1.3) * 20), (int) Math.round(c.getDouble("snare.rip-seconds", 1.0) * 20),
-                    c.getDouble("snare.crush-damage", 1.5), c.getDouble("snare.radius", 0.9), c.getInt("snare.max-loops", 8),
+                    c.getDouble("snare.crush-damage", 1.5), c.getDouble("snare.radius", 0.9),
                     c.getDouble("hit-radius", 0.5), heavy.isEmpty() ? HEAVY_DEFAULT : heavy,
                     c.getInt("max-bends", 12), c.getDouble("teleport-snap-distance", 24), c.getLong("weight.recover-ms", 700),
                     c.getDouble("weight.charge-slowdown", 0.45), c.getInt("weight.swing-ticks", 26),
@@ -939,7 +939,7 @@ public final class HadalKnell implements Listener {
             if (gone) unpin(h);
             return gone;
         })) a.clearLast = null;
-        for (int i = 1; a.loops.size() < s.maxLoops(); i++) {
+        for (int i = 1; ; i++) {   // as many as it touches (Kyle 2026-12-19: no maximum)
             List<Vector> pts = points(a, p);
             if (i >= pts.size()) break;
             Vector A = pts.get(i - 1), B = pts.get(i), d = B.clone().subtract(A);
