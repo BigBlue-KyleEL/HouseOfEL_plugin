@@ -153,3 +153,10 @@ Possibly worth trying on the tablet: Bedrock's touch control scheme with a cross
   `weapons.miriyoku_scythe.style: voxel | classic` in config.yml; live switch `/hel weapon scythe-style <voxel|classic>`.
   Hold, swings (Bedrock first person too), back-carry, Eclipse aura: the approved model's, unchanged.
 - Java needs mod 0.3.6 for the Eclipse aura on the new model (`WeaponModels` knows the new ids).
+
+## Round 2026-12-19 (Kyle's 3 notes) - pack 1.0.46, client mod 0.4.0
+| # | Kyle's note | Done |
+|---|---|---|
+| M1 | Attack animation janky: make your own, left to right and back, synced with the slash | `make_cleave.py`: forehand ends carried on her left, the backhand starts there. Arms solved onto the shaft. Bedrock third + first person, Java through the mod (`_slow` clips for Java attackers, whose slash comes at 0.5 s). Better Combat's slashes only with `/hoel style bettercombat`. |
+| M2 | Veil Step without a button: double tap an arrow | `DoubleTap` on PlayerInputEvent (350 ms), dash the way of that arrow, sprint on while held. Slot 8 is free. Chime when ready. |
+| M3 | Eclipse aura: souls from the ground, void-like, view clear | `EclipseVeil`: void ribbons foot to waist + souls that climb out 2.4 blocks away and fade at her waist. |

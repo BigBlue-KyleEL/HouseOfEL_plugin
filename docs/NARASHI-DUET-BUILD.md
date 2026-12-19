@@ -268,3 +268,9 @@ anchor's style, 1 px a voxel in her hand: plum shaft with a gold spiral, gold ca
 leaves; gold ring with three sun-ray teeth and a plum crescent; a cage lantern with the purple-to-orange sunset glass;
 a bead and leaf tassel. 1347 voxels, 427 faces, one 64 px texture. Java: 3D in hand, its front view as the icon
 (56 px). Bedrock: an attachable on the hand bone (third person by the same hold; first person a guess until seen).
+
+## Round 2026-12-19 (Kyle's 2 notes) - pack 1.0.46, client mod 0.4.0
+| # | Kyle's note | Done |
+|---|---|---|
+| N1 | Bedrock: staff stuck on her body in third person | The second copy bound to the body (1.0.43, for first person) is gone: one model, held like the Hadal Knell. |
+| N2 | Hold it across her body, point it forward to attack | Body clips `staff_idle` / `staff_point` (`make_cleave.py`), chosen by `StaffPose`. |

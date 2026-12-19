@@ -154,3 +154,12 @@ Dev backup: `plugin-backups/hadal-r2-20261216/`. Rollback = copy those five file
 | 8 | Fast left clicks still attack early | Clicks on a block, or half way through a swing, restarted the arm swing on the client. Mod 0.3.7 ignores left clicks until the next hit is due. |
 
 New simulations: `hadal-tow` (spin, launch, 20 free blocks, drag), `hadal-climb` (over a 3-high wall). Dev backup `plugin-backups/hadal-r3-20261216/`.
+
+## Round 2026-12-19 (Kyle's 3 notes) - pack 1.0.46
+| # | Kyle's note | Done |
+|---|---|---|
+| H1 | F with the anchor out: chained enemies should be stuck in place | Ship's Bell locks everything on the chain for 5 s (`lock-seconds`): no walking, flying, jumping, teleporting; shoves are undone. The taunt (12 blocks round the anchor) stays alongside. |
+| H2 | A chained mob is set free when he isn't in line with the anchor | The 4.5-block release is gone. Held mobs are fixed points of the chain in order from the anchor (`Held.slot`); corners bend from the last one. Freed only by death, the anchor coming out, or the rip. |
+| H3 | Maw effects: water circling in, tentacles rising at the edge at different heights and times, all whipping in with the damage, sticky goo, about 10 blocks | `make_maw3d.py` (art), `KrakenPose` (motion, same formula baked into the Bedrock entities), `MawFx`. Radius and crash radius 10. |
+
+New simulation: `hadal-hold`. The lash is baked at 8 s: changing `krakens-maw.seconds` needs a new pack.
