@@ -130,12 +130,13 @@ public final class WeaponClient {
 
     /** our layer on every player; 1500+ = important gameplay animation (PAL docs) */
     private static final Identifier LAYER = Identifier.fromNamespaceAndPath("houseofel", "weapon");
-    private static final Set<String> LOOPS = Set.of("idle_ready", "idle_relaxed");
+    private static final Set<String> LOOPS = Set.of("idle_ready", "idle_relaxed", "staff_idle", "staff_point");
     private static final int FADE_TICKS = 3;     // Bedrock's runtime blend is 0.15 s
     private static final Map<Integer, String> CURRENT = new HashMap<>();
 
     private static final boolean BC_LOADED = FabricLoader.getInstance().isModLoaded("bettercombat");
-    private static boolean betterCombat = BC_LOADED;
+    /** Our own clips by default since 0.4.0 (Kyle 2026-12-19: his own cleave instead); /hoel style bettercombat switches. */
+    private static boolean betterCombat = false;
     private static final Identifier BC_POSE = Identifier.fromNamespaceAndPath("bettercombat", "pose_two_handed_scythe");
     /** 0 = two_handed_slash_horizontal_right (right -> left), 1 = _left (left -> right) */
     private static final Identifier[] BC_SLASH = {
@@ -241,15 +242,18 @@ public final class WeaponClient {
             if (running) c.stop();                           // the weapon has left the hand: no blend needed
             return;
         }
-        if (betterCombat) {
+        if (betterCombat && !clip.startsWith("staff_")) {
             playBetterCombat(entityId, clip, c, was, running);
             return;
         }
-        String house = clip.startsWith("swing") ? "swing" : clip;   // Kyle's set has one swing clip
+        String house = clip.equals("swing") ? "swing_right" : clip;
         if (running && house.equals(was) && LOOPS.contains(house)) return;   // re-sent held idle: keep it steady
         Identifier id = Identifier.fromNamespaceAndPath("houseofel", house);
-        // Kyle's clips chain (each starts where the previous ends), so switch directly; blend only out of vanilla.
-        boolean ok = running ? c.triggerAnimation(id)
+        // The scythe's clips chain (each starts where the previous ends), so switch directly; blend out of vanilla, into
+        // a forehand (the swing before it may still be on its way back) and between the staff's two holds.
+        boolean chained = running && !house.startsWith("staff_") && !house.startsWith("swing_right") && !house.equals("idle_ready")
+                && !(was != null && was.startsWith("staff_"));
+        boolean ok = chained ? c.triggerAnimation(id)
                 : c.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(FADE_TICKS, EasingType.EASE_IN_OUT_SINE), id, true);
         if (ok) CURRENT.put(entityId, house);
     }
@@ -263,9 +267,9 @@ public final class WeaponClient {
                 c.replaceAnimationWithFade(fade, PlayerRawAnimationBuilder.begin().thenLoop(BC_POSE).build(), true);
                 CURRENT.put(entityId, "pose");
             }
-            case "swing_right", "swing_left" -> {
+            case "swing_right", "swing_left", "swing_right_slow", "swing_left_slow" -> {
                 // the server picks the side from the combo step (hit 1 right -> left, hit 2 left -> right)
-                Identifier slash = BC_SLASH[clip.equals("swing_left") ? 1 : 0];
+                Identifier slash = BC_SLASH[clip.startsWith("swing_left") ? 1 : 0];
                 c.replaceAnimationWithFade(fade, PlayerRawAnimationBuilder.begin().thenPlay(slash).thenLoop(BC_POSE).build(), true);
                 CURRENT.put(entityId, "pose");               // the server's idle_ready after the swing is a no-op
             }
