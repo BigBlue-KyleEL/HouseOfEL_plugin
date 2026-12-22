@@ -199,6 +199,74 @@ final class NarashiChecks {
         });
     }
 
+    /**
+     * Ride bubble (2026-12-22) with a stand-in rider and scripted keys: lifts while she channels, stops for a ceiling,
+     * flies like creative, holding crouch sinks, tapping it gets off, everything cleaned up.
+     */
+    static void ride(NarashiTest.Ctx ctx, BubbleRide rides) {
+        LivingEntity her = ctx.mobAi(EntityType.ZOMBIE, 0, 0, 0);
+        if (her instanceof org.bukkit.entity.Mob m) m.setAware(false);
+        java.util.List<org.bukkit.block.Block> built = new java.util.ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            built.add(ctx.at.clone().add(dx, -1, dz).getBlock());   // a floor
+            built.add(ctx.at.clone().add(dx, 1, 6 + dz).getBlock());    // and a low roof beside it
+        }
+        for (int dy = 0; dy < 14; dy++) for (int dx = -2; dx <= 2; dx++) built.add(ctx.at.clone().add(dx, dy, 14).getBlock());   // a wall south
+        built.forEach(b -> b.setType(org.bukkit.Material.STONE, false));
+        LivingEntity cramped = ctx.mob(EntityType.ZOMBIE, 0, 0, 6);
+        BubbleRide.Keys[] keys = {BubbleRide.Keys.NONE};
+        ctx.check(rides.start(cramped, () -> BubbleRide.Keys.NONE, ctx.at.getY() + 12) == null, "no room over her head: no bubble");
+        BubbleRide.Ride r = rides.start(her, () -> keys[0], ctx.at.getY() + 12);
+        ctx.check(r != null && her.getVehicle() != null && rides.lifting(her.getUniqueId()), "she sits on it, it is lifting");
+        if (r == null) {
+            built.forEach(b -> b.setType(org.bukkit.Material.AIR, false));
+            return;
+        }
+        org.bukkit.entity.Entity seat = her.getVehicle();
+        for (int i = 1; i <= 50; i++) ctx.later(i, () -> rides.held(her.getUniqueId()));
+        double[] y = new double[3];
+        ctx.later(20, () -> y[0] = r.at.getY());
+        ctx.later(40, () -> ctx.check(Math.abs(r.at.getY() - y[0] - 3.5) < 0.4 && rides.lifting(her.getUniqueId()),
+                "lifts " + BigBubble.round(r.at.getY() - y[0]) + " blocks in a second"));
+        ctx.later(48, () -> keys[0] = BubbleRide.Keys.of(0, 0, false, true, false));     // still crouching as she lets go ...
+        ctx.later(66, () -> {
+            ctx.check(!rides.lifting(her.getUniqueId()) && rides.riding(her.getUniqueId()) && Math.abs(r.move.getY()) < 0.01,
+                    "let go: she steers; the crouch from channeling neither sinks nor drops her");
+            keys[0] = BubbleRide.Keys.of(1, 0, false, false, false);                      // forward (yaw 0 = south)
+        });
+        ctx.later(76, () -> y[1] = r.at.getZ());
+        ctx.later(130, () -> {
+            double z = r.at.getZ() - ctx.at.getZ();
+            ctx.check(z > 12.5 && z < 13.4, "flew south and stopped at the wall (" + BigBubble.round(z) + ")");
+            ctx.check(her.getVehicle() == seat && her.getLocation().distance(seat.getLocation()) < 1, "still sitting on it");
+            keys[0] = BubbleRide.Keys.of(-1, 0, false, false, false);
+        });
+        ctx.later(150, () -> {
+            keys[0] = BubbleRide.Keys.of(0, 0, true, false, false);
+            y[1] = r.at.getY();
+        });
+        ctx.later(170, () -> {
+            double up = r.at.getY() - y[1];
+            ctx.check(up > 6 && up < 8, "jump key: up " + BigBubble.round(up) + " blocks in a second");
+            keys[0] = BubbleRide.Keys.of(0, 0, false, true, false);
+            y[2] = r.at.getY();
+        });
+        ctx.later(190, () -> {
+            ctx.check(rides.riding(her.getUniqueId()) && r.at.getY() < y[2] - 3, "holding crouch: down " + BigBubble.round(y[2] - r.at.getY()) + " blocks, still on it");
+            keys[0] = BubbleRide.Keys.NONE;
+        });
+        ctx.later(200, () -> {
+            ctx.check(rides.riding(her.getUniqueId()), "letting go of a long crouch keeps her on it");
+            keys[0] = BubbleRide.Keys.of(0, 0, false, true, false);
+        });
+        ctx.later(203, () -> keys[0] = BubbleRide.Keys.NONE);
+        ctx.later(208, () -> {
+            ctx.check(!rides.riding(her.getUniqueId()) && her.getVehicle() == null && !seat.isValid(), "a short crouch: off, the bubble pops");
+            ctx.check(her.hasPotionEffect(PotionEffectType.SLOW_FALLING), "and she floats down");
+            built.forEach(b -> b.setType(org.bukkit.Material.AIR, false));
+        });
+    }
+
     /** Deep Breath: an underwater ally near her gets air back; one out of range does not. */
     static void deepBreath(NarashiTest.Ctx ctx, DeepBreath breath) {
         LivingEntity near = ctx.mob(EntityType.ZOMBIE, 2, 0, 0), far = ctx.mob(EntityType.ZOMBIE, breath.settings().radius() + 6, 0, 0);

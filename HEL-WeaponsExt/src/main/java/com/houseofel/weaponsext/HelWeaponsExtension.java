@@ -74,7 +74,7 @@ public class HelWeaponsExtension implements Extension {
             event.register(def);
             defs.put(id, def);
         }
-        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*, gold_dust, bubble3d_*, orb3d_*, rift_tear*, void_bolt_*, ducky_aura, ducky_bolt_*, anchor3d_*, leek_*, chain3d_*, breakwater3d, leviathan3d, wind_cubes, pinwheel, kraken_*, maw_swirl, soul, eclipse_ring, ship_bell, lift_line, ground_wave, wave_ring*, maw_core, goo_heart, goo_arm_*)");
+        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*, gold_dust, bubble3d_*, orb3d_*, rift_tear*, void_bolt_*, ducky_aura, ducky_bolt_*, anchor3d_*, leek_*, chain3d_*, breakwater3d, leviathan3d, wind_cubes, pinwheel, kraken_*, maw_swirl, soul, eclipse_ring, ship_bell, lift_line, ground_wave, wave_ring*, maw_core, goo_heart, goo_arm_*, ride_bubble)");
     }
 
     /** Input diagnostics (InputTap): off unless dataFolder/input-tap exists. */
@@ -139,6 +139,7 @@ public class HelWeaponsExtension implements Extension {
                 case FxMessage.Effect e -> effect(e);
                 case FxMessage.Hurt h -> hurt(h);
                 case FxMessage.Shake s -> shake(s);
+                case FxMessage.Unsneak u -> unsneak(u);
             }
         } catch (RuntimeException e) {   // a broken effect must never break the swing that fired it
             logger().error("Bedrock effect failed: " + msg + ": " + e);
@@ -173,6 +174,17 @@ public class HelWeaponsExtension implements Extension {
             packet.setType(EntityEventType.HURT);
             packet.setData(EntityDamageCause.OVERRIDE.ordinal());
             ((GeyserSession) conn).sendUpstreamPacket(packet);
+        }
+    }
+
+    /** On the player's own network thread, where Geyser reads the crouch button. A new press counts again. */
+    private void unsneak(FxMessage.Unsneak u) {
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            if (!u.target().equals(conn.javaUuid())) continue;
+            GeyserSession s = (GeyserSession) conn;
+            s.ensureInEventLoop(() -> {
+                if (s.isSneaking()) s.stopSneaking(true);
+            });
         }
     }
 

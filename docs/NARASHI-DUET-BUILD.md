@@ -304,3 +304,21 @@ Both fine on Bedrock.
 | Pushes nobody | Not collidable + scoreboard team `hel_bubble_carry` (collision rule never: a Java client works out its own pushes and only knows the team rule). Undone on release and in `restoreLeftover`; `hel_bubble_carried_nocollide` marks a mob that was not collidable before. |
 
 Only the one carrying a mob can pop it; another staff holder's bubbles fly through it.
+
+## 2026-12-22 - Ride bubble for Bubble Lift (pack 1.0.55)
+Her note: while channeling, a white bubble lifts off under her and raises her; she sits on it, flies it like creative
+flight, and it only pops when she sneaks to get off. Hadal's level of art.
+
+- `BubbleRide` (flight, keys, getting off) + `fx/RideFx` (looks). Art: `tools/weapons/make_ride3d.py` (`ride_film`,
+  `ride_foam`, `ride_beads`; Bedrock entity `ride_bubble`). Config `narashi.lift.ride`.
+- She rides from the first tick of the lift if there is room (about 1.6 blocks more than her height), else the old lift. The
+  column and raft stay for the team; whoever sits in something is not lifted by a column.
+- The seat is a text display: Geyser knows no item displays (so the Anchor Boat's seat cannot carry a Bedrock player).
+- Crouch means three things here. The one from channeling counts for nothing until let go (`armed`); after that shorter than
+  `tap-ticks` = off, longer = down. The game's own "crouch leaves the seat" is cancelled (`EntityDismountEvent`) and the
+  sneaking flag is cleared every tick; the real key comes from `getCurrentInput()`.
+- Bedrock: Geyser would still think she crouches after the channel, so its "leave" button would do nothing: the extension
+  gets `unsneak`. Looking more than 30 degrees up / down while moving forward climbs / sinks.
+- While she channels, `Hooks.lifting` keeps the hold a lift (sitting down ends the crouch, which would make it a Big Bubble).
+- Self-test `ride` uses a mob and scripted keys. Not testable without a real player: the seat height, the sitting pose, the
+  phone's buttons, the crouch flag handling.

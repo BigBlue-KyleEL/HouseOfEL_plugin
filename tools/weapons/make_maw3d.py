@@ -360,7 +360,7 @@ def kraken_bones(n: int) -> dict:
     bones = {"root": {"position": [0, f"-{16 * count + 8} * (1 - {up} * (1 - {down}))", 0]},
              "goo": {"scale": f"math.clamp(({t} - {start - .4}) / 0.6, 0, 1) * (1 - {down})"}}
     for i in range(count):
-        h = f"math.pow(math.clamp(({t} - {WHIP + .015 * i:.3f}) / 0/ 0.2, 0, 1), 3)"
+        h = f"math.pow(math.clamp(({t} - {WHIP + .015 * i:.3f}) / 0.2, 0, 1), 3)"
         idle = f"({rest[i]} + {sway[i]} * math.sin(110 * {t} + {p1 - 50 * i}))"
         bones[f"k{i}"] = {"rotation": [f"({idle} * (1 - {w}) + {rear[i]} * {w}) * (1 - {h}) + {hit[i]} * {h}", 0,
                                        f"{round(sway[i] * .8, 1)} * math.sin(80 * {t} + {p2 - 40 * i}) * (1 - {w})"]}

@@ -61,6 +61,9 @@ sealed interface FxMessage {
     record Effect(UUID target, String effect, int ticks) implements FxMessage {
     }
 
+    /** Let go of the crouch button for a Bedrock player: Geyser still thinks it is held after she sat down on her bubble. */
+    record Unsneak(UUID target) implements FxMessage {}
+
     record Hud(UUID target, String text) implements FxMessage {}
 
     /** The hurt flash on a player, for every Bedrock client that sees them. */
@@ -117,7 +120,9 @@ sealed interface FxMessage {
             "hel_weapons:goo_arm_11", "hel_weapons:goo_arm_12", "hel_weapons:goo_arm_13", "hel_weapons:goo_arm_14", "hel_weapons:goo_arm_15",
             "hel_weapons:goo_arm_16", "hel_weapons:goo_arm_17", "hel_weapons:goo_arm_18", "hel_weapons:goo_arm_19", "hel_weapons:goo_arm_20",
             "hel_weapons:kraken_6", "hel_weapons:kraken_7",
-            "hel_weapons:maw_core");
+            "hel_weapons:maw_core",
+            // Narashi's ride bubble: the seat itself (pack 1.0.55)
+            "hel_weapons:ride_bubble");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;
@@ -128,6 +133,7 @@ sealed interface FxMessage {
                 case "carrier_end" -> new CarrierEnd((UUID) m.get("uuid"));
                 case "animate" -> new Animate((UUID) m.get("target"), str(m, "animation"), str(m, "controller"),
                         str(m, "stop"), ((Number) m.getOrDefault("blend", 0.15f)).floatValue());
+                case "unsneak" -> m.get("target") instanceof UUID t ? new Unsneak(t) : null;
                 case "hurt" -> m.get("target") instanceof UUID t ? new Hurt(t) : null;
                 case "effect" -> new Effect((UUID) m.get("target"), str(m, "effect"), (int) num(m, "ticks"));
                 case "hud" -> new Hud((UUID) m.get("target"), str(m, "text"));

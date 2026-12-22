@@ -183,6 +183,31 @@ public final class BubbleRules {
         return lastHit == null || now - lastHit >= delayMs;
     }
 
+    // ------------------------------------------------------------------ Ride bubble (creative flight, Narashi 2026-12-22)
+
+    /** One tick of creative flight sideways: speed runs up and out softly, {@code want} is where it ends up. */
+    public static double flySide(double now, double want) {
+        return Math.abs(want) < 1e-9 && Math.abs(now) < 0.003 ? 0 : now * 0.91 + want * 0.09;
+    }
+
+    /** One tick of creative flight up / down: much crisper. */
+    public static double flyUp(double now, double want) {
+        return Math.abs(want) < 1e-9 && Math.abs(now) < 0.003 ? 0 : now * 0.6 + want * 0.4;
+    }
+
+    /** {x, z}: the way W / S / A / D point for this yaw (degrees), length 0 or 1. */
+    public static double[] steer(int forward, int left, double yaw) {
+        double a = Math.toRadians(yaw), x = -Math.sin(a) * forward + Math.cos(a) * left, z = Math.cos(a) * forward + Math.sin(a) * left;
+        double l = Math.hypot(x, z);
+        return l < 1e-6 ? new double[]{0, 0} : new double[]{x / l, z / l};
+    }
+
+    /** A phone has no up / down buttons while riding: flying forward and looking far up / down climbs / sinks (-1..1). */
+    public static double lookClimb(double pitch) {
+        double over = Math.abs(pitch) - 30;
+        return over <= 0 ? 0 : -Math.signum(pitch) * Math.min(1, over / 30);
+    }
+
     private static double wrap(double a) {
         double full = 2 * Math.PI, w = a % full;
         return w < 0 ? w + full : w;

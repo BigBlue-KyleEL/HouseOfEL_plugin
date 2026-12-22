@@ -121,6 +121,13 @@ narashi:
     raft-radius: 3.5            # blocks: the floor's size (about 7 x 7)
     levitation-level: 4         # Levitation IV rises about 4 blocks a second
     slow-falling-seconds: 6     # at the top, and for anyone leaving it mid-air or still in it when it ends
+    ride:                       # she sits on a big white bubble that lifts her, then flies like creative (her note 2026-12-22)
+      enabled: true
+      rise-speed: 3.5           # blocks a second while she keeps channeling
+      fly-speed: 10.9           # blocks a second (10.9 = creative flight)
+      sprint-times: 2           # sprinting (creative: twice as fast)
+      climb-speed: 7.5          # up / down (7.5 = creative flight)
+      tap-ticks: 6              # crouch let go sooner than this = get off; held longer = go down
   deep-breath:                  # always on while she carries the staff: underwater allies near her get air back
     enabled: true
     radius: 8

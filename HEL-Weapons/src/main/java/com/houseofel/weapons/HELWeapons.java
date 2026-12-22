@@ -66,6 +66,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleLift bubbleLift;
     private DuckyAura duckyAura;
     private BubbleCarry bubbleCarry;
+    private BubbleRide bubbleRide;
     private TwinRifts twinRifts;
     private DuckyLeek duckyLeek;
     private HadalKnell hadal;
@@ -211,6 +212,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         bubbleLift.flow(flow);
         bigBubble.flow(flow);
         bubbleStream.addHooks(bubbleLift);
+        bubbleRide = new BubbleRide(this, BubbleRide.Settings.from(section(nar, "lift.ride")), bubbleFx,
+                new com.houseofel.weapons.fx.AnchorFx(this, platforms, cfg.getDouble("narashi.effects.view-range", 64)), platforms, bubbleLift);
+        pm.registerEvents(bubbleRide, this);
+        bubbleLift.ride(bubbleRide);
+        narashiTest.add("ride", ctx -> NarashiChecks.ride(ctx, bubbleRide));
         narashiTest.add("lift", ctx -> NarashiChecks.lift(ctx, bubbleLift));
         DeepBreath deepBreath = new DeepBreath(this, DeepBreath.Settings.from(section(nar, "deep-breath")), bubbleFx, items,
                 NARASHI_STAFF);
@@ -486,6 +492,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bubbleShield != null) bubbleShield.clear();
         if (bubbleLift != null) bubbleLift.clear();
         if (bubbleCarry != null) bubbleCarry.clear();
+        if (bubbleRide != null) bubbleRide.clear();
         if (twinRifts != null) twinRifts.clear();
         if (hadal != null) hadal.clear();
         if (hadalShield != null) hadalShield.clear();

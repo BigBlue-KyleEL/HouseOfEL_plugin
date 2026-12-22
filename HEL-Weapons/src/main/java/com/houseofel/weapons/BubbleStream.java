@@ -102,6 +102,11 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         default void lift(Player p) {
         }
 
+        /** She is being lifted on her ride bubble: the hold that did it stays a lift until she lets go. */
+        default boolean lifting(UUID player) {
+            return false;
+        }
+
         /** A stream bubble reached an ally player (Bubble Shield, Fire Fizz). */
         default void hitAlly(Player shooter, Player ally) {
         }
@@ -162,6 +167,11 @@ public final class BubbleStream implements org.bukkit.event.Listener {
 
                 public void lift(Player p) {
                     hooks.forEach(h -> h.lift(p));
+                }
+
+                public boolean lifting(UUID p) {
+                    for (Hooks h : hooks) if (h.lifting(p)) return true;
+                    return false;
                 }
 
                 public void hitAlly(Player s, Player a) {
@@ -314,6 +324,14 @@ public final class BubbleStream implements org.bukkit.event.Listener {
             plugin.getLogger().info("[bubble_stream] input " + kind + " from " + p.getName() + " at " + (System.currentTimeMillis() % 100000));
         }
         long now = System.currentTimeMillis();
+        if (hooks.lifting(p.getUniqueId())) {   // sitting down ends the crouch: it must not turn into a Big Bubble
+            if (!kind.equals("swing")) {
+                long[] h = holds.computeIfAbsent(p.getUniqueId(), k -> new long[]{now, now});
+                if (kind.equals("hold") || kind.equals("block-hit")) h[1] = now;
+                hooks.lift(p);
+            }
+            return;
+        }
         long heldMs = 0;
         if (!kind.equals("swing") || holding(p, now)) {   // a tap (swing) on its own is never a hold
             long[] h = holds.computeIfAbsent(p.getUniqueId(), k -> new long[]{now, now});

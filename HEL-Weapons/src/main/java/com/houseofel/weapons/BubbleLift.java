@@ -43,6 +43,7 @@ import java.util.logging.Level;
  *       they are cleared on the next start) and turned back into air at the end.</li>
  *   <li><b>End</b>: the floor goes and everyone on it or still in the column floats down (Slow Falling).</li>
  * </ol>
+ * She herself rides up on her own bubble ({@link BubbleRide}, her note 2026-12-22); the column is for the team.
  * One column per player. Riders: players (and narashi-test's stand-ins).
  */
 public final class BubbleLift implements BubbleStream.Hooks {
@@ -101,6 +102,23 @@ public final class BubbleLift implements BubbleStream.Hooks {
     private long ticks, lifts;
     private com.houseofel.weapons.fx.FlowFx flow;
 
+    private BubbleRide ride;
+
+    void ride(BubbleRide ride) {
+        this.ride = ride;
+    }
+
+    /** One of a lift's own floor blocks (the ride bubble flies through them). */
+    boolean isRaft(Block b) {
+        for (Column c : columns.values()) if (c.raft.contains(b)) return true;
+        return false;
+    }
+
+    @Override
+    public boolean lifting(UUID player) {
+        return ride != null && ride.lifting(player);
+    }
+
     void flow(com.houseofel.weapons.fx.FlowFx fx) {
         flow = fx;
     }
@@ -124,11 +142,14 @@ public final class BubbleLift implements BubbleStream.Hooks {
         if (!s.enabled()) return;
         Column c = columns.get(p.getUniqueId());
         long now = System.currentTimeMillis();
+        if (ride != null) ride.held(p.getUniqueId());
         if (c != null) {
             if (c.casting() && c.releasedAt == 0) c.castUntil = now + s.castGraceMs();
             return;
         }
-        open(p.getUniqueId(), p.getLocation(), s.castGraceMs());
+        if (ride != null && ride.riding(p.getUniqueId())) return;   // she is on her bubble already
+        c = open(p.getUniqueId(), p.getLocation(), s.castGraceMs());
+        if (ride != null) ride.start(p, c.top());
         plugin.getLogger().info("[bubble_lift] " + p.getName() + " raises a Bubble Lift (" + (int) s.height() + " blocks)");
     }
 
@@ -327,6 +348,7 @@ public final class BubbleLift implements BubbleStream.Hooks {
 
     /** Players (the team) ride it; test mobs too (narashi-test). */
     private static boolean rider(Entity e) {
+        if (e.isInsideVehicle()) return false;   // her ride bubble (or a boat) carries them
         return (e instanceof Player p && !p.hasMetadata("NPC")) || e.getScoreboardTags().contains("hel_narashi_test");
     }
 

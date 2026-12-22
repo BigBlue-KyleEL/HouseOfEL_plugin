@@ -166,4 +166,34 @@ class BubbleRulesTest {
         assertFalse(BubbleRules.freshHit(last, last + 999, 1000));
         assertTrue(BubbleRules.freshHit(last, last + 1000, 1000));
     }
+
+    @Test
+    void rideFliesLikeCreative() {
+        double side = 0, up = 0;
+        for (int i = 0; i < 100; i++) {
+            side = BubbleRules.flySide(side, 0.545);
+            up = BubbleRules.flyUp(up, 0.375);
+        }
+        assertEquals(0.545, side, 0.001);
+        assertEquals(0.375, up, 0.001);
+        for (int i = 0; i < 100; i++) side = BubbleRules.flySide(side, 0);
+        assertEquals(0, side);   // stands still, no endless drift
+    }
+
+    @Test
+    void rideSteersWhereSheLooks() {
+        assertArrayEquals(new double[]{0, 1}, BubbleRules.steer(1, 0, 0), 1e-9);      // yaw 0 = south
+        assertArrayEquals(new double[]{-1, 0}, BubbleRules.steer(1, 0, 90), 1e-9);    // west
+        assertArrayEquals(new double[]{1, 0}, BubbleRules.steer(0, 1, 0), 1e-9);      // left of south = east
+        double[] both = BubbleRules.steer(1, 1, 33);
+        assertEquals(1, Math.hypot(both[0], both[1]), 1e-9);                          // diagonal is not faster
+        assertArrayEquals(new double[]{0, 0}, BubbleRules.steer(0, 0, 50), 1e-9);
+    }
+
+    @Test
+    void ridePhoneClimbsByLooking() {
+        assertEquals(0, BubbleRules.lookClimb(20), 1e-9);
+        assertEquals(1, BubbleRules.lookClimb(-60), 1e-9);    // looking up
+        assertEquals(-0.5, BubbleRules.lookClimb(45), 1e-9);  // looking down
+    }
 }

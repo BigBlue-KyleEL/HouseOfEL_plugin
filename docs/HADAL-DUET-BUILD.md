@@ -233,3 +233,7 @@ goo coils). `krakens-maw` and `hadal-maw-recall` reach across the test area: `al
 |---|---|
 | Too many tentacles: 8 in all, spread evenly | 4 nearer + 4 long ones, alternating, one every 45 degrees. |
 | Goo pull at 3/4 of the original speed | 0.9375 blocks a second (first 1.25, then 0.625); about 6.9 blocks in 8 s. |
+
+## 2026-12-22, night - pack 1.0.55
+Since 1.0.53 the Kraken's tentacles did not whip down on Bedrock: a typo in `make_maw3d.py` (`/ 0/ 0.2`) in the slam's
+Molang. Fixed; Java was right all along.
