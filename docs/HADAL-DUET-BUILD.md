@@ -217,3 +217,13 @@ Pressure fills from the same moments as before (hits still count, they just don'
 
 Bedrock draws one entity an arm (`goo_arm_2..10` = blocks at which the mob is caught) that hauls by itself with the server's
 formula (`GooFx.pulled` = `make_maw3d.goo_arm`): change both together.
+
+## Maw twice as wide, 2026-12-22 - pack 1.0.53
+| Kyle's note | Done |
+|---|---|
+| The Maw starts at the anchor, but the anchor comes back to him at once | `HadalKnell.recall`; in hand it isn't planted any more, the Maw opens at his feet. |
+| Area +100%, not by stretching the picture | Radius 10 -> 20 (8 blocks up and down, so caves below are left alone). More parts at the same detail: whirl of 8 arms (`maw_quarter` x 4) with the old one as its inner whirl, 6 long outer tentacles of 10 pieces, goo arms to 20 blocks with up to 12 pieces. Slam and airborne cover all of it. |
+| Goo pull 50% slower | 1.25 -> 0.625 blocks a second, heaves every 1.6 s. In 8 s that is about 4.6 blocks. |
+
+Java draws item displays turned round (180 degrees): `MawFx.FRONT` turns models with a front back (tentacles, wave crests,
+goo coils). `krakens-maw` and `hadal-maw-recall` reach across the test area: `all` skips them, run them by name.

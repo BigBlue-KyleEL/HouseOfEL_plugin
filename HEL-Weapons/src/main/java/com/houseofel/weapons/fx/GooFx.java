@@ -22,10 +22,12 @@ import java.util.List;
  */
 public final class GooFx {
     /** An arm shoots out in SHOOT s, begins to haul after HAUL_AFTER s at HAUL blocks a second in heaves of BEAT s. */
-    private static final double SHOOT = 0.4, HAUL_AFTER = 0.6, HAUL = 1.25, BEAT = 1.2;
+    private static final double SHOOT = 0.4, HAUL_AFTER = 0.6, HAUL = 0.625, BEAT = 1.6;
     /** This close to the anchor they are held. */
     public static final double NEAR = 1.8;
-    private static final int EVERY = 4, PIECES = 6, FULL = 10, HALF = 22, LONGEST = 10;
+    private static final int LONGEST = 20;
+    /** Pieces of all arms together that are still cheap: each is a message to every Java player whenever it moves. */
+    private static final int LIGHT = 90, BUDGET = 220;
 
     /** Blocks an arm has pulled {@code age} seconds after it was thrown. */
     public static double pulled(double age) {
@@ -40,7 +42,7 @@ public final class GooFx {
     private final List<Arm> arms = new ArrayList<>();
     private ItemDisplay heart;
     private TextDisplay heartB;
-    private int t;
+    private int t, drawn;
 
     GooFx(AnchorFx fx, BubbleFx chunks, Plugin plugin, Location at) {
         this.fx = fx;
@@ -87,14 +89,16 @@ public final class GooFx {
         private final int phase, count;
         private ItemDisplay grip;
         private TextDisplay bedrock;
-        private int age, since;
+        private int age, since, next, every = 5;
         private double caught;
         private Vector was;
 
         private Arm(LivingEntity mob, int number) {
             phase = number * 37;
-            // fewer pieces an arm when there are many: every piece is a message to every Java player five times a second
-            count = number < FULL ? PIECES : number < HALF ? 4 : 3;
+            // a piece about every 1.7 blocks, so a long arm isn't a short one pulled out; fewer once there are very many
+            int need = Math.max(3, Math.min(12, (int) Math.round(mob.getLocation().distance(at) / 1.7)));
+            count = drawn + need <= BUDGET ? need : 3;
+            drawn += count + 1;
             throwOut(mob);
         }
 
@@ -120,7 +124,11 @@ public final class GooFx {
                 double drawn = Math.max(NEAR, caught - pulled((age - since) / 20.0)), real = m.clone().subtract(at.toVector()).setY(0).length();
                 if (Math.abs(drawn - real) > 1.6) throwOut(mob);   // held up by a wall: a new arm from where it is
             }
-            if ((age + phase) % EVERY == 0 || age == 0) draw(mob, m);
+            if (age >= next) {
+                every = drawn <= LIGHT ? 4 : drawn <= BUDGET ? 7 : 10;   // the more there are, the longer each glides
+                draw(mob, m);
+                next = age == 0 ? 1 + phase % every : age + every;
+            }
             if (age % 14 == phase % 14) {
                 chunks.chunks(at.getWorld(), at.toVector().add(m).multiply(0.5).add(new Vector(0, 1.2, 0)), "goo", 2, 0.4, 0.2, 0.09, 0.8, -9);
             }
@@ -136,13 +144,13 @@ public final class GooFx {
                 for (int i = 0; i < count; i++) pieces.add(piece("goo_piece_" + i % 2));
                 grip = piece("goo_grip");
             }
-            int glide = fresh ? 0 : EVERY;
+            int glide = fresh ? 0 : every;
             // where it will be when the picture has glided there
-            Vector end = was == null ? m.clone() : m.clone().add(m.clone().subtract(was).multiply(EVERY));
+            Vector end = was == null ? m.clone() : m.clone().add(m.clone().subtract(was).multiply(every));
             end.subtract(at.toVector()).add(new Vector(0, mob.getHeight() * 0.5, 0));
-            float out = (float) Math.max(0.05, Math.min(1, (age + EVERY) / 20.0 / SHOOT));
+            float out = (float) Math.max(0.05, Math.min(1, (age + every) / 20.0 / SHOOT));
             Vector3f to = new Vector3f((float) end.getX(), (float) end.getY(), (float) end.getZ()), prev = null;
-            float flat = (float) Math.hypot(to.x, to.z) * out, time = (age + EVERY) / 20f;
+            float flat = (float) Math.hypot(to.x, to.z) * out, time = (age + every) / 20f;
             float rise = 0.45f + 0.1f * flat + 0.12f * (float) Math.sin(time * 3.5 + phase);
             for (int i = 0; i <= count; i++) {
                 float u = i / (float) count, wave = (float) Math.sin(Math.PI * u);
@@ -159,14 +167,14 @@ public final class GooFx {
                 prev = p;
             }
             float w = out < 1 ? 0.05f : (float) Math.max(0.7, mob.getWidth() / 0.95), h = out < 1 ? 0.05f : (float) Math.max(0.6, mob.getHeight() / 1.9);
-            set(grip, new Vector3f(to).mul(out), new Quaternionf().rotateY((float) (Math.atan2(-to.x, -to.z) + 0.1 * Math.sin(time * 4.5 + phase))),
+            set(grip, new Vector3f(to).mul(out), new Quaternionf().rotateY((float) (Math.atan2(-to.x, -to.z) + 0.1 * Math.sin(time * 4.5 + phase))).mul(MawFx.FRONT),
                     new Vector3f(w, h, w), glide);
             for (ItemDisplay d : pieces) show(d, j);
             show(grip, j);
         }
 
         public void remove() {
-            arms.remove(this);
+            if (arms.remove(this)) drawn -= count + 1;
             if (was != null) {   // it snaps
                 chunks.chunks(at.getWorld(), at.toVector().add(was).multiply(0.5).add(new Vector(0, 1.2, 0)), "goo", 8, 0.8, 3, 0.12, 0.6, -10);
             }

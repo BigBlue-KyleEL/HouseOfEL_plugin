@@ -31,7 +31,8 @@ import java.util.UUID;
  * Hadal Knell's big moment, <b>Kraken's Maw</b>, and its <b>Pressure</b> meter (decided 2026-10-13). Pressure fills by
  * doing the role (locks, hooks, Ship's Bell, damage soaked round the bell), not raw damage; it drains when
  * nothing fed it for a while; shown as a boss bar (he's on Java). Full = Maw ready; trigger <b>sneak + F</b> in either
- * anchor state: the anchor (where it is, or planted at his feet) becomes a whirlpool for 8 s.
+ * anchor state: a whirlpool opens where the anchor is (in his hand: at his feet) for 8 s, and the
+ * anchor comes straight back to him.
  * Arms of black goo shoot out of it, wrap round every enemy in range, hold it fast and haul it in ({@link HadalGoo}; his
  * chain can take nothing in there meanwhile). Players inside take less damage, he keeps fighting. Goo-dripping tentacles
  * rise round the edge ({@link MawFx}) and at the end lash into the middle: the slam throws every enemy into the air for
@@ -44,13 +45,13 @@ public final class KrakensMaw implements Listener {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getDouble("pressure.max", 100), Math.round(c.getDouble("pressure.idle-seconds", 15) * 1000),
                     c.getDouble("pressure.drain-per-second", 2), Math.round(c.getDouble("seconds", 8) * 1000),
-                    c.getDouble("radius", 10), c.getDouble("ally-damage-reduction", 0.3),
-                    c.getDouble("crash.radius", 10),
+                    c.getDouble("radius", 20), c.getDouble("ally-damage-reduction", 0.3),
+                    c.getDouble("crash.radius", 20),
                     c.getDouble("crash.airborne-height", 3), (int) Math.round(c.getDouble("crash.airborne-seconds", 2) * 20));
         }
     }
 
-    private static final class Maw {
+    static final class Maw {
         Location at;
         long until;
         int t;
@@ -117,16 +118,11 @@ public final class KrakensMaw implements Listener {
         ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.CONTROL, "Kraken's Maw");
         HadalKnell.Anchor a = hadal.anchor(p);
         Location at;
-        if (a.state == HadalKnell.State.HAND || a.state == HadalKnell.State.CARRIED) {
-            at = p.getLocation();
-            a.world = p.getWorld();
-            a.pos = at.toVector().add(new Vector(0, 0.3, 0));
-            a.state = HadalKnell.State.STUCK;   // planted at his feet
-            a.vel = new Vector();
-            a.face = new Vector(0, -1, 0);
-            hadal.unline(a);
-        } else at = a.pos.toLocation(a.world);
+        boolean out = a.state != HadalKnell.State.HAND && a.state != HadalKnell.State.CARRIED;
+        at = out ? a.pos.toLocation(a.world) : p.getLocation();
         start(p.getUniqueId(), at);
+        if (out) hadal.recall(a, p);   // it opened the Maw; now he has it back (Kyle 2026-12-22)
+        else if (a.state == HadalKnell.State.CARRIED) hadal.home(a, p, null);
     }
 
     Maw start(UUID owner, Location at) {
@@ -197,8 +193,8 @@ public final class KrakensMaw implements Listener {
         m.at.getWorld().playSound(m.at, "block.anvil.land", 1f, 0.5f);
         int n = 0;
         double r = s.crashRadius();
-        for (Entity e : m.at.getWorld().getNearbyEntities(m.at, r, r, r)) {
-            if (!sweep.hittable(e) || e.getLocation().distanceSquared(m.at) > r * r) continue;
+        for (Entity e : m.at.getWorld().getNearbyEntities(m.at, r, HadalGoo.HIGH, r)) {
+            if (!sweep.hittable(e) || e.getLocation().toVector().setY(0).distanceSquared(m.at.toVector().setY(0)) > r * r) continue;
             hadal.force.airborne((LivingEntity) e, s.airHeight(), s.airTicks());
             n++;
         }

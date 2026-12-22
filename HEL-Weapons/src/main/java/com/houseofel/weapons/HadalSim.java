@@ -245,6 +245,21 @@ final class HadalSim {
         });
     }
 
+    /** 2026-12-22: the Maw opens where the anchor is stuck, and the anchor is back in his hand moments later. */
+    static void mawRecall(NarashiTest.Ctx ctx, HadalKnell hadal, KrakensMaw maw) {
+        play(ctx, hadal, 220, s -> {
+            s.a.pos = ctx.at.toVector().add(new Vector(8, 0.3, 0));
+            s.a.state = HadalKnell.State.STUCK;
+            ctx.later(5, () -> {
+                for (int i = 0; i < 12; i++) maw.feed(s.p.getUniqueId(), 10);
+                maw.trigger(s.p);
+                var open = maw.maws.get(s.p.getUniqueId());
+                ctx.check(open != null, "the Maw is open");
+                ctx.later(15, () -> ctx.check(s.a.state == HadalKnell.State.HAND && maw.maws.get(s.p.getUniqueId()) == open, "the anchor is back in his hand, the Maw goes on (" + s.a.state + ")"));
+            });
+        });
+    }
+
     /** 2026-12-19: no maximum: twenty husks along the line, all held, then all locked by the bell. */
     static void many(NarashiTest.Ctx ctx, HadalKnell hadal) {
         play(ctx, hadal, 120, s -> {

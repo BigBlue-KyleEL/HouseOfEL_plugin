@@ -36,6 +36,11 @@ SEGMENTS = 6
 RADII = [5.4, 4.7, 4.0, 3.2, 2.4, 1.5, 0.4]
 # where "down" is for a strand on each piece while the tentacle hangs in its arch (degrees the piece leans, see REST)
 REST = [-8, 6, 22, 34, 42, 40]
+# the long tentacles of the outer ring (Kyle 2026-12-22: twice as wide, "actually scaling it properly"): the same thickness
+# and detail, ten pieces instead of six
+LONG = 10
+RADII_L = [6.0, 5.6, 5.2, 4.7, 4.2, 3.7, 3.1, 2.5, 1.8, 1.1, .4]
+REST_L = [-8, 2, 8, 14, 18, 20, 22, 22, 20, 16]
 
 
 def _hash(*k):
@@ -46,35 +51,36 @@ def _hash(*k):
 
 
 @lru_cache(maxsize=None)
-def segment(i: int):
-    r0, r1 = RADII[i], RADII[i + 1]
+def segment(i: int, long: bool = False):
+    radii, rest, tip = (RADII_L, REST_L, LONG - 1) if long else (RADII, REST, SEGMENTS - 1)
+    r0, r1 = radii[i], radii[i + 1]
     out = {}
     for y in range(-10 if i else -8, 8):                 # two px into the piece below, so a bend shows no gap
         t = (max(y, -8) + 8.5) / 16
         r = r0 + (r1 - r0) * t
-        for x in range(-7, 7):
-            for z in range(-7, 7):
+        for x in range(-8, 8):
+            for z in range(-8, 8):
                 d = math.hypot(x + .5, z + .5)
                 if d < r:
                     out[(x, y, z)] = "kskin"
                 # goo wrapped round it: bands that sag
-                elif d < r + 1 and i < 5 and a3.noise(x * .8 + i * 31, y * 1.5 + 2 * math.sin(math.atan2(z, x) * 2), z * .8, 2.3) > (.63 if i else .52):
+                elif d < r + 1 and i < tip and a3.noise(x * .8 + i * 31, y * 1.5 + 2 * math.sin(math.atan2(z, x) * 2), z * .8, 2.3) > (.63 if i else .52):
                     out[(x, y, z)] = "kgoo"
         # the scales up its back (+z): overlapping, points up
         if (y + 8) % 3 != 2:
-            w = (1.9 if (y + 8) % 3 == 0 else 1.0) * (1 - .12 * i)
+            w = (1.9 if (y + 8) % 3 == 0 else 1.0) * (1 - .12 * i * 5 / tip)
             for x in range(-3, 3):
                 if abs(x + .5) < w:
                     for z in range(math.floor(r) - 1, math.floor(r) + (2 if (y + 8) % 3 == 0 else 1)):
                         out[(x, y, z)] = "kscale"
     # strands hanging off it, straight down while it hangs in its arch
-    lean = math.radians(sum(REST[:i + 1]))
+    lean = math.radians(sum(rest[:i + 1]))
     dy, dz = -math.cos(lean), -math.sin(lean)
-    for k in range({0: 0, 1: 2, 2: 4, 3: 5, 4: 4, 5: 2}[i]):
-        sx, sy = (-1 if k % 2 else 1) * (.3 + .55 * RADII[i] * _hash(i, k, 1)), -6 + 12 * (k + .5) / 5
-        sz = -RADII[i] * .5 if i > 2 else 0
-        if i <= 2:
-            sx = math.copysign(RADII[i] - .2, sx)
+    for k in range([0, 0, 2, 3, 4, 5, 5, 4, 3, 2][i] if long else [0, 2, 4, 5, 4, 2][i]):
+        sx, sy = (-1 if k % 2 else 1) * (.3 + .55 * radii[i] * _hash(i, k, 1)), -6 + 12 * (k + .5) / 5
+        sz = -radii[i] * .5 if i > tip / 2 else 0
+        if i <= tip / 2:
+            sx = math.copysign(radii[i] - .2, sx)
         length = 7 + 11 * _hash(i, k, 2)
         for q in range(int(length * 2)):
             s = q / 2
@@ -137,6 +143,33 @@ def swirl():
                     out[(x, 2, z)] = "wfoam"
             elif a3.noise(x, 5, z, 1.2) > .80:
                 out[(x, 0, z)] = "water"                 # spray between the arms
+    return out
+
+
+BIG = 46                                                 # the outer whirl: twice the radius of maw_swirl in the same pixels
+
+
+@lru_cache(maxsize=None)
+def quarter():
+    """A quarter of the big whirl (x, z >= 0, shifted by -23 to fit a Java model); four of them make eight arms."""
+    out = {}
+    for x in range(BIG):
+        for z in range(BIG):
+            d, a = math.hypot(x + .5, z + .5), math.atan2(z + .5, x + .5)
+            if d > BIG:
+                continue
+            f = (8 * a / (2 * math.pi) + 4.2 * math.log(d + 4) + .22 * a3.noise(x, 0, z, 4)) % 1
+            wide = .60 - .18 * d / BIG
+            put = lambda y, p: out.__setitem__((x - 23, y, z - 23), p)
+            if f < wide:
+                foam = f < .14 and a3.noise(x, 9, z, 2) > .36
+                put(0, "wfoam" if foam else "water")
+                if f < .30:
+                    put(1, "wfoam" if foam else "water")
+                if f < .11:
+                    put(2, "wfoam")
+            elif a3.noise(x, 5, z, 1.2) > .80:
+                put(0, "water")
     return out
 
 
@@ -243,7 +276,10 @@ def ring():
 NAMES = [f"kraken_{i}" for i in range(SEGMENTS)]
 for _i in range(SEGMENTS):
     a3.SHAPES[NAMES[_i]] = lru_cache(maxsize=None)(lambda i=_i: segment(i))
-a3.SHAPES.update(goo_piece_0=lambda: goo_piece(0), goo_piece_1=lambda: goo_piece(1), goo_grip=goo_grip, goo_heart=goo_heart, kraken_goo=goo, maw_swirl=swirl, soul=soul, eclipse_ring=ring)
+NAMES_L = [f"kraken_long_{i}" for i in range(LONG)]
+for _i in range(LONG):
+    a3.SHAPES[NAMES_L[_i]] = lru_cache(maxsize=None)(lambda i=_i: segment(i, True))
+a3.SHAPES.update(maw_quarter=quarter, goo_piece_0=lambda: goo_piece(0), goo_piece_1=lambda: goo_piece(1), goo_grip=goo_grip, goo_heart=goo_heart, kraken_goo=goo, maw_swirl=swirl, soul=soul, eclipse_ring=ring)
 
 _prev = a3.colour
 
@@ -303,31 +339,46 @@ TENTACLES = [(1.2, 1.60, 0, 40), (2.6, 1.30, 130, 200), (1.8, 1.75, 250, 310), (
 SWAY = [3, 4, 6, 8, 10, 12]
 REAR = [-20, -15, -11, -8, -4, 0]
 HIT = [60, 16, 12, 8, 4, 2]
+SWAY_L = [2, 3, 3, 4, 5, 6, 7, 8, 9, 10]
+REAR_L = [-14, -10, -8, -6, -6, -5, -4, -3, -2, 0]
+HIT_L = [58, 12, 9, 7, 5, 4, 3, 2, 1, 1]
+SHORT = len(TENTACLES)                                   # the first six are the inner ring
+TENTACLES += [(1.6, 1.85, 90, 20), (3.0, 1.75, 220, 150), (2.3, 1.90, 10, 280), (3.7, 1.70, 160, 60), (2.7, 1.80, 280, 330), (4.3, 1.75, 40, 190)]
+
+
+def _kind(n: int):
+    return (LONG, REST_L, SWAY_L, REAR_L, HIT_L) if n >= SHORT else (SEGMENTS, REST, SWAY, REAR, HIT)
 
 
 def kraken_bones(n: int) -> dict:
     start, _, p1, p2 = TENTACLES[n]
+    count, rest, sway, rear, hit = _kind(n)
     t = "q.life_time"
     up = f"math.sin(90 * math.clamp(({t} - {start}) / {RISE}, 0, 1))"
     down = f"math.clamp(({t} - {MAW_SECONDS + .6}) / 0.8, 0, 1)"
     w = f"math.clamp(({t} - {BACK}) / 0.8, 0, 1)"
-    bones = {"root": {"position": [0, f"-104 * (1 - {up} * (1 - {down}))", 0]},
+    bones = {"root": {"position": [0, f"-{16 * count + 8} * (1 - {up} * (1 - {down}))", 0]},
              "goo": {"scale": f"math.clamp(({t} - {start - .4}) / 0.6, 0, 1) * (1 - {down})"}}
-    for i in range(SEGMENTS):
-        h = f"math.pow(math.clamp(({t} - {WHIP + .015 * i:.3f}) / 0.2, 0, 1), 3)"
-        idle = f"({REST[i]} + {SWAY[i]} * math.sin(110 * {t} + {p1 - 50 * i}))"
-        bones[f"k{i}"] = {"rotation": [f"({idle} * (1 - {w}) + {REAR[i]} * {w}) * (1 - {h}) + {HIT[i]} * {h}", 0,
-                                       f"{round(SWAY[i] * .8, 1)} * math.sin(80 * {t} + {p2 - 40 * i}) * (1 - {w})"]}
+    for i in range(count):
+        h = f"math.pow(math.clamp(({t} - {WHIP + .015 * i:.3f}) / 0/ 0.2, 0, 1), 3)"
+        idle = f"({rest[i]} + {sway[i]} * math.sin(110 * {t} + {p1 - 50 * i}))"
+        bones[f"k{i}"] = {"rotation": [f"({idle} * (1 - {w}) + {rear[i]} * {w}) * (1 - {h}) + {hit[i]} * {h}", 0,
+                                       f"{round(sway[i] * .8, 1)} * math.sin(80 * {t} + {p2 - 40 * i}) * (1 - {w})"]}
     return bones
 
 
 # ---- goo arms (= fx/GooFx.java + HadalGoo.java): shoot out in SHOOT s, then haul the mob in, in heaves, down to NEAR blocks
-SHOOT, HAUL_AFTER, HAUL, BEAT, NEAR, ARM_PIECES = .4, .6, 1.25, 1.2, 1.8, 6
-ARM_BLOCKS = range(2, 11)                                      # one entity for each distance (blocks) a mob is caught at
+SHOOT, HAUL_AFTER, HAUL, BEAT, NEAR = .4, .6, .625, 1.6, 1.8
+ARM_BLOCKS = range(2, 21)                                      # one entity for each distance (blocks) a mob is caught at
+
+
+def arm_pieces(blocks: int) -> int:
+    """A long arm has more pieces, not longer ones."""
+    return 6 if blocks <= 10 else 12
 
 
 def goo_arm(blocks: int) -> dict:
-    """Bones p0..p5 (pieces along the arch) and grip, everything out of one Molang length: front = -z."""
+    """Bones p0.. (pieces along the arch) and grip, everything out of one Molang length: front = -z."""
     t = "q.life_time"
     tau = f"math.max(0, {t} - {HAUL_AFTER})"
     pulled = f"{HAUL} * ({tau} - {round(.7 * BEAT / (2 * math.pi), 4)} * math.sin({tau} * {round(360 / BEAT, 2)}))"
@@ -335,7 +386,7 @@ def goo_arm(blocks: int) -> dict:
     # y over the ground (blocks) at u along the arm: from the heap up in an arch down to the mob's chest, writhing
     rise = f"(0.45 + 0.1 * {L} + 0.12 * math.sin({t} * 200))"
     y = lambda u: f"(0.8 + {round(4 * u * (1 - u), 4)} * {rise} + {round(.10 * math.sin(math.pi * u), 3)} * math.sin({t} * 330 + {round(u * 500)}))"
-    bones, n = {}, ARM_PIECES
+    bones, n = {}, arm_pieces(blocks)
     for i in range(n):
         u, a, b = (i + .5) / n, i / n, (i + 1) / n
         thick = round(1.45 - 1.1 * u + .95 * u * u, 3)   # fat at the heap, drawn thin on the way, fat again at the mob
@@ -348,7 +399,7 @@ def goo_arm(blocks: int) -> dict:
     return bones
 
 
-def goo_arm_geometry(ident: str):
+def goo_arm_geometry(ident: str, pieces: int):
     names = ["goo_piece_0", "goo_piece_1", "goo_grip"]
     size = max(a3.layout(s)[0] for s in names)
     atlas = Image.new("RGBA", (size * 3, size), (0, 0, 0, 0))
@@ -357,27 +408,28 @@ def goo_arm_geometry(ident: str):
         atlas.paste(a3.texture(s), (size * i, 0))
         c = a3.bedrock_geometry(s, "x")["minecraft:geometry"][0]["bones"][0]["cubes"]
         cubes.append([{**q, "uv": {f: {**v, "uv": [v["uv"][0] + size * i, v["uv"][1]]} for f, v in q["uv"].items()}} for q in c])
-    bones = [{"name": f"p{i}", "pivot": [0, 0, 0], "cubes": cubes[i % 2]} for i in range(ARM_PIECES)] + [{"name": "grip", "pivot": [0, 0, 0], "cubes": cubes[2]}]
+    bones = [{"name": f"p{i}", "pivot": [0, 0, 0], "cubes": cubes[i % 2]} for i in range(pieces)] + [{"name": "grip", "pivot": [0, 0, 0], "cubes": cubes[2]}]
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": ident, "texture_width": atlas.width, "texture_height": atlas.height,
-                        "visible_bounds_width": 24, "visible_bounds_height": 8, "visible_bounds_offset": [0, 1, 0]}, "bones": bones}]}, atlas
+                        "visible_bounds_width": 44, "visible_bounds_height": 10, "visible_bounds_offset": [0, 1, 0]}, "bones": bones}]}, atlas
 
 
-def kraken_geometry(ident: str):
-    """One model of all pieces, chained; its texture is the six atlases side by side."""
-    size = max(a3.layout(s)[0] for s in NAMES + ["kraken_goo"])
+def kraken_geometry(ident: str, long: bool = False):
+    """One model of all pieces, chained; its texture is their atlases side by side."""
+    names = NAMES_L if long else NAMES
+    size, count = max(a3.layout(s)[0] for s in names + ["kraken_goo"]), len(names)
     cols = 4
-    atlas = Image.new("RGBA", (size * cols, size * 2), (0, 0, 0, 0))
+    atlas = Image.new("RGBA", (size * cols, size * (count // cols + 1)), (0, 0, 0, 0))
     bones = [{"name": "root", "pivot": [0, 0, 0]}]
-    for k, s in enumerate(NAMES + ["kraken_goo"]):
+    for k, s in enumerate(names + ["kraken_goo"]):
         ox, oy = size * (k % cols), size * (k // cols)
         atlas.paste(a3.texture(s), (ox, oy))
-        g = a3.bedrock_geometry(s, "x", bone=f"k{k}", lift=16 * k + 8 if k < 6 else 0)["minecraft:geometry"][0]["bones"][0]
+        g = a3.bedrock_geometry(s, "x", bone=f"k{k}", lift=16 * k + 8 if k < count else 0)["minecraft:geometry"][0]["bones"][0]
         for c in g["cubes"]:
             for f in c["uv"].values():
                 f["uv"] = [f["uv"][0] + ox, f["uv"][1] + oy]
-        g["pivot"] = [0, 16 * k if k < 6 else 0, 0]
-        if k < 6:
+        g["pivot"] = [0, 16 * k if k < count else 0, 0]
+        if k < count:
             g["parent"] = f"k{k - 1}" if k else "root"
         else:
             g["name"] = "goo"
@@ -391,12 +443,13 @@ def kraken_geometry(ident: str):
 def pose(n: int, t: float):
     """Piece centres and angles of tentacle n at t, for the preview (side view: along, up, lean)."""
     start, s, p1, _ = TENTACLES[n]
+    count, rest, sway, rear, hit = _kind(n)
     c01 = lambda q: max(0, min(1, q))
     up = math.sin(math.pi / 2 * c01((t - start) / RISE))
     w, lean, x, y, out = c01((t - BACK) / .8), 0, 0, -6.5 * s * (1 - up), []
-    for i in range(SEGMENTS):
+    for i in range(count):
         h = c01((t - WHIP - .015 * i) / .2) ** 3
-        a = ((REST[i] + SWAY[i] * math.sin(math.radians(110 * t + p1 - 50 * i))) * (1 - w) + REAR[i] * w) * (1 - h) + HIT[i] * h
+        a = ((rest[i] + sway[i] * math.sin(math.radians(110 * t + p1 - 50 * i))) * (1 - w) + rear[i] * w) * (1 - h) + hit[i] * h
         lean += math.radians(a)
         out.append((x + math.sin(lean) * s / 2, y + math.cos(lean) * s / 2, lean))
         x, y = x + math.sin(lean) * s, y + math.cos(lean) * s
@@ -418,7 +471,7 @@ def preview() -> Image.Image:
             r = Image.fromarray(a).resize((size, size), Image.NEAREST).rotate(-math.degrees(lean), Image.NEAREST)
             im.alpha_composite(r, (int(250 + x * k - size / 2), int(px - 60 - y * k - size / 2)))
         tiles.append(im.convert("RGB"))
-    rest = [a3.render("kraken_2", 60, 10, px, 40), a3.render("kraken_goo", 20, 50, px, 34), a3.render("maw_swirl", 0, 60, px, 50),
+    rest = [a3.render("kraken_long_5", 60, 10, px, 40), a3.render("kraken_goo", 20, 50, px, 34), a3.render("maw_quarter", 0, 60, px, 60),
             a3.render("soul", 25, 5, px, 18), a3.render("eclipse_ring", 20, 22, px, 46), a3.render("goo_heart", 20, 30, px, 40), a3.render("goo_grip", 20, 15, px, 36), a3.render("goo_piece_0", 60, 8, px, 24)]
     out = Image.new("RGB", (px * 8, px * 2))
     for i, t in enumerate(tiles):
@@ -429,10 +482,10 @@ def preview() -> Image.Image:
 
 
 if __name__ == "__main__":
-    for s in NAMES + ["kraken_goo", "maw_swirl", "goo_piece_0", "goo_piece_1", "goo_grip", "goo_heart", "soul", "eclipse_ring"]:
+    for s in NAMES + NAMES_L + ["kraken_goo", "maw_swirl", "maw_quarter", "goo_piece_0", "goo_piece_1", "goo_grip", "goo_heart", "soul", "eclipse_ring"]:
         print(s, len(a3.SHAPES[s]()), "voxels", len(a3.rects(s)), "faces, atlas", a3.layout(s)[0], "checked", a3.check_java(s))
-    for n in range(6):
-        print("tentacle", n, "lands", [round(q, 2) for q in pose(n, 8)[1]], "reach", round(6 * TENTACLES[n][1], 1))
+    for n in range(len(TENTACLES)):
+        print("tentacle", n, "lands", [round(q, 2) for q in pose(n, 8)[1]], "reach", round(_kind(n)[0] * TENTACLES[n][1], 1))
     p = Path(__file__).resolve().parents[2] / "build" / "weapons-packs" / "maw3d-preview.png"
     preview().save(p)
     print(p)

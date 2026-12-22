@@ -322,9 +322,9 @@ hadal:
       idle-seconds: 15          # nothing fed it this long: it drains
       drain-per-second: 2
     seconds: 8                  # the tentacles' lash is baked into the Bedrock pack at 8 s
-    radius: 10
+    radius: 20                  # 8 blocks up and down; the look is built for 20
     ally-damage-reduction: 0.3  # players inside (Breakwater's)
-    crash: {radius: 10, airborne-seconds: 2, airborne-height: 3}   # the slam: every enemy up in the air
+    crash: {radius: 20, airborne-seconds: 2, airborne-height: 3}   # the slam: every enemy up in the air
   # ---- hidden features (Kyle, 2026-10-13) ----
   drowned-fear: {enabled: true, radius: 10}   # Drowned keep their distance while he carries the anchor
   tide-call:                    # thunderstorm: lightning (effect only) strikes the held anchor; a max-charge throw's landing calls one down

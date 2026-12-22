@@ -36,7 +36,11 @@ public final class MawFx {
     private final ItemDisplay[][] pieces = new ItemDisplay[KrakenPose.TENTACLES][];
     private final ItemDisplay[] goo = new ItemDisplay[KrakenPose.TENTACLES];
     private final int[] gooAge = new int[KrakenPose.TENTACLES];
-    private ItemDisplay swirl, core;
+    /** The big whirl is four quarters round the middle. */
+    private final ItemDisplay[] quarters = new ItemDisplay[4];
+    private ItemDisplay core;
+    /** The game draws every item display turned round (180 degrees): turned back for models with a front. */
+    static final Quaternionf FRONT = new Quaternionf().rotateY((float) Math.PI);
     private int t;
 
     MawFx(AnchorFx fx, BubbleFx chunks, Plugin plugin, Location at, double radius) {
@@ -44,10 +48,10 @@ public final class MawFx {
         this.chunks = chunks;
         this.plugin = plugin;
         this.at = ground(at, 8);
-        this.scale = (float) (radius / (23 / 16.0));   // the swirl model is 23 px in radius
+        this.scale = (float) (radius / (46 / 16.0));   // the whirl is 46 px in radius
         for (int n = 0; n < foot.length; n++) {
             double a = KrakenPose.angle(n), r = KrakenPose.reach(n);
-            foot[n] = ground(this.at.clone().add(Math.cos(a) * r, 2, Math.sin(a) * r), 6);
+            foot[n] = ground(this.at.clone().add(Math.cos(a) * r, r > 11 ? 5 : 2, Math.sin(a) * r), r > 11 ? 11 : 6);
         }
     }
 
@@ -75,6 +79,7 @@ public final class MawFx {
         List<Player> j = fx.viewers(at, false), b = fx.viewers(at, true);
         if (t == 0 && !b.isEmpty() && WeaponFxEvent.listened()) {
             bedrock.add(fx.carrier(at.clone().add(0, 0.02, 0), "hel_weapons:maw_swirl", scale, b));
+            bedrock.add(fx.carrier(at.clone().add(0, 0.3, 0), "hel_weapons:maw_core", scale * 0.9, b));
             for (int n = 0; n < foot.length; n++) {
                 Location l = foot[n].clone();
                 l.setYaw(VoidFx.yaw(at.toVector().subtract(l.toVector())));
@@ -95,19 +100,24 @@ public final class MawFx {
 
     private void java(double now) {
         boolean over = now >= KrakenPose.SECONDS;
-        if (swirl == null) {
+        if (core == null) {
             if (over) return;
-            swirl = spawn(at.clone().add(0, 0.02, 0), "maw_swirl", new Vector3f(0.1f, 0.1f, 0.1f));
-            core = spawn(at.clone().add(0, 0.12, 0), "maw_swirl", new Vector3f(0.1f, 0.1f, 0.1f));
+            for (int i = 0; i < 4; i++) {
+                quarters[i] = spawn(at.clone().add(0, 0.02, 0), "maw_quarter", new Vector3f(0.1f, 0.1f, 0.1f));
+                quarters[i].setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);   // that one sits off the middle
+            }
+            core = spawn(at.clone().add(0, 0.3, 0), "maw_swirl", new Vector3f(0.1f, 0.1f, 0.1f));
         } else if (t % TURN_TICKS == 1) {
-            float k = over ? 0.02f : 1, a = (float) Math.toRadians(3.5 * (t + TURN_TICKS));
-            move(swirl, new Vector3f(), new Quaternionf().rotateY(a), new Vector3f(scale * k, scale * 0.2f * k, scale * k), TURN_TICKS);
-            move(core, new Vector3f(), new Quaternionf().rotateY(a * 1.86f), new Vector3f(scale * 0.45f * k, scale * 0.2f * k, scale * 0.45f * k), TURN_TICKS);
+            float k = over ? 0.02f : scale, a = (float) Math.toRadians(1.75 * (t + TURN_TICKS));
+            for (int i = 0; i < 4; i++) {
+                move(quarters[i], new Vector3f(), new Quaternionf().rotateY(a + i * (float) Math.PI / 2), new Vector3f(k, 0.2f * k, k), TURN_TICKS);
+            }
+            move(core, new Vector3f(), new Quaternionf().rotateY(2 * a), new Vector3f(0.9f * k, 0.2f * k, 0.9f * k), TURN_TICKS);
         }
         boolean lash = now > 6.65 && now < 8.1;
-        int every = lash ? 2 : POSE_TICKS;   // few packets while they only sway
         for (int n = 0; n < foot.length; n++) {
             if (now < KrakenPose.start(n) - 0.4) continue;
+            int every = lash ? n < KrakenPose.SHORT ? 2 : 3 : POSE_TICKS + (n < KrakenPose.SHORT ? 0 : 1);   // few packets while they only sway
             float s = (float) KrakenPose.size(n);
             Vector3f size = new Vector3f(s, s, s);
             double dx = at.getX() - foot[n].getX(), dz = at.getZ() - foot[n].getZ();
@@ -117,8 +127,8 @@ public final class MawFx {
                 KrakenPose.Piece[] pose = KrakenPose.at(n, now, dx, dz);
                 pieces[n] = new ItemDisplay[pose.length];
                 for (int i = 0; i < pose.length; i++) {
-                    pieces[n][i] = spawn(foot[n], "kraken_" + i, size);
-                    pieces[n][i].setTransformation(new Transformation(pose[i].at(), pose[i].turn(), size, new Quaternionf()));
+                    pieces[n][i] = spawn(foot[n], (n < KrakenPose.SHORT ? "kraken_" : "kraken_long_") + i, size);
+                    pieces[n][i].setTransformation(new Transformation(pose[i].at(), pose[i].turn().mul(FRONT), size, new Quaternionf()));
                 }
                 continue;
             }
@@ -126,7 +136,7 @@ public final class MawFx {
             if (t == (int) Math.round((KrakenPose.SECONDS + 0.6) * 20)) move(goo[n], new Vector3f(), new Quaternionf(), new Vector3f(0.02f, s * 0.2f, 0.02f), 14);
             if ((t + (lash ? 0 : n)) % every != 0) continue;
             KrakenPose.Piece[] pose = KrakenPose.at(n, now + every / 20.0, dx, dz);
-            for (int i = 0; i < pose.length; i++) move(pieces[n][i], pose[i].at(), pose[i].turn(), size, every);
+            for (int i = 0; i < pose.length; i++) move(pieces[n][i], pose[i].at(), pose[i].turn().mul(FRONT), size, every);
         }
     }
 
@@ -142,7 +152,7 @@ public final class MawFx {
             }
             if (up > 1 && now < 7 && (t + n * 3) % 18 == 0) {
                 var pose = KrakenPose.at(n, now, at.getX() - foot[n].getX(), at.getZ() - foot[n].getZ());
-                Vector3f p = pose[r.nextInt(2, KrakenPose.SEGMENTS)].at();
+                Vector3f p = pose[r.nextInt(2, KrakenPose.segments(n))].at();
                 chunks.chunks(at.getWorld(), foot[n].toVector().add(new Vector(p.x, p.y - 0.4, p.z)), "goo", 3, 0.3, 0.2, 0.09, 0.8, -9);
             }
         }
@@ -167,15 +177,16 @@ public final class MawFx {
         w.playSound(at, "entity.generic.explode", 3f, 0.5f);
         w.playSound(at, "entity.player.splash.high_speed", 3f, 0.5f);
         w.playSound(at, "entity.iron_golem.death", 2f, 0.5f);
-        WaveFx.run(fx, plugin, at, 1.25f, WaveFx.SLAM);
+        WaveFx.run(fx, plugin, at, 1.6f, WaveFx.SLAM);
         List<Player> viewers = fx.viewers(at, false);
         ThreadLocalRandom r = ThreadLocalRandom.current();
         java.util.Set<Location> cracks = new java.util.HashSet<>();
         for (Location f : foot) {
             Vector along = at.toVector().subtract(f.toVector());
-            for (int i = 1; i <= 4; i++) {
-                Location spot = ground(f.clone().add(along.clone().multiply(i / 5.0)).add(0, 2, 0), 5);
-                chunks.chunks(w, spot.toVector().add(new Vector(0, 0.2, 0)), i % 2 == 0 ? "foam" : "abyss", 9, 0.5, 7, 0.13, 0.9, -13);
+            int bursts = (int) Math.round(along.length() / 2.4);
+            for (int i = 1; i <= bursts; i++) {
+                Location spot = ground(f.clone().add(along.clone().multiply(i / (bursts + 1.0))).add(0, 2, 0), 5);
+                chunks.chunks(w, spot.toVector().add(new Vector(0, 0.2, 0)), i % 2 == 0 ? "foam" : "abyss", 4, 0.5, 7, 0.13, 0.9, -13);
                 for (Player v : viewers) v.spawnParticle(org.bukkit.Particle.SPLASH, spot.clone().add(0, 0.3, 0), 30, 0.7, 0.3, 0.7, 0.4);
                 for (int n = 0; n < 3; n++) {
                     var block = spot.clone().add(r.nextInt(-1, 2), -0.5, r.nextInt(-1, 2)).getBlock();

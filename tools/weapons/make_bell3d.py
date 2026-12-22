@@ -191,7 +191,7 @@ def colour(vox, key, normal):
 
 a3.colour = colour
 
-ALPHA = {"ship_bell": 150, "bell_yoke": 140, "bell_clapper": 165, "wave_crest": 115, "wave_water": 95, "lift_line": 165, "maw_swirl": 102}
+ALPHA = {"ship_bell": 150, "bell_yoke": 140, "bell_clapper": 165, "wave_crest": 115, "wave_water": 95, "lift_line": 165, "maw_swirl": 102, "maw_quarter": 102}
 
 
 @lru_cache(maxsize=None)

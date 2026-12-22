@@ -13,7 +13,7 @@ class KrakenPoseTest {
             double top = 0;
             for (var p : KrakenPose.at(n, 6, dx, dz)) top = Math.max(top, p.at().y);
             assertTrue(top > 2.8, "stands " + top);
-            var tip = KrakenPose.at(n, KrakenPose.SECONDS, dx, dz)[KrakenPose.SEGMENTS - 1].at();
+            var tip = KrakenPose.at(n, KrakenPose.SECONDS, dx, dz)[KrakenPose.segments(n) - 1].at();
             double off = Math.hypot(tip.x + Math.cos(a) * r, tip.z + Math.sin(a) * r);
             assertTrue(off < 1.5 && tip.y > -0.2 && tip.y < 1.2, "tip lands in the middle: " + off + " off, " + tip.y + " up");
             for (var p : KrakenPose.at(n, KrakenPose.END, dx, dz)) assertTrue(p.at().y < 0, "sunk at the end");

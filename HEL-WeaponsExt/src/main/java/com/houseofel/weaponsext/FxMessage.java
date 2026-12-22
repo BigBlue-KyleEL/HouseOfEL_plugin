@@ -112,7 +112,12 @@ sealed interface FxMessage {
             "hel_weapons:wave_ring", "hel_weapons:wave_ring_big",
             // Kraken's Maw goo: the heap, and an arm for each distance (blocks) a mob is caught at (pack 1.0.52)
             "hel_weapons:goo_heart", "hel_weapons:goo_arm_2", "hel_weapons:goo_arm_3", "hel_weapons:goo_arm_4", "hel_weapons:goo_arm_5",
-            "hel_weapons:goo_arm_6", "hel_weapons:goo_arm_7", "hel_weapons:goo_arm_8", "hel_weapons:goo_arm_9", "hel_weapons:goo_arm_10");
+            "hel_weapons:goo_arm_6", "hel_weapons:goo_arm_7", "hel_weapons:goo_arm_8", "hel_weapons:goo_arm_9", "hel_weapons:goo_arm_10",
+            // the Maw twice as wide: longer arms, outer tentacles, inner whirl (pack 1.0.53)
+            "hel_weapons:goo_arm_11", "hel_weapons:goo_arm_12", "hel_weapons:goo_arm_13", "hel_weapons:goo_arm_14", "hel_weapons:goo_arm_15",
+            "hel_weapons:goo_arm_16", "hel_weapons:goo_arm_17", "hel_weapons:goo_arm_18", "hel_weapons:goo_arm_19", "hel_weapons:goo_arm_20",
+            "hel_weapons:kraken_6", "hel_weapons:kraken_7", "hel_weapons:kraken_8", "hel_weapons:kraken_9", "hel_weapons:kraken_10", "hel_weapons:kraken_11",
+            "hel_weapons:maw_core");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;

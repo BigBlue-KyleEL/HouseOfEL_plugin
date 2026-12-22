@@ -26,7 +26,9 @@ final class HadalGoo {
     private static final NamespacedKey STUCK = new NamespacedKey(WeaponItems.NAMESPACE, "hadal_goo");
     private static final List<Attribute> STILL = List.of(Attribute.MOVEMENT_SPEED, Attribute.FLYING_SPEED, Attribute.JUMP_STRENGTH);
     /** New arms a tick: they lash out one after the other. */
-    private static final int A_TICK = 2;
+    private static final int A_TICK = 3;
+    /** This far above and below it (blocks): not what walks in a cave under it. */
+    static final double HIGH = 8;
 
     private static final class Grab {
         final LivingEntity mob;
@@ -58,8 +60,8 @@ final class HadalGoo {
         fx.tick();
         int fresh = 0;
         List<LivingEntity> near = new ArrayList<>();
-        for (Entity e : at.getWorld().getNearbyEntities(at, radius, radius, radius)) {
-            if (sweep.hittable(e) && !held.containsKey(e.getUniqueId()) && e.getLocation().distanceSquared(at) <= radius * radius) near.add((LivingEntity) e);
+        for (Entity e : at.getWorld().getNearbyEntities(at, radius, HIGH, radius)) {
+            if (sweep.hittable(e) && !held.containsKey(e.getUniqueId()) && covers(e)) near.add((LivingEntity) e);
         }
         near.sort(java.util.Comparator.comparingDouble(e -> e.getLocation().distanceSquared(at)));
         for (LivingEntity e : near) {
@@ -108,7 +110,9 @@ final class HadalGoo {
 
     /** Inside this Maw: the goo's, not the chain's. */
     boolean covers(Entity e) {
-        return e.getWorld() == at.getWorld() && e.getLocation().distanceSquared(at) <= radius * radius;
+        if (e.getWorld() != at.getWorld()) return false;
+        double dx = e.getLocation().getX() - at.getX(), dz = e.getLocation().getZ() - at.getZ();
+        return dx * dx + dz * dz <= radius * radius && Math.abs(e.getLocation().getY() - at.getY()) <= HIGH;
     }
 
     boolean holds(Entity e) {

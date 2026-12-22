@@ -68,7 +68,7 @@ public final class WaveFx {
         d.setInterpolationDelay(0);
         d.setInterpolationDuration(ticks);
         d.setTransformation(new Transformation(new Vector3f((float) Math.sin(a) * along, 0.02f, (float) Math.cos(a) * along),
-                new Quaternionf().rotateY((float) (a + Math.PI)), new Vector3f(wide * size, tall * size, deep * size), new Quaternionf()));
+                new Quaternionf().rotateY((float) (a + Math.PI)).mul(MawFx.FRONT), new Vector3f(wide * size, tall * size, deep * size), new Quaternionf()));
     }
 
     private static void later(Plugin plugin, int ticks, Runnable r) {

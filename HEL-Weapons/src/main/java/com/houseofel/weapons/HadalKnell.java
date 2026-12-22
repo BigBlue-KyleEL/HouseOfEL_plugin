@@ -887,6 +887,14 @@ public final class HadalKnell implements Listener {
         }
     }
 
+    /** Back to him at once, whatever it was doing (Kraken's Maw has opened where it was). */
+    void recall(Anchor a, Player p) {
+        if (a.state == State.HAND || a.state == State.CARRIED) return;
+        endTow(a, p);
+        a.swinging = false;
+        rip(a, p);
+    }
+
     /** It tears loose and comes back along the whole line, through everything the chain held. */
     private void rip(Anchor a, Player p) {
         List<Vector> path = points(a, p);
