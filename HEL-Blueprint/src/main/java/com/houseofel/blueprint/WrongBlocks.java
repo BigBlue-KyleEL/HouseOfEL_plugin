@@ -354,7 +354,7 @@ final class WrongBlocks implements org.bukkit.event.Listener {
                 normCache.clear();
             }
             for (Player player : Bukkit.getOnlinePlayers()) {
-                if (!plugin.seesBlueprints(player) || !plugin.canView(player)) {
+                if (!plugin.canView(player)) {
                     continue;
                 }
                 List<Hit> hits = hitsFor(player, null, settings.maxBlocks(), true);
@@ -368,7 +368,7 @@ final class WrongBlocks implements org.bukkit.event.Listener {
     }
 
     /**
-     * This player's wrong/remove blocks, nearest first, over every active build near them (or only `only`).
+     * This player's wrong/remove blocks, nearest first, over every active build they can see near them (or only `only`).
      * respectToggles: skip builds whose view is hidden or has outlines switched off (status counts ignore those).
      */
     List<Hit> hitsFor(Player player, Tile only, int max, boolean respectToggles) {
@@ -380,7 +380,7 @@ final class WrongBlocks implements org.bukkit.event.Listener {
         String dim = world.getKey().toString();
         int r = settings.radius();
         List<Hit> all = new ArrayList<>();
-        for (BlueprintSelector.Active a : plugin.activeBuilds()) {
+        for (BlueprintSelector.Active a : plugin.visibleBuilds(player)) {
             Tile tile = a.tile();
             if ((only != null && !only.id().equals(tile.id())) || !dim.equals(a.placement().dimension())
                     || ItemControls.distanceSq(tile, at.getX(), at.getY(), at.getZ()) > (double) r * r * 3) {
@@ -452,7 +452,7 @@ final class WrongBlocks implements org.bukkit.event.Listener {
     }
 
     private void changed(Player player, Block block) {
-        if (!settings.enabled() || !plugin.seesBlueprints(player) || !inActiveBuild(block)) {
+        if (!settings.enabled() || !inVisibleBuild(player, block)) {
             return;
         }
         if (recheck.add(player.getUniqueId()) && recheck.size() == 1) {
@@ -460,9 +460,9 @@ final class WrongBlocks implements org.bukkit.event.Listener {
         }
     }
 
-    private boolean inActiveBuild(Block b) {
+    private boolean inVisibleBuild(Player player, Block b) {
         String dim = b.getWorld().getKey().toString();
-        for (BlueprintSelector.Active a : plugin.activeBuilds()) {
+        for (BlueprintSelector.Active a : plugin.visibleBuilds(player)) {
             Tile t = a.tile();
             if (dim.equals(a.placement().dimension()) && b.getX() >= t.ox() && b.getX() < t.ox() + t.sx()
                     && b.getY() >= t.oy() && b.getY() < t.oy() + t.sy() && b.getZ() >= t.oz() && b.getZ() < t.oz() + t.sz()) {

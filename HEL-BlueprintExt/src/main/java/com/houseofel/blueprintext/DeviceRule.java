@@ -17,7 +17,7 @@ import java.util.function.Consumer;
  *       (default: the Switch; empty = none);</li>
  *   <li>&lt;prefix&gt;-players: Bedrock names that always match, for testing (with or without Floodgate's "." prefix).</li>
  * </ul>
- * "skip" sessions get no blueprint holograms at all; "slim" ones get the small packs ({@link SlimPack}). Skip wins.
+ * "skip" sessions get no blueprint holograms, except {@link AllowedTiles}; "slim" ones get the small packs ({@link SlimPack}). Skip wins.
  */
 record DeviceRule(Set<BedrockPlatform> devices, Set<String> players) {
 

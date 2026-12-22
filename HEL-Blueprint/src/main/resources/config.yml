@@ -21,14 +21,19 @@ item-controls:
 # (slot-pool-size in its config.properties, default 32). Keep the two equal; changing it needs a restart.
 slot-pool-size: 32
 
-# Bedrock players who get no blueprints at all: no holograms, markers, wrong-block outlines, item controls or messages.
+# Bedrock players who get no blueprints: no holograms, markers, wrong-block outlines, item controls or messages.
 # skip-devices: device names (Switch, Android, iOS, Windows, Xbox, PlayStation, ...). Default Switch: it likely runs out of
 # memory with the hologram packs. skip-players: Bedrock names that are always skipped, for testing.
-# The HEL-BlueprintExt extension leaves out the packs with the same two settings in its config.properties (comma
-# separated); keep both the same. Changing them needs a restart.
+# skip-allow-tiles: blueprints those players still get, by tile id (the build's name), in a small version. Example:
+#   skip-allow-tiles:
+#     - NightShade Spore
+#     - Witch's Reach
+# The HEL-BlueprintExt extension has the same three settings in its config.properties for the packs (devices and players
+# separated by commas, tiles by |); keep both the same. Changing them needs a restart.
 skip-devices:
   - Switch
 skip-players: []
+skip-allow-tiles: []
 
 # Live "wrong block" outlines for Bedrock blueprint viewers. The hologram only shows ghosts in air, so a block that is
 # already in the way hides the ghost inside it. Around each Bedrock player with hel.blueprint.view, near an active build

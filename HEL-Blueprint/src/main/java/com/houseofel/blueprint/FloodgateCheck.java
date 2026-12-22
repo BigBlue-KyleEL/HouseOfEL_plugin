@@ -18,10 +18,9 @@ final class FloodgateCheck {
         return FloodgateApi.getInstance().isFloodgatePlayer(player);
     }
 
-    /** Whether this is a Bedrock player the rule doesn't skip. */
-    static boolean seesBlueprints(UUID player, SkipRule skip) {
+    static boolean isSkipped(UUID player, SkipRule skip) {
         FloodgatePlayer fp = FloodgateApi.getInstance().getPlayer(player);
-        return fp != null && !skip.skips(names(fp.getDeviceOs()), fp.getUsername());
+        return fp != null && skip.skips(names(fp.getDeviceOs()), fp.getUsername());
     }
 
     static List<String> names(DeviceOs device) {

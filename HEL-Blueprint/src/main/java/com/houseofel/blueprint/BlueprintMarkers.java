@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 
 /**
  * One tappable marker per active blueprint, so a Bedrock player can pick which build a menu changes when several
@@ -27,8 +28,8 @@ final class BlueprintMarkers {
     record Spec(String tile, String name, String world, double x, double y, double z) {
     }
 
-    /** An online player, as far as markers care. bedrock: Bedrock and not skipped ({@link SkipRule}). */
-    record Viewer(UUID id, boolean bedrock) {
+    /** An online player, and whether they get the marker of a tile (by id): never on Java, see also {@link SkipRule}. */
+    record Viewer(UUID id, Predicate<String> sees) {
     }
 
     interface Backend {
@@ -39,7 +40,7 @@ final class BlueprintMarkers {
 
         void remove(UUID marker);
 
-        /** Hide this marker from this player (Java and skipped players never see markers). */
+        /** Hide this marker from this player (Java players never see markers). */
         void hide(UUID viewer, UUID marker);
 
         /** Tagged marker entities that exist right now (leftovers from a crash or reload are among them). */
@@ -73,7 +74,7 @@ final class BlueprintMarkers {
 
     /**
      * Makes the markers match the wanted specs (tile id -> spec): markers of ended tiles go, a tile whose spec
-     * changed (moved, renamed) or whose marker died gets a fresh one, which is hidden from every online Java player.
+     * changed (moved, renamed) or whose marker died gets a fresh one, which is hidden from every online player who doesn't get it.
      */
     void reconcile(Map<String, Spec> wanted, Collection<Viewer> online) {
         for (String tile : List.copyOf(markers.keySet())) {
@@ -94,7 +95,7 @@ final class BlueprintMarkers {
             markers.put(w.getKey(), new Live(w.getValue(), e));
             byEntity.put(e, w.getKey());
             for (Viewer v : online) {
-                if (!v.bedrock()) {
+                if (!v.sees().test(w.getKey())) {
                     backend.hide(v.id(), e);
                 }
             }
@@ -111,11 +112,11 @@ final class BlueprintMarkers {
                 && a.x() == b.x() && a.z() == b.z();
     }
 
-    /** A player joined: Java players get every marker hidden. */
+    /** A player joined: the markers they don't get are hidden (all of them for Java players). */
     void joined(Viewer v) {
-        if (!v.bedrock()) {
-            for (Live m : markers.values()) {
-                backend.hide(v.id(), m.entity());
+        for (Map.Entry<String, Live> m : markers.entrySet()) {
+            if (!v.sees().test(m.getKey())) {
+                backend.hide(v.id(), m.getValue().entity());
             }
         }
     }

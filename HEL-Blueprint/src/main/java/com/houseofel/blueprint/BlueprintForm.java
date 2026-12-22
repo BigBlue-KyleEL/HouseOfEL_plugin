@@ -39,7 +39,7 @@ final class BlueprintForm {
         }
         BlueprintView view = plugin.viewOf(player, tile);
         int height = HELBlueprint.height(tile);
-        String content = content(tile, view.describe(height, HELBlueprint.originY(tile)), plugin.activeCount() > 1);
+        String content = content(tile, view.describe(height, HELBlueprint.originY(tile)), plugin.visibleBuilds(player).size() > 1);
 
         List<String> labels = new ArrayList<>();
         List<UnaryOperator<BlueprintView>> actions = new ArrayList<>();

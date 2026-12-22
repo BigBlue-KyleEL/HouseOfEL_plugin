@@ -20,7 +20,7 @@ class BlueprintMarkersTest {
     static final UUID JAVA = UUID.fromString("00000000-0000-0000-0000-00000000000a");
     static final UUID BEDROCK = UUID.fromString("00000000-0000-0000-0009-01cdc0ffee01");
     static final List<BlueprintMarkers.Viewer> BOTH = List.of(
-            new BlueprintMarkers.Viewer(JAVA, false), new BlueprintMarkers.Viewer(BEDROCK, true));
+            new BlueprintMarkers.Viewer(JAVA, t -> false), new BlueprintMarkers.Viewer(BEDROCK, t -> true));
 
     /** Stands in for the world: spawned entities, which are alive, and who each is hidden from. */
     static final class FakeWorld implements BlueprintMarkers.Backend {
@@ -156,8 +156,8 @@ class BlueprintMarkersTest {
         assertEquals(Set.of(JAVA), w.hiddenFrom.get(a));
 
         UUID lateJava = UUID.randomUUID();
-        m.joined(new BlueprintMarkers.Viewer(lateJava, false));
-        m.joined(new BlueprintMarkers.Viewer(UUID.randomUUID(), true));
+        m.joined(new BlueprintMarkers.Viewer(lateJava, t -> false));
+        m.joined(new BlueprintMarkers.Viewer(UUID.randomUUID(), t -> true));
         assertEquals(Set.of(JAVA, lateJava), w.hiddenFrom.get(a));
     }
 

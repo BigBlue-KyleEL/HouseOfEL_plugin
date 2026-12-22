@@ -28,6 +28,20 @@ class SlimPackTest {
 
     private static final List<String> STEPS = List.of("0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1");
     private static final String RC = "render_controllers/holoprint.hologram.render_controllers.json";
+    private static final String INFO = "ui/holoprint_info_screen.json";
+    /** The parts of HoloPrint's info screen that show the layer diagrams, as in the real packs. */
+    private static final String INFO_SCREEN = """
+            {"namespace": "holoprint:info_screen",
+             "structure_section_content_base@section": {"$heading|default": "x", "$diagram_property_bag|default": "Error",
+               "controls": [{"heading@section_heading": {"text": "$heading"}},
+                 {"diagram_and_material_list_wrapper": {"type": "stack_panel", "controls": [
+                   {"diagram_background": {"type": "image", "texture": "textures/holoprint/ui/white_circle", "controls": [
+                     {"diagram": {"type": "image", "texture": "#texture", "property_bag": "$diagram_property_bag"}}]}},
+                   {"material_lists_wrapper": {"type": "panel", "controls": "$material_lists"}}]}}]},
+             "structure_0_section_content@structure_section_content_base": {"$heading": "h", "$structure_height_plus_1": 3,
+               "$diagram_property_bag": {"#layer_0": "textures/holoprint/ui/layer_diagram_0",
+                 "#layer_1": "textures/holoprint/ui/layer_diagram_1", "#layer_2": "textures/holoprint/ui/layer_diagram_2"}}}
+            """;
     private static final String ENTITY = "entity/houseofel_blueprint.entity.json";
 
     /** PackRewriterTest's pack with HoloPrint's real 7-step opacity wiring. */
@@ -55,6 +69,10 @@ class SlimPackTest {
             f.put(path + ".png", new byte[]{(byte) i});
         }
         f.put(ENTITY, PackRewriter.toBytes(entity));
+        f.put(INFO, INFO_SCREEN.getBytes(StandardCharsets.UTF_8));
+        for (int i = 0; i < 3; i++) {
+            f.put("textures/holoprint/ui/layer_diagram_" + i + ".png", new byte[]{9, (byte) i});
+        }
         return f;
     }
 
@@ -93,11 +111,16 @@ class SlimPackTest {
 
     private static final List<String> SLIM_STEPS = List.of("0.5.png", "0.5.png", "0.5.png", "0.8.png", "0.8.png", "0.8.png", "1.png");
 
-    private static void assertOnlyOpacityChanged(Map<String, byte[]> full, Map<String, byte[]> slim) {
+    /** 4 opacity textures and every layer diagram gone, nothing referring to them, and the rest untouched. */
+    private static void assertOnlyTexturesDropped(Map<String, byte[]> full, Map<String, byte[]> slim) {
         Set<String> gone = new TreeSet<>(full.keySet());
         gone.removeAll(slim.keySet());
-        assertEquals(4, gone.size(), gone.toString());
-        assertTrue(gone.stream().allMatch(n -> n.contains("hologram_opacity_")), gone.toString());
+        assertEquals(4, gone.stream().filter(n -> n.contains("hologram_opacity_")).count(), gone.toString());
+        Set<String> diagrams = new TreeSet<>(full.keySet());
+        diagrams.removeIf(n -> !n.startsWith("textures/holoprint/ui/layer_diagram_"));
+        assertFalse(diagrams.isEmpty());
+        assertTrue(gone.containsAll(diagrams));
+        assertEquals(4 + diagrams.size(), gone.size(), gone.toString());
         assertTrue(full.keySet().containsAll(slim.keySet()));
         Set<String> changed = new TreeSet<>();
         slim.forEach((n, b) -> {
@@ -105,7 +128,7 @@ class SlimPackTest {
                 changed.add(n);
             }
         });
-        assertEquals(Set.of("manifest.json", pathOf(full, "entity/"), pathOf(full, "render_controllers/holoprint")), changed);
+        assertEquals(Set.of("manifest.json", INFO, pathOf(full, "entity/"), pathOf(full, "render_controllers/holoprint")), changed);
         // The entity differs only in its texture list: scripts (layer, layer_mode, visible, opacity) are the same.
         JsonObject a = description(PackRewriter.parse(full.get(pathOf(full, "entity/"))).getAsJsonObject());
         JsonObject b = description(PackRewriter.parse(slim.get(pathOf(slim, "entity/"))).getAsJsonObject());
@@ -133,7 +156,24 @@ class SlimPackTest {
         assertEquals(STEPS.stream().map(s -> s + ".png").toList(), drawn(full));
         Map<String, byte[]> slim = SlimPack.slim(full);
         assertEquals(SLIM_STEPS, drawn(slim));
-        assertOnlyOpacityChanged(full, slim);
+        assertOnlyTexturesDropped(full, slim);
+    }
+
+    @Test
+    void theInfoScreenLosesOnlyThePicture() {
+        String s = text(SlimPack.slim(slotCopy()), INFO);
+        assertFalse(s.contains("diagram_background") || s.contains("layer_diagram") || s.contains("$diagram_property_bag"), s);
+        assertTrue(s.contains("material_lists_wrapper") && s.contains("$structure_height_plus_1") && s.contains("$heading|default"), s);
+    }
+
+    @Test
+    void diagramsUsedSomewhereElseStayWithTheirTextures() {
+        Map<String, byte[]> full = slotCopy();
+        full.put("ui/other.json", "{\"a\": {\"texture\": \"textures/holoprint/ui/layer_diagram_1\"}}".getBytes(StandardCharsets.UTF_8));
+        Map<String, byte[]> slim = SlimPack.slim(full);
+        assertEquals(SLIM_STEPS, drawn(slim));
+        assertArrayEquals(full.get(INFO), slim.get(INFO));
+        assertTrue(slim.containsKey("textures/holoprint/ui/layer_diagram_1.png"));
     }
 
     @Test
@@ -214,7 +254,7 @@ class SlimPackTest {
             slim = PackRewriter.readZip(b);
         }
         assertEquals(SLIM_STEPS, drawn(slim));
-        assertOnlyOpacityChanged(full, slim);
+        assertOnlyTexturesDropped(full, slim);
         System.out.println("SIZES " + source.getFileName() + " full=" + Files.size(fullFile) + " slim=" + Files.size(slimFile));
     }
 }

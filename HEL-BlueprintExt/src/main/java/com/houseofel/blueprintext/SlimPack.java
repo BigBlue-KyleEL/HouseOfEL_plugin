@@ -22,11 +22,15 @@ import java.util.UUID;
  * short names (hologram_opacity_0.4 .. _1) which the client entity maps to PNG paths. The slim variant keeps that
  * array 7 long and only repeats the kept textures in it ({@link #KEPT_STEP}), then drops the other short names and
  * PNGs. No script changes, so layer, layer_mode, visible and the property range all work exactly as in the full pack.
+ *
+ * <p>The layer diagrams (textures/holoprint/ui/layer_diagram_N, a top-down picture per layer and about half the pack) go
+ * too. Only HoloPrint's own info screen, behind the button it adds to the pause menu, shows them; our /blueprint menu is
+ * a server form. The picture is taken out of that screen, its layer slider and material lists stay.
  */
 final class SlimPack {
 
-    /** Bump when the slimming changes, so cached slim copies are rebuilt. */
-    static final int VERSION = 1;
+    /** Bump when the slimming changes: cached copies are rebuilt, and get new UUIDs so clients don't reuse the old ones. */
+    static final int VERSION = 2;
 
     /**
      * Opacity step 0..6 (40%..100%) -> the step whose texture is drawn: light 50%, medium 80%, solid 100%.
@@ -36,6 +40,8 @@ final class SlimPack {
 
     private static final String TEXTURE_REF = "Texture.";
     private static final String OPACITY_NAME = "hologram_opacity_";
+    private static final String DIAGRAM = "textures/holoprint/ui/layer_diagram_";
+    private static final String DIAGRAM_BAG = "$diagram_property_bag";
 
     private SlimPack() {
     }
@@ -50,7 +56,7 @@ final class SlimPack {
         Set<String> dropped = new TreeSet<>();
         Set<String> kept = new TreeSet<>();
         for (Map.Entry<String, byte[]> f : slotCopy.entrySet()) {
-            if (f.getKey().startsWith("render_controllers/") && mentionsOpacity(f.getValue())) {
+            if (f.getKey().startsWith("render_controllers/") && mentions(f.getValue(), OPACITY_NAME)) {
                 JsonObject root = object(f);
                 remapArrays(root, kept, dropped);
                 out.put(f.getKey(), PackRewriter.toBytes(root));
@@ -63,7 +69,7 @@ final class SlimPack {
         Set<String> droppedPaths = new TreeSet<>();
         Set<String> keptPaths = new TreeSet<>();
         for (Map.Entry<String, byte[]> f : slotCopy.entrySet()) {
-            if (f.getKey().startsWith("entity/") && mentionsOpacity(f.getValue())) {
+            if (f.getKey().startsWith("entity/") && mentions(f.getValue(), OPACITY_NAME)) {
                 JsonObject root = object(f);
                 JsonObject entity = PackRewriter.obj(PackRewriter.obj(root, "minecraft:client_entity"), "description");
                 JsonObject textures = PackRewriter.obj(entity, "textures");
@@ -90,8 +96,49 @@ final class SlimPack {
             throw new IllegalArgumentException("expected to drop " + dropped.size() + " opacity textures, found "
                     + (slotCopy.size() - out.size()));
         }
+        dropLayerDiagrams(out);
         out.put("manifest.json", PackRewriter.manifest(slotCopy.get("manifest.json"), SlimPack::uuid, " [slim]"));
         return out;
+    }
+
+    /** Leaves everything as it is when the diagrams are used in a way this doesn't know, so no texture ever goes missing. */
+    private static void dropLayerDiagrams(Map<String, byte[]> files) {
+        Map<String, byte[]> screens = new LinkedHashMap<>();
+        for (Map.Entry<String, byte[]> f : files.entrySet()) {
+            if (!f.getKey().endsWith(".json") || !mentions(f.getValue(), DIAGRAM)) {
+                continue;
+            }
+            JsonElement root = PackRewriter.parse(f.getValue());
+            if (root == null) {
+                return;
+            }
+            removeDiagram(root);
+            byte[] next = PackRewriter.toBytes(root);
+            if (mentions(next, DIAGRAM) || mentions(next, DIAGRAM_BAG)) {
+                return;
+            }
+            screens.put(f.getKey(), next);
+        }
+        files.putAll(screens);
+        files.keySet().removeIf(n -> n.startsWith(DIAGRAM));
+    }
+
+    /** Takes out the picture control (with its round background) and the layer -> texture lists it read. */
+    private static void removeDiagram(JsonElement e) {
+        if (e.isJsonObject()) {
+            JsonObject o = e.getAsJsonObject();
+            o.keySet().removeIf(k -> k.split("\\|", 2)[0].equals(DIAGRAM_BAG));
+            o.entrySet().forEach(m -> removeDiagram(m.getValue()));
+        } else if (e.isJsonArray()) {
+            JsonArray a = e.getAsJsonArray();
+            for (int i = a.size() - 1; i >= 0; i--) {
+                if (a.get(i).isJsonObject() && a.get(i).getAsJsonObject().has("diagram_background")) {
+                    a.remove(i);
+                } else {
+                    removeDiagram(a.get(i));
+                }
+            }
+        }
     }
 
     private static void remapArrays(JsonObject root, Set<String> kept, Set<String> dropped) {
@@ -137,8 +184,8 @@ final class SlimPack {
         return names;
     }
 
-    private static boolean mentionsOpacity(byte[] bytes) {
-        return new String(bytes, StandardCharsets.UTF_8).contains(OPACITY_NAME);
+    private static boolean mentions(byte[] bytes, String text) {
+        return new String(bytes, StandardCharsets.UTF_8).contains(text);
     }
 
     private static JsonObject object(Map.Entry<String, byte[]> file) {
@@ -149,8 +196,8 @@ final class SlimPack {
         return root.getAsJsonObject();
     }
 
-    /** Stable per full copy, and never equal to it, so Bedrock's pack cache can't mix the two variants. */
+    /** Stable per full copy and VERSION, and never equal to the full one's, so Bedrock's pack cache can't mix the two variants. */
     static UUID uuid(UUID full) {
-        return UUID.nameUUIDFromBytes(("houseofel-blueprint-slim|" + full).getBytes(StandardCharsets.UTF_8));
+        return UUID.nameUUIDFromBytes(("houseofel-blueprint-slim|v" + VERSION + "|" + full).getBytes(StandardCharsets.UTF_8));
     }
 }

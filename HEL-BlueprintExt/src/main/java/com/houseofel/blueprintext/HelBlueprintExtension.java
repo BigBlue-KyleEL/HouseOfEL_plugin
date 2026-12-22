@@ -23,7 +23,9 @@ import org.geysermc.geyser.api.pack.option.ResourcePackOption;
 import org.geysermc.geyser.api.util.Identifier;
 
 import java.io.IOException;
-import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -49,7 +51,8 @@ import java.util.concurrent.TimeUnit;
  *       over the same definitions (before slots, every carrier drew one tile's hologram: 2026-11-20). Per session, so
  *       changing tiles never touches Geyser's global packs.</li>
  *   <li>Sessions on skip-devices (default: Switch, which likely runs out of memory with them: 2026-12-19) get no packs and no
- *       holograms; HEL-Blueprint has the same setting and hides the carriers and markers from them.</li>
+ *       holograms, except the tiles in skip-allow-tiles, always as slim packs. HEL-Blueprint has the same settings and
+ *       hides the other carriers and markers from them.</li>
  *   <li>Sessions on slim-devices that aren't skipped get each copy's slim variant instead ({@link SlimPack}: 3 opacity
  *       textures instead of 7). It defines the same ids, so everything after the download is the same.</li>
  *   <li>When a tile's Java carrier spawns for a Bedrock player whose session loaded that tile's copy, it is sent as
@@ -85,8 +88,10 @@ public class HelBlueprintExtension implements Extension {
 
     private Properties config;
     private int poolSize = SlotPacks.DEFAULT_POOL;
-    /** Sessions that get no blueprint packs or holograms at all. */
+    /** Sessions that get no blueprint packs or holograms, except {@link #skipAllow}. */
     private DeviceRule skipRule;
+    /** The only tiles skipped sessions still get, as slim packs. */
+    private AllowedTiles skipAllow;
     private DeviceRule slimRule;
     /** Slot -> its entity definition / properties; slot -1 is the legacy plain houseofel:blueprint. Startup only. */
     private final Map<Integer, CustomEntityDefinition> defs = new ConcurrentHashMap<>();
@@ -121,6 +126,7 @@ public class HelBlueprintExtension implements Extension {
             config = readConfig();
             poolSize = SlotPacks.poolSize(config.getProperty("slot-pool-size"));
             skipRule = DeviceRule.from(config, "skip", logger()::warning);
+            skipAllow = AllowedTiles.parse(config.getProperty("skip-allow-tiles"));
             slimRule = DeviceRule.from(config, "slim", logger()::warning);
         }
     }
@@ -181,7 +187,7 @@ public class HelBlueprintExtension implements Extension {
         ActiveFile.Snapshot now = active.get();
         logger().info("Packs from " + packsDir + "; active.json at " + locateActiveFile()
                 + "; active tiles: " + (now.tiles().isEmpty() ? "none" : tileIds(now)));
-        logger().info("No blueprint holograms for " + skipRule);
+        logger().info("No blueprint holograms for " + skipRule + (skipAllow.isEmpty() ? "" : ", except " + skipAllow.ids()));
         if (slimRule.addsTo(skipRule)) {
             logger().info("Slim blueprint packs for " + slimRule + " (unless skipped)");
         }
@@ -279,13 +285,14 @@ public class HelBlueprintExtension implements Extension {
     /**
      * Optional dataFolder/config.properties: active-file=&lt;path&gt; for unusual folder layouts, and
      * slot-pool-size=&lt;n&gt; (default 32; keep it equal to HEL-Blueprint's slot-pool-size), and
-     * skip-devices / skip-players and slim-devices / slim-players ({@link DeviceRule}). Read at startup only.
+     * skip-devices / skip-players and slim-devices / slim-players ({@link DeviceRule}), and skip-allow-tiles
+     * ({@link AllowedTiles}). UTF-8, for tile names. Read at startup only.
      */
     private Properties readConfig() {
         Properties p = new Properties();
         Path file = dataFolder().resolve("config.properties");
         if (Files.isRegularFile(file)) {
-            try (InputStream in = Files.newInputStream(file)) {
+            try (Reader in = new InputStreamReader(Files.newInputStream(file), StandardCharsets.UTF_8)) {
                 p.load(in);
             } catch (IOException e) {
                 logger().warning("Could not read " + file + ": " + e.getMessage());
@@ -322,15 +329,16 @@ public class HelBlueprintExtension implements Extension {
             return;
         }
         String who = event.connection().bedrockUsername();
-        if (skipRule.applies(event.connection().platform(), who)) {
+        boolean skipped = skipRule.applies(event.connection().platform(), who);
+        if (skipped && skipAllow.isEmpty()) {
             loaded.remove(event.connection());   // nothing loaded, so onSpawn never sends them a blueprint entity
             converted.remove(event.connection());
             logger().info(who + ": on " + event.connection().platform() + ", blueprint holograms not sent");
             return;
         }
         ActiveFile.Snapshot s = active.get();
-        List<ActiveFile.Tile> withPacks = s.withPacks();
-        if (withPacks.isEmpty()) {
+        List<ActiveFile.Tile> withPacks = skipped ? skipAllow.of(s.withPacks()) : s.withPacks();
+        if (withPacks.isEmpty() && !skipped) {
             if (active.problem() != null) {
                 logger().debug(who + ": no blueprint pack (" + active.problem() + ")");
             }
@@ -339,7 +347,7 @@ public class HelBlueprintExtension implements Extension {
         Map<Integer, String> got = new ConcurrentHashMap<>();
         List<String> added = new ArrayList<>();
         long bytes = 0;
-        boolean slim = slimRule.applies(event.connection().platform(), who);
+        boolean slim = skipped || slimRule.applies(event.connection().platform(), who);
         for (ActiveFile.Tile t : withPacks) {
             if (t.slot() != null && t.slot() >= poolSize) {
                 logger().warning(t.tile() + " is in slot " + t.slot() + " but this extension only has " + poolSize
@@ -348,6 +356,10 @@ public class HelBlueprintExtension implements Extension {
             }
             Path source = packsDir.resolve(t.pack());
             Path slimFile = slim && t.slot() != null ? slimCopy(source, t.slot()) : null;
+            if (skipped && slimFile == null) {
+                logger().warning(who + ": no slim copy of " + t.tile() + ", so it isn't sent (never the full pack on skipped devices)");
+                continue;
+            }
             Path file = slimFile != null ? slimFile : t.slot() == null ? source : slotCopy(source, t.slot());
             ResourcePack pack = file == null ? null : pack(file);
             if (pack == null) {
@@ -374,7 +386,10 @@ public class HelBlueprintExtension implements Extension {
         }
         loaded.put(event.connection(), got);
         converted.remove(event.connection());
-        if (!added.isEmpty()) {
+        if (skipped) {
+            logger().info(who + ": on " + event.connection().platform() + ", only allowed blueprints sent: "
+                    + (added.isEmpty() ? "none (not active)" : String.join(", ", added)) + ", " + mib(bytes) + " MiB");
+        } else if (!added.isEmpty()) {
             logger().info(who + " (" + event.connection().platform() + "): added " + added.size()
                     + (slim ? " slim" : "") + " blueprint pack(s), " + mib(bytes) + " MiB in all: "
                     + String.join(", ", added));
@@ -423,7 +438,7 @@ public class HelBlueprintExtension implements Extension {
                         if (copy != null) {
                             pack(copy);
                         }
-                        Path slim = copy == null || !slimRule.addsTo(skipRule) ? null : slimCopy(source, t.slot());
+                        Path slim = copy == null || !(slimRule.addsTo(skipRule) || skipAllow.allows(t.tile())) ? null : slimCopy(source, t.slot());
                         if (slim != null) {
                             pack(slim);
                         }
@@ -474,8 +489,8 @@ public class HelBlueprintExtension implements Extension {
             return;
         }
         GeyserConnection conn = event.connection();
-        if (skipRule.applies(conn.platform(), conn.bedrockUsername())) {
-            return;   // HEL-Blueprint hides carriers from them; if one still comes it stays Geyser's invisible stand-in
+        if (skipRule.applies(conn.platform(), conn.bedrockUsername()) && !skipAllow.allows(tile.tile())) {
+            return;   // HEL-Blueprint hides this carrier from them; if one still comes it stays Geyser's invisible stand-in
         }
         int slot = tile.slot() == null ? -1 : tile.slot();
         Kind kind = kind(slot);
