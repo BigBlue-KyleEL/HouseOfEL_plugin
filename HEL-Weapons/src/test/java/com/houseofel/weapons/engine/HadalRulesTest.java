@@ -20,14 +20,6 @@ class HadalRulesTest {
     }
 
     @Test
-    void damage() {
-        assertEquals(3, HadalRules.impact(0, 0, 3, 4, 0.4, 9), 1e-9);
-        assertEquals(9, HadalRules.impact(1, 20, 3, 4, 0.4, 9), 1e-9, "capped");
-        assertEquals(2, HadalRules.returnStrike(0, 1.6, 2, 9), 1e-9);
-        assertEquals(9, HadalRules.returnStrike(1.6, 1.6, 2, 9), 1e-9, "max-speed slingshot = his biggest hit");
-    }
-
-    @Test
     void chainGeometry() {
         assertEquals(10, HadalRules.length(List.of(new double[]{0, 0, 0}, new double[]{6, 0, 0}, new double[]{6, 0, 4})), 1e-9);
         assertEquals(1, HadalRules.toSegment(new double[]{2, 1, 0}, new double[]{0, 0, 0}, new double[]{4, 0, 0}), 1e-9);

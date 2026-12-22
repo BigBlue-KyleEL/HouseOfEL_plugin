@@ -141,6 +141,44 @@ def swirl():
 
 
 @lru_cache(maxsize=None)
+def strand():
+    """A block of sticky strand along y, end to end the same: two threads winding round each other, lumps between."""
+    out = {}
+    for y in range(-8, 8):
+        t = 2 * math.pi * (y + .5) / 16
+        for cx, cz, r in ((.9 * math.cos(t), .9 * math.sin(t), 1.0), (-.9 * math.cos(t), -.9 * math.sin(t), .8), (0, 0, .7 + .9 * max(0, math.sin(2 * t)))):
+            for x in range(-4, 4):
+                for z in range(-4, 4):
+                    if math.hypot(x + .5 - cx, z + .5 - cz) < r:
+                        out[(x, y, z)] = "kgoo"
+    return out
+
+
+@lru_cache(maxsize=None)
+def web():
+    """Goo creeping over the ground out of the anchor: a heaped middle, ten ragged arms, lost drops."""
+    out = {}
+    for x in range(-SWIRL_R, SWIRL_R):
+        for z in range(-SWIRL_R, SWIRL_R):
+            d, a = math.hypot(x + .5, z + .5), math.atan2(z + .5, x + .5)
+            k = (a / (2 * math.pi) * 10) % 10
+            n = int(k)
+            reach = 13 + 9 * _hash(n, 4)
+            bend = .5 + .28 * math.sin(d * .35 + n * 2)
+            off = abs(k - n - bend) * 2 * math.pi / 10 * d   # px beside the arm's middle
+            wide = 2.9 * (1 - d / reach) ** .6 + .5 if d < reach else 0
+            if d < 5.5 + .8 * math.sin(a * 5) or off < wide:
+                out[(x, 0, z)] = "kgoo"
+                if d < 4 or off < wide - 1.3:
+                    out[(x, 1, z)] = "kgoo"
+                if d < 2.6:
+                    out[(x, 2, z)] = "kgoo"
+            elif d < 21 and _hash(x // 2, z // 2, 9) > .975:
+                out[(x, 0, z)] = "kgoo"
+    return out
+
+
+@lru_cache(maxsize=None)
 def soul():
     out = {}
     for x in range(-5, 5):
@@ -186,7 +224,7 @@ def ring():
 NAMES = [f"kraken_{i}" for i in range(SEGMENTS)]
 for _i in range(SEGMENTS):
     a3.SHAPES[NAMES[_i]] = lru_cache(maxsize=None)(lambda i=_i: segment(i))
-a3.SHAPES.update(kraken_goo=goo, maw_swirl=swirl, soul=soul, eclipse_ring=ring)
+a3.SHAPES.update(goo_strand=strand, maw_goo=web, kraken_goo=goo, maw_swirl=swirl, soul=soul, eclipse_ring=ring)
 
 _prev = a3.colour
 
@@ -310,7 +348,7 @@ def preview() -> Image.Image:
             im.alpha_composite(r, (int(250 + x * k - size / 2), int(px - 60 - y * k - size / 2)))
         tiles.append(im.convert("RGB"))
     rest = [a3.render("kraken_2", 60, 10, px, 40), a3.render("kraken_goo", 20, 50, px, 34), a3.render("maw_swirl", 0, 60, px, 50),
-            a3.render("soul", 25, 5, px, 18), a3.render("eclipse_ring", 20, 22, px, 46), a3.render("kraken_4", 90, 0, px, 46)]
+            a3.render("soul", 25, 5, px, 18), a3.render("eclipse_ring", 20, 22, px, 46), a3.render("maw_goo", 0, 50, px, 50)]
     out = Image.new("RGB", (px * 6, px * 2))
     for i, t in enumerate(tiles):
         out.paste(t, (px * 2 * i, 0))
@@ -320,7 +358,7 @@ def preview() -> Image.Image:
 
 
 if __name__ == "__main__":
-    for s in NAMES + ["kraken_goo", "maw_swirl", "soul", "eclipse_ring"]:
+    for s in NAMES + ["kraken_goo", "maw_swirl", "maw_goo", "goo_strand", "soul", "eclipse_ring"]:
         print(s, len(a3.SHAPES[s]()), "voxels", len(a3.rects(s)), "faces, atlas", a3.layout(s)[0], "checked", a3.check_java(s))
     for n in range(6):
         print("tentacle", n, "lands", [round(q, 2) for q in pose(n, 8)[1]], "reach", round(6 * TENTACLES[n][1], 1))

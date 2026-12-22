@@ -109,7 +109,10 @@ sealed interface FxMessage {
             // ghost Ship's Bell, Bubble Lift light lines, Big Bubble ground waves (pack 1.0.47)
             "hel_weapons:ship_bell", "hel_weapons:lift_line", "hel_weapons:ground_wave",
             // ring of breaking waves (pack 1.0.49)
-            "hel_weapons:wave_ring", "hel_weapons:wave_ring_big");
+            "hel_weapons:wave_ring", "hel_weapons:wave_ring_big",
+            // Kraken's Maw goo: over the ground, and strands by pitch (pack 1.0.51)
+            "hel_weapons:maw_goo", "hel_weapons:goo3d_0", "hel_weapons:goo3d_1", "hel_weapons:goo3d_2", "hel_weapons:goo3d_3",
+            "hel_weapons:goo3d_4", "hel_weapons:goo3d_5", "hel_weapons:goo3d_6");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;

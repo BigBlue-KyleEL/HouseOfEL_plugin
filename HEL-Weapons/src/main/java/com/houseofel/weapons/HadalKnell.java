@@ -59,12 +59,12 @@ import java.util.function.BiConsumer;
  *       first mob it meets; medium and far go through normal mobs.</li>
  *   <li>Anchor loose: holding right click pulls it in, faster the longer it's held.</li>
  *   <li>It bites into any solid block (<b>stuck</b>; visual only) the way it flew in. Pulling it then (see stuck()):
- *       taut, snap, strain, tears loose, shoots back (<b>Return Strike</b>). <b>Sneak-pull</b> hauls him to it, and he can stand on it.</li>
+ *       everything on the chain is locked for 5 s, then it tears loose, shoots back and yanks along what it hits. <b>Sneak-pull</b> hauls him to it, and he can stand on it.</li>
  *   <li>Heavy mobs (named list) act like a moving stuck anchor.</li>
  *   <li>The <b>great throw</b> (2026-12-16): a held Wrecking Swing lets the anchor go toward the cursor, up to 100 blocks;
  *       after 20 it drags him and whoever crouches by the chain along. A fleeing heavy mob past 16 blocks drags him and
- *       anyone holding the chain); holding pull overrides. Damage: Impact grows with charge and fall height, Return
- *       Strike with speed, both capped below Narashi's top burst.</li>
+ *       anyone holding the chain); holding pull overrides.</li>
+ *   <li><b>No damage</b>, none of his weapon (Kyle 2026-12-19: "fully control only"): it slows, locks, drags and throws.</li>
  *   <li>The chain <b>wraps</b> around blocks: bend points where a block cuts the line, removed when it's clear again;
  *       pulled anchors come back along the bends; snares check every segment.</li>
  *   <li>Safety: no fall damage after any drag / haul / launch; the chain snaps and the anchor recalls before dragging
@@ -80,16 +80,14 @@ import java.util.function.BiConsumer;
  */
 public final class HadalKnell implements Listener {
     public static final SkillDefinition DEFINITION = new SkillDefinition("throw_pull", "Throw & Pull",
-            Set.of(SkillTag.DAMAGE, SkillTag.CONTROL, SkillTag.UTILITY));
+            Set.of(SkillTag.CONTROL, SkillTag.UTILITY));
     public static final List<String> HEAVY_DEFAULT = List.of("RAVAGER", "IRON_GOLEM", "WARDEN", "ELDER_GUARDIAN", "WITHER", "ENDER_DRAGON");
 
     public enum State { HAND, FLYING, STUCK, LYING, HOOKED, CARRIED }
 
     public record Settings(long mediumMs, long farMs, double[] throwSpeeds, double gravity, double chain, double throwChain,
                            int rampTicks, double pullMin, double pullMax, double ripSpeed, double catchRadius,
-                           double impactBase, double impactPerCharge,
-                           double impactPerBlock, double damageCap, double strikeBase, double snareDamage, int tautTicks,
-                           int ripTicks, double crushDamage, double snareRadius, double hitRadius,
+                           int tautTicks, int lockTicks, double chainedSlow, double pullIn, double snareRadius, double hitRadius,
                            List<String> heavy, int maxBends, double teleportSnap, long recoverMs, double chargeSlow,
                            int swingTicks, double handSpeed, double outSpeed, double[] feeds, double towRange, double towFree,
                            double towStart, double towSpeed) {
@@ -101,10 +99,8 @@ public final class HadalKnell implements Listener {
                     c.getDouble("gravity", 0.07), c.getDouble("chain-length", 16), c.getDouble("throw-chain-length", 50),
                     c.getInt("pull.ramp-ticks", 50), c.getDouble("pull.min-speed", 0.12), c.getDouble("pull.max-speed", 1.15),
                     c.getDouble("pull.rip-speed", 1.5), c.getDouble("pull.catch-radius", 1.3),
-                    c.getDouble("impact.base", 3), c.getDouble("impact.per-charge", 4), c.getDouble("impact.per-block-fallen", 0.4),
-                    c.getDouble("damage-cap", 9), c.getDouble("return-strike.base", 2), c.getDouble("snare.damage", 4),
-                    (int) Math.round(c.getDouble("snare.taut-seconds", 1.3) * 20), (int) Math.round(c.getDouble("snare.rip-seconds", 1.0) * 20),
-                    c.getDouble("snare.crush-damage", 1.5), c.getDouble("snare.radius", 0.9),
+                    (int) Math.round(c.getDouble("snare.empty-seconds", 2.3) * 20), (int) Math.round(c.getDouble("snare.lock-seconds", 5) * 20),
+                    c.getDouble("snare.chained-slow", 0.5), c.getDouble("snare.pull-in", 3), c.getDouble("snare.radius", 0.9),
                     c.getDouble("hit-radius", 0.5), heavy.isEmpty() ? HEAVY_DEFAULT : heavy,
                     c.getInt("max-bends", 12), c.getDouble("teleport-snap-distance", 24), c.getLong("weight.recover-ms", 700),
                     c.getDouble("weight.charge-slowdown", 0.45), c.getInt("weight.swing-ticks", 26),
@@ -126,7 +122,7 @@ public final class HadalKnell implements Listener {
         final List<Vector> bends = new ArrayList<>();   // from the anchor's side toward Kyle
         int pullTicks;
         boolean pulling, sneakPull;
-        /** Ticks he has been pulling it while it is stuck; snapped = the line went taut and bit. */
+        /** Ticks since he began to pull it while it is stuck; snapped = the line is taut round mobs, which are locked. */
         int tense;
         boolean snapped;
         /** It tore loose and comes back on its own. */
@@ -152,7 +148,6 @@ public final class HadalKnell implements Listener {
         }
         /** The last line from its last bend to him that nothing cut. */
         Vector clearLast, clearMe;
-        final List<LivingEntity> snared = new ArrayList<>();
         final Map<UUID, Long> struck = new HashMap<>();
         UUID carrier;
         /** Where the crown points (unit), kept while it isn't moving. */
@@ -184,6 +179,7 @@ public final class HadalKnell implements Listener {
         int slot;
         /** Where the Ship's Bell pinned it (null = free to struggle). */
         Location pin;
+        boolean slowed;
 
         Held(LivingEntity mob, int slot) {
             this.mob = mob;
@@ -227,6 +223,7 @@ public final class HadalKnell implements Listener {
     private final Map<UUID, Long> tuggedAt = new HashMap<>();
     final HadalCharge marks;
     final HadalPerch perch;
+    final HadalForce force;
     /** Set by HadalMelee: is a Wrecking Swing running for this owner? (a swing flag left behind froze the anchor) */
     java.util.function.Predicate<UUID> swingRunning = id -> false;
     private final Map<UUID, Location> lastSpot = new HashMap<>();
@@ -241,7 +238,7 @@ public final class HadalKnell implements Listener {
     private final List<BiConsumer<UUID, Double>> pressure = new ArrayList<>();
     /** Kyle was moved by his own chain (drag / haul): Mooring Line holders move with him. */
     private final List<BiConsumer<Player, Vector>> moved = new ArrayList<>();
-    private long throwsCount, snares, strikes;
+    private long throwsCount, strikes;
 
     public HadalKnell(Plugin plugin, Settings settings, WeaponItems items, Sweep sweep, PlatformService platforms,
                       BubbleFx chunks, String weaponId, double viewRange) {
@@ -253,6 +250,7 @@ public final class HadalKnell implements Listener {
         this.chunks = chunks;
         this.weaponId = weaponId;
         this.viewRange = viewRange;
+        this.force = new HadalForce(plugin);
         this.perch = new HadalPerch(plugin);
         this.marks = new HadalCharge(platforms);
         this.fx = new AnchorFx(plugin, platforms, viewRange);
@@ -752,7 +750,6 @@ public final class HadalKnell implements Listener {
             if (hit == null || a.charge <= 0 || !(hit.getHitEntity() instanceof LivingEntity le) || s.heavy().contains(le.getType().name())) break;
             // a medium or far throw goes straight through normal mobs, so it can bite the wall behind a group
             a.struck.put(le.getUniqueId(), now);
-            sweep.damage(le, p, HadalRules.impact(a.charge, 0, s.impactBase(), s.impactPerCharge(), 0, s.damageCap()));
             feedPressure(a.owner, s.feeds()[0]);
             a.world.playSound(le.getLocation(), "block.chain.hit", 1f, 0.6f);
             chunks.chunks(a.world, middle(le), "abyss", 6, 0.3, 2.5, 0.09, 0.3, -7);
@@ -807,15 +804,12 @@ public final class HadalKnell implements Listener {
         return boatHooked;
     }
 
-    /** Landing / hitting: Impact damage around the spot, grows with charge and fall height. */
+    /** Landing / hitting: the thud of it. */
     private void impact(Anchor a, Player p, Vector at, LivingEntity direct) {
-        double fall = Math.max(0, a.fallFrom - at.getY());
-        double dmg = HadalRules.impact(a.charge, fall, s.impactBase(), s.impactPerCharge(), s.impactPerBlock(), s.damageCap());
         Location l = at.toLocation(a.world);
         int n = 0;
         for (Entity e : a.world.getNearbyEntities(l, 1.5, 1.5, 1.5)) {
             if (!sweep.hittable(e)) continue;
-            sweep.damage((LivingEntity) e, p, dmg);
             n++;
         }
         chunks.chunks(a.world, at, "abyss", 8 + (int) (a.charge * 8), 0.4, 3 + a.charge * 3, 0.1, 0.35, -9);
@@ -826,14 +820,12 @@ public final class HadalKnell implements Listener {
         a.world.playSound(l, "entity.generic.explode", 0.25f + (float) a.charge * 0.25f, 0.6f);
         thump.accept(l, 0.4 + 0.6 * a.charge);
         feedPressure(a.owner, s.feeds()[0] * Math.min(n, 5));
-        if (n > 0) plugin.getLogger().info("[hadal] impact " + Math.round(dmg) + " on " + n);
         landHooks.forEach(h -> h.accept(p, a));
     }
 
-    /** A pulled / slingshot anchor hits everything along its path, once per pass per mob. */
+    /** The anchor on its way back drags everything it hits about 3 blocks toward him, once per pass per mob (Kyle 2026-12-19). */
     private void returnStrike(Anchor a, Player p, Vector from, Vector dir, double len, double speed, long now) {
         if (speed <= 0.5) return;
-        double dmg = HadalRules.returnStrike(speed, s.ripSpeed(), s.strikeBase(), s.damageCap());
         Location c = from.clone().add(dir.clone().multiply(len / 2)).toLocation(a.world);
         double r = len / 2 + 1;
         for (Entity e : a.world.getNearbyEntities(c, r, r, r)) {
@@ -843,8 +835,8 @@ public final class HadalKnell implements Listener {
             Long last = a.struck.get(e.getUniqueId());
             if (last != null && now - last < 600) continue;
             a.struck.put(e.getUniqueId(), now);
-            sweep.damage((LivingEntity) e, p, dmg);
-            e.setVelocity(e.getVelocity().add(dir.clone().multiply(0.4).setY(0.25)));
+            force.drag((LivingEntity) e, p.getLocation().toVector(), s.pullIn(), 8);
+            a.world.playSound(e.getLocation(), "block.chain.hit", 1f, 0.6f);
             strikes++;
             feedPressure(a.owner, s.feeds()[1]);
             chunks.chunks(a.world, m, "abyss", 6, 0.3, 2.5, 0.09, 0.3, -7);
@@ -852,12 +844,13 @@ public final class HadalKnell implements Listener {
     }
 
     /**
-     * Stuck (Kyle 2026-12-15): he holds right click, the chain pulls taut (taut-seconds), snaps tight - damage and root
-     * for every mob it loops - strains a little longer (rip-seconds, crushing them), then the anchor tears loose and
-     * shoots back to him on its own. Sneak-pull = it stays and hauls him to it.
+     * Stuck (Kyle 2026-12-19): the moment he holds right click, everything on the chain is locked where it stands for
+     * lock-seconds, whether he keeps holding or not; then the anchor tears loose and shoots back to him through them. With
+     * nothing on the chain it only takes empty-seconds of holding. Sneak-pull = it stays and hauls him to it.
      */
     private void stuck(Anchor a, Player p, double speed, long now) {
-        if (!a.pulling) {
+        if (a.snapped) tension(a, p, now);
+        else if (!a.pulling) {
             if (a.tense > 0) release(a);
         } else if (a.sneakPull) {
             if (perch.on(a.owner)) return;
@@ -872,40 +865,30 @@ public final class HadalKnell implements Listener {
     }
 
     private void tension(Anchor a, Player p, long now) {
-        a.tense++;
+        if (a.tense++ == 0 && !a.loops.isEmpty()) grip(a, p, now);
         Location l = a.pos.toLocation(a.world);
-        if (a.tense < s.tautTicks()) {
-            if (a.tense % 7 == 1) {
-                float k = a.tense / (float) s.tautTicks();
-                a.world.playSound(p.getLocation(), "block.chain.step", 1f, 0.5f + 0.7f * k);
+        int left = (a.snapped ? s.lockTicks() : s.tautTicks()) - a.tense;
+        if (left <= 0) {
+            rip(a, p);
+            return;
+        }
+        if (left > 20) {
+            if (a.tense % 14 == 1) {
+                float k = 1 - left / (float) s.lockTicks();
+                a.world.playSound(p.getLocation(), "block.chain.step", 0.8f, 0.5f + 0.7f * k);
                 a.world.playSound(l, "block.chain.step", 1f, 0.5f + 0.7f * k);
-                a.world.playSound(p.getLocation(), "item.crossbow.loading_middle", 0.6f, 0.5f + 0.4f * k);
             }
-            return;
+        } else if (left % 4 == 0) {   // about to give
+            a.world.playSound(l, "block.heavy_core.hit", 0.9f, 1f - left * 0.02f);
+            fx.groundDust(l, 6, 0.35, 0.1);
+            chunks.chunks(a.world, a.pos, "rust", 3, 0.3, 2, 0.08, 0.35, -8);
         }
-        if (a.tense == s.tautTicks()) {
-            a.snapped = true;
-            snare(a, p, now);
-            thump.accept(p.getLocation(), 0.45);
-            return;
-        }
-        int strain = a.tense - s.tautTicks();
-        if (strain < s.ripTicks()) {
-            if (strain % 10 == 0) crush(a, p);
-            if (strain % 4 == 0) {
-                a.world.playSound(l, "block.heavy_core.hit", 0.9f, 0.5f + strain * 0.02f);
-                fx.groundDust(l, 6, 0.35, 0.1);
-                chunks.chunks(a.world, a.pos, "rust", 3, 0.3, 2, 0.08, 0.35, -8);
-            }
-            return;
-        }
-        rip(a, p);
     }
 
     /** It tears loose and comes back along the whole line, through everything the chain held. */
     private void rip(Anchor a, Player p) {
         List<Vector> path = points(a, p);
-        int held = a.snared.size();
+        int held = a.loops.size();
         release(a);
         unline(a);
         a.bends.addAll(path.subList(1, path.size() - 1));
@@ -936,7 +919,7 @@ public final class HadalKnell implements Listener {
     void catchLoops(Anchor a, Player p) {
         if (a.loops.removeIf(h -> {
             boolean gone = !h.mob.isValid() || h.mob.isDead() || h.mob.getWorld() != a.world;
-            if (gone) unpin(h);
+            if (gone) free(h);
             return gone;
         })) a.clearLast = null;
         for (int i = 1; ; i++) {   // as many as it touches (Kyle 2026-12-19: no maximum)
@@ -959,7 +942,7 @@ public final class HadalKnell implements Listener {
             insert(a, next, i);   // the next round looks from this mob on
             a.world.playSound(next.getLocation(), "block.chain.place", 0.9f, 0.8f);
         }
-        if (ticks % 10 == 0) a.loops.forEach(h -> h.mob.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 15, 1, true, false, false)));
+        a.loops.forEach(this::slow);
     }
 
     /** Puts {@code m} on the chain between its points {@code i - 1} and {@code i} (see {@link #points}). */
@@ -992,7 +975,7 @@ public final class HadalKnell implements Listener {
 
     /** Every mob on the chain is free again. */
     private void letGo(Anchor a) {
-        a.loops.forEach(HadalKnell::unpin);
+        a.loops.forEach(HadalKnell::free);
         a.loops.clear();
         a.clearLast = null;
     }
@@ -1005,7 +988,7 @@ public final class HadalKnell implements Listener {
 
     /** F with the anchor out (Kyle 2026-12-19): everything on the chain cannot move for {@code ms}. @return how many. */
     int lockAll(Anchor a, long now, long ms) {
-        a.lockedUntil = now + ms;
+        a.lockedUntil = Math.max(a.lockedUntil, now + ms);
         lock(a, now);
         return a.loops.size();
     }
@@ -1043,6 +1026,32 @@ public final class HadalKnell implements Listener {
         }
     }
 
+    private static final NamespacedKey CHAINED = new NamespacedKey(WeaponItems.NAMESPACE, "hadal_chained");
+
+    /** On the chain: half as fast (chained-slow). */
+    private void slow(Held h) {
+        if (h.slowed) return;
+        h.slowed = true;
+        for (var attribute : PIN.subList(0, 2)) {
+            var inst = h.mob.getAttribute(attribute);
+            if (inst == null) continue;
+            inst.removeModifier(CHAINED);
+            inst.addTransientModifier(new org.bukkit.attribute.AttributeModifier(CHAINED, -s.chainedSlow(),
+                    org.bukkit.attribute.AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+        }
+    }
+
+    /** Off the chain: moves as before. */
+    private static void free(Held h) {
+        unpin(h);
+        if (!h.slowed) return;
+        h.slowed = false;
+        for (var attribute : PIN.subList(0, 2)) {
+            var inst = h.mob.getAttribute(attribute);
+            if (inst != null) inst.removeModifier(CHAINED);
+        }
+    }
+
     private static void unpin(Held h) {
         if (h.pin == null) return;
         h.pin = null;
@@ -1063,49 +1072,21 @@ public final class HadalKnell implements Listener {
         }
     }
 
-    /** The chain snaps tight: everything it loops is rooted + takes the initial damage. */
-    void snare(Anchor a, Player p, long now) {
-        catchLoops(a, p);
-        a.snared.clear();
-        a.loops.forEach(h -> a.snared.add(h.mob));
-        for (LivingEntity le : a.snared) {
-            le.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, s.ripTicks() + 6, 9, true, false, false));
-            if (p != null) sweep.damage(le, p, s.snareDamage());
-            else {
-                le.setNoDamageTicks(0);
-                le.damage(s.snareDamage());
-            }
-            chunks.chunks(a.world, middle(le), "rust", 8, 0.4, 3, 0.09, 0.35, -8);
-        }
-        snares += a.snared.size();
-        if (!a.snared.isEmpty()) {
-            feedPressure(a.owner, s.feeds()[2] * a.snared.size());
-            ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.CONTROL, "snare");
-        }
+    /** The chain goes taut: everything on it is locked. */
+    void grip(Anchor a, Player p, long now) {
+        a.snapped = true;
+        lockAll(a, now, s.lockTicks() * 50L);
+        feedPressure(a.owner, s.feeds()[2] * Math.min(8, a.loops.size()));
+        ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.CONTROL, "taut");
         Location l = p == null ? a.pos.toLocation(a.world) : p.getLocation();
         a.world.playSound(l, "block.chain.hit", 1.4f, 0.5f);
         a.world.playSound(l, "item.crossbow.shoot", 1f, 0.5f);
         a.world.playSound(a.pos.toLocation(a.world), "block.anvil.place", 0.7f, 1.2f);
-    }
-
-    private void crush(Anchor a, Player p) {
-        for (LivingEntity le : a.snared) {
-            if (!le.isValid() || le.isDead()) continue;
-            if (p != null) sweep.damage(le, p, s.crushDamage());
-            else {
-                le.setNoDamageTicks(0);
-                le.damage(s.crushDamage());
-            }
-            Vector in = a.pos.clone().subtract(le.getLocation().toVector()).setY(0);
-            if (in.lengthSquared() > 1) le.setVelocity(in.normalize().multiply(0.15));
-            chunks.chunks(a.world, le.getLocation().add(0, 1, 0).toVector(), "abyss", 3, 0.3, 1.2, 0.08, 0.25, -5);
-        }
-        if (!a.snared.isEmpty()) feedPressure(a.owner, 2);
+        thump.accept(l, 0.45);
+        plugin.getLogger().info("[hadal] taut: " + a.loops.size() + " locked");
     }
 
     void release(Anchor a) {
-        for (LivingEntity le : a.snared) if (le.isValid()) le.removePotionEffect(PotionEffectType.SLOWNESS);
-        a.snared.clear();
         a.tense = 0;
         a.snapped = false;
     }
@@ -1130,11 +1111,11 @@ public final class HadalKnell implements Listener {
         }
         a.pos = e.getLocation().add(0, e.getHeight() / 2, 0).toVector();
         if (a.heavy) {
-            if (!a.pulling) {
+            if (!a.pulling && !a.snapped) {
                 if (a.tense > 0) release(a);
                 return;
             }
-            if (a.sneakPull) haul(a, p, a.pos, speed);
+            if (a.sneakPull && !a.snapped) haul(a, p, a.pos, speed);
             else {
                 if (!a.holds(a.hooked)) a.loops.add(0, new Held(a.hooked, 0));   // the one it is in takes the snap too
                 tension(a, p, now);
@@ -1418,7 +1399,7 @@ public final class HadalKnell implements Listener {
         List<Vector> pts = points(a, p);
         pts.set(0, ring);
         if (p != null) pts.set(pts.size() - 1, fist(p));
-        double slack = a.tow ? a.towPull ? 0 : 0.25 : a.state == State.FLYING ? a.returning ? 0 : 0.4
+        double slack = a.snapped ? 0 : a.tow ? a.towPull ? 0 : 0.25 : a.state == State.FLYING ? a.returning ? 0 : 0.4
                 : a.tense > 0 ? Math.max(0, 1 - a.tense / (double) s.tautTicks()) : a.pulling || a.swinging ? 0 : 1;
         List<AnchorFx.Loop> loops = new ArrayList<>();
         for (Held h : a.loops) {
@@ -1436,21 +1417,13 @@ public final class HadalKnell implements Listener {
 
     // ------------------------------------------------------------------ test helpers
 
-    /** duet-test: an anchor of {@code owner} stuck at {@code at} (owner offline: snares use plain damage). */
+    /** duet-test: an anchor of {@code owner} stuck at {@code at} (owner offline). */
     Anchor testStuck(UUID owner, World w, Vector at) {
         Anchor a = new Anchor(owner);
         a.world = w;
         a.pos = at.clone();
         a.state = State.STUCK;
         return a;
-    }
-
-    void crushTest(Anchor a) {
-        crush(a, null);
-    }
-
-    long snares() {
-        return snares;
     }
 
     public void clear() {

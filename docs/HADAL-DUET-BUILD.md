@@ -193,3 +193,18 @@ The anchor's and chain's held geometry files still say format 1.12.0, so Bedrock
 |---|---|
 | Bell's wave lower and a bit transparent | Half as high (`TALL_BELL` / `WaveFx.BELL`), alpha 190 -> 115. The Maw slam keeps its high wave (`wave_ring_big`), same alpha. |
 | No maximum of chained mobs | `max-loops` is gone. Self-test `hadal-many`: 20 at once. |
+
+## Control only, 2026-12-22 (Kyle's note of 2026-12-19) - pack 1.0.51
+"I want to be fully control only type. No damage." Nothing of the weapon calls damage any more (throw, landing, return, taut,
+Heavy Bash, Wrecking Swing, great throw, Maw slam, Tide Call); the old damage settings are gone from the config.
+
+| Kyle's note | Done |
+|---|---|
+| Chained mobs 50% slower | `chained-slow` (attribute, replaces Slowness II). |
+| Holding right click locks them 5 s at once, then the anchor returns | `grip()` / `tension()`; runs on when he lets go. Nothing on the chain: 2.3 s of holding, as before. |
+| Mobs the returning anchor hits come about 3 blocks toward him | `HadalForce.drag`: measured 3.0 in `hadal-pull`. |
+| F the same | Unchanged. |
+| Maw: the sticky fluid out of the anchor, pulling mobs in | `maw_goo` creeps out over the ground, a strand (`goo_strand` / `goo3d_*`) sticks to each of the nearest 14; undertow 0.14 -> 0.2. |
+| Slam: no damage, everyone airborne 2 s | `HadalForce.airborne`: 3 blocks up, lands without fall damage. |
+
+Pressure fills from the same moments as before (hits still count, they just don't hurt); a taut chain counts at most 8 mobs.

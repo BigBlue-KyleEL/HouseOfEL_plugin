@@ -27,7 +27,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Hadal Knell's left click (context-sensitive, kit 2026-10-12) and Ballast (2026-10-13):
+ * Hadal Knell's left click (context-sensitive, kit 2026-10-12) and Ballast (2026-10-13). It throws mobs back and never hurts
+ * them (Kyle 2026-12-19):
  * <ul>
  *   <li><b>Heavy Bash</b> (anchor in hand): a slow, heavy close-range hit in front of him. Kyle 2026-12-14 "should be slow
  *       because it is heavy": it lands windup-ticks after the click, when the swing comes down, and shakes the ground.</li>
@@ -41,21 +42,19 @@ import java.util.UUID;
 public final class HadalMelee implements Listener {
     private static final NamespacedKey BALLAST = new NamespacedKey(WeaponItems.NAMESPACE, "ballast");
 
-    public record Settings(double bashDamage, double bashReach, double bashArc, long bashCooldownMs, double bashKnockback,
-                           double swingRadius, int swingTicks, double swingDamage, double swingKnockback, long swingCooldownMs,
-                           boolean ballast, double ballastReduction, int bashWindup, double feed, int spinTicks, double spinRadius,
-                           double spinDamage) {
+    public record Settings(double bashReach, double bashArc, long bashCooldownMs, double bashKnockback,
+                           double swingRadius, int swingTicks, double swingKnockback, long swingCooldownMs,
+                           boolean ballast, double ballastReduction, int bashWindup, double feed, int spinTicks, double spinRadius) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
-            return new Settings(c.getDouble("heavy-bash.damage", 9), c.getDouble("heavy-bash.reach", 4),
+            return new Settings(c.getDouble("heavy-bash.reach", 4),
                     c.getDouble("heavy-bash.arc-degrees", 120), c.getLong("heavy-bash.cooldown-ms", 1500),
                     c.getDouble("heavy-bash.knockback", 1.2), c.getDouble("wrecking-swing.radius", 5),
-                    c.getInt("wrecking-swing.ticks", 26), c.getDouble("wrecking-swing.damage", 7),
+                    c.getInt("wrecking-swing.ticks", 26),
                     c.getDouble("wrecking-swing.knockback", 0.9), c.getLong("wrecking-swing.cooldown-ms", 3300),
                     c.getBoolean("ballast.enabled", true), c.getDouble("ballast.damage-reduction", 0.15),
                     c.getInt("heavy-bash.windup-ticks", 9), c.getDouble("pressure-per-hit", 5),
-                    (int) Math.round(c.getDouble("wrecking-swing.hold-seconds", 3) * 20), c.getDouble("wrecking-swing.hold-radius", 6.5),
-                    c.getDouble("wrecking-swing.hold-damage", 4));
+                    (int) Math.round(c.getDouble("wrecking-swing.hold-seconds", 3) * 20), c.getDouble("wrecking-swing.hold-radius", 6.5));
         }
     }
 
@@ -108,7 +107,6 @@ public final class HadalMelee implements Listener {
         int n = 0;
         for (LivingEntity m : sweep.targets(p, s.bashReach(), s.bashArc())) {
             if (n++ < 5) hadal.feedPressure(p.getUniqueId(), s.feed());
-            sweep.damage(m, p, s.bashDamage());
             m.setVelocity(m.getVelocity().add(f.clone().multiply(s.bashKnockback()).setY(0.4)));
             fx.chunks(m.getWorld(), m.getLocation().add(0, 1, 0).toVector(), "abyss", 8, 0.3, 2.5, 0.1, 0.3, -8);
         }
@@ -203,7 +201,6 @@ public final class HadalMelee implements Listener {
             if (sw.t % 6 == 0 && !sw.down) p.getWorld().playSound(a.pos.toLocation(a.world), "entity.player.attack.sweep", 0.8f, 0.4f);
             for (Entity m : a.world.getNearbyEntities(a.pos.toLocation(a.world), 1.6, 1.6, 1.6)) {
                 if (!sweep.hittable(m) || !sw.hit.add(m.getUniqueId())) continue;
-                sweep.damage((LivingEntity) m, p, sw.spinning ? s.spinDamage() : sw.spent ? s.swingDamage() * 0.5 : s.swingDamage());
                 if (sw.hit.size() <= 5) hadal.feedPressure(p.getUniqueId(), s.feed());
                 Vector out = m.getLocation().toVector().subtract(c).setY(0);
                 if (out.lengthSquared() > 1e-4) m.setVelocity(out.normalize().multiply(s.swingKnockback()).setY(0.4));

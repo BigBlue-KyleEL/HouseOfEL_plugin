@@ -266,6 +266,28 @@ public final class AnchorFx {
             trimPieces(ringPieces, m);
         }
 
+        /** Kraken's Maw: sticky strands from {@code from} to every point of {@code to}, stretching as they need. */
+        public void strands(World w, Vector from, List<Vector> to) {
+            int n = 0, m = 0;
+            for (Vector end : to) {
+                Vector d = end.clone().subtract(from);
+                double len = d.length();
+                if (len < 0.4) continue;
+                d.multiply(1 / len);
+                if (link(links, n, from.clone().add(end).multiply(0.5).toLocation(w), "hel_weapons:fx/goo_strand", turned(d, 1.1, len))) n++;
+                int k = (int) Math.max(1, Math.ceil(len / 2.6));
+                Vector up = d.getY() < 0 ? d.clone().multiply(-1) : d;
+                int step = (int) Math.round(Math.toDegrees(Math.asin(Math.min(1, up.getY()))) / 15);
+                for (int q = 0; q < k; q++) {
+                    Location at = from.clone().add(d.clone().multiply((q + 0.5) * len / k)).toLocation(w);
+                    at.setYaw(step == 6 ? 0 : VoidFx.yaw(up));
+                    if (piece(pieces, m, at, "hel_weapons:goo3d_" + step, len / k / 2)) m++;
+                }
+            }
+            trim(links, n);
+            trimPieces(pieces, m);
+        }
+
         private boolean link(List<ItemDisplay> list, int n, Location at, String model, Transformation t) {
             if (!at.isChunkLoaded()) return false;
             List<Player> j = viewers(at, false);

@@ -12,20 +12,21 @@ final class HadalChecks {
     private HadalChecks() {
     }
 
-    /** Snare: a husk on the chain line is rooted + damaged when the line snaps taut; one off the line isn't; crush hurts. */
+    /** Taut: a husk on the chain line is caught, half as fast, then locked; one off the line isn't. Nothing hurts. */
     static void snare(NarashiTest.Ctx ctx, HadalKnell hadal) {
         LivingEntity on = ctx.mob(EntityType.HUSK, 4, 0, 0), off = ctx.mob(EntityType.HUSK, 4, 0, 5);
         HadalKnell.Anchor a = hadal.testStuck(UUID.randomUUID(), ctx.at.getWorld(), ctx.at.toVector().add(new Vector(0, 1, 0)));
         a.bends.add(ctx.at.toVector().add(new Vector(8, 1, 0)));   // the line: anchor -> 8 blocks east
         double hp = on.getHealth();
-        hadal.snare(a, null, System.currentTimeMillis());
-        ctx.check(a.snared.contains(on) && !a.snared.contains(off), "husk on the line snared, the one 5 blocks off not");
-        ctx.check(on.getHealth() < hp && on.hasPotionEffect(PotionEffectType.SLOWNESS), "snare: initial damage + rooted");
-        double hp2 = on.getHealth();
-        ctx.later(2, () -> {
-            hadal.crushTest(a);
-            ctx.check(on.getHealth() < hp2, "tension: crush damage");
-        });
+        var speed = on.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED);
+        double plain = speed.getValue();
+        hadal.catchLoops(a, null);
+        ctx.check(a.holds(on) && !a.holds(off), "husk on the line caught, the one 5 blocks off not");
+        ctx.check(Math.abs(speed.getValue() / plain - 0.5) < 0.01, "on the chain: half as fast");
+        hadal.grip(a, null, System.currentTimeMillis());
+        ctx.check(speed.getValue() == 0 && on.getHealth() == hp, "taut: locked, not hurt");
+        hadal.unline(a);
+        ctx.check(Math.abs(speed.getValue() - plain) < 1e-6, "off the chain: as fast as before");
     }
 
     /** The heavy item in both forms (2026-12-15), and the 3D anchor turned crown first along its flight. */
@@ -54,7 +55,7 @@ final class HadalChecks {
                 "Ship's Bell calls hostile mobs, not animals or villagers");
     }
 
-    /** Kraken's Maw: Pressure fills to full from role actions; the whirlpool drags a husk inward; the crash hits it. */
+    /** Kraken's Maw: Pressure fills to full from role actions; the whirlpool drags a husk inward; the slam lifts it for 2 s; no damage. */
     static void maw(NarashiTest.Ctx ctx, KrakensMaw maw) {
         UUID kyle = UUID.randomUUID();
         for (int i = 0; i < 12; i++) maw.feed(kyle, 10);
@@ -72,8 +73,19 @@ final class HadalChecks {
                 + BigBubble.round(d0) + " -> " + BigBubble.round(husk.getLocation().distance(ctx.at)) + ")"));
         double hp = husk.getHealth();
         ctx.later(maw.settings().ms() / 50 + 5, () -> {
-            ctx.check(!maw.maws.containsKey(kyle) && husk.getHealth() < hp, "ended with the crash hitting it");
-            floor.forEach(b -> b.setType(org.bukkit.Material.AIR, false));
+            ctx.check(!maw.maws.containsKey(kyle), "ended with the slam");
+            int[] up = {0};
+            double[] top = {0};
+            for (int i = 1; i <= 60; i++) ctx.later(i, () -> {
+                double y = husk.getLocation().getY() - ctx.at.getY();
+                if (y > 0.3) up[0]++;
+                top[0] = Math.max(top[0], y);
+            });
+            ctx.later(62, () -> {
+                ctx.check(up[0] >= 30 && up[0] <= 44 && top[0] > 2, "slam: airborne for " + up[0] / 20.0 + " s, up to " + BigBubble.round(top[0]) + " blocks");
+                ctx.check(husk.isValid() && husk.getHealth() == hp, "and nothing of it hurt");
+                floor.forEach(b -> b.setType(org.bukkit.Material.AIR, false));
+            });
         });
     }
 
@@ -84,13 +96,6 @@ final class HadalChecks {
             d.setTarget(bait);
             ctx.check(fear.keepAway(ctx.at) == 1 && d.getTarget() == null, "drowned near him dropped its target and backs off");
         });
-    }
-
-    static void tide(NarashiTest.Ctx ctx, TideCall tide) {
-        LivingEntity husk = ctx.mob(EntityType.HUSK, 1, 0, 0);
-        double hp = husk.getHealth();
-        ctx.check(tide.strike(ctx.at, null) == 1 && husk.getHealth() < hp, "landing strike: lightning effect + a small trickle");
-        ctx.check(husk.getFireTicks() <= 0, "no fire from it");
     }
 
     static void skip(NarashiTest.Ctx ctx, HadalKnell hadal, SkippingStone stone) {

@@ -290,10 +290,13 @@ hadal:
     throw-chain-length: 50      # the farthest a thrown anchor gets (Kyle 2026-12-16)
     pull: {ramp-ticks: 50, min-speed: 0.12, max-speed: 1.15, rip-speed: 1.5, catch-radius: 1.3}   # rip-speed: torn loose from a wall / the ground
     tow: {range: 100, free-blocks: 20, start-speed: 0.95, speed: 1.9}   # the great throw (held left click, anchor out): blocks it flies, how far before it drags him, blocks a tick
-    impact: {base: 3, per-charge: 4, per-block-fallen: 0.4}
-    return-strike: {base: 2}    # up to damage-cap at full speed
-    damage-cap: 9               # below Narashi's top burst (Big Bubble explosion 10)
-    snare: {taut-seconds: 1.3, damage: 4, rip-seconds: 1.0, crush-damage: 1.5, radius: 0.9}   # hold on a stuck anchor: taut, snap (damage), strain (crush), tears loose
+    # Kyle 2026-12-19: control only, his weapon never does damage
+    snare:                      # mobs on the chain
+      radius: 0.9
+      chained-slow: 0.5         # this much slower while on it
+      lock-seconds: 5           # holding right click locks them at once for this long, then the anchor comes back
+      pull-in: 3                # blocks each mob the returning anchor hits is dragged toward him
+      empty-seconds: 2.3        # nothing on the chain: hold this long to tear it loose
     pressure: {impact: 4, return-strike: 4, snare: 10}   # Pressure per mob hit
     hit-radius: 0.5
     heavy: [RAVAGER, IRON_GOLEM, WARDEN, ELDER_GUARDIAN, WITHER, ENDER_DRAGON]   # act as a moving stuck anchor
@@ -306,29 +309,28 @@ hadal:
     tug-speed: 0.8              # Kyle pulling while a teammate carries it yanks them to him
     carrier-throw-speed: 1.2
   melee:                        # left click: Heavy Bash (in hand) / Wrecking Swing (anchor out); Ballast passive
-    heavy-bash: {damage: 9, reach: 4, arc-degrees: 120, cooldown-ms: 1500, knockback: 1.2, windup-ticks: 9}   # lands when the swing comes down
-    wrecking-swing: {radius: 5, ticks: 26, damage: 7, knockback: 1.1, cooldown-ms: 3300, hold-seconds: 3, hold-radius: 6.5, hold-damage: 4}   # hold-*: left click held: spins until full, then the great throw
+    heavy-bash: {reach: 4, arc-degrees: 120, cooldown-ms: 1500, knockback: 1.2, windup-ticks: 9}   # lands when the swing comes down
+    wrecking-swing: {radius: 5, ticks: 26, knockback: 1.1, cooldown-ms: 3300, hold-seconds: 3, hold-radius: 6.5}   # hold-*: left click held: spins until full, then the great throw
     pressure-per-hit: 5         # per mob, up to 5 a swing
     ballast: {enabled: true, damage-reduction: 0.15}   # anchor in hand: knockback immunity + 15% less damage
   f-key:                        # F: Ship's Bell (anchor in hand: planted at his feet first); sneak + F = Kraken's Maw
     breakwater: {radius: 14, damage-reduction: 0.3}   # the protection round the tolling bell and round him
     ships-bell: {range: 100, taunt-seconds: 16, cooldown-ms: 30000, lock-seconds: 5, speed-bonus: 0.5, max-mobs: 80}   # lock: chained mobs can't move; every hostile mob in range runs to the anchor while it tolls (16 s, baked into the Bedrock bell)
   krakens-maw:                  # big moment: sneak + F at full Pressure
-    pressure:                   # snare 10 a mob, every hit 4-5 a mob, hook 5, Ship's Bell 5, crush 2, 2 x damage soaked behind Breakwater
+    pressure:                   # snare 10 a mob, every hit 4-5 a mob, hook 5, Ship's Bell 5, 2 x damage soaked round the bell
       max: 100
       idle-seconds: 15          # nothing fed it this long: it drains
       drain-per-second: 2
     seconds: 8                  # the tentacles' lash is baked into the Bedrock pack at 8 s
     radius: 10
-    undertow: 0.14              # inward pull a tick (with a swirl), + Slowness II
+    undertow: 0.2               # inward pull a tick (with a swirl), + Slowness II
     ally-damage-reduction: 0.3  # players inside (Breakwater's)
-    crash: {damage: 9, radius: 10}
+    crash: {radius: 10, airborne-seconds: 2, airborne-height: 3}   # the slam: every enemy up in the air
   # ---- hidden features (Kyle, 2026-10-13) ----
   drowned-fear: {enabled: true, radius: 10}   # Drowned keep their distance while he carries the anchor
   tide-call:                    # thunderstorm: lightning (effect only) strikes the held anchor; a max-charge throw's landing calls one down
     enabled: true
     held-strike-chance-per-second: 0.03   # out in the open, anchor in hand; no damage to him
-    landing-damage: 2           # the small trickle at a max-charge landing
   skipping-stone: {enabled: true, max-skips: 4, min-speed: 0.5, max-pitch: 20}   # low tap throws (aim within 20 degrees of level) skip on water
   anchor-boat: {enabled: true, speed: 0.25}   # throw the anchor into water, jump on, W / S to sail, sneak off
 

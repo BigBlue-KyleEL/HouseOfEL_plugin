@@ -94,30 +94,34 @@ final class HadalSim {
         }
     }
 
-    /** Kyle's notes 7, 8, 10: through a group into the wall, hold: taut, snap, tears loose, comes back through them. */
+    /**
+     * 2026-12-19: through a group into the wall; right click locks everything on the chain for 5 s, even when he lets go;
+     * then the anchor comes back and drags each of them about 3 blocks toward him. Nothing hurts.
+     */
     static void pull(NarashiTest.Ctx ctx, HadalKnell hadal) {
-        play(ctx, hadal, 200, s -> {
+        play(ctx, hadal, 240, s -> {
             s.wall();
-            LivingEntity a = ctx.mob(EntityType.HUSK, 3, 0, 0.3), b = ctx.mob(EntityType.HUSK, 5, 0, -0.3);
-            for (LivingEntity m : List.of(a, b)) {
-                m.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(200);
-                m.setHealth(200);
-            }
+            LivingEntity a = ctx.mobAi(EntityType.HUSK, 5.5, 0, 0.3), b = ctx.mobAi(EntityType.HUSK, 6.5, 0, -0.3);
             s.launch(1.3, 0.5);
             ctx.later(14, () -> {
                 ctx.check(s.a.state == HadalKnell.State.STUCK, "medium throw went through two husks into the wall behind (" + s.a.state + ")");
                 ctx.check(s.a.loops.size() == 2, "chain runs round both husks (" + s.a.loops.size() + ")");
                 ctx.check(Math.abs(s.a.face.getX()) > 0.9, "stuck the way it flew in");
-                double hp = a.getHealth();
                 s.a.testPull = true;
-                ctx.later(22, () -> ctx.check(a.getHealth() == hp && s.a.state == HadalKnell.State.STUCK, "pulling taut: nothing yet"));
-                ctx.later(32, () -> ctx.check(a.getHealth() < hp && b.getHealth() < hp && s.a.snapped, "snap: both looped husks hurt"));
-                ctx.later(45, () -> {
-                    double hp2 = a.getHealth();
-                    ctx.later(25, () -> {
-                        ctx.check(s.a.state == HadalKnell.State.HAND, "tore loose and came back to his hand (" + s.a.state + ")");
-                        ctx.check(a.getHealth() < hp2, "hit them again on the way back");
-                    });
+                ctx.later(4, () -> s.a.testPull = false);
+                Location[] at = new Location[2];
+                ctx.later(3, () -> {
+                    at[0] = a.getLocation();
+                    at[1] = b.getLocation();
+                });
+                ctx.later(90, () -> ctx.check(s.a.state == HadalKnell.State.STUCK && a.getLocation().distance(at[0]) < 0.3
+                        && b.getLocation().distance(at[1]) < 0.3, "still locked after 4.5 s, although he let go"));
+                ctx.later(120, () -> {
+                    Vector me = s.p.getLocation().toVector();
+                    double da = at[0].toVector().distance(me) - a.getLocation().toVector().distance(me), db = at[1].toVector().distance(me) - b.getLocation().toVector().distance(me);
+                    ctx.check(s.a.state == HadalKnell.State.HAND, "then it came back to his hand (" + s.a.state + ")");
+                    ctx.check(da > 2 && da < 4.5 && db > 2 && db < 4.5, "and dragged them " + BigBubble.round(da) + " and " + BigBubble.round(db) + " blocks toward him");
+                    ctx.check(a.getHealth() == a.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue(), "not hurt");
                 });
             });
         });

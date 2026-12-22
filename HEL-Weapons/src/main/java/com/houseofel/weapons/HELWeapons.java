@@ -329,10 +329,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 had == null ? 10 : had.getDouble("drowned-fear.radius", 10), items, HADAL_KNELL);
         pm.registerEvents(drownedFear, this);
         narashiTest.add("drowned-fear", ctx -> HadalChecks.drowned(ctx, drownedFear));
-        TideCall tideCall = new TideCall(this, had == null || had.getBoolean("tide-call.enabled", true),
+        new TideCall(this, had == null || had.getBoolean("tide-call.enabled", true),
                 had == null ? 0.03 : had.getDouble("tide-call.held-strike-chance-per-second", 0.03),
-                had == null ? 2 : had.getDouble("tide-call.landing-damage", 2), hadal, sweep);
-        narashiTest.add("tide-call", ctx -> HadalChecks.tide(ctx, tideCall));
+                hadal);
         SkippingStone skippingStone = new SkippingStone(had == null || had.getBoolean("skipping-stone.enabled", true),
                 had == null ? 4 : had.getInt("skipping-stone.max-skips", 4), had == null ? 0.5 : had.getDouble("skipping-stone.min-speed", 0.5),
                 had == null ? 20 : had.getDouble("skipping-stone.max-pitch", 20), hadal, bubbleFx);

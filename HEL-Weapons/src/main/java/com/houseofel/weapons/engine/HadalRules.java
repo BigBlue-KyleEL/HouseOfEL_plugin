@@ -26,17 +26,6 @@ public final class HadalRules {
         return min + (max - min) * t;
     }
 
-    /** Impact: grows with charge and fall height, capped (below Narashi's top burst). */
-    public static double impact(double charge, double fall, double base, double perCharge, double perBlock, double cap) {
-        return Math.min(cap, base + perCharge * Math.max(0, charge) + perBlock * Math.max(0, fall));
-    }
-
-    /** Return Strike: grows with pull / flight speed, capped. */
-    public static double returnStrike(double speed, double maxSpeed, double base, double cap) {
-        double t = maxSpeed <= 0 ? 0 : Math.max(0, Math.min(1, speed / maxSpeed));
-        return base + (cap - base) * t;
-    }
-
     /** Length of a chain through points {x, y, z} in order (anchor, bends..., Kyle). */
     public static double length(List<double[]> points) {
         double sum = 0;
