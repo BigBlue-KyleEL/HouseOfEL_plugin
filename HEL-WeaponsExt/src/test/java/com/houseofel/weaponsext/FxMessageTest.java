@@ -41,7 +41,7 @@ class FxMessageTest {
             }
         }
         assertNull(FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:pact_link_7")));
-        assertEquals(121, FxMessage.ENTITIES.size(), "12 slash/smear + 12 Pact link + 6 crescent entities + gold dust + 6 Narashi 3D bubbles + 2 rift tears + 12 void bolts + ducky aura + 6 ducky bolts + 8 anchor poses + 2 leeks + 8 chains + dome + leviathan + wind cubes + pinwheel + 6 kraken + swirl + soul + eclipse ring + bell + lift line + ground wave + 2 wave rings + 20 goo + 6 long kraken + maw core");
+        assertEquals(117, FxMessage.ENTITIES.size(), "12 slash/smear + 12 Pact link + 6 crescent entities + gold dust + 6 Narashi 3D bubbles + 2 rift tears + 12 void bolts + ducky aura + 6 ducky bolts + 8 anchor poses + 2 leeks + 8 chains + dome + leviathan + wind cubes + pinwheel + 6 kraken + swirl + soul + eclipse ring + bell + lift line + ground wave + 2 wave rings + 20 goo + 2 more kraken + maw core");
         assertEquals(FxMessage.ENTITIES.size(), new java.util.HashSet<>(FxMessage.ENTITIES).size());
     }
 

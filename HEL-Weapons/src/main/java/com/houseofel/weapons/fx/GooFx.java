@@ -22,7 +22,7 @@ import java.util.List;
  */
 public final class GooFx {
     /** An arm shoots out in SHOOT s, begins to haul after HAUL_AFTER s at HAUL blocks a second in heaves of BEAT s. */
-    private static final double SHOOT = 0.4, HAUL_AFTER = 0.6, HAUL = 0.625, BEAT = 1.6;
+    private static final double SHOOT = 0.4, HAUL_AFTER = 0.6, HAUL = 0.9375, BEAT = 1.4;
     /** This close to the anchor they are held. */
     public static final double NEAR = 1.8;
     private static final int LONGEST = 20;

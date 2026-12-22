@@ -4,19 +4,19 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * How the tentacles of Kraken's Maw move, six in the inner ring and six long ones further out (Kyle 2026-12-19 / 22): each rises at its own time, hangs over in an arch and
+ * How the tentacles of Kraken's Maw move, eight in all (Kyle 2026-12-22), spread evenly: four nearer ones and four long ones
+ * further out between them: each rises at its own time, hangs over in an arch and
  * sways, all rear back together and lash into the middle at {@link #SECONDS}, then sink. The same formula and numbers as
  * tools/weapons/make_maw3d.py (kraken_bones), which bakes it into the Bedrock entities: change both together.
  */
 public final class KrakenPose {
-    public static final int TENTACLES = 12, SHORT = 6;
+    public static final int TENTACLES = 8, SHORT = 4;
     /** The lash lands; everything is gone at {@link #END}. */
     public static final double SECONDS = 8, END = 9.5;
     private static final double RISE = 1.3, BACK = 6.75, WHIP = 7.72;
     /** Start (s), blocks a piece, two phases (degrees). */
-    private static final double[][] T = {{1.2, 1.60, 0, 40}, {2.6, 1.30, 130, 200}, {1.8, 1.75, 250, 310}, {3.4, 1.40, 60, 100},
-            {2.2, 1.60, 190, 10}, {4.0, 1.25, 310, 260},
-            {1.6, 1.85, 90, 20}, {3.0, 1.75, 220, 150}, {2.3, 1.90, 10, 280}, {3.7, 1.70, 160, 60}, {2.7, 1.80, 280, 330}, {4.3, 1.75, 40, 190}};
+    private static final double[][] T = {{1.2, 1.60, 0, 40}, {2.6, 1.40, 130, 200}, {1.8, 1.75, 250, 310}, {3.4, 1.50, 60, 100},
+            {3.0, 1.85, 90, 20}, {1.5, 1.75, 220, 150}, {3.8, 1.90, 10, 280}, {2.2, 1.80, 160, 60}};
     private static final double[][] REST = {{-8, 6, 22, 34, 42, 40}, {-8, 2, 8, 14, 18, 20, 22, 22, 20, 16}},
             SWAY = {{3, 4, 6, 8, 10, 12}, {2, 3, 3, 4, 5, 6, 7, 8, 9, 10}},
             REAR = {{-20, -15, -11, -8, -4, 0}, {-14, -10, -8, -6, -6, -5, -4, -3, -2, 0}},
@@ -53,7 +53,7 @@ public final class KrakenPose {
     }
 
     public static double angle(int n) {
-        return Math.toRadians(n * 60 + (n % 2 == 0 ? -7 : 9) + 30 * kind(n));
+        return Math.toRadians(n % SHORT * 90 + 45 * kind(n));
     }
 
     /** Tentacle {@code n} at {@code t} seconds, the middle lying along ({@code dx}, {@code dz}) from its foot. */

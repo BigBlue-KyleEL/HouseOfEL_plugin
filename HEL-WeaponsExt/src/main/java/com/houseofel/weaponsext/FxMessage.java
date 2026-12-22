@@ -116,7 +116,7 @@ sealed interface FxMessage {
             // the Maw twice as wide: longer arms, outer tentacles, inner whirl (pack 1.0.53)
             "hel_weapons:goo_arm_11", "hel_weapons:goo_arm_12", "hel_weapons:goo_arm_13", "hel_weapons:goo_arm_14", "hel_weapons:goo_arm_15",
             "hel_weapons:goo_arm_16", "hel_weapons:goo_arm_17", "hel_weapons:goo_arm_18", "hel_weapons:goo_arm_19", "hel_weapons:goo_arm_20",
-            "hel_weapons:kraken_6", "hel_weapons:kraken_7", "hel_weapons:kraken_8", "hel_weapons:kraken_9", "hel_weapons:kraken_10", "hel_weapons:kraken_11",
+            "hel_weapons:kraken_6", "hel_weapons:kraken_7",
             "hel_weapons:maw_core");
 
     static FxMessage parse(Map<String, Object> m) {

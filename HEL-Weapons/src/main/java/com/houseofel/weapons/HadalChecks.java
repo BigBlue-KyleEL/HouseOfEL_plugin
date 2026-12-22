@@ -79,7 +79,7 @@ final class HadalChecks {
         });
         ctx.later(50, () -> {
             double d = husk.getLocation().distance(ctx.at);
-            ctx.check(d < d0 - 0.7 && d > 3, "hauled in slowly (" + BigBubble.round(d0) + " -> " + BigBubble.round(d) + " after 2.5 s)");
+            ctx.check(d < d0 - 1.2 && d > 2.2, "hauled in (" + BigBubble.round(d0) + " -> " + BigBubble.round(d) + " after 2.5 s)");
         });
         ctx.later(140, () -> ctx.check(husk.getLocation().distance(ctx.at) < 2.4, "at the middle before the slam (" + BigBubble.round(husk.getLocation().distance(ctx.at)) + ")"));
         double hp = husk.getHealth();

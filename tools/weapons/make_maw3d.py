@@ -335,15 +335,15 @@ a3.colour = colour
 MAW_SECONDS = 8                                          # krakens-maw.seconds; the whip lands exactly then
 RISE, BACK, WHIP = 1.3, 6.75, 7.72                       # seconds: rising takes; rears back from; lashes from
 #            start, blocks a piece, two phases (degrees)
-TENTACLES = [(1.2, 1.60, 0, 40), (2.6, 1.30, 130, 200), (1.8, 1.75, 250, 310), (3.4, 1.40, 60, 100), (2.2, 1.60, 190, 10), (4.0, 1.25, 310, 260)]
+TENTACLES = [(1.2, 1.60, 0, 40), (2.6, 1.40, 130, 200), (1.8, 1.75, 250, 310), (3.4, 1.50, 60, 100)]
 SWAY = [3, 4, 6, 8, 10, 12]
 REAR = [-20, -15, -11, -8, -4, 0]
 HIT = [60, 16, 12, 8, 4, 2]
 SWAY_L = [2, 3, 3, 4, 5, 6, 7, 8, 9, 10]
 REAR_L = [-14, -10, -8, -6, -6, -5, -4, -3, -2, 0]
 HIT_L = [58, 12, 9, 7, 5, 4, 3, 2, 1, 1]
-SHORT = len(TENTACLES)                                   # the first six are the inner ring
-TENTACLES += [(1.6, 1.85, 90, 20), (3.0, 1.75, 220, 150), (2.3, 1.90, 10, 280), (3.7, 1.70, 160, 60), (2.7, 1.80, 280, 330), (4.3, 1.75, 40, 190)]
+SHORT = len(TENTACLES)                                   # the nearer four; the long ones stand between them (Kyle 2026-12-22: 8 in all, spread evenly)
+TENTACLES += [(3.0, 1.85, 90, 20), (1.5, 1.75, 220, 150), (3.8, 1.90, 10, 280), (2.2, 1.80, 160, 60)]
 
 
 def _kind(n: int):
@@ -368,7 +368,7 @@ def kraken_bones(n: int) -> dict:
 
 
 # ---- goo arms (= fx/GooFx.java + HadalGoo.java): shoot out in SHOOT s, then haul the mob in, in heaves, down to NEAR blocks
-SHOOT, HAUL_AFTER, HAUL, BEAT, NEAR = .4, .6, .625, 1.6, 1.8
+SHOOT, HAUL_AFTER, HAUL, BEAT, NEAR = .4, .6, .9375, 1.4, 1.8
 ARM_BLOCKS = range(2, 21)                                      # one entity for each distance (blocks) a mob is caught at
 
 

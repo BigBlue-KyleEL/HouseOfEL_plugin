@@ -227,3 +227,9 @@ formula (`GooFx.pulled` = `make_maw3d.goo_arm`): change both together.
 
 Java draws item displays turned round (180 degrees): `MawFx.FRONT` turns models with a front back (tentacles, wave crests,
 goo coils). `krakens-maw` and `hadal-maw-recall` reach across the test area: `all` skips them, run them by name.
+
+## 2026-12-22, evening - pack 1.0.54
+| Kyle's note | Done |
+|---|---|
+| Too many tentacles: 8 in all, spread evenly | 4 nearer + 4 long ones, alternating, one every 45 degrees. |
+| Goo pull at 3/4 of the original speed | 0.9375 blocks a second (first 1.25, then 0.625); about 6.9 blocks in 8 s. |
