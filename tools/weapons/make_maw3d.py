@@ -141,40 +141,59 @@ def swirl():
 
 
 @lru_cache(maxsize=None)
-def strand():
-    """A block of sticky strand along y, end to end the same: two threads winding round each other, lumps between."""
+def goo_piece(k: int):
+    """A stretch of goo arm along z (16 px, a px over at both ends): lumpy, sagging, drops hanging off it on threads."""
     out = {}
-    for y in range(-8, 8):
-        t = 2 * math.pi * (y + .5) / 16
-        for cx, cz, r in ((.9 * math.cos(t), .9 * math.sin(t), 1.0), (-.9 * math.cos(t), -.9 * math.sin(t), .8), (0, 0, .7 + .9 * max(0, math.sin(2 * t)))):
-            for x in range(-4, 4):
-                for z in range(-4, 4):
-                    if math.hypot(x + .5 - cx, z + .5 - cz) < r:
-                        out[(x, y, z)] = "kgoo"
+    for z in range(-9, 9):
+        fat = 2.1 + .75 * math.sin((z + 4 * k) * .8) + .5 * math.sin(z * 1.9 + k * 2)
+        cx, cy = .5 * math.sin(z * .55 + k * 2), .45 * math.sin(z * .8 + k)
+        for x in range(-5, 5):
+            for y in range(-5, 5):
+                d = math.hypot(x + .5 - cx, (y + .5 - cy) * (.85 if y < 0 else 1.1))
+                if d < fat:
+                    out[(x, y, z)] = "gslime"
+    for i in range(3):                                   # threads with a drop at the end
+        z, x = -6 + 5 * i + (k + i) % 2, -1 + (i + k) % 3
+        n = 4 + int(6 * _hash(i, k, 7))
+        for q in range(n):
+            out.setdefault((x, -2 - q, z), "gslime")
+        for dx in (0, 1):
+            for dz in (0, 1):
+                for dy in (0, 1):
+                    out.setdefault((x + dx - 1, -2 - n - dy, z + dz), "gslime")
     return out
 
 
 @lru_cache(maxsize=None)
-def web():
-    """Goo creeping over the ground out of the anchor: a heaped middle, ten ragged arms, lost drops."""
+def goo_grip():
+    """Goo wrapped round whatever is caught (radius 8 px, standing): two thick coils, webbing between, drips, a fist of it
+    on top where the arm comes in from +z."""
     out = {}
-    for x in range(-SWIRL_R, SWIRL_R):
-        for z in range(-SWIRL_R, SWIRL_R):
+    for x in range(-13, 13):
+        for z in range(-13, 13):
             d, a = math.hypot(x + .5, z + .5), math.atan2(z + .5, x + .5)
-            k = (a / (2 * math.pi) * 10) % 10
-            n = int(k)
-            reach = 13 + 9 * _hash(n, 4)
-            bend = .5 + .28 * math.sin(d * .35 + n * 2)
-            off = abs(k - n - bend) * 2 * math.pi / 10 * d   # px beside the arm's middle
-            wide = 2.9 * (1 - d / reach) ** .6 + .5 if d < reach else 0
-            if d < 5.5 + .8 * math.sin(a * 5) or off < wide:
-                out[(x, 0, z)] = "kgoo"
-                if d < 4 or off < wide - 1.3:
-                    out[(x, 1, z)] = "kgoo"
-                if d < 2.6:
-                    out[(x, 2, z)] = "kgoo"
-            elif d < 21 and _hash(x // 2, z // 2, 9) > .975:
-                out[(x, 0, z)] = "kgoo"
+            for y in range(-12, 10):
+                c1, c2 = 3.5 + 1.8 * math.sin(a), -3.5 + 1.8 * math.sin(a + 2.2)
+                coil = min(math.hypot(d - 9, (y + .5 - c) * .9) - .5 * math.sin(a * 5 + c) for c in (c1, c2)) < 2.0
+                net = 8 < d < 9.3 and c2 < y < c1 and a3.noise(x, y * .6, z, 1.8) > .62
+                drip = 8.2 < d < 9.9 and c2 - 7 * _hash(int(a * 4), 3) < y < c2 and _hash(int((a + 4) * 5), 8) > .6
+                fist = math.dist((x + .5, (y + .5) * 1.1, z + .5), (0, 4, 10)) < 3.6
+                if coil or net or drip or fist:
+                    out[(x, y, z)] = "gslime"
+    return out
+
+
+@lru_cache(maxsize=None)
+def goo_heart():
+    """The boiling heap round the anchor the arms come out of."""
+    out = {}
+    lumps = [(0, 0, 0, 9.5)] + [(8.5 * math.cos(i * 1.05), 0, 8.5 * math.sin(i * 1.05), 3.6 + 2.2 * _hash(i, 2)) for i in range(6)] \
+        + [(4 * math.cos(i * 2.1 + .5), 6, 4 * math.sin(i * 2.1 + .5), 2.8 + 1.2 * _hash(i, 5)) for i in range(3)]
+    for x in range(-16, 16):
+        for z in range(-16, 16):
+            for y in range(0, 12):
+                if any(math.dist((x + .5, (y + .5) * 1.25, z + .5), (cx, cy, cz)) < q for cx, cy, cz, q in lumps):
+                    out[(x, y, z)] = "gslime"
     return out
 
 
@@ -224,14 +243,14 @@ def ring():
 NAMES = [f"kraken_{i}" for i in range(SEGMENTS)]
 for _i in range(SEGMENTS):
     a3.SHAPES[NAMES[_i]] = lru_cache(maxsize=None)(lambda i=_i: segment(i))
-a3.SHAPES.update(goo_strand=strand, maw_goo=web, kraken_goo=goo, maw_swirl=swirl, soul=soul, eclipse_ring=ring)
+a3.SHAPES.update(goo_piece_0=lambda: goo_piece(0), goo_piece_1=lambda: goo_piece(1), goo_grip=goo_grip, goo_heart=goo_heart, kraken_goo=goo, maw_swirl=swirl, soul=soul, eclipse_ring=ring)
 
 _prev = a3.colour
 
 
 def colour(vox, key, normal):
     part = vox[key]
-    if part not in ("kskin", "kscale", "kgoo", "water", "wdeep", "wfoam", "soul", "seye", "void", "vcube"):
+    if part not in ("kskin", "kscale", "kgoo", "gslime", "water", "wdeep", "wfoam", "soul", "seye", "void", "vcube"):
         return _prev(vox, key, normal)
     x, y, z = key
     n = lambda sc, o=0: a3.noise(x, y, z + o, sc)
@@ -249,6 +268,16 @@ def colour(vox, key, normal):
         if normal == "up" and grain > .955:
             return TEAL
         return GOO_SHINE if shine > .97 and grain > .45 else a3._pick(GOO, .1 + .8 * (shine - .25))
+    if part == "gslime":                                 # black, wet: light lies on top of every bulge
+        above = (x, y + 1, z) not in vox
+        gloss = a3.noise(x * 1.3, y, z * 1.3, 2.1)
+        if above and gloss > .60:
+            return GOO_SHINE if grain > .45 else (96, 112, 134)
+        if grain > .972:
+            return TEAL
+        if above or gloss > .70:
+            return (44, 50, 70)
+        return a3._pick([(5, 5, 11), (12, 13, 23), (24, 27, 42)], .15 + .55 * gloss + .25 * edge)
     if part == "wdeep":
         return WATER[0]
     if part == "wfoam":
@@ -290,6 +319,48 @@ def kraken_bones(n: int) -> dict:
         bones[f"k{i}"] = {"rotation": [f"({idle} * (1 - {w}) + {REAR[i]} * {w}) * (1 - {h}) + {HIT[i]} * {h}", 0,
                                        f"{round(SWAY[i] * .8, 1)} * math.sin(80 * {t} + {p2 - 40 * i}) * (1 - {w})"]}
     return bones
+
+
+# ---- goo arms (= fx/GooFx.java + HadalGoo.java): shoot out in SHOOT s, then haul the mob in, in heaves, down to NEAR blocks
+SHOOT, HAUL_AFTER, HAUL, BEAT, NEAR, ARM_PIECES = .4, .6, 1.25, 1.2, 1.8, 6
+ARM_BLOCKS = range(2, 11)                                      # one entity for each distance (blocks) a mob is caught at
+
+
+def goo_arm(blocks: int) -> dict:
+    """Bones p0..p5 (pieces along the arch) and grip, everything out of one Molang length: front = -z."""
+    t = "q.life_time"
+    tau = f"math.max(0, {t} - {HAUL_AFTER})"
+    pulled = f"{HAUL} * ({tau} - {round(.7 * BEAT / (2 * math.pi), 4)} * math.sin({tau} * {round(360 / BEAT, 2)}))"
+    L = f"(math.clamp({t} / {SHOOT}, 0.02, 1) * math.max({NEAR}, {blocks} - {pulled}))"
+    # y over the ground (blocks) at u along the arm: from the heap up in an arch down to the mob's chest, writhing
+    rise = f"(0.45 + 0.1 * {L} + 0.12 * math.sin({t} * 200))"
+    y = lambda u: f"(0.8 + {round(4 * u * (1 - u), 4)} * {rise} + {round(.10 * math.sin(math.pi * u), 3)} * math.sin({t} * 330 + {round(u * 500)}))"
+    bones, n = {}, ARM_PIECES
+    for i in range(n):
+        u, a, b = (i + .5) / n, i / n, (i + 1) / n
+        thick = round(1.45 - 1.1 * u + .95 * u * u, 3)   # fat at the heap, drawn thin on the way, fat again at the mob
+        bones[f"p{i}"] = {
+            "position": [f"{round(1.6 * math.sin(math.pi * u), 2)} * math.sin({t} * 150 + {round(u * 300)})", f"16 * {y(u)}", f"-16 * {round(u, 4)} * {L}"],
+            "rotation": [f"-math.atan2({y(b)} - {y(a)}, {L} / {n})", 0, 0],   # + would lower its front
+            "scale": [thick, thick, f"{L} / {n} * 1.12"]}
+    bones["grip"] = {"position": [0, 14, f"-16 * {L}"], "rotation": [0, f"6 * math.sin({t} * 260)", 0],
+                     "scale": [f"math.clamp(({t} - {SHOOT}) / 0.15, 0, 1)"] * 3}
+    return bones
+
+
+def goo_arm_geometry(ident: str):
+    names = ["goo_piece_0", "goo_piece_1", "goo_grip"]
+    size = max(a3.layout(s)[0] for s in names)
+    atlas = Image.new("RGBA", (size * 3, size), (0, 0, 0, 0))
+    cubes = []
+    for i, s in enumerate(names):
+        atlas.paste(a3.texture(s), (size * i, 0))
+        c = a3.bedrock_geometry(s, "x")["minecraft:geometry"][0]["bones"][0]["cubes"]
+        cubes.append([{**q, "uv": {f: {**v, "uv": [v["uv"][0] + size * i, v["uv"][1]]} for f, v in q["uv"].items()}} for q in c])
+    bones = [{"name": f"p{i}", "pivot": [0, 0, 0], "cubes": cubes[i % 2]} for i in range(ARM_PIECES)] + [{"name": "grip", "pivot": [0, 0, 0], "cubes": cubes[2]}]
+    return {"format_version": "1.12.0", "minecraft:geometry": [{
+        "description": {"identifier": ident, "texture_width": atlas.width, "texture_height": atlas.height,
+                        "visible_bounds_width": 24, "visible_bounds_height": 8, "visible_bounds_offset": [0, 1, 0]}, "bones": bones}]}, atlas
 
 
 def kraken_geometry(ident: str):
@@ -348,8 +419,8 @@ def preview() -> Image.Image:
             im.alpha_composite(r, (int(250 + x * k - size / 2), int(px - 60 - y * k - size / 2)))
         tiles.append(im.convert("RGB"))
     rest = [a3.render("kraken_2", 60, 10, px, 40), a3.render("kraken_goo", 20, 50, px, 34), a3.render("maw_swirl", 0, 60, px, 50),
-            a3.render("soul", 25, 5, px, 18), a3.render("eclipse_ring", 20, 22, px, 46), a3.render("maw_goo", 0, 50, px, 50)]
-    out = Image.new("RGB", (px * 6, px * 2))
+            a3.render("soul", 25, 5, px, 18), a3.render("eclipse_ring", 20, 22, px, 46), a3.render("goo_heart", 20, 30, px, 40), a3.render("goo_grip", 20, 15, px, 36), a3.render("goo_piece_0", 60, 8, px, 24)]
+    out = Image.new("RGB", (px * 8, px * 2))
     for i, t in enumerate(tiles):
         out.paste(t, (px * 2 * i, 0))
     for i, t in enumerate(rest):
@@ -358,7 +429,7 @@ def preview() -> Image.Image:
 
 
 if __name__ == "__main__":
-    for s in NAMES + ["kraken_goo", "maw_swirl", "maw_goo", "goo_strand", "soul", "eclipse_ring"]:
+    for s in NAMES + ["kraken_goo", "maw_swirl", "goo_piece_0", "goo_piece_1", "goo_grip", "goo_heart", "soul", "eclipse_ring"]:
         print(s, len(a3.SHAPES[s]()), "voxels", len(a3.rects(s)), "faces, atlas", a3.layout(s)[0], "checked", a3.check_java(s))
     for n in range(6):
         print("tentacle", n, "lands", [round(q, 2) for q in pose(n, 8)[1]], "reach", round(6 * TENTACLES[n][1], 1))

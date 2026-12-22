@@ -13,13 +13,12 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Kraken's Maw (Kyle 2026-12-19, in this order): water circles in toward the anchor while black goo creeps out of it and
- * its strands stick to every enemy ({@link #stick}); tentacles dripping with black goo
+ * Kraken's Maw (Kyle 2026-12-19, in this order): water circles in toward the anchor (its black goo arms: {@link GooFx});
+ * tentacles dripping with black goo
  * rise round the edge at their own times and heights; at the end they all lash into the middle as the damage lands. Art:
  * tools/weapons/make_maw3d.py. Java: item displays posed by {@link KrakenPose}; Bedrock: entities that run the same
  * motion by themselves, so they only need spawning at the start.
@@ -37,11 +36,7 @@ public final class MawFx {
     private final ItemDisplay[][] pieces = new ItemDisplay[KrakenPose.TENTACLES][];
     private final ItemDisplay[] goo = new ItemDisplay[KrakenPose.TENTACLES];
     private final int[] gooAge = new int[KrakenPose.TENTACLES];
-    private ItemDisplay swirl, core, web;
-    private final AnchorFx.Drawn strands;
-    /** Since when (tick) each enemy is stuck: the strand shoots out to it first. */
-    private final java.util.Map<java.util.UUID, Integer> stuck = new java.util.HashMap<>();
-    private static final int MAX_STRANDS = 14, SHOOT = 8;
+    private ItemDisplay swirl, core;
     private int t;
 
     MawFx(AnchorFx fx, BubbleFx chunks, Plugin plugin, Location at, double radius) {
@@ -49,7 +44,6 @@ public final class MawFx {
         this.chunks = chunks;
         this.plugin = plugin;
         this.at = ground(at, 8);
-        this.strands = fx.drawn();
         this.scale = (float) (radius / (23 / 16.0));   // the swirl model is 23 px in radius
         for (int n = 0; n < foot.length; n++) {
             double a = KrakenPose.angle(n), r = KrakenPose.reach(n);
@@ -71,22 +65,6 @@ public final class MawFx {
         return l;
     }
 
-    /** The goo holds these: a strand from the anchor to each of the nearest ones. */
-    public void stick(List<org.bukkit.entity.LivingEntity> held) {
-        Vector from = at.toVector().add(new Vector(0, 0.7, 0));
-        held.sort(Comparator.comparingDouble((org.bukkit.entity.LivingEntity e) -> e.getLocation().distanceSquared(at)));
-        List<Vector> to = new ArrayList<>();
-        for (var e : held.subList(0, Math.min(MAX_STRANDS, held.size()))) {
-            int since = stuck.computeIfAbsent(e.getUniqueId(), k -> {
-                at.getWorld().playSound(e.getLocation(), "entity.slime.attack", 1f, 0.5f);
-                return t;
-            });
-            Vector end = e.getLocation().toVector().add(new Vector(0, e.getHeight() * 0.45, 0));
-            to.add(from.clone().add(end.subtract(from).multiply(Math.min(1, (t - since + 2) / (double) SHOOT))));
-        }
-        strands.strands(at.getWorld(), from, to);
-    }
-
     /** Every tick. @return false once it is over. */
     public boolean tick() {
         double now = t / 20.0;
@@ -97,7 +75,6 @@ public final class MawFx {
         List<Player> j = fx.viewers(at, false), b = fx.viewers(at, true);
         if (t == 0 && !b.isEmpty() && WeaponFxEvent.listened()) {
             bedrock.add(fx.carrier(at.clone().add(0, 0.02, 0), "hel_weapons:maw_swirl", scale, b));
-            bedrock.add(fx.carrier(at.clone().add(0, 0.05, 0), "hel_weapons:maw_goo", scale * 0.8, b));
             for (int n = 0; n < foot.length; n++) {
                 Location l = foot[n].clone();
                 l.setYaw(VoidFx.yaw(at.toVector().subtract(l.toVector())));
@@ -111,21 +88,21 @@ public final class MawFx {
         return true;
     }
 
+    /** The top of the ground under the Maw. */
+    public Location ground() {
+        return at.clone();
+    }
+
     private void java(double now) {
         boolean over = now >= KrakenPose.SECONDS;
         if (swirl == null) {
             if (over) return;
             swirl = spawn(at.clone().add(0, 0.02, 0), "maw_swirl", new Vector3f(0.1f, 0.1f, 0.1f));
             core = spawn(at.clone().add(0, 0.12, 0), "maw_swirl", new Vector3f(0.1f, 0.1f, 0.1f));
-            web = spawn(at.clone().add(0, 0.05, 0), "maw_goo", new Vector3f(0.1f, 0.1f, 0.1f));
         } else if (t % TURN_TICKS == 1) {
             float k = over ? 0.02f : 1, a = (float) Math.toRadians(3.5 * (t + TURN_TICKS));
             move(swirl, new Vector3f(), new Quaternionf().rotateY(a), new Vector3f(scale * k, scale * 0.2f * k, scale * k), TURN_TICKS);
             move(core, new Vector3f(), new Quaternionf().rotateY(a * 1.86f), new Vector3f(scale * 0.45f * k, scale * 0.2f * k, scale * 0.45f * k), TURN_TICKS);
-        }
-        if (web != null && t % TURN_TICKS == 1) {   // it creeps out for 2 s, then heaves
-            float k = over ? 0.02f : 0.8f * scale * (float) Math.min(1, (t + TURN_TICKS) / 40.0) * (t / TURN_TICKS % 2 == 0 ? 1.05f : 0.95f);
-            move(web, new Vector3f(), new Quaternionf(), new Vector3f(k, 0.35f * scale * (over ? 0.02f : 1), k), TURN_TICKS);
         }
         boolean lash = now > 6.65 && now < 8.1;
         int every = lash ? 2 : POSE_TICKS;   // few packets while they only sway
@@ -185,7 +162,6 @@ public final class MawFx {
      * along every one of them, a big wave breaks outward, deep sounds.
      */
     private void slam() {
-        strands.remove();
         var w = at.getWorld();
         w.playSound(at, "item.mace.smash_ground_heavy", 4f, 0.5f);
         w.playSound(at, "entity.generic.explode", 3f, 0.5f);
@@ -238,7 +214,6 @@ public final class MawFx {
     }
 
     public void remove() {
-        strands.remove();
         java.forEach(Entity::remove);
         java.clear();
         bedrock.forEach(AnchorFx::endCarrier);

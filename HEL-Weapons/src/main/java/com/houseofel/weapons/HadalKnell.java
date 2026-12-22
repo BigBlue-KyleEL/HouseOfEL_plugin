@@ -224,6 +224,8 @@ public final class HadalKnell implements Listener {
     final HadalCharge marks;
     final HadalPerch perch;
     final HadalForce force;
+    /** Held by something else (Kraken's Maw's goo): neither chained nor hooked nor dragged by the anchor. */
+    java.util.function.Predicate<Entity> taken = e -> false;
     /** Set by HadalMelee: is a Wrecking Swing running for this owner? (a swing flag left behind froze the anchor) */
     java.util.function.Predicate<UUID> swingRunning = id -> false;
     private final Map<UUID, Location> lastSpot = new HashMap<>();
@@ -746,7 +748,7 @@ public final class HadalKnell implements Listener {
         while (true) {
             hit = a.world.rayTrace(from, dir, len, FluidCollisionMode.NEVER, true, s.hitRadius(),
                     e -> !e.getUniqueId().equals(a.owner) && !a.returning && !a.struck.containsKey(e.getUniqueId())
-                            && (sweep.hittable(e) || e instanceof Boat));
+                            && (sweep.hittable(e) && !taken.test(e) || e instanceof Boat));
             if (hit == null || a.charge <= 0 || !(hit.getHitEntity() instanceof LivingEntity le) || s.heavy().contains(le.getType().name())) break;
             // a medium or far throw goes straight through normal mobs, so it can bite the wall behind a group
             a.struck.put(le.getUniqueId(), now);
@@ -835,7 +837,7 @@ public final class HadalKnell implements Listener {
             Long last = a.struck.get(e.getUniqueId());
             if (last != null && now - last < 600) continue;
             a.struck.put(e.getUniqueId(), now);
-            force.drag((LivingEntity) e, p.getLocation().toVector(), s.pullIn(), 8);
+            if (!taken.test(e)) force.drag((LivingEntity) e, p.getLocation().toVector(), s.pullIn(), 8);
             a.world.playSound(e.getLocation(), "block.chain.hit", 1f, 0.6f);
             strikes++;
             feedPressure(a.owner, s.feeds()[1]);
@@ -913,12 +915,12 @@ public final class HadalKnell implements Listener {
 
     /**
      * Any mob the line touches is caught: from then on the chain runs round it and never lets go, wherever he walks
-     * (Kyle 2026-12-19: it used to drop a mob 4.5 blocks off the straight line). Only its death, the anchor coming out
-     * or the rip frees it.
+     * (Kyle 2026-12-19: it used to drop a mob 4.5 blocks off the straight line). Only its death, the anchor coming out,
+     * the rip or Kraken's Maw (its goo takes over) frees it.
      */
     void catchLoops(Anchor a, Player p) {
         if (a.loops.removeIf(h -> {
-            boolean gone = !h.mob.isValid() || h.mob.isDead() || h.mob.getWorld() != a.world;
+            boolean gone = !h.mob.isValid() || h.mob.isDead() || h.mob.getWorld() != a.world || taken.test(h.mob);
             if (gone) free(h);
             return gone;
         })) a.clearLast = null;
@@ -929,7 +931,7 @@ public final class HadalKnell implements Listener {
             double r = A.distance(B) / 2 + 1.5, first = Double.MAX_VALUE;
             LivingEntity next = null;
             for (Entity e : a.world.getNearbyEntities(A.clone().add(B).multiply(0.5).toLocation(a.world), r, r, r)) {
-                if (!sweep.hittable(e) || a.holds(e) || e.equals(a.hooked)) continue;
+                if (!sweep.hittable(e) || a.holds(e) || e.equals(a.hooked) || taken.test(e)) continue;
                 Vector m = middle(e);
                 if (HadalRules.toSegment(xyz(m), xyz(A), xyz(B)) > s.snareRadius() + e.getWidth() / 2) continue;
                 double along = m.subtract(A).dot(d);

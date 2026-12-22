@@ -55,8 +55,8 @@ final class HadalChecks {
                 "Ship's Bell calls hostile mobs, not animals or villagers");
     }
 
-    /** Kraken's Maw: Pressure fills to full from role actions; the whirlpool drags a husk inward; the slam lifts it for 2 s; no damage. */
-    static void maw(NarashiTest.Ctx ctx, KrakensMaw maw) {
+    /** Kraken's Maw: Pressure fills to full from role actions; a goo arm grabs a husk and hauls it in, the chain can't have it; the slam lifts it for 2 s; no damage. */
+    static void maw(NarashiTest.Ctx ctx, KrakensMaw maw, HadalKnell hadal) {
         UUID kyle = UUID.randomUUID();
         for (int i = 0; i < 12; i++) maw.feed(kyle, 10);
         ctx.check(maw.pressure.get(kyle) == maw.settings().max(), "Pressure fills to full and stops there");
@@ -69,8 +69,19 @@ final class HadalChecks {
         maw.start(kyle, ctx.at);
         ctx.check(maw.pressure.get(kyle) == 0, "Pressure spent on the Maw");
         double d0 = husk.getLocation().distance(ctx.at);
-        ctx.later(30, () -> ctx.check(husk.getLocation().distance(ctx.at) < d0 - 1, "undertow dragged it in ("
-                + BigBubble.round(d0) + " -> " + BigBubble.round(husk.getLocation().distance(ctx.at)) + ")"));
+        ctx.later(12, () -> {
+            var speed = husk.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED);
+            ctx.check(maw.covers(husk) && speed.getValue() == 0 && husk.getLocation().distance(ctx.at) > d0 - 0.8, "a goo arm holds it fast, not yet pulled in");
+            HadalKnell.Anchor a = hadal.testStuck(UUID.randomUUID(), ctx.at.getWorld(), ctx.at.toVector().add(new Vector(0, 1, 0)));
+            a.bends.add(ctx.at.toVector().add(new Vector(8, 1, 0)));
+            hadal.catchLoops(a, null);
+            ctx.check(!a.holds(husk), "the chain can't take it from the goo");
+        });
+        ctx.later(50, () -> {
+            double d = husk.getLocation().distance(ctx.at);
+            ctx.check(d < d0 - 1 && d > 2, "hauled in slowly (" + BigBubble.round(d0) + " -> " + BigBubble.round(d) + " after 2.5 s)");
+        });
+        ctx.later(140, () -> ctx.check(husk.getLocation().distance(ctx.at) < 2.4, "at the anchor before the slam (" + BigBubble.round(husk.getLocation().distance(ctx.at)) + ")"));
         double hp = husk.getHealth();
         ctx.later(maw.settings().ms() / 50 + 5, () -> {
             ctx.check(!maw.maws.containsKey(kyle), "ended with the slam");

@@ -19,8 +19,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
@@ -33,20 +31,20 @@ import java.util.UUID;
  * Hadal Knell's big moment, <b>Kraken's Maw</b>, and its <b>Pressure</b> meter (decided 2026-10-13). Pressure fills by
  * doing the role (locks, hooks, Ship's Bell, damage soaked round the bell), not raw damage; it drains when
  * nothing fed it for a while; shown as a boss bar (he's on Java). Full = Maw ready; trigger <b>sneak + F</b> in either
- * anchor state: the anchor (where it is, or planted at his feet) becomes a whirlpool for 8 s - undertow drags enemies
- * inward and slows their escape, players inside get Breakwater's damage reduction, he keeps fighting - and it ends with
- * the slam, which throws every enemy into the air for 2 s. No damage (Kyle 2026-12-19: control only). Looks
- * ({@link MawFx}): water circles in, black goo creeps out of the anchor and its strands stick to every enemy and drag it in,
- * goo-dripping tentacles rise round the edge one by one, and at the end they all lash into the middle.
+ * anchor state: the anchor (where it is, or planted at his feet) becomes a whirlpool for 8 s.
+ * Arms of black goo shoot out of it, wrap round every enemy in range, hold it fast and haul it in ({@link HadalGoo}; his
+ * chain can take nothing in there meanwhile). Players inside take less damage, he keeps fighting. Goo-dripping tentacles
+ * rise round the edge ({@link MawFx}) and at the end lash into the middle: the slam throws every enemy into the air for
+ * 2 s. No damage (Kyle 2026-12-19: control only).
  */
 public final class KrakensMaw implements Listener {
-    public record Settings(double max, long idleMs, double drainPerSecond, long ms, double radius, double pull,
+    public record Settings(double max, long idleMs, double drainPerSecond, long ms, double radius,
                            double reduction, double crashRadius, double airHeight, int airTicks) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getDouble("pressure.max", 100), Math.round(c.getDouble("pressure.idle-seconds", 15) * 1000),
                     c.getDouble("pressure.drain-per-second", 2), Math.round(c.getDouble("seconds", 8) * 1000),
-                    c.getDouble("radius", 10), c.getDouble("undertow", 0.2), c.getDouble("ally-damage-reduction", 0.3),
+                    c.getDouble("radius", 10), c.getDouble("ally-damage-reduction", 0.3),
                     c.getDouble("crash.radius", 10),
                     c.getDouble("crash.airborne-height", 3), (int) Math.round(c.getDouble("crash.airborne-seconds", 2) * 20));
         }
@@ -57,6 +55,7 @@ public final class KrakensMaw implements Listener {
         long until;
         int t;
         MawFx fx;
+        HadalGoo goo;
     }
 
     private final Plugin plugin;
@@ -87,6 +86,7 @@ public final class KrakensMaw implements Listener {
         this.viewRange = viewRange;
         hadal.onPressure(this::feed);
         shield.onSneakF(this::trigger);
+        hadal.taken = this::covers;
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
@@ -137,6 +137,7 @@ public final class KrakensMaw implements Listener {
         maws.put(owner, m);
         m.fx = hadal.fx().maw(fx, m.at, s.radius());
         drawn.add(m.fx);
+        m.goo = new HadalGoo(m.fx.ground(), s.radius(), sweep, hadal.fx().goo(fx, m.fx.ground()));
         at.getWorld().playSound(at, "entity.elder_guardian.curse", 0.8f, 0.6f);
         at.getWorld().playSound(at, "block.conduit.ambient", 1f, 0.5f);
         plugin.getLogger().info("[kraken] Kraken's Maw at " + at.toVector().toBlockVector());
@@ -156,7 +157,7 @@ public final class KrakensMaw implements Listener {
                 crash(m);
                 continue;
             }
-            if (m.t % 2 == 0) m.fx.stick(undertow(m));
+            m.goo.tick();
             if (m.t % 6 == 0) BedrockFx.particleVars(m.at.clone().add(0, 0.2, 0), "hel_weapons:maw_swirl", viewRange, Map.of("r", s.radius()));
         }
         for (var it = pressure.entrySet().iterator(); it.hasNext(); ) {   // drain when idle
@@ -169,20 +170,10 @@ public final class KrakensMaw implements Listener {
         if (ticks % 5 == 0) bars();
     }
 
-    /** Drags everything in. @return what the goo holds. */
-    private List<LivingEntity> undertow(Maw m) {
-        double r = s.radius();
-        List<LivingEntity> held = new ArrayList<>();
-        for (Entity e : m.at.getWorld().getNearbyEntities(m.at, r, r, r)) {
-            if (!sweep.hittable(e) || e.getLocation().distanceSquared(m.at) > r * r) continue;
-            held.add((LivingEntity) e);
-            Vector in = m.at.toVector().subtract(e.getLocation().toVector()).setY(0);
-            if (in.lengthSquared() < 1) continue;
-            Vector side = new Vector(-in.getZ(), 0, in.getX()).normalize().multiply(0.05);   // a swirl, not a straight pull
-            e.setVelocity(in.normalize().multiply(s.pull()).add(side).setY(Math.min(e.getVelocity().getY(), 0.05)));
-            ((LivingEntity) e).addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 10, 1, true, false, false));
-        }
-        return held;
+    /** In an open Maw: the goo's, so his chain can't take it (Kyle 2026-12-22). */
+    boolean covers(Entity e) {
+        for (Maw m : maws.values()) if (m.goo.covers(e)) return true;
+        return false;
     }
 
     /** Players inside a Maw take less damage (Breakwater's reduction). */
@@ -199,6 +190,7 @@ public final class KrakensMaw implements Listener {
 
     /** The slam: every enemy goes up. @return how many. */
     int crash(Maw m) {
+        m.goo.end();
         slam.accept(m.at);
         fx.chunks(m.at.getWorld(), m.at.toVector().add(new Vector(0, 1, 0)), "abyss", 24, 0.6, 7, 0.13, 0.45, -5);
         m.at.getWorld().playSound(m.at, "entity.generic.explode", 1f, 0.6f);
@@ -245,6 +237,7 @@ public final class KrakensMaw implements Listener {
     public void clear() {
         bars.values().forEach(BossBar::removeAll);
         bars.clear();
+        maws.values().forEach(m -> m.goo.end());
         maws.clear();
         drawn.forEach(MawFx::remove);
         drawn.clear();

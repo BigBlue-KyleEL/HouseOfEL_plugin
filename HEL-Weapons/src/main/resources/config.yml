@@ -323,7 +323,6 @@ hadal:
       drain-per-second: 2
     seconds: 8                  # the tentacles' lash is baked into the Bedrock pack at 8 s
     radius: 10
-    undertow: 0.2               # inward pull a tick (with a swirl), + Slowness II
     ally-damage-reduction: 0.3  # players inside (Breakwater's)
     crash: {radius: 10, airborne-seconds: 2, airborne-height: 3}   # the slam: every enemy up in the air
   # ---- hidden features (Kyle, 2026-10-13) ----

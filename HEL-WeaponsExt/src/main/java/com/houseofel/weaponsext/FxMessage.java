@@ -110,9 +110,9 @@ sealed interface FxMessage {
             "hel_weapons:ship_bell", "hel_weapons:lift_line", "hel_weapons:ground_wave",
             // ring of breaking waves (pack 1.0.49)
             "hel_weapons:wave_ring", "hel_weapons:wave_ring_big",
-            // Kraken's Maw goo: over the ground, and strands by pitch (pack 1.0.51)
-            "hel_weapons:maw_goo", "hel_weapons:goo3d_0", "hel_weapons:goo3d_1", "hel_weapons:goo3d_2", "hel_weapons:goo3d_3",
-            "hel_weapons:goo3d_4", "hel_weapons:goo3d_5", "hel_weapons:goo3d_6");
+            // Kraken's Maw goo: the heap, and an arm for each distance (blocks) a mob is caught at (pack 1.0.52)
+            "hel_weapons:goo_heart", "hel_weapons:goo_arm_2", "hel_weapons:goo_arm_3", "hel_weapons:goo_arm_4", "hel_weapons:goo_arm_5",
+            "hel_weapons:goo_arm_6", "hel_weapons:goo_arm_7", "hel_weapons:goo_arm_8", "hel_weapons:goo_arm_9", "hel_weapons:goo_arm_10");
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;

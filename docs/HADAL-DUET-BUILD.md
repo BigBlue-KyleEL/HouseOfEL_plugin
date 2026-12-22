@@ -208,3 +208,12 @@ Heavy Bash, Wrecking Swing, great throw, Maw slam, Tide Call); the old damage se
 | Slam: no damage, everyone airborne 2 s | `HadalForce.airborne`: 3 blocks up, lands without fall damage. |
 
 Pressure fills from the same moments as before (hits still count, they just don't hurt); a taut chain counts at most 8 mobs.
+
+## Maw goo as arms, 2026-12-22 - pack 1.0.52
+| Kyle's note | Done |
+|---|---|
+| The goo looks like an image on the ground; it should be actual strands that grab the enemies in range and pull them in, recognizable as black sticky goo | The flat web and thin strands are gone. `HadalGoo` (hold + haul) and `GooFx` (look): a boiling heap at the anchor, thick wet arms with lumps, drops on threads and teal glints, coils round each mob. No limit on mobs. Hauled at 1.25 blocks a second in heaves, held at 1.8 blocks. |
+| No chaining inside the Maw while it lasts | `HadalKnell.taken`: the chain lets go of what is in there and can't catch, hook or drag it. |
+
+Bedrock draws one entity an arm (`goo_arm_2..10` = blocks at which the mob is caught) that hauls by itself with the server's
+formula (`GooFx.pulled` = `make_maw3d.goo_arm`): change both together.
