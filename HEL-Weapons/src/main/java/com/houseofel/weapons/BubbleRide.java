@@ -40,8 +40,9 @@ import java.util.function.Supplier;
  *
  * <p>Crouch is what channels the lift, what the game itself uses to leave a seat, and "down": so the game's own leaving is
  * cancelled, the crouch from channeling counts for nothing until it was let go once, and after that short = off, long =
- * down. A Bedrock client that is still crouching keeps asking to leave the seat, so crouching and leaving are locked there
- * while she channels, and afterwards the first crouch counts only after {@link #SETTLE_BEDROCK} quiet ticks. A phone has no up / down buttons in a seat: there, looking far up or down while flying forward climbs / sinks.
+ * down. On
+ * Bedrock crouch is no use: a client that crouched when it sat down stays crouched. There, crouching and leaving are locked
+ * while she channels, and after that only its own "leave the seat" message counts ({@link #leave}). A phone has no up / down buttons in a seat: there, looking far up or down while flying forward climbs / sinks.
  */
 public final class BubbleRide implements Listener {
     /** Speeds in blocks a tick. */
@@ -76,12 +77,12 @@ public final class BubbleRide implements Listener {
         /** Crouch was let go since the channeling: from now on it means something. */
         boolean armed;
         int crouched;
-        /** Ticks without crouch since she let go, and how many it takes to arm; leftover crouch signals so far (for the log). */
-        int quiet, ignored;
-        final int settle;
+        final boolean bedrock;
+        /** Ticks since she let go of the lift. */
+        int flown;
 
-        Ride(LivingEntity rider, Supplier<Keys> keys, RideFx fx, Location at, double ground, double top, int settle) {
-            this.settle = settle;
+        Ride(LivingEntity rider, Supplier<Keys> keys, RideFx fx, Location at, double ground, double top, boolean bedrock) {
+            this.bedrock = bedrock;
             this.rider = rider;
             this.keys = keys;
             this.fx = fx;
@@ -94,8 +95,8 @@ public final class BubbleRide implements Listener {
 
     /** She sits this high over her feet's old place at the start; under her: the bubble; over her: her upper body. */
     private static final double SIT = 0.1, UNDER = RideFx.DOWN + RideFx.RADIUS, OVER = 1.3, HALF = 0.6;
-    /** A crouched Bedrock client in a seat asks to leave again about once a second (Geyser puts it back). */
-    static final int SETTLE_BEDROCK = 30;
+    /** Bedrock: a "leave" this soon after the lift is a leftover of the crouch that channeled it. */
+    static final int LEAVE_AFTER = 20;
     /** A gap in the hold shorter than this isn't letting go (= the lift's cast-grace-ms). */
     private static final long GRACE_MS = 400;
 
@@ -137,7 +138,7 @@ public final class BubbleRide implements Listener {
     void start(Player p, double top) {
         if (!s.enabled() || p.isInsideVehicle()) return;
         boolean bedrock = platforms.isBedrock(p);
-        if (start(p, () -> keys(p), top, bedrock ? SETTLE_BEDROCK : 0) == null) return;
+        if (start(p, () -> keys(p), top, bedrock) == null) return;
         p.setSneaking(false);
         if (bedrock) unsneak(p, true);
         p.sendActionBar(net.kyori.adventure.text.Component.text(platforms.isBedrock(p)
@@ -159,7 +160,7 @@ public final class BubbleRide implements Listener {
     }
 
     /** @return null when there is no room for her and the bubble */
-    Ride start(LivingEntity rider, Supplier<Keys> keys, double top, int settle) {
+    Ride start(LivingEntity rider, Supplier<Keys> keys, double top, boolean bedrock) {
         Location feet = rider.getLocation();
         World w = feet.getWorld();
         Location at = feet.clone().add(0, SIT, 0);
@@ -171,7 +172,7 @@ public final class BubbleRide implements Listener {
             return null;
         }
         rider.removePotionEffect(PotionEffectType.LEVITATION);
-        Ride r = new Ride(rider, keys, look, at, feet.getY(), Math.max(top + SIT, y), settle);
+        Ride r = new Ride(rider, keys, look, at, feet.getY(), Math.max(top + SIT, y), bedrock);
         rides.put(rider.getUniqueId(), r);
         return r;
     }
@@ -216,17 +217,15 @@ public final class BubbleRide implements Listener {
 
     /** @return why she gets off, null = she stays */
     private String fly(Ride r, Keys k) {
-        if (!k.crouch()) {
+        r.flown++;
+        if (r.bedrock) {
+            r.crouched = 0;   // see leave()
+        } else if (!k.crouch()) {
             if (r.armed && r.crouched > 0 && r.crouched <= s.tapTicks()) return "crouch";
             r.crouched = 0;
-            if (!r.armed && ++r.quiet > r.settle) {
-                r.armed = true;
-                if (r.rider instanceof Player p) plugin.getLogger().info("[bubble_ride] " + p.getName() + " can get off now (" + r.ignored + " leftover crouches ignored)");
-            }
+            r.armed = true;
         } else if (r.armed) {
             r.crouched++;
-        } else {
-            leftover(r);
         }
         boolean down = r.crouched > s.tapTicks();
         double[] way = BubbleRules.steer(k.forward(), k.left(), k.yaw());
@@ -243,8 +242,7 @@ public final class BubbleRide implements Listener {
         for (int i = 0; i < steps; i++) {
             if (move(r, 0, v.getY() / steps, 0, stuck && v.getY() > 0)) went.setY(went.getY() + v.getY() / steps);
             else {
-                // set down on the ground: she steps off (also by looking down, should a phone never stop asking to leave)
-                if (v.getY() < 0 && (down || !r.armed && k.climb() < 0)) return "landed";
+                if (v.getY() < 0 && down) return "landed";   // set down on the ground: she steps off
                 v.setY(0);
             }
             if (move(r, v.getX() / steps, 0, 0, false)) went.setX(went.getX() + v.getX() / steps);
@@ -254,11 +252,6 @@ public final class BubbleRide implements Listener {
         }
         r.move = went;
         return null;
-    }
-
-    private static void leftover(Ride r) {
-        if (r.quiet > 0 || r.ignored == 0) r.ignored++;
-        r.quiet = 0;
     }
 
     private boolean move(Ride r, double dx, double dy, double dz, boolean through) {
@@ -308,13 +301,19 @@ public final class BubbleRide implements Listener {
         if (r.rider instanceof Player p) plugin.getLogger().info("[bubble_ride] " + p.getName() + " got off (" + why + ")");
     }
 
-    /** A tap shorter than a tick (how a phone's "leave" button arrives) would never be seen by the ticking. */
+    /** A Bedrock client asks to leave its seat (it already stands beside it on its own screen; Geyser puts it back after 1 s). */
+    void leave(UUID id) {
+        Ride r = rides.get(id);
+        if (r == null) return;
+        if (r.lifting || r.flown < LEAVE_AFTER) plugin.getLogger().info("[bubble_ride] leave ignored: " + (r.lifting ? "still lifting" : r.flown + " ticks after the lift"));
+        else getOff(r, "leave button");
+    }
+
+    /** A tap shorter than a tick would never be seen by the ticking. */
     @EventHandler
     public void onInput(PlayerInputEvent event) {
         Ride r = rides.get(event.getPlayer().getUniqueId());
-        if (r == null || r.lifting || !event.getInput().isSneak()) return;
-        if (!r.armed) leftover(r);
-        else if (r.crouched == 0) r.crouched = 1;
+        if (r != null && !r.bedrock && !r.lifting && r.armed && r.crouched == 0 && event.getInput().isSneak()) r.crouched = 1;
     }
 
     /** Crouching must not throw her off by itself; teleports, deaths and the rest may. */

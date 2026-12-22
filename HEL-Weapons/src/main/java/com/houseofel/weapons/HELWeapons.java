@@ -67,6 +67,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private DuckyAura duckyAura;
     private BubbleCarry bubbleCarry;
     private BubbleRide bubbleRide;
+
+    /** Called by HEL-WeaponsExt (reflection): a Bedrock player pressed "leave" on what they sit on. */
+    public void bedrockLeave(java.util.UUID player) {
+        if (bubbleRide != null) bubbleRide.leave(player);
+    }
     private TwinRifts twinRifts;
     private DuckyLeek duckyLeek;
     private HadalKnell hadal;

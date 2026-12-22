@@ -82,7 +82,7 @@ public class HelWeaponsExtension implements Extension {
     public void onJoin(SessionJoinEvent event) {
         try {
             if (event.connection() instanceof org.geysermc.geyser.session.GeyserSession gs) {
-                InputTap.install(gs, dataFolder(), msg -> logger().info(msg));
+                InputTap.install(gs, dataFolder(), msg -> logger().info(msg), this::leaveSeat);
             }
         } catch (RuntimeException | LinkageError e) {
             logger().warning("input tap not installed: " + e);
@@ -124,6 +124,20 @@ public class HelWeaponsExtension implements Extension {
         } catch (ReflectiveOperationException | ClassCastException e) {
             logger().error("Could not hook " + WEAPONS_PLUGIN + " (" + e + "); Bedrock weapon effects are off");
         }
+    }
+
+    /** Network thread: tell HEL-Weapons (HELWeapons#bedrockLeave) that this player pressed "leave" on what they sit on. */
+    private void leaveSeat(UUID player) {
+        if (player == null || host == null) return;
+        Bukkit.getScheduler().runTask(host, () -> {
+            Plugin weapons = Bukkit.getPluginManager().getPlugin(WEAPONS_PLUGIN);
+            if (weapons == null || !weapons.isEnabled()) return;
+            try {
+                weapons.getClass().getMethod("bedrockLeave", UUID.class).invoke(weapons, player);
+            } catch (ReflectiveOperationException e) {
+                logger().warning("leave seat not passed on: " + e);
+            }
+        });
     }
 
     /** Main thread (Bukkit event). */

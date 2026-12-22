@@ -328,3 +328,9 @@ twice. A Bedrock client still crouched in a seat keeps asking to leave; the firs
 Now `unsneak` with `lock` takes her out of crouching when she sits down and locks crouching + leaving (Bedrock input locks)
 until she lets go (25 s at most), and after that crouch counts only after 1.5 s without any (`SETTLE_BEDROCK`). The log says why she got
 off and how many leftover crouches were ignored. Self-test `ride-bedrock`.
+
+**Round 3, same evening** (sneaking dropped her, then she was back on the bubble; raw text `action.hint.exit...`). Her client
+counts as crouched again right after the lock ends, so crouch never went quiet and `SETTLE_BEDROCK` never armed; Geyser's one-tick
+crouch for "leave" is invisible on top of a held crouch, and after 1 s Geyser re-seats a client the server still has seated.
+Replaced: on Bedrock crouch means nothing on the bubble; `InputTap` sees the client's own `InteractPacket LEAVE_VEHICLE` and calls
+`HELWeapons#bedrockLeave` (reflection). Only leaves within 1 s of the lift are ignored. Pack 1.0.56 has the hint text.

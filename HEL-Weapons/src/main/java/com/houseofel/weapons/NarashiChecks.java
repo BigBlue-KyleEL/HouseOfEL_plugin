@@ -215,8 +215,8 @@ final class NarashiChecks {
         built.forEach(b -> b.setType(org.bukkit.Material.STONE, false));
         LivingEntity cramped = ctx.mob(EntityType.ZOMBIE, 0, 0, 6);
         BubbleRide.Keys[] keys = {BubbleRide.Keys.NONE};
-        ctx.check(rides.start(cramped, () -> BubbleRide.Keys.NONE, ctx.at.getY() + 12, 0) == null, "no room over her head: no bubble");
-        BubbleRide.Ride r = rides.start(her, () -> keys[0], ctx.at.getY() + 12, 0);
+        ctx.check(rides.start(cramped, () -> BubbleRide.Keys.NONE, ctx.at.getY() + 12, false) == null, "no room over her head: no bubble");
+        BubbleRide.Ride r = rides.start(her, () -> keys[0], ctx.at.getY() + 12, false);
         ctx.check(r != null && her.getVehicle() != null && rides.lifting(her.getUniqueId()), "she sits on it, it is lifting");
         if (r == null) {
             built.forEach(b -> b.setType(org.bukkit.Material.AIR, false));
@@ -268,31 +268,35 @@ final class NarashiChecks {
     }
 
     /**
-     * A phone that is still crouched when she lets go of the lift asks to leave about once a second (Narashi's note
-     * 2026-12-22: "at the top the bubble pops immediately"): ignored; a tap once it went quiet gets her off.
+     * Bedrock (Narashi's notes 2026-12-22): the client stays crouched the whole ride. That must neither pop the bubble, nor
+     * sink it, nor hide her leaving; a "leave" left over from the lift is ignored.
      */
     static void rideBedrock(NarashiTest.Ctx ctx, BubbleRide rides) {
         LivingEntity her = ctx.mobAi(EntityType.ZOMBIE, 0, 0, 0);
         if (her instanceof org.bukkit.entity.Mob m) m.setAware(false);
-        BubbleRide.Keys tap = BubbleRide.Keys.of(0, 0, false, true, false);
-        BubbleRide.Keys[] keys = {tap};
-        BubbleRide.Ride r = rides.start(her, () -> keys[0], ctx.at.getY() + 8, BubbleRide.SETTLE_BEDROCK);
+        BubbleRide.Keys crouched = BubbleRide.Keys.of(0, 0, false, true, false);
+        BubbleRide.Ride r = rides.start(her, () -> crouched, ctx.at.getY() + 8, true);
         ctx.check(r != null, "she sits on it");
         if (r == null) return;
-        for (int i = 1; i <= 50; i++) ctx.later(i, () -> rides.held(her.getUniqueId()));
-        ctx.later(64, () -> keys[0] = BubbleRide.Keys.NONE);
-        for (int i = 80; i <= 140; i += 20) {   // one-tick "leave" requests
-            ctx.later(i, () -> keys[0] = tap);
-            ctx.later(i + 1, () -> keys[0] = BubbleRide.Keys.NONE);
-        }
-        ctx.later(150, () -> ctx.check(rides.riding(her.getUniqueId()) && !r.armed && r.ignored >= 4,
-                "still crouched after letting go: " + r.ignored + " leave requests ignored, she stays on it"));
-        ctx.later(185, () -> {
-            ctx.check(rides.riding(her.getUniqueId()) && r.armed, "quiet for 1.5 s: crouch counts again");
-            keys[0] = tap;
+        java.util.UUID id = her.getUniqueId();
+        for (int i = 1; i <= 50; i++) ctx.later(i, () -> rides.held(id));
+        ctx.later(30, () -> {
+            rides.leave(id);
+            ctx.check(rides.riding(id), "leave while it lifts: ignored");
         });
-        ctx.later(186, () -> keys[0] = BubbleRide.Keys.NONE);
-        ctx.later(190, () -> ctx.check(!rides.riding(her.getUniqueId()) && her.getVehicle() == null, "a tap now: off"));
+        double[] y = new double[1];
+        for (int i = 51; i <= 66; i++) ctx.later(i, () -> {
+            if (!r.lifting && r.flown < 5) rides.leave(id);
+        });
+        ctx.later(68, () -> {
+            ctx.check(rides.riding(id) && !r.lifting, "leave right after letting go: ignored, she stays on it");
+            y[0] = r.at.getY();
+        });
+        ctx.later(140, () -> {
+            ctx.check(rides.riding(id) && Math.abs(r.at.getY() - y[0]) < 0.05, "crouched all along: it neither pops nor sinks");
+            ((HELWeapons) org.bukkit.plugin.java.JavaPlugin.getProvidingPlugin(NarashiChecks.class)).bedrockLeave(id);
+            ctx.check(!rides.riding(id) && her.getVehicle() == null && her.hasPotionEffect(PotionEffectType.SLOW_FALLING), "leave button: off, floats down");
+        });
     }
 
     /** Deep Breath: an underwater ally near her gets air back; one out of range does not. */
