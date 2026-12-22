@@ -65,8 +65,9 @@ Roll back one piece: `git revert <commit>`. Every skill plugs into Bubble Stream
   inside: Levitation IV; at the top / leaving mid-air / when it ends: Slow Falling 6 s.
 - **Deep Breath** (`DeepBreath`): while she carries the staff anywhere in her inventory, underwater players within 8 of
   her (her too) get 40 air a second (drowning takes 20). Foam bubbles rise from helped heads; nothing on land.
-- **Bubble Carry / Trap** (`BubbleCarry`): stream bubbles on animals / water mobs / villagers (config) tow them 3 blocks
-  behind her for 10 s after the last bubble (max 3; let go beyond 24 blocks; set down with Slow Falling). Never tamed
+- **Bubble Carry / Trap** (`BubbleCarry`): stream bubbles on animals / water mobs / villagers (config) make them circle
+  around her until she pops them by shooting them again (reworked 2026-12-22, see the end; max 3; let go beyond 24
+  blocks, on logout and world change; set down with Slow Falling). Never tamed
   pets or NPCs. A 3-stack-lathered hostile hit again floats helplessly (no AI, no gravity) 3 s, 12 s cooldown a mob,
   bosses never. Tagged `hel_bubble_carried`; a crash mid-carry is undone when the chunk loads.
 - **Creeper Scare** (`CreeperScare`): while she carries the staff, creepers within 10 can't target her or anyone near
@@ -117,7 +118,8 @@ ramp for Sunset Shimmer; pops = hard chunks crumbling in 3 steps (full, eroded, 
 | `shield.enabled` / `per-bubble` / `max` / `seconds` / `no-fall-damage` / `shell-radius` | true / 1.0 / 8 / 6 / true / 1.05 |
 | `lift.enabled` / `radius` / `height` / `seconds` / `levitation-level` / `slow-falling-seconds` | true / 1.5 / 8 / 6 / 4 / 6 |
 | `deep-breath.enabled` / `radius` / `air-per-second` | true / 8 / 40 |
-| `carry.enabled` / `seconds` / `max` / `follow-distance` / `max-distance` / `villagers` | true / 10 / 3 / 3 / 24 / true |
+| `carry.enabled` / `max` / `max-distance` / `villagers` | true / 3 / 24 / true |
+| `carry.circle-radius` / `circle-speed` / `bob-height` / `bob-seconds` / `pop-delay-seconds` | 1.5 / 1.0 / 0.25 / 2.5 / 1.0 (since 2026-12-22; `seconds`, `follow-distance`, `turn-degrees-per-second` are no longer read) |
 | `carry.trap.enabled` / `stacks` / `seconds` / `cooldown-seconds` / `not-trapped` | true / 3 / 3 / 12 / WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN |
 | `creeper-scare.enabled` / `radius` / `flee-distance` / `flee-speed` | true / 10 / 10 / 1.3 |
 | `fire-fizz.enabled` | true |
@@ -174,7 +176,7 @@ Anything the kit / Style Guide / Kyle's notes did not pin down. All numbers are 
 19. Shield: +1 a bubble, max 8, 6 s after the last top-up; she can't shield herself; drawn for everyone but the ally.
 20. Lift: at her feet, radius 1.5, 8 high, 6 s, Levitation IV, Slow Falling 6 s; one per player; players only.
 21. Deep Breath works while the staff is anywhere in her inventory, radius 8, +40 air a second, her included; only underwater.
-22. Carry: animals, water mobs and villagers (config off-switch); 10 s, max 3, 3 blocks behind, let go beyond 24.
+22. Carry: animals, water mobs and villagers (config off-switch); max 3, let go beyond 24 (time limit and place behind her: replaced 2026-12-22).
 23. Bubble Trap trigger: a hostile with 3 Lather stacks hit again; 3 s; 12 s cooldown a mob; bosses never.
 24. Creeper Scare while she carries the staff: radius 10, creepers flee 10 blocks; they also can't target anyone next to her.
 25. Fire Fizz only FIRE / SOUL_FIRE blocks; campfires and candles are builds and stay lit.
@@ -291,3 +293,14 @@ a bead and leaf tassel. 1347 voxels, 427 faces, one 64 px texture. Java: 3D in h
 ## Fourth round 2026-12-19
 Hands and sneaking still old in Java view: his client still had mod 0.4.0 (live log: "mod v0.4.0"); both fixes are in 0.4.1.
 Both fine on Bedrock.
+
+## 2026-12-22 - Bubble Carry reworked (Narashi's feedback)
+| Wanted | Done |
+|---|---|
+| No time limit | Carried until she pops it, whatever she holds. Set down on logout (`PlayerQuitEvent`), world change, > 24 blocks, plugin stop. |
+| Pops by shooting it again | `BubbleRules.freshHit`: a hit catches / pops only when none of hers hit that mob for 1 s; every hit restarts the second, also after a pop. |
+| No accidental pops | `BubbleStream.fliesThrough`: with an aim-help target, a floating Big Bubble of hers, or a spread bubble, the ray skips mobs she carries. |
+| Circles around her | Radius 1.5, 1 block a second, bob 0.25 / 2.5 s in thirds; `evenSpread` + `easeAngle`; her own movement is added to the velocity, plus 2 ticks of lead for the client. |
+| Pushes nobody | Not collidable + scoreboard team `hel_bubble_carry` (collision rule never: a Java client works out its own pushes and only knows the team rule). Undone on release and in `restoreLeftover`; `hel_bubble_carried_nocollide` marks a mob that was not collidable before. |
+
+Only the one carrying a mob can pop it; another staff holder's bubbles fly through it.

@@ -219,7 +219,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         bubbleCarry = new BubbleCarry(this, BubbleCarry.Settings.from(section(nar, "carry")), bubbleFx, bubbleStream);
         pm.registerEvents(bubbleCarry, this);
         bubbleStream.addHooks(bubbleCarry);
-        narashiTest.add("carry", ctx -> NarashiChecks.carry(ctx, bubbleCarry));
+        narashiTest.add("carry", ctx -> NarashiChecks.carry(ctx, bubbleCarry, bubbleStream, bigBubble));
         CreeperScare creeperScare = new CreeperScare(this, CreeperScare.Settings.from(section(nar, "creeper-scare")), items,
                 NARASHI_STAFF);
         pm.registerEvents(creeperScare, this);

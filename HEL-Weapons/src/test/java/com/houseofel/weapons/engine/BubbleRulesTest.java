@@ -5,6 +5,7 @@ import com.houseofel.weapons.engine.BubbleRules.Stage;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -118,10 +119,51 @@ class BubbleRulesTest {
     }
 
     @Test
-    void carryTurnsSlowlyTheShortWay() {
-        assertEquals(13, BubbleRules.turnToward(10, 100, 3), 1e-9);
-        assertEquals(7, BubbleRules.turnToward(10, 300, 3), 1e-9);       // short way is down through 0
-        assertEquals(358, BubbleRules.turnToward(1, 300, 3), 1e-9);      // wraps
-        assertEquals(100, BubbleRules.turnToward(99, 100, 3), 1e-9);     // never overshoots
+    void carryCircleGoesRoundInNineAndAHalfSeconds() {
+        double step = BubbleRules.orbitStep(1.0, 1.5);
+        assertEquals(9.42, 2 * Math.PI / step / 20, 0.01);
+        double[] a = BubbleRules.orbitPoint(1.0, 1.5), b = BubbleRules.orbitPoint(1.0 + step, 1.5);
+        assertEquals(1.5, Math.hypot(a[0], a[1]), 1e-9);
+        assertEquals(1.0 / 20, Math.hypot(b[0] - a[0], b[1] - a[1]), 1e-4);   // 1 block a second
+    }
+
+    @Test
+    void carriedMobsSpreadEvenlyWithoutCrossing() {
+        double third = 2 * Math.PI / 3;
+        assertArrayEquals(new double[]{1.0}, BubbleRules.evenSpread(new double[]{1.0}), 1e-9);
+        assertArrayEquals(new double[]{0.5, 0.5 + Math.PI}, BubbleRules.evenSpread(new double[]{0.5, 0.6}), 1e-9);
+        // the third one is nearer ahead of the first than the second is: it gets the first free place
+        assertArrayEquals(new double[]{0, 2 * third, third}, BubbleRules.evenSpread(new double[]{0, 3.0, 1.0}), 1e-9);
+        // two in the same spot still get different places
+        assertArrayEquals(new double[]{0, third, 2 * third}, BubbleRules.evenSpread(new double[]{0, 0, 0}), 1e-9);
+        assertEquals(0, BubbleRules.evenSpread(new double[0]).length);
+    }
+
+    @Test
+    void carryEasesIntoPlaceTheShortWay() {
+        assertEquals(1.1, BubbleRules.easeAngle(1, 2, 0.1), 1e-9);
+        assertEquals(2 * Math.PI - 0.1 + 0.02, BubbleRules.easeAngle(2 * Math.PI - 0.1, 0.1, 0.1), 1e-9);   // through 0
+        double a = 0;
+        for (int i = 0; i < 100; i++) a = BubbleRules.easeAngle(a, 2, 0.08);
+        assertEquals(2, a, 0.01);
+    }
+
+    @Test
+    void carryBobs() {
+        assertEquals(0, BubbleRules.bob(0, 2.5, 0, 0.25), 1e-9);
+        assertEquals(0.25, BubbleRules.bob(0, 2.5, 0.25, 0.25), 1e-9);
+        assertEquals(BubbleRules.bob(7, 2.5, 0.3, 0.25), BubbleRules.bob(57, 2.5, 0.3, 0.25), 1e-9);   // 50 ticks a bob
+    }
+
+    @Test
+    void aBurstOrStreamNeverPopsWhatItCaught() {
+        assertTrue(BubbleRules.freshHit(null, 0, 1000));
+        Long last = 0L;
+        for (long now = 50; now < 20_000; now += 220) {   // holding fire: every hit restarts the second
+            assertFalse(BubbleRules.freshHit(last, now, 1000));
+            last = now;
+        }
+        assertFalse(BubbleRules.freshHit(last, last + 999, 1000));
+        assertTrue(BubbleRules.freshHit(last, last + 1000, 1000));
     }
 }

@@ -141,13 +141,50 @@ public final class BubbleRules {
         return new double[]{(tx - sx) / t, (ty - sy + g * t * (t - 1) / 2.0) / t, (tz - sz) / t};
     }
 
+    // ------------------------------------------------------------------ Bubble Carry (Narashi 2026-12-22: a circle around her)
+
+    /** How far (radians) the circle turns in one tick at {@code speed} blocks a second along it. */
+    public static double orbitStep(double speed, double radius) {
+        return speed / Math.max(0.1, radius) / 20.0;
+    }
+
+    /** {x, z} from her for an angle (radians) on the circle. */
+    public static double[] orbitPoint(double angle, double radius) {
+        return new double[]{Math.cos(angle) * radius, Math.sin(angle) * radius};
+    }
+
     /**
-     * Bubble Carry (round 2): turns an angle (degrees) toward a target angle by at most {@code maxStep} degrees, the
-     * short way round. Result in [0, 360).
+     * Even spacing: where on the circle (radians) each carried mob belongs. The first keeps its place; the others keep
+     * the order they are in now, so nobody has to cross another one.
      */
-    public static double turnToward(double current, double target, double maxStep) {
-        double diff = ((target - current) % 360 + 540) % 360 - 180;   // -180..180
-        double step = Math.max(-maxStep, Math.min(maxStep, diff));
-        return ((current + step) % 360 + 360) % 360;
+    public static double[] evenSpread(double[] offsets) {
+        int n = offsets.length;
+        double[] out = new double[n];
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) order[i] = i;
+        java.util.Arrays.sort(order, java.util.Comparator.comparingDouble(i -> i == 0 ? -1 : wrap(offsets[i] - offsets[0])));
+        for (int k = 0; k < n; k++) out[order[k]] = wrap(offsets[0] + k * 2 * Math.PI / n);
+        return out;
+    }
+
+    /** Moves an angle (radians) a fraction of the way to its target, the short way round. Result in [0, 2 pi). */
+    public static double easeAngle(double current, double target, double fraction) {
+        double diff = wrap(target - current + Math.PI) - Math.PI;
+        return wrap(current + diff * fraction);
+    }
+
+    /** Up and down: {@code height} blocks each way, one bob every {@code seconds}; {@code phase} 0..1 = where it starts. */
+    public static double bob(long tick, double seconds, double phase, double height) {
+        return height * Math.sin(2 * Math.PI * (tick / (20.0 * Math.max(0.1, seconds)) + phase));
+    }
+
+    /** The pop rule: a hit does something (catch / pop) only when none of hers hit this mob for {@code delayMs}. */
+    public static boolean freshHit(Long lastHit, long now, long delayMs) {
+        return lastHit == null || now - lastHit >= delayMs;
+    }
+
+    private static double wrap(double a) {
+        double full = 2 * Math.PI, w = a % full;
+        return w < 0 ? w + full : w;
     }
 }

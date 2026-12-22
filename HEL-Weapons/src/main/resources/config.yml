@@ -126,12 +126,14 @@ narashi:
     radius: 8
     air-per-second: 40          # ticks of air a second (drowning takes 20 a second; full air is 300)
   # ---- hidden features (kit 2026-10-12) ----
-  carry:                        # Bubble Carry: stream bubbles wrap a passive mob and tow it behind her
+  carry:                        # Bubble Carry: stream bubbles wrap a passive mob; it circles around her until she pops it (shoots it again)
     enabled: true
-    seconds: 10                 # after the last bubble on it
     max: 3                      # carried at once per player
-    follow-distance: 3          # blocks from her
-    turn-degrees-per-second: 60 # round 2: it drifts round to her back this fast (so she can turn and still see it)
+    circle-radius: 1.5          # blocks from her
+    circle-speed: 1.0           # blocks a second along the circle (one lap: about 9.4 s)
+    bob-height: 0.25            # blocks up and down
+    bob-seconds: 2.5            # one bob
+    pop-delay-seconds: 1.0      # a hit pops (or catches again) only after this long without a hit on that mob
     max-distance: 24            # farther than this from her: set down
     villagers: true             # villagers can be carried too (family server; Personal Weapons flagged trading-hall use)
     trap:                       # Bubble Trap: a fully-lathered hostile she keeps hitting floats helplessly

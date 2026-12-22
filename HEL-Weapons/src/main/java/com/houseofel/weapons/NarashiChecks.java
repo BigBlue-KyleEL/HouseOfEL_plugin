@@ -215,29 +215,129 @@ final class NarashiChecks {
         ctx.later(2, () -> water.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
     }
 
-    /** Bubble Carry tows a cow toward its anchor; pets are never carried; Bubble Trap floats a zombie, then lets go. */
-    static void carry(NarashiTest.Ctx ctx, BubbleCarry carry) {
-        LivingEntity cow = ctx.mobAi(EntityType.COW, 0, 0, 0);
+    /**
+     * Bubble Carry (reworked 2026-12-22): three cows circle a stand-in owner, evenly spaced and still centered while it
+     * moves at sprint speed; no time limit; a nonstop stream never pops, a hit after a pause does; pass-through rules;
+     * everything restored afterwards. Pets are never carried; Bubble Trap floats a zombie, then lets go.
+     */
+    static void carry(NarashiTest.Ctx ctx, BubbleCarry carry, BubbleStream stream, BigBubble big) {
+        LivingEntity a = ctx.mobAi(EntityType.COW, 0, 0, 0), b = ctx.mobAi(EntityType.COW, 2, 0, 0);
+        LivingEntity c = ctx.mobAi(EntityType.COW, -2, 0, 1), extra = ctx.mob(EntityType.COW, -5, 0, 3);
+        java.util.List<LivingEntity> cows = java.util.List.of(a, b, c);
         LivingEntity zombie = ctx.mobAi(EntityType.ZOMBIE, 8, 0, 0);
         org.bukkit.entity.Wolf pet = (org.bukkit.entity.Wolf) ctx.mob(EntityType.WOLF, -4, 0, 0);
         pet.setTamed(true);
-        ctx.check(carry.carriable(cow) && !carry.carriable(pet) && !carry.carriable(zombie), "carriable: cow yes, tamed wolf no, zombie no");
-        org.bukkit.Location anchor = ctx.at.clone().add(0, 0, 5);
-        double d0 = cow.getLocation().distance(anchor);
-        BubbleCarry.Held h = carry.carry(cow, UUID.randomUUID(), anchor);
-        ctx.check(h != null && !cow.hasGravity(), "cow in a bubble (no gravity)");
+        ctx.check(carry.carriable(a) && !carry.carriable(pet) && !carry.carriable(zombie), "carriable: cow yes, tamed wolf no, zombie no");
         BubbleCarry.Held t = carry.trap(zombie, UUID.randomUUID());
         ctx.check(t != null && zombie instanceof org.bukkit.entity.Mob m && !m.isAware() && !zombie.hasGravity(), "zombie trapped: no AI, floating");
         ctx.check(carry.trap(zombie, UUID.randomUUID()) == null, "no second trap while trapped");
-        ctx.later(30, () -> ctx.check(cow.getLocation().distance(anchor) < d0 - 1, "towed toward her ("
-                + BigBubble.round(d0) + " -> " + BigBubble.round(cow.getLocation().distance(anchor)) + " blocks)"));
         ctx.later(carry.settings().trapMs() / 50 + 6, () -> ctx.check(zombie instanceof org.bukkit.entity.Mob m
                 && m.isAware() && zombie.hasGravity() && !zombie.getScoreboardTags().contains(BubbleCarry.TAG), "trap ended: AI and gravity back"));
-        ctx.later(carry.settings().trapMs() / 50 + 8, () -> {
-            carry.held.remove(cow.getUniqueId());   // end the carry early for the test
-            cow.setGravity(true);
-            cow.removeScoreboardTag(BubbleCarry.TAG);
+
+        UUID her = UUID.randomUUID();
+        org.bukkit.Location anchor = ctx.at.clone().add(0, 0, 3);
+        c.setCollidable(false);   // was like that before: must stay like that
+        for (LivingEntity cow : cows) ctx.check(carry.hit(cow, her, anchor) == BubbleCarry.Hit.CAUGHT, "cow caught");
+        ctx.check(!a.hasGravity() && !a.isCollidable() && inCarryTeam(a), "cow in a bubble: no gravity, pushes nobody");
+        ctx.check(carry.hit(extra, her, anchor) == BubbleCarry.Hit.NOTHING && extra.hasGravity(), "a fourth one is not carried (max 3)");
+        ctx.check(carry.hit(a, UUID.randomUUID(), anchor) == BubbleCarry.Hit.NOTHING, "someone else's bubble does nothing to it");
+
+        int[] popped = {0};
+        for (int i = 4; i <= 220; i += 4) ctx.later(i, () -> {   // she holds fire on the first cow for 11 s
+            if (carry.hit(a, her, anchor) != BubbleCarry.Hit.NOTHING) popped[0]++;
         });
+        double[] startAngle = {0};
+        ctx.later(90, () -> {
+            startAngle[0] = angle(a, anchor);
+            circle(ctx, "standing", cows, anchor, 0.3);
+        });
+        ctx.later(100, () -> {
+            double turned = Math.toDegrees(Math.IEEEremainder(angle(a, anchor) - startAngle[0], 2 * Math.PI));
+            ctx.check(turned > 12 && turned < 27, "goes round: " + BigBubble.round(turned) + " degrees in half a second (19 wanted)");
+        });
+        for (int i = 101; i <= 140; i++) ctx.later(i, () -> anchor.add(0, 0, 0.28));   // she sprints for 2 s
+        ctx.later(140, () -> {
+            org.bukkit.util.Vector mid = new org.bukkit.util.Vector();
+            for (LivingEntity cow : cows) mid.add(cow.getLocation().toVector().subtract(anchor.toVector()).multiply(1 / 3.0));
+            ctx.check(Math.abs(mid.getX()) < 0.3 && mid.getZ() > -0.3 && mid.getZ() < 0.9, "circle stays with her at a sprint (middle "
+                    + BigBubble.round(mid.getZ()) + " blocks ahead of her, " + BigBubble.round(mid.getX()) + " to the side)");
+        });
+
+        ctx.later(170, () -> {   // what her bubbles run into: a carried cow only when she really shoots at it
+            org.bukkit.util.Vector at = b.getBoundingBox().getCenter(), from = at.clone().add(new org.bukkit.util.Vector(0, 3, 0));
+            ctx.check(hits(stream, her, b, from, false, false), "a plain bubble hits the carried cow");
+            ctx.check(!hits(stream, her, b, from, true, false), "a bubble with an enemy target flies through it");
+            ctx.check(!hits(stream, her, b, from, false, true), "a spread bubble flies through it");
+            ctx.check(!hits(stream, UUID.randomUUID(), b, from, false, false), "someone else's bubble flies through it");
+            BigBubble.Bubble bb = big.spawnFloating(her, ctx.at.getWorld(), ctx.at.toVector().add(new org.bukkit.util.Vector(0, 14, 0)), 1.0);
+            ctx.check(!hits(stream, her, b, from, false, false), "flies through it while her Big Bubble floats");
+            big.pop(bb, "narashi-test");
+            org.bukkit.util.Vector free = extra.getBoundingBox().getCenter();
+            ctx.check(hits(stream, her, extra, free.clone().add(new org.bukkit.util.Vector(0, 3, 0)), true, false), "a free cow still stops any bubble");
+        });
+
+        ctx.later(222, () -> {
+            ctx.check(popped[0] == 0 && carry.held.containsKey(a.getUniqueId()), "11 s of nonstop hits never popped it (" + popped[0] + ")");
+            ctx.check(carry.held.containsKey(b.getUniqueId()) && !b.hasGravity(), "a cow hit only once is still carried after 11 s");
+            circle(ctx, "after 11 s", cows, anchor, 0.3);
+        });
+        ctx.later(246, () -> {   // 1.3 s after the last hit
+            ctx.check(carry.hit(a, her, anchor) == BubbleCarry.Hit.POPPED, "a hit after a 1 s pause pops it");
+            ctx.check(restored(a) && a.isCollidable() && a.hasPotionEffect(PotionEffectType.SLOW_FALLING),
+                    "set down: gravity, collision, tag and team back, slow falling");
+        });
+        int[] again = {0};
+        for (int i = 248; i <= 258; i += 2) ctx.later(i, () -> {
+            if (carry.hit(a, her, anchor) != BubbleCarry.Hit.NOTHING) again[0]++;
+        });
+        ctx.later(260, () -> ctx.check(again[0] == 0 && !carry.held.containsKey(a.getUniqueId()), "the rest of the burst does not catch it again"));
+        ctx.later(284, () -> {
+            ctx.check(carry.hit(a, her, anchor) == BubbleCarry.Hit.CAUGHT, "after another pause it can be caught again");
+            carry.releaseAll(her);   // what a logout does
+            ctx.check(restored(a) && restored(b) && restored(c) && a.isCollidable() && b.isCollidable() && !c.isCollidable(),
+                    "all set down; the one that never pushed still does not");
+            // a crash mid-carry: the tag and the changes are still on the mob when its chunk loads
+            extra.addScoreboardTag(BubbleCarry.TAG);
+            extra.setGravity(false);
+            extra.setCollidable(false);
+            carry.restoreLeftover(extra);
+            ctx.check(restored(extra) && extra.isCollidable(), "crash recovery: gravity, collision and tag back");
+        });
+    }
+
+    private static boolean inCarryTeam(LivingEntity m) {
+        var team = org.bukkit.Bukkit.getScoreboardManager().getMainScoreboard().getEntryTeam(m.getUniqueId().toString());
+        return team != null && team.getName().equals(BubbleCarry.TEAM);
+    }
+
+    private static boolean restored(LivingEntity m) {
+        return m.hasGravity() && !inCarryTeam(m) && !m.getScoreboardTags().contains(BubbleCarry.TAG)
+                && !m.getScoreboardTags().contains(BubbleCarry.TAG_NO_COLLIDE);
+    }
+
+    private static double angle(LivingEntity m, org.bukkit.Location centre) {
+        return Math.atan2(m.getLocation().getZ() - centre.getZ(), m.getLocation().getX() - centre.getX());
+    }
+
+    /** All on the circle, evenly spaced, at about 1 block up. */
+    private static void circle(NarashiTest.Ctx ctx, String when, java.util.List<LivingEntity> mobs, org.bukkit.Location centre, double slack) {
+        double r = 1.5, worst = 0, gap = 360, high = 0;
+        for (LivingEntity m : mobs) {
+            double dx = m.getLocation().getX() - centre.getX(), dz = m.getLocation().getZ() - centre.getZ();
+            worst = Math.max(worst, Math.abs(Math.hypot(dx, dz) - r));
+            high = Math.max(high, Math.abs(m.getLocation().getY() - centre.getY() - 1));
+            for (LivingEntity o : mobs) {
+                if (o != m) gap = Math.min(gap, Math.abs(Math.toDegrees(Math.IEEEremainder(angle(m, centre) - angle(o, centre), 2 * Math.PI))));
+            }
+        }
+        ctx.check(worst < slack && high < 0.45, when + ": on the circle (at most " + BigBubble.round(worst) + " off, bob " + BigBubble.round(high) + ")");
+        ctx.check(gap > 105, when + ": evenly spaced (closest two " + BigBubble.round(gap) + " degrees apart)");
+    }
+
+    /** Does a bubble flying straight down from {@code from} stop at this mob? */
+    private static boolean hits(BubbleStream stream, UUID shooter, LivingEntity mob, org.bukkit.util.Vector from, boolean target, boolean spread) {
+        var hit = stream.ray(shooter, mob.getWorld(), from, new org.bukkit.util.Vector(0, -1, 0), 4, target, spread);
+        return hit != null && mob.equals(hit.getHitEntity());
     }
 
     /** Creeper Scare: a creeper near her drops its target and runs away; one beyond the radius is left alone. */

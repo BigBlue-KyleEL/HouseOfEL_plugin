@@ -112,6 +112,11 @@ public final class BubbleStream implements org.bukkit.event.Listener {
             return false;
         }
 
+        /** Whose Bubble Carry this mob is in right now (null = nobody's). */
+        default UUID carrier(LivingEntity mob) {
+            return null;
+        }
+
         /** A stream bubble hit an enemy (Bubble Trap on fully-lathered hostiles). */
         default void hitEnemy(Player shooter, LivingEntity mob, int stacks) {
         }
@@ -166,6 +171,14 @@ public final class BubbleStream implements org.bukkit.event.Listener {
                 public boolean hitOther(Player s, LivingEntity m) {
                     for (Hooks h : hooks) if (h.hitOther(s, m)) return true;
                     return false;
+                }
+
+                public UUID carrier(LivingEntity m) {
+                    for (Hooks h : hooks) {
+                        UUID who = h.carrier(m);
+                        if (who != null) return who;
+                    }
+                    return null;
                 }
 
                 public void hitEnemy(Player s, LivingEntity m, int st) {
@@ -482,9 +495,7 @@ public final class BubbleStream implements org.bukkit.event.Listener {
             return false;
         }
         if (hooks.touch(shooter, b.world, b.pos)) return false;   // e.g. Fire Fizz put a fire out here
-        Location from = b.pos.toLocation(b.world);
-        RayTraceResult hit = b.world.rayTrace(from, b.dir, len, FluidCollisionMode.NEVER, true, s.hitRadius(),
-                e -> e.getUniqueId() != b.shooter && (sweep.hittable(e) || isAllyPlayer(e) || carriable(e)));
+        RayTraceResult hit = ray(b.shooter, b.world, b.pos, b.dir, len, b.target != null, b.spread);
         double hitLen = hit == null ? len : hit.getHitPosition().clone().subtract(b.pos).length();
         if (!b.spread && hooks.feedBigBubble(b.shooter, b.world, b.pos, b.dir, hitLen)) return false;   // fed her Big Bubble
         if (hit != null) {
@@ -505,6 +516,23 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         b.travelled += len;
         b.age++;
         return true;
+    }
+
+    /** The first thing a bubble of this shooter runs into on this segment (block, enemy, ally, mob to carry). */
+    RayTraceResult ray(UUID shooter, World w, Vector from, Vector dir, double len, boolean hasTarget, boolean spread) {
+        return w.rayTrace(from.toLocation(w), dir, len, FluidCollisionMode.NEVER, true, s.hitRadius(),
+                e -> !e.getUniqueId().equals(shooter) && (sweep.hittable(e) || isAllyPlayer(e)
+                        || carriable(e) && !fliesThrough(shooter, (LivingEntity) e, hasTarget, spread)));
+    }
+
+    /**
+     * No accidental pops (Narashi 2026-12-22): a mob she is carrying does not stop her bubble while she shoots at an
+     * enemy (aim help has a target), feeds a floating Big Bubble, or for a Big Bubble's spread bubbles. Someone else's
+     * carried mob never stops it: only the one carrying it pops it.
+     */
+    boolean fliesThrough(UUID shooter, LivingEntity mob, boolean hasTarget, boolean spread) {
+        UUID carrier = hooks.carrier(mob);
+        return carrier != null && (!carrier.equals(shooter) || hasTarget || spread || hooks.hasBigBubble(shooter));
     }
 
     /** Passive / protected mobs a hook may want (Bubble Carry); the plain stream flies through them. */
