@@ -217,6 +217,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(bubbleRide, this);
         bubbleLift.ride(bubbleRide);
         narashiTest.add("ride", ctx -> NarashiChecks.ride(ctx, bubbleRide));
+        narashiTest.add("ride-bedrock", ctx -> NarashiChecks.rideBedrock(ctx, bubbleRide));
         narashiTest.add("lift", ctx -> NarashiChecks.lift(ctx, bubbleLift));
         DeepBreath deepBreath = new DeepBreath(this, DeepBreath.Settings.from(section(nar, "deep-breath")), bubbleFx, items,
                 NARASHI_STAFF);

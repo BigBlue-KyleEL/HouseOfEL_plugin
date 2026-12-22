@@ -215,8 +215,8 @@ final class NarashiChecks {
         built.forEach(b -> b.setType(org.bukkit.Material.STONE, false));
         LivingEntity cramped = ctx.mob(EntityType.ZOMBIE, 0, 0, 6);
         BubbleRide.Keys[] keys = {BubbleRide.Keys.NONE};
-        ctx.check(rides.start(cramped, () -> BubbleRide.Keys.NONE, ctx.at.getY() + 12) == null, "no room over her head: no bubble");
-        BubbleRide.Ride r = rides.start(her, () -> keys[0], ctx.at.getY() + 12);
+        ctx.check(rides.start(cramped, () -> BubbleRide.Keys.NONE, ctx.at.getY() + 12, 0) == null, "no room over her head: no bubble");
+        BubbleRide.Ride r = rides.start(her, () -> keys[0], ctx.at.getY() + 12, 0);
         ctx.check(r != null && her.getVehicle() != null && rides.lifting(her.getUniqueId()), "she sits on it, it is lifting");
         if (r == null) {
             built.forEach(b -> b.setType(org.bukkit.Material.AIR, false));
@@ -265,6 +265,34 @@ final class NarashiChecks {
             ctx.check(her.hasPotionEffect(PotionEffectType.SLOW_FALLING), "and she floats down");
             built.forEach(b -> b.setType(org.bukkit.Material.AIR, false));
         });
+    }
+
+    /**
+     * A phone that is still crouched when she lets go of the lift asks to leave about once a second (Narashi's note
+     * 2026-12-22: "at the top the bubble pops immediately"): ignored; a tap once it went quiet gets her off.
+     */
+    static void rideBedrock(NarashiTest.Ctx ctx, BubbleRide rides) {
+        LivingEntity her = ctx.mobAi(EntityType.ZOMBIE, 0, 0, 0);
+        if (her instanceof org.bukkit.entity.Mob m) m.setAware(false);
+        BubbleRide.Keys tap = BubbleRide.Keys.of(0, 0, false, true, false);
+        BubbleRide.Keys[] keys = {tap};
+        BubbleRide.Ride r = rides.start(her, () -> keys[0], ctx.at.getY() + 8, BubbleRide.SETTLE_BEDROCK);
+        ctx.check(r != null, "she sits on it");
+        if (r == null) return;
+        for (int i = 1; i <= 50; i++) ctx.later(i, () -> rides.held(her.getUniqueId()));
+        ctx.later(64, () -> keys[0] = BubbleRide.Keys.NONE);
+        for (int i = 80; i <= 140; i += 20) {   // one-tick "leave" requests
+            ctx.later(i, () -> keys[0] = tap);
+            ctx.later(i + 1, () -> keys[0] = BubbleRide.Keys.NONE);
+        }
+        ctx.later(150, () -> ctx.check(rides.riding(her.getUniqueId()) && !r.armed && r.ignored >= 4,
+                "still crouched after letting go: " + r.ignored + " leave requests ignored, she stays on it"));
+        ctx.later(185, () -> {
+            ctx.check(rides.riding(her.getUniqueId()) && r.armed, "quiet for 1.5 s: crouch counts again");
+            keys[0] = tap;
+        });
+        ctx.later(186, () -> keys[0] = BubbleRide.Keys.NONE);
+        ctx.later(190, () -> ctx.check(!rides.riding(her.getUniqueId()) && her.getVehicle() == null, "a tap now: off"));
     }
 
     /** Deep Breath: an underwater ally near her gets air back; one out of range does not. */

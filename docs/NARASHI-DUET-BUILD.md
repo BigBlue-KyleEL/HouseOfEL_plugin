@@ -322,3 +322,9 @@ flight, and it only pops when she sneaks to get off. Hadal's level of art.
 - While she channels, `Hooks.lifting` keeps the hold a lift (sitting down ends the crouch, which would make it a Big Bubble).
 - Self-test `ride` uses a mob and scripted keys. Not testable without a real player: the seat height, the sitting pose, the
   phone's buttons, the crouch flag handling.
+
+**Round 2, same evening** (her note: at the top the bubble pops at once). Live log: "got off" in the second the hold ended,
+twice. A Bedrock client still crouched in a seat keeps asking to leave; the first request after the lift counted as her tap.
+Now `unsneak` with `lock` takes her out of crouching when she sits down and locks crouching + leaving (Bedrock input locks)
+until she lets go (25 s at most), and after that crouch counts only after 1.5 s without any (`SETTLE_BEDROCK`). The log says why she got
+off and how many leftover crouches were ignored. Self-test `ride-bedrock`.

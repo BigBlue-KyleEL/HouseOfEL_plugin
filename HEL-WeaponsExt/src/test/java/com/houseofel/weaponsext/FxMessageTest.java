@@ -87,6 +87,13 @@ class FxMessageTest {
     }
 
     @Test
+    void unsneak() {
+        assertEquals(new FxMessage.Unsneak(id, true), FxMessage.parse(Map.of("type", "unsneak", "target", id, "lock", true)));
+        assertEquals(new FxMessage.Unsneak(id, false), FxMessage.parse(Map.of("type", "unsneak", "target", id)));
+        assertNull(FxMessage.parse(Map.of("type", "unsneak")), "nobody: ignored");
+    }
+
+    @Test
     void shake() {
         assertEquals(new FxMessage.Shake(id, 0.1f, 0.2f, false),
                 FxMessage.parse(Map.of("type", "shake", "target", id, "intensity", 0.1, "seconds", 0.2)));

@@ -61,8 +61,11 @@ sealed interface FxMessage {
     record Effect(UUID target, String effect, int ticks) implements FxMessage {
     }
 
-    /** Let go of the crouch button for a Bedrock player: Geyser still thinks it is held after she sat down on her bubble. */
-    record Unsneak(UUID target) implements FxMessage {}
+    /**
+     * Take a Bedrock player out of crouching (the ride bubble). {@code lock}: also lock crouching and leaving the seat until
+     * the message comes again without it, because a crouched client keeps asking to leave.
+     */
+    record Unsneak(UUID target, boolean lock) implements FxMessage {}
 
     record Hud(UUID target, String text) implements FxMessage {}
 
@@ -133,7 +136,7 @@ sealed interface FxMessage {
                 case "carrier_end" -> new CarrierEnd((UUID) m.get("uuid"));
                 case "animate" -> new Animate((UUID) m.get("target"), str(m, "animation"), str(m, "controller"),
                         str(m, "stop"), ((Number) m.getOrDefault("blend", 0.15f)).floatValue());
-                case "unsneak" -> m.get("target") instanceof UUID t ? new Unsneak(t) : null;
+                case "unsneak" -> m.get("target") instanceof UUID t ? new Unsneak(t, Boolean.TRUE.equals(m.get("lock"))) : null;
                 case "hurt" -> m.get("target") instanceof UUID t ? new Hurt(t) : null;
                 case "effect" -> new Effect((UUID) m.get("target"), str(m, "effect"), (int) num(m, "ticks"));
                 case "hud" -> new Hud((UUID) m.get("target"), str(m, "text"));

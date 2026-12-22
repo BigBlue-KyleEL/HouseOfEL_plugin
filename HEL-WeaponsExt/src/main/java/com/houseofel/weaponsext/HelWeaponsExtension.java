@@ -184,8 +184,17 @@ public class HelWeaponsExtension implements Extension {
             GeyserSession s = (GeyserSession) conn;
             s.ensureInEventLoop(() -> {
                 if (s.isSneaking()) s.stopSneaking(true);
+                lockCrouch(s, u.lock());
+                // never leave anyone locked, whatever happens on the plugin's side
+                if (u.lock()) s.scheduleInEventLoop(() -> lockCrouch(s, false), 25, java.util.concurrent.TimeUnit.SECONDS);
             });
         }
+    }
+
+    private static void lockCrouch(GeyserSession s, boolean lock) {
+        s.setLockInput(org.geysermc.geyser.input.InputLocksFlag.SNEAK, lock);
+        s.setLockInput(org.geysermc.geyser.input.InputLocksFlag.DISMOUNT, lock);
+        s.updateInputLocks();
     }
 
     /** Geyser's public camera API (GeyserConnection#camera, a CameraShakePacket under the hood). */
