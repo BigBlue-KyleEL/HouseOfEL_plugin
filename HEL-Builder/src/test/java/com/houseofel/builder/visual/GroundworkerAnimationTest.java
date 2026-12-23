@@ -1,148 +1,209 @@
 package com.houseofel.builder.visual;
 
+import com.houseofel.builder.visual.GroundworkerAnimation.Clip;
+import com.houseofel.builder.visual.GroundworkerAnimation.Shovel;
+import com.houseofel.builder.visual.GroundworkerAnimation.Speeds;
+import com.houseofel.builder.visual.GroundworkerWalk.Gait;
 import org.junit.jupiter.api.Test;
+
 import java.util.ArrayList;
 import java.util.List;
-import static org.junit.jupiter.api.Assertions.*;
+import java.util.Random;
+
 import static com.houseofel.builder.visual.GroundworkerAnimation.Clip.*;
+import static com.houseofel.builder.visual.GroundworkerWalk.Gait.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 class GroundworkerAnimationTest {
-    @Test void drawsOncePerSessionAndExplicitlyTransitionsOutOfHold() {
-        List<GroundworkerAnimation.Clip> played = new ArrayList<>();
-        var a = new GroundworkerAnimation((c, h) -> { played.add(c); assertEquals(c == DRAW, h); });
-        a.tick(0,true,false,false);
-        for (int t=1;t<200;t++) a.tick(t,true,false,false);
-        assertEquals(List.of(DRAW,DIG),played);
-        a.tick(200,true,true,false); a.tick(201,true,false,false);
-        assertEquals(DIG,a.clip()); assertEquals(1,played.stream().filter(c -> c==DRAW).count());
-        a.tick(202,false,false,false); assertEquals(STOW,a.clip());
-        a.tick(271,false,false,false); assertEquals(STOW,a.clip());
-        a.tick(272,false,false,false); assertEquals(IDLE,a.clip());
-        a.tick(273,true,false,false); assertEquals(DRAW,a.clip());
+    /** Ticks one Groundworker and records every clip he plays. */
+    private static final class Stage {
+        final List<Clip> played = new ArrayList<>();
+        final GroundworkerAnimation a = new GroundworkerAnimation(played::add);
+        boolean session, rusted;
+        Gait walk = NONE;
+        long now;
+        Stage run(int ticks) { for (int i = 0; i < ticks; i++) a.tick(now++, session, walk, rusted); return this; }
+        /** Lets everything queued finish. */
+        Stage settle() { return run(600); }
+        Stage clear() { played.clear(); return this; }
+        static Stage working() {
+            var s = new Stage(); s.session = true; s.a.working(); s.settle();
+            assertEquals(DIG, s.a.clip()); return s.clear();
+        }
+        static Stage idle() { var s = new Stage().run(1); assertEquals(IDLE, s.a.clip()); return s.clear(); }
     }
+
+    @Test void approvedClipTable() {
+        assertEquals(14, Clip.values().length);
+        int[] ticks = {160, 140, 144, 40, 44, 160, 140, 144, 26, 46, 50, 90, 104, 200};
+        for (Clip c : Clip.values()) {
+            assertEquals(ticks[c.ordinal()], c.ticks, c.name);
+            assertEquals(c.ticks, Speeds.AUTHORED.ticks(c), c.name + " plays at its authored pace");
+        }
+    }
+
+    @Test void travelsWithShovelOnBackAndDrawsOnArrival() {
+        var s = Stage.idle();
+        s.session = true; s.walk = HUSTLE; s.run(200);
+        assertEquals(List.of(WALK), s.played, "the job starting must not draw");
+        s.walk = NONE; s.run(3);
+        assertFalse(s.a.drawn(), "standing still in a job is not arriving");
+        s.a.working(); s.run(1);
+        assertEquals(DRAW, s.a.clip());
+        s.settle();
+        assertEquals(List.of(WALK, IDLE, DRAW, DIG), s.played);
+    }
+
+    @Test void placingCountsAsArriving() {
+        var s = Stage.idle(); s.session = true; s.a.place(); s.settle();
+        assertEquals(List.of(DRAW, PLACE, DIG), s.played);
+    }
+
+    @Test void shovelStaysOutUntilTheJobEndsOrPauses() {
+        var s = Stage.working();
+        for (Gait g : List.of(HUSTLE, NONE, TRUDGE, NONE)) { s.walk = g; s.run(200); s.a.working(); }
+        assertEquals(List.of(WALK_CARRY, DIG, WALK_TRUDGE_CARRY, DIG), s.played);
+        s.clear().session = false; s.run(1);
+        assertEquals(STOW, s.a.clip());
+        s.run(43); assertEquals(STOW, s.a.clip());
+        s.run(1); assertEquals(IDLE, s.a.clip());
+        s.session = true; s.settle();
+        assertEquals(List.of(STOW, IDLE), s.played, "a resumed job waits for work before drawing again");
+        s.a.working(); s.settle();
+        assertEquals(List.of(STOW, IDLE, DRAW, DIG), s.played);
+    }
+
     @Test void endingDuringDrawStillStowsOnce() {
-        List<GroundworkerAnimation.Clip> played=new ArrayList<>();
-        var a=new GroundworkerAnimation((c,h)->played.add(c));
-        a.tick(0,true,false,false);a.tick(20,false,false,false);a.tick(70,false,false,false);
-        assertEquals(List.of(DRAW,STOW),played);a.tick(140,false,false,false);assertEquals(IDLE,a.clip());
-    }
-    @Test void levelupImmediatelyRecoversThenIntentionallySnapsToIdle() {
-        List<GroundworkerAnimation.Clip> played=new ArrayList<>();
-        var a=new GroundworkerAnimation((c,h)->played.add(c));
-        a.tick(0,false,false,false);a.levelUp();a.tick(1,false,false,false);
-        a.tick(90,false,false,false);assertEquals(LEVELUP,a.clip());
-        a.tick(91,false,false,false);assertEquals(RECOVER,a.clip());
-        a.tick(200,false,false,false);assertEquals(RECOVER,a.clip());
-        a.tick(201,false,false,false);assertEquals(IDLE,a.clip());
-        assertEquals(List.of(IDLE,LEVELUP,RECOVER,IDLE),played);
-    }
-    @Test void movingRustAndActionEventsReturnToCorrectBaseline() {
-        var a=new GroundworkerAnimation((c,h)->{});
-        a.tick(0,false,false,true);assertEquals(RUSTED_IDLE,a.clip());
-        a.tick(1,false,true,true);assertEquals(WALK,a.clip());
-        a.greet();a.tick(2,false,false,true);assertEquals(GREET,a.clip());
-        a.tick(44,false,false,true);assertEquals(RUSTED_IDLE,a.clip());
-        a.place();a.tick(45,false,false,false);assertEquals(PLACE,a.clip());
-        a.tick(69,false,false,false);assertEquals(IDLE,a.clip());
-    }
-    @Test void workContinuesThroughLevelupWithoutGameplayMutations() {
-        var a=new GroundworkerAnimation((c,h)->{});
-        a.tick(0,true,false,false);a.tick(70,true,false,false);a.levelUp();a.tick(71,true,false,false);
-        assertEquals(LEVELUP,a.clip());a.tick(161,true,false,false);assertEquals(RECOVER,a.clip());
-        a.tick(271,true,false,false);assertEquals(IDLE,a.clip());
-        a.tick(272,true,false,false);assertEquals(DIG,a.clip(), "level-up must not start a second draw in the same work session");
-    }
-    @Test void placementBurstsCoalesceAndEventsDuringPlaceAreDropped() {
-        List<GroundworkerAnimation.Clip> played = new ArrayList<>();
-        var a = new GroundworkerAnimation((c, h) -> played.add(c));
-        a.tick(0, true, false, false);
-        for (int i = 0; i < 100; i++) a.place();
-        a.tick(70, true, false, false);
-        assertEquals(PLACE, a.clip());
-        assertEquals(1, played.stream().filter(c -> c == PLACE).count());
-        for (int i = 0; i < 100; i++) a.place();
-        a.tick(94, false, false, false);
-        assertEquals(STOW, a.clip());
-        for (int t = 95; t < 500; t++) a.tick(t, false, false, false);
-        assertEquals(IDLE, a.clip());
-        assertEquals(1, played.stream().filter(c -> c == PLACE).count(),
-                "queued and playing placement bursts must not leave a backlog after the job");
-        a.place();
-        a.tick(500, false, false, false);
-        assertEquals(PLACE, a.clip(), "a fresh event is accepted after the previous clip ends");
-        assertEquals(2, played.stream().filter(c -> c == PLACE).count());
-    }
-    @Test void doubleSpeedScalesWorkClipsButPreservesAmbientAndCelebrationPacing() {
-        var a = new GroundworkerAnimation((c, h) -> {}, 2.0);
-        for (var clip : GroundworkerAnimation.Clip.values()) {
-            assertEquals(clip == IDLE || clip == WALK || clip == GREET || clip == LEVELUP || clip == RECOVER
-                    ? clip.ticks : (clip.ticks + 1L) / 2, a.scaledTicks(clip), clip.name);
-        }
-        assertEquals(50, a.scaledTicks(100), "loop preview window also scales");
-        a.tick(0, true, false, false);
-        a.tick(34, true, false, false); assertEquals(DRAW, a.clip());
-        a.tick(35, true, false, false); assertEquals(DIG, a.clip());
-        a.place(); a.tick(36, true, false, false);
-        a.tick(47, true, false, false); assertEquals(PLACE, a.clip());
-        a.tick(48, true, false, false); assertEquals(DIG, a.clip());
-        a.greet(); a.tick(49, true, false, false);
-        a.tick(70, true, false, false); assertEquals(GREET, a.clip(), "still greeting at the old 2x deadline");
-        a.tick(90, true, false, false); assertEquals(GREET, a.clip());
-        a.tick(91, true, false, false); assertEquals(DIG, a.clip());
-        a.tick(92, false, false, false); assertEquals(STOW, a.clip());
-        a.tick(126, false, false, false); assertEquals(STOW, a.clip());
-        a.tick(127, false, false, false); assertEquals(IDLE, a.clip());
-        a.levelUp(); a.tick(128, false, false, false);
-        a.tick(217, false, false, false); assertEquals(LEVELUP, a.clip());
-        a.tick(218, false, false, false); assertEquals(RECOVER, a.clip());
-        a.tick(327, false, false, false); assertEquals(RECOVER, a.clip());
-        a.tick(328, false, false, false); assertEquals(IDLE, a.clip());
-    }
-    @Test void fractionalSpeedRoundsDurationsUpAndRejectsInvalidSpeed() {
-        var a = new GroundworkerAnimation((c, h) -> {}, 1.5);
-        assertEquals(47, a.scaledTicks(70));
-        assertEquals(1, a.scaledTicks(1));
-        for (double speed : new double[] {0, -1, Double.NaN, Double.POSITIVE_INFINITY, Double.MAX_VALUE}) {
-            assertThrows(IllegalArgumentException.class, () -> new GroundworkerAnimation((c, h) -> {}, speed));
-        }
+        var s = Stage.idle(); s.session = true; s.a.working(); s.run(20);
+        s.session = false; s.settle();
+        assertEquals(List.of(DRAW, STOW, IDLE), s.played);
     }
 
-    @Test void timedTransitionsWaitForRenderedEndPoseIncludingLevelupAndDraw() {
+    @Test void levelUpFromTheBackDrawsFirstAndStowsAfter() {
+        var s = Stage.idle(); s.a.levelUp(); s.settle();
+        assertEquals(List.of(DRAW, LEVELUP, RECOVER, STOW, IDLE), s.played);
+    }
+
+    @Test void levelUpInHandGoesBackToWork() {
+        var s = Stage.working(); s.a.levelUp(); s.settle();
+        assertEquals(List.of(LEVELUP, RECOVER, DIG), s.played);
+    }
+
+    @Test void levelUpStowsWhenTheJobEndedMeanwhile() {
+        var s = Stage.working(); s.a.levelUp(); s.run(30); s.session = false; s.settle();
+        assertEquals(List.of(LEVELUP, RECOVER, STOW, IDLE), s.played);
+    }
+
+    @Test void greetingFollowsTheShovel() {
+        var back = Stage.idle(); back.a.greet(); back.settle();
+        assertEquals(List.of(GREET, IDLE), back.played);
+        var hands = Stage.working(); hands.a.greet(); hands.settle();
+        assertEquals(List.of(GREET_WORK, DIG), hands.played);
+    }
+
+    @Test void greetingAndLevelUpWaitForTheWalkToEnd() {
+        var s = Stage.working(); s.walk = HUSTLE; s.a.greet(); s.a.levelUp(); s.run(50);
+        assertEquals(List.of(WALK_CARRY), s.played);
+        s.walk = NONE; s.settle();
+        assertEquals(List.of(WALK_CARRY, LEVELUP, RECOVER, GREET_WORK, DIG), s.played);
+    }
+
+    @Test void rustDrawsOnceAndStowsWhenItClears() {
+        var s = Stage.idle(); s.rusted = true; s.settle();
+        assertEquals(List.of(DRAW, RUSTED_IDLE), s.played);
+        s.walk = HUSTLE; s.run(50); s.walk = TRUDGE; s.run(50); s.walk = NONE; s.run(50);
+        assertEquals(List.of(DRAW, RUSTED_IDLE, WALK_CARRY, WALK_TRUDGE_CARRY, RUSTED_IDLE), s.played);
+        s.a.greet(); s.run(1); assertEquals(GREET_WORK, s.a.clip()); s.settle();
+        s.clear().rusted = false; s.settle();
+        assertEquals(List.of(STOW, IDLE), s.played);
+    }
+
+    @Test void placementBurstsCollapseIntoOne() {
+        var s = Stage.working();
+        for (int i = 0; i < 100; i++) s.a.place();
+        s.run(1);
+        for (int i = 0; i < 100; i++) s.a.place();
+        s.settle();
+        assertEquals(List.of(PLACE, DIG), s.played);
+        s.a.place(); s.session = false; s.settle();
+        assertEquals(List.of(PLACE, DIG, STOW, IDLE), s.played, "no backlog after the job");
+    }
+
+    @Test void aWalkCutsAPlaceShortButNotAGreetingOrLevelUp() {
+        var s = Stage.working(); s.a.place(); s.run(5); s.walk = TRUDGE; s.run(1);
+        assertEquals(List.of(PLACE, WALK_TRUDGE_CARRY), s.played);
+        s.walk = NONE; s.run(5); s.a.greet(); s.run(5); s.walk = HUSTLE; s.run(10);
+        assertEquals(GREET_WORK, s.a.clip());
+    }
+
+    @Test void timedClipsWaitForTheRenderedEndPose() {
         boolean[] ready = {false};
-        var a = new GroundworkerAnimation((c, h) -> ready[0] = false, 2, () -> ready[0]);
-        a.tick(0, true, false, false);
-        a.tick(35, true, false, false); assertEquals(DRAW, a.clip());
-        ready[0] = true; a.tick(36, true, false, false); assertEquals(DIG, a.clip());
-        a.levelUp(); a.tick(37, true, false, false);
-        a.tick(127, true, false, false); assertEquals(LEVELUP, a.clip());
-        ready[0] = true; a.tick(128, true, false, false); assertEquals(RECOVER, a.clip());
-        a.tick(238, true, false, false); assertEquals(RECOVER, a.clip());
-        ready[0] = true; a.tick(239, true, false, false); assertEquals(IDLE, a.clip());
+        var a = new GroundworkerAnimation(c -> ready[0] = false, Speeds.AUTHORED, () -> ready[0]);
+        a.levelUp();
+        long t = 0;
+        for (Clip c : List.of(DRAW, LEVELUP, RECOVER, STOW)) {
+            a.tick(t, false, NONE, false); assertEquals(c, a.clip());
+            t += c.ticks + 30; a.tick(t, false, NONE, false);
+            assertEquals(c, a.clip(), "past the deadline but the last pose has not been drawn");
+            ready[0] = true;
+        }
+        a.tick(t, false, NONE, false); assertEquals(IDLE, a.clip());
     }
 
-    @Test void idleAndWalkKeepAuthoredPaceWhileRustedIdleAndDigScale() {
-        assertEquals(1f, GroundworkerAnimation.speedFor("idle", 2.0f));
-        assertEquals(1f, GroundworkerAnimation.speedFor("walk", 2.0f));
-        assertEquals(1f, GroundworkerAnimation.speedFor("greet", 2.0f));
-        assertEquals(1f, GroundworkerAnimation.speedFor("levelup", 2.0f));
-        assertEquals(1f, GroundworkerAnimation.speedFor("levelup_recover", 2.0f));
-        assertEquals(2f, GroundworkerAnimation.speedFor("rusted_idle", 2.0f));
-        assertEquals(2f, GroundworkerAnimation.speedFor("dig", 2.0f));
-        assertEquals(2f, GroundworkerAnimation.speedFor("shovel_draw", 2.0f));
-        assertEquals(2f, GroundworkerAnimation.speedFor("shovel_stow", 2.0f));
-        assertEquals(2f, GroundworkerAnimation.speedFor("place", 2.0f));
+    @Test void previewPlaysAnyClipWithTheShovelInTheRightPlaceForItsFullLength() {
+        for (Clip clip : Clip.values()) {
+            for (boolean fromWork : new boolean[]{false, true}) {
+                var s = fromWork ? Stage.working() : Stage.idle();
+                if (!clip.loop || clip != s.a.clip()) {
+                    s.a.preview(clip); s.settle();
+                    assertTrue(s.played.contains(clip), clip + " from work " + fromWork + ": " + s.played);
+                }
+            }
+        }
+        var s = Stage.idle(); s.a.preview(RUSTED_IDLE); s.run(41);
+        assertEquals(RUSTED_IDLE, s.a.clip()); s.run(199); assertEquals(RUSTED_IDLE, s.a.clip());
+        s.run(1); assertEquals(STOW, s.a.clip());
     }
 
-    @Test void greetingPreviewKeepsAuthoredDeadlineAndWaitsForRenderedPose() {
-        boolean[] ready = {false};
-        var a = new GroundworkerAnimation((c, h) -> {}, 2, () -> ready[0]);
-        a.preview(GREET, 100);
-        a.tick(121, false, false, false); assertEquals(GREET, a.clip());
-        a.tick(141, false, false, false); assertEquals(GREET, a.clip());
-        a.tick(142, false, false, false); assertEquals(GREET, a.clip(), "must still await the final rendered pose");
-        ready[0] = true;
-        a.tick(143, false, false, false); assertEquals(IDLE, a.clip());
-        assertEquals(42, a.scaledTicks(GREET));
+    /** Random job, walk, rust, greeting, level-up, place and preview events for a long time. */
+    @Test void aClipNeverPlaysWithTheShovelInTheWrongPlace() {
+        for (int seed = 0; seed < 200; seed++) {
+            var random = new Random(seed);
+            boolean[] inHands = {false};
+            Clip[] last = {null};
+            var a = new GroundworkerAnimation(c -> {
+                if (last[0] == DRAW) inHands[0] = true;
+                if (last[0] == STOW) inHands[0] = false;
+                if (c == DRAW || c.shovel == Shovel.BACK) assertFalse(inHands[0], last[0] + " -> " + c);
+                if (c == STOW || c.shovel == Shovel.HANDS) assertTrue(inHands[0], last[0] + " -> " + c);
+                if (last[0] == LEVELUP) assertEquals(RECOVER, c);
+                last[0] = c;
+            });
+            boolean session = false, rusted = false; Gait walk = NONE;
+            for (int t = 0; t < 5000; t++) {
+                switch (random.nextInt(60)) {
+                    case 0 -> session = !session;
+                    case 1 -> rusted = random.nextInt(4) == 0;
+                    case 2, 3 -> walk = Gait.values()[random.nextInt(3)];
+                    case 4 -> a.greet();
+                    case 5 -> { if (random.nextInt(5) == 0) a.levelUp(); }
+                    case 6 -> a.place();
+                    case 7 -> a.working();
+                    case 8 -> { if (random.nextInt(5) == 0) a.preview(Clip.values()[random.nextInt(14)]); }
+                    default -> { }
+                }
+                a.tick(t, session, walk, rusted);
+            }
+        }
     }
 
+    @Test void speedsScaleOnlyTheirOwnClips() {
+        var s = new Speeds(2, 1.18f, 0.9f);
+        assertEquals(20, s.ticks(DRAW)); assertEquals(80, s.ticks(DIG));
+        assertEquals(119, s.ticks(WALK)); assertEquals(119, s.ticks(WALK_CARRY));
+        assertEquals(160, s.ticks(WALK_TRUDGE)); assertEquals(160, s.ticks(WALK_TRUDGE_CARRY));
+        for (Clip c : List.of(IDLE, GREET, GREET_WORK, LEVELUP, RECOVER, RUSTED_IDLE)) assertEquals(c.ticks, s.ticks(c));
+        for (double bad : new double[]{0, -1, Double.NaN, Double.POSITIVE_INFINITY, Double.MAX_VALUE})
+            assertThrows(IllegalArgumentException.class, () -> GroundworkerAnimation.validateSpeed(bad));
+    }
 }

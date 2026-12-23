@@ -7,8 +7,19 @@ helpers:
     # Opt-in only; enabled in the Local Dev Server 26.1.2 config.
     enabled: false
     model: groundworker
-    # Playback multiplier and matching clip timers; idle, walk, greet, levelup and levelup_recover stay at 1.0x.
-    animation-speed: 2.0
+    # Playback speed of the work clips (draw, stow, dig, place). The V2 clips are authored for 1.0.
+    animation-speed: 1.0
+    # How a Groundworker walks. Picked once per move, from how far he will really walk (in blocks).
+    walk:
+      # During a job, moves shorter than this show no walk at all.
+      still-below: 0.5
+      # Moves up to this length are a slow trudge; longer ones are the normal hustle.
+      trudge-up-to: 2.0
+      # Navigator speed for the trudge. 0.5 measured as 1.0 block per second (1.3 is the hustle).
+      trudge-speed: 0.5
+      # Walk clip speed, so his feet match the ground he covers.
+      hustle-playback: 1.25
+      trudge-playback: 1.0
     nameplate-height: 2.6
     debug: false
 pathfinder:

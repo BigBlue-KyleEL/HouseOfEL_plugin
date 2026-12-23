@@ -34,6 +34,10 @@ public final class JobManager {
     private com.houseofel.builder.visual.HelperVisuals visuals = com.houseofel.builder.visual.HelperVisuals.NONE;
     public void setVisuals(com.houseofel.builder.visual.HelperVisuals visuals) { this.visuals = visuals; }
     public void placed(NPC npc) { visuals.placed(npc); }
+    /** The Helper is within reach and starts working. */
+    public void working(NPC npc) { visuals.working(npc); }
+    /** Call right before setTarget: the job will stop the Helper within {@code reach} of {@code point}. */
+    public void heading(NPC npc, org.bukkit.Location point, double reach) { visuals.heading(npc, point, reach); }
 
     /** What a pause/resume/cancel attempt actually did, so a caller can pick the right response. */
     public enum Outcome { OK, NOT_OWNER, ALREADY_IN_THAT_STATE }

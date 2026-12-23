@@ -521,6 +521,7 @@ public final class ShaftMinerJobTask implements JobTask {
             pendingCell = reconciled0;
             pendingIsCleanup = true;
             resetWalkState();
+            jobManager.heading(npc, reconciled0.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
             npc.getNavigator().setTarget(navigationTargetFor(reconciled0));
             phase = Phase.WALKING;
             return;
@@ -569,6 +570,7 @@ public final class ShaftMinerJobTask implements JobTask {
         pendingCell = candidate;
         pendingIsCleanup = reconciled;
         resetWalkState();
+        jobManager.heading(npc, candidate.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
         npc.getNavigator().setTarget(navigationTargetFor(candidate));
         phase = Phase.WALKING;
     }
@@ -1006,6 +1008,7 @@ public final class ShaftMinerJobTask implements JobTask {
 
         if (walkTicks == RETRY_GRACE_TICKS && !retriedWalk && !npc.getNavigator().isNavigating()) {
             retriedWalk = true;
+            jobManager.heading(npc, pendingCell.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
             npc.getNavigator().setTarget(navigationTargetFor(pendingCell));
             return;
         }
@@ -1028,6 +1031,7 @@ public final class ShaftMinerJobTask implements JobTask {
             walkTicks = 0;
             noProgressTicks = 0;
             closestApproachSquared = Double.MAX_VALUE;
+            jobManager.heading(npc, pendingCell.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
             npc.getNavigator().setTarget(navigationTargetFor(pendingCell));
             return;
         }
@@ -1071,6 +1075,7 @@ public final class ShaftMinerJobTask implements JobTask {
     // ── Dig ────────────────────────────────────────────────────────────────
 
     private void beginDigging() {
+        jobManager.working(npc);
         Material neededTool = BlockTool.bestToolFor(pendingCell.getType());
         if (neededTool != currentTool) {
             currentTool = neededTool;
@@ -1327,6 +1332,7 @@ public final class ShaftMinerJobTask implements JobTask {
     }
 
     private void beginBulkhead(List<Block> waterBreach, List<Block> lavaBreach) {
+        jobManager.working(npc);
         npc.getNavigator().cancelNavigation();
         for (Block source : lavaBreach) {
             source.setType(BULKHEAD_PLUG_MATERIAL);
@@ -1427,6 +1433,7 @@ public final class ShaftMinerJobTask implements JobTask {
         walkTicks = 0;
         noProgressTicks = 0;
         closestApproachSquared = Double.MAX_VALUE;
+        jobManager.heading(npc, depositPoint, REACH_DISTANCE);
         npc.getNavigator().setTarget(depositPoint);
         phase = Phase.HAULING;
     }
@@ -1559,6 +1566,7 @@ public final class ShaftMinerJobTask implements JobTask {
         walkTicks = 0;
         noProgressTicks = 0;
         closestApproachSquared = Double.MAX_VALUE;
+        jobManager.heading(npc, depositPoint, REACH_DISTANCE);
         npc.getNavigator().setTarget(depositPoint);
         phase = Phase.RETURNING;
     }

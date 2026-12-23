@@ -1035,6 +1035,7 @@ public final class ClearJobTask implements JobTask {
                 usedStraightLine = false;
                 usedScaffold = false;
                 usedReturn = false;
+                jobManager.heading(npc, candidate.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
                 npc.getNavigator().setTarget(candidate.getLocation().add(0.5, 1.0, 0.5));
                 phase = Phase.WALKING;
                 return;
@@ -1151,6 +1152,7 @@ public final class ClearJobTask implements JobTask {
                 walkTicks = 0;
                 noProgressTicks = 0;
                 closestApproachSquared = Double.MAX_VALUE;
+                jobManager.heading(npc, pendingBlock.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
                 npc.getNavigator().setStraightLineTarget(
                         pendingBlock.getLocation().add(0.5, 1.0, 0.5));
                 return;
@@ -1165,6 +1167,7 @@ public final class ClearJobTask implements JobTask {
                 walkTicks = 0;
                 noProgressTicks = 0;
                 closestApproachSquared = Double.MAX_VALUE;
+                jobManager.heading(npc, pendingBlock.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
                 npc.getNavigator().setTarget(pendingBlock.getLocation().add(0.5, 1.0, 0.5));
                 return;
             }
@@ -1198,6 +1201,7 @@ public final class ClearJobTask implements JobTask {
                 walkTicks = 0;
                 noProgressTicks = 0;
                 closestApproachSquared = Double.MAX_VALUE;
+                jobManager.heading(npc, pendingBlock.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
                 npc.getNavigator().setTarget(pendingBlock.getLocation().add(0.5, 1.0, 0.5));
                 return;
             }
@@ -1241,6 +1245,7 @@ public final class ClearJobTask implements JobTask {
         noProgressTicks = 0;
         closestApproachSquared = Double.MAX_VALUE;
         usedStraightLine = false;
+        jobManager.heading(npc, pendingBlock.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
         npc.getNavigator().setTarget(pendingBlock.getLocation().add(0.5, 1.0, 0.5));
         return true;
     }
@@ -1336,6 +1341,7 @@ public final class ClearJobTask implements JobTask {
      * different from what's already held, so a same-material run never re-equips.
      */
     private void beginDigging() {
+        jobManager.working(npc);
         Material neededTool = BlockTool.bestToolFor(pendingBlock.getType());
         if (neededTool != currentTool) {
             currentTool = neededTool;
@@ -1577,6 +1583,7 @@ public final class ClearJobTask implements JobTask {
      * doesn't care which material is sitting there.
      */
     private void beginBulkhead(List<Block> waterBreach, List<Block> lavaBreach) {
+        jobManager.working(npc);
         npc.getNavigator().cancelNavigation();
         pendingBlock = null;
         for (Block source : lavaBreach) {
@@ -1689,6 +1696,7 @@ public final class ClearJobTask implements JobTask {
         walkTicks = 0;
         noProgressTicks = 0;
         closestApproachSquared = Double.MAX_VALUE;
+        jobManager.heading(npc, depositPoint, REACH_DISTANCE);
         npc.getNavigator().setTarget(depositPoint);
         phase = Phase.HAULING;
     }
@@ -1715,6 +1723,7 @@ public final class ClearJobTask implements JobTask {
             walkTicks = 0;
             noProgressTicks = 0;
             closestApproachSquared = Double.MAX_VALUE;
+            jobManager.heading(npc, depositPoint, REACH_DISTANCE);
             npc.getNavigator().setStraightLineTarget(depositPoint);
             return;
         }
@@ -1949,6 +1958,7 @@ public final class ClearJobTask implements JobTask {
      * what "restores topsoil" actually describes.
      */
     private void beginTopsoil() {
+        jobManager.working(npc);
         npc.getNavigator().cancelNavigation();
         pendingBlock = null;
         topsoilColumn = 0;

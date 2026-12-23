@@ -8,6 +8,7 @@ import kr.toxicity.model.api.data.raw.ModelMeta.FormatVersion;
 import kr.toxicity.model.api.util.InterpolationUtil;
 import kr.toxicity.model.api.util.function.FloatFunction;
 import kr.toxicity.model.api.util.interpolator.VectorInterpolator;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.io.IOException;
@@ -16,21 +17,37 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntConsumer;
 
-/** Read-only adapter for BetterModel 3.0.2's one-pose-per-25ms renderer. */
+/** Read-only adapter for BetterModel's one-pose-per-25ms renderer (checked against 3.6.0). */
 final class GroundworkerPlayback {
     static final float FRAME_SECONDS = 0.025f;
+    /** Four server ticks. */
+    static final int BLEND_FRAMES = 8;
+    /** Differences below these cannot be seen in one 25ms step, so the join needs no blend. */
+    private static final float SAME_DEGREES = 1.5f;
+    private static final float SAME_POSITION = 0.1f;
+    static final String ROOT = "groundworker";
     private GroundworkerPlayback() {}
 
-    static Map<String, BlueprintAnimation> load(Path source, Map<String, BlueprintAnimation> imported, float speed)
-            throws IOException {
-        try (var reader = Files.newBufferedReader(source)) {
-            return prepare(JsonParser.parseReader(reader).getAsJsonObject(), imported, speed);
+    /** The pose a bone set is really showing: one frame of a clip, or of a blend that is still running. */
+    record Pose(BlueprintAnimation animation, int frame) {
+        AnimationProgress of(BoneName bone) {
+            var animator = animation.animator().get(bone);
+            return animator == null ? AnimationProgress.EMPTY : animator.keyframe().get(frame);
         }
     }
 
-    static Map<String, BlueprintAnimation> prepare(JsonObject model, Map<String, BlueprintAnimation> imported, float speed) {
-        GroundworkerAnimation.validateSpeed(speed);
+    static Map<String, BlueprintAnimation> load(Path source, Map<String, BlueprintAnimation> imported,
+                                                GroundworkerAnimation.Speeds speeds)
+            throws IOException {
+        try (var reader = Files.newBufferedReader(source)) {
+            return prepare(JsonParser.parseReader(reader).getAsJsonObject(), imported, speeds);
+        }
+    }
+
+    static Map<String, BlueprintAnimation> prepare(JsonObject model, Map<String, BlueprintAnimation> imported,
+                                                   GroundworkerAnimation.Speeds speeds) {
         var version = FormatVersion.find(Integer.parseInt(model.getAsJsonObject("meta")
                 .get("format_version").getAsString().split("\\.")[0]));
         Map<String, BlueprintAnimation> result = new HashMap<>();
@@ -39,7 +56,7 @@ final class GroundworkerPlayback {
             String name = raw.get("name").getAsString();
             var original = Objects.requireNonNull(imported.get(name), "Animation not loaded: " + name);
             float length = raw.get("length").getAsFloat();
-            float clipSpeed = GroundworkerAnimation.speedFor(name, speed);
+            float clipSpeed = speeds.of(GroundworkerAnimation.Clip.named(name));
             if (!Float.isFinite(length) || length <= 0) throw new IllegalArgumentException("Invalid clip length: " + name);
             // Round up to the same server-tick deadline used by the controller, retaining the exact end pose.
             int serverTicks = Math.max(1, (int) Math.ceil(length * 20.0 / clipSpeed - 0.00001));
@@ -142,5 +159,82 @@ final class GroundworkerPlayback {
         });
         return new BlueprintAnimation(source.name(), source.loop(), source.length(), source.override(),
                 Map.copyOf(animators), source.script(), source.emptyAnimator());
+    }
+
+    /** Same clip under another name, reporting every frame the root bone really shows. */
+    static BlueprintAnimation observed(BlueprintAnimation source, String name, IntConsumer shown) {
+        Map<BoneName, BlueprintAnimator> animators = new HashMap<>(source.animator());
+        animators.replaceAll((bone, animator) -> {
+            if (!bone.rawName().equals(ROOT)) return animator;
+            var progresses = animator.keyframe().progresses().clone();
+            for (int i = 0; i < progresses.length; i++) {
+                var frame = progresses[i];
+                int index = i;
+                progresses[i] = new AnimationProgress() {
+                    public float time() { return frame.time(); }
+                    public boolean skipInterpolation() { return frame.skipInterpolation(); }
+                    public boolean globalRotation() { return frame.globalRotation(); }
+                    public BoneMovement animate(BoneMovement movement, BoneMovement dest) {
+                        shown.accept(index);
+                        return frame.animate(movement, dest);
+                    }
+                };
+            }
+            return new BlueprintAnimator(bone, new AnimationKeyframe(progresses));
+        });
+        return new BlueprintAnimation(name, source.loop(), source.length(), source.override(),
+                Map.copyOf(animators), source.script(), source.emptyAnimator());
+    }
+
+    /**
+     * A short clip from the shown pose to the first pose of the next clip, or null when they already
+     * match (the authored joins), so those start without a pause.
+     */
+    static BlueprintAnimation blend(Pose from, BlueprintAnimation to, String name) {
+        boolean same = true;
+        for (var bone : to.animator().keySet()) {
+            var a = from.of(bone).animate(new BoneMovement(), new BoneMovement());
+            var b = to.animator().get(bone).keyframe().get(0).animate(new BoneMovement(), new BoneMovement());
+            // Spelled out: the JOML that Paper ships has no Quaternionf.dot.
+            var p = a.rotation(); var q = b.rotation();
+            double dot = Math.min(1, Math.abs(p.x * q.x + p.y * q.y + p.z * q.z + p.w * q.w));
+            if (Math.toDegrees(2 * Math.acos(dot)) > SAME_DEGREES
+                    || a.position().distance(b.position()) > SAME_POSITION
+                    || a.scale().distance(b.scale()) > 0.01f) { same = false; break; }
+        }
+        if (same) return null;
+        Map<BoneName, BlueprintAnimator> animators = new HashMap<>();
+        to.animator().forEach((bone, animator) -> {
+            var start = from.of(bone);
+            var end = animator.keyframe().get(0);
+            var frames = new AnimationProgress[BLEND_FRAMES + 1];
+            for (int i = 0; i <= BLEND_FRAMES; i++) {
+                float t = i / (float) BLEND_FRAMES;
+                frames[i] = new Blend(start, end, t * t * (3 - 2 * t), i == 0 ? 0 : FRAME_SECONDS);
+            }
+            animators.put(bone, new BlueprintAnimator(bone, new AnimationKeyframe(frames)));
+        });
+        var empty = animators.values().iterator().next().keyframe().toEmpty();
+        return new BlueprintAnimation(name, AnimationIterator.Type.PLAY_ONCE, BLEND_FRAMES * FRAME_SECONDS,
+                to.override(), Map.copyOf(animators), null, empty);
+    }
+
+    /** Rotations go the short way round as quaternions. Raw angles would add false full turns. */
+    private record Blend(AnimationProgress from, AnimationProgress to, float amount, float time)
+            implements AnimationProgress {
+        public boolean skipInterpolation() { return false; }
+        public boolean globalRotation() { return to.globalRotation(); }
+        public BoneMovement animate(BoneMovement movement, BoneMovement dest) {
+            var a = from.animate(movement, new BoneMovement());
+            var b = to.animate(movement, new BoneMovement());
+            a.position().lerp(b.position(), amount, dest.position());
+            a.scale().lerp(b.scale(), amount, dest.scale());
+            new Quaternionf(a.rotation()).slerp(b.rotation(), amount, dest.rotation());
+            dest.rawRotation().set(nearest(a.rawRotation().x, b.rawRotation().x), nearest(a.rawRotation().y, b.rawRotation().y),
+                    nearest(a.rawRotation().z, b.rawRotation().z)).lerp(b.rawRotation(), amount);
+            return dest;
+        }
+        /** The same angle as {@code from}, written within half a turn of {@code to}. */
+        private static float nearest(float from, float to) { return to - (float) Math.IEEEremainder(to - from, 360); }
     }
 }

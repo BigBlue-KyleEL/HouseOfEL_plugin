@@ -871,6 +871,7 @@ public final class QuarrymanJobTask implements JobTask {
             noProgressTicks = 0;
             recoveryAttempted = false;
             closestApproachSquared = Double.MAX_VALUE;
+            jobManager.heading(npc, reconciled0.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
             npc.getNavigator().setTarget(reconciled0.getLocation().add(0.5, 1.0, 0.5));
             phase = Phase.WALKING;
             return;
@@ -911,6 +912,7 @@ public final class QuarrymanJobTask implements JobTask {
         noProgressTicks = 0;
         recoveryAttempted = false;
         closestApproachSquared = Double.MAX_VALUE;
+        jobManager.heading(npc, candidate.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
         npc.getNavigator().setTarget(navigationTargetFor(candidate));
         phase = Phase.WALKING;
     }
@@ -1085,6 +1087,7 @@ public final class QuarrymanJobTask implements JobTask {
             retriedWalk = true;
             logger.info(BuilderNpcService.baseNameOf(npc) + ": navigation hadn't engaged after "
                     + RETRY_GRACE_TICKS + " ticks — retrying the same target once.");
+            jobManager.heading(npc, pendingCell.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
             npc.getNavigator().setTarget(navigationTargetFor(pendingCell));
             return;
         }
@@ -1151,6 +1154,7 @@ public final class QuarrymanJobTask implements JobTask {
             walkTicks = 0;
             noProgressTicks = 0;
             closestApproachSquared = Double.MAX_VALUE;
+            jobManager.heading(npc, pendingCell.getLocation().add(0.5, 0.5, 0.5), REACH_DISTANCE);
             npc.getNavigator().setTarget(navigationTargetFor(pendingCell));
             return;
         }
@@ -1277,6 +1281,7 @@ public final class QuarrymanJobTask implements JobTask {
     }
 
     private void beginDigging() {
+        jobManager.working(npc);
         Material neededTool = BlockTool.bestToolFor(pendingCell.getType());
         if (neededTool != currentTool) {
             currentTool = neededTool;
@@ -1444,6 +1449,7 @@ public final class QuarrymanJobTask implements JobTask {
 
     /** Ported from {@code ClearJobTask#beginBulkhead} — see that method's own doc. Unchanged behavior. */
     private void beginBulkhead(List<Block> waterBreach, List<Block> lavaBreach) {
+        jobManager.working(npc);
         npc.getNavigator().cancelNavigation();
         for (Block source : lavaBreach) {
             source.setType(BULKHEAD_PLUG_MATERIAL);
@@ -1587,6 +1593,7 @@ public final class QuarrymanJobTask implements JobTask {
         walkTicks = 0;
         noProgressTicks = 0;
         closestApproachSquared = Double.MAX_VALUE;
+        jobManager.heading(npc, depositPoint, REACH_DISTANCE);
         npc.getNavigator().setTarget(depositPoint);
         phase = Phase.HAULING;
     }
@@ -1848,6 +1855,7 @@ public final class QuarrymanJobTask implements JobTask {
         walkTicks = 0;
         noProgressTicks = 0;
         closestApproachSquared = Double.MAX_VALUE;
+        jobManager.heading(npc, depositPoint, REACH_DISTANCE);
         npc.getNavigator().setTarget(depositPoint);
         phase = Phase.RETURNING;
     }

@@ -576,6 +576,7 @@ public final class PathfinderJobTask implements JobTask {
         }
         DeckLayout.Work cell = cells.get(at());
         if (!reached(cell.node())) return;
+        jobManager.working(npc);
 
         Block stuck;
         try {
@@ -1645,6 +1646,8 @@ public final class PathfinderJobTask implements JobTask {
         }
         if (walkTarget == null) {
             walkTarget = standOrCentre(node);
+            // Reach 0: he works while walking on and is never stopped at WORK_REACH.
+            jobManager.heading(npc, walkTarget, 0);
             npc.getNavigator().setTarget(walkTarget);
             walkTicks = 0;
             noProgressTicks = 0;
@@ -1665,7 +1668,10 @@ public final class PathfinderJobTask implements JobTask {
             teleportToNode(node);
             return true;
         }
-        if (walkTicks > 20 && !npc.getNavigator().isNavigating()) npc.getNavigator().setTarget(walkTarget);
+        if (walkTicks > 20 && !npc.getNavigator().isNavigating()) {
+            jobManager.heading(npc, walkTarget, 0);
+            npc.getNavigator().setTarget(walkTarget);
+        }
         return false;
     }
 
@@ -1749,6 +1755,7 @@ public final class PathfinderJobTask implements JobTask {
             return;
         }
         walkTarget = chest.getLocation().add(0.5, 0.5, 0.5);
+        jobManager.heading(npc, walkTarget, CHEST_REACH);
         npc.getNavigator().setTarget(walkTarget);
         walkTicks = 0;
         noProgressTicks = 0;
@@ -1784,7 +1791,10 @@ public final class PathfinderJobTask implements JobTask {
             beginDeposit();
             return;
         }
-        if (walkTicks > 20 && !npc.getNavigator().isNavigating()) npc.getNavigator().setTarget(chest);
+        if (walkTicks > 20 && !npc.getNavigator().isNavigating()) {
+            jobManager.heading(npc, chest, CHEST_REACH);
+            npc.getNavigator().setTarget(chest);
+        }
     }
 
     private static Location safeSpotBeside(Block chest) {

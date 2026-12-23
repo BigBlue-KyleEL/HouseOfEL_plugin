@@ -530,6 +530,7 @@ public final class CofferdamJobTask implements JobTask {
 
     private void startWalkingToTarget() {
         Location target = new Location(world, targetX + 0.5, targetY + 1, targetZ + 0.5);
+        jobManager.heading(npc, target, REACH_DISTANCE);
         npc.getNavigator().setTarget(target);
         walkState = WalkState.WALKING;
         walkTicks = 0;
@@ -543,6 +544,7 @@ public final class CofferdamJobTask implements JobTask {
 
         if (distSq <= REACH_DISTANCE * REACH_DISTANCE) {
             walkState = WalkState.ACTING;
+            jobManager.working(npc);
             npc.getNavigator().cancelNavigation();
             return;
         }
@@ -558,11 +560,13 @@ public final class CofferdamJobTask implements JobTask {
 
         if (noProgressTicks > NO_PROGRESS_TICKS || walkTicks > WALK_TIMEOUT_TICKS) {
             walkState = WalkState.ACTING;
+            jobManager.working(npc);
             npc.getNavigator().cancelNavigation();
             return;
         }
 
         if (walkTicks > PATH_GRACE_TICKS && !npc.getNavigator().isNavigating()) {
+            jobManager.heading(npc, targetLoc, REACH_DISTANCE);
             npc.getNavigator().setTarget(targetLoc);
         }
     }

@@ -457,6 +457,7 @@ public final class LandscaperJobTask implements JobTask {
         }
         int surfaceY = highestSolidY(targetColumnX, targetColumnZ);
         Location target = new Location(world, targetColumnX + 0.5, surfaceY + 1, targetColumnZ + 0.5);
+        jobManager.heading(npc, target, REACH_DISTANCE);
         npc.getNavigator().setTarget(target);
         phase = Phase.WALKING;
         walkTicks = 0;
@@ -498,6 +499,7 @@ public final class LandscaperJobTask implements JobTask {
         }
 
         if (walkTicks > PATH_GRACE_TICKS && !npc.getNavigator().isNavigating()) {
+            jobManager.heading(npc, columnPos, REACH_DISTANCE);
             npc.getNavigator().setTarget(columnPos);
         }
     }
@@ -532,6 +534,7 @@ public final class LandscaperJobTask implements JobTask {
     }
 
     private void beginPlacing() {
+        jobManager.working(npc);
         npc.getNavigator().cancelNavigation();
         if (npcEntity.getLocation().getY() < minY) {
             relocateToCompletedColumn();
