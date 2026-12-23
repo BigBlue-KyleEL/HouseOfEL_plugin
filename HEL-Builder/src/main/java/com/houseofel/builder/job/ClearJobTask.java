@@ -843,6 +843,12 @@ public final class ClearJobTask implements JobTask {
         return state;
     }
 
+    /** Mid-seal: the plugs and sponges have to run their course before he may stop. */
+    @Override
+    public boolean mustFinishFirst() {
+        return phase == Phase.BULKHEAD;
+    }
+
     private void tick() {
         if (binding == null) {
             binding = new HelperBinding(npc, npcEntity, jobManager, logger);
@@ -866,11 +872,15 @@ public final class ClearJobTask implements JobTask {
             }
         }
 
+        // While he celebrates a level: no work, no walking, and no counter below runs.
+        boolean held = jobManager.held(npc);
         // Duty cycle: a Helper that hasn't learned its trade yet stands about between
         // actions before getting on with the next one. Only the work phases pause — the
         // visual/upkeep work below still runs, so a hesitating Helper looks like it's
         // thinking rather than frozen.
-        if (hesitationTicks > 0) {
+        if (held) {
+            // the visuals let go of him when it is over
+        } else if (hesitationTicks > 0) {
             hesitationTicks--;
         } else {
             switch (phase) {
@@ -886,7 +896,7 @@ public final class ClearJobTask implements JobTask {
         // A long walk across a big site otherwise has zero feedback between one dig and
         // the next — this gives a distant or just-idle-looking Helper a visible sign
         // it's actually en route, not stuck.
-        if ((phase == Phase.WALKING || phase == Phase.HAULING) && outlineTicks % WALK_CUE_PERIOD == 0) {
+        if (!held && (phase == Phase.WALKING || phase == Phase.HAULING) && outlineTicks % WALK_CUE_PERIOD == 0) {
             world.spawnParticle(Particle.CLOUD, npcEntity.getLocation().add(0, 0.1, 0),
                     2, 0.15, 0.05, 0.15, 0.01);
         }
@@ -1297,15 +1307,24 @@ public final class ClearJobTask implements JobTask {
         world.playSound(new Location(world, npcX, targetY, npcZ), Sound.BLOCK_SCAFFOLDING_PLACE, 1.0f, 1.0f);
         logger.info("[groundworker] " + BuilderNpcService.baseNameOf(npc) + ": scaffolded up to "
                 + npcX + "," + (targetY + 1) + "," + npcZ + " to reach a stuck block.");
+        removeScaffoldLater(placed, SCAFFOLD_LINGER_TICKS);
+        return true;
+    }
+
+    private void removeScaffoldLater(List<Block> placed, long delay) {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            // He may be standing on it while he celebrates a level: leave it until he moves again.
+            if (jobManager.held(npc)) {
+                removeScaffoldLater(placed, 20);
+                return;
+            }
             for (Block scaffold : placed) {
                 if (scaffold.getType() == Material.SCAFFOLDING) {
                     scaffold.setType(Material.AIR);
                 }
             }
             scaffoldBlocks.removeAll(placed);
-        }, SCAFFOLD_LINGER_TICKS);
-        return true;
+        }, delay);
     }
 
     /** Clears any scaffolding this job placed back to air — the job-end safety net for whatever a linger timer hasn't caught yet. */

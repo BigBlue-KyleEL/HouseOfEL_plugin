@@ -5,7 +5,7 @@ import com.houseofel.builder.visual.GroundworkerWalk.Gait;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-/** Tick-driven visual state only. Never delays a job or touches Citizens navigation. */
+/** Tick-driven visual state only. Never touches the job or Citizens navigation; {@link LevelUpHold} does the holding. */
 public final class GroundworkerAnimation {
     /** Where the shovel is while a clip plays. A clip never plays with the shovel in the other place. */
     public enum Shovel { BACK, HANDS, MOVING }
@@ -73,7 +73,14 @@ public final class GroundworkerAnimation {
     private long until;
     private boolean drawn;
     private boolean arrived;
+    /** One celebration covers every level gained this soon after it. */
+    static final int LEVEL_QUIET_TICKS = 600;
+    private enum Celebration { NONE, DUE, CHEER, RECOVER, STOW }
+    private Celebration celebration = Celebration.NONE;
     private boolean levelPending;
+    private boolean cutShort;
+    private long quietUntil;
+    private long lastTick;
     private int greetings;
     private boolean placementPending;
     private Clip previewNext;
@@ -97,7 +104,23 @@ public final class GroundworkerAnimation {
     public Clip clip() { return clip; }
     /** True from the moment the draw starts until the stow starts. */
     public boolean drawn() { return drawn; }
-    public void levelUp() { levelPending = true; }
+    /** Levels gained during a celebration, or shortly after one, are covered by it. */
+    public void levelUp() {
+        if (celebration == Celebration.NONE && lastTick >= quietUntil) levelPending = true;
+    }
+    /** A level is waiting to be celebrated; it starts once {@link #celebrate} says he stands still. */
+    public boolean wantsCelebration() { return levelPending; }
+    /** Draw if needed, levelup, recover, and stow if there is no work to go back to. */
+    public void celebrate() { levelPending = false; celebration = Celebration.DUE; }
+    public boolean celebrating() { return celebration != Celebration.NONE; }
+    /** Drops the rest of the celebration. A draw or stow still finishes, so the shovel stays right. */
+    public void stopCelebrating() {
+        levelPending = false;
+        if (celebration == Celebration.NONE) return;
+        celebration = Celebration.NONE;
+        cutShort = true;
+        quietUntil = lastTick + LEVEL_QUIET_TICKS;
+    }
     public void greet() { greetings++; }
     /** The job started working on something within reach. */
     public void working() { arrived = true; }
@@ -110,16 +133,20 @@ public final class GroundworkerAnimation {
 
     /** Shows one clip, moving the shovel first when it is in the wrong place. */
     public void preview(Clip next) {
-        if (next == Clip.LEVELUP) levelPending = true;
+        if (next == Clip.LEVELUP) levelPending = !celebrating();
         else previewNext = next;
     }
 
     public void tick(long now, boolean session, Gait walk, boolean rusted) {
+        lastTick = now;
         if (!session) arrived = false;
         // The job may move him on in the middle of a place; walking wins, or his feet would slide.
-        boolean cut = clip == Clip.PLACE && walk != Gait.NONE;
+        boolean cut = clip == Clip.PLACE && (walk != Gait.NONE || celebrating())
+                || celebrating() && (clip == Clip.GREET || clip == Clip.GREET_WORK)
+                || cutShort && (clip == Clip.LEVELUP || clip == Clip.RECOVER);
+        cutShort = false;
         if (clip != null && !clip.loop && !cut && !finished(now)) return;
-        if (clip == Clip.LEVELUP) { set(Clip.RECOVER, now); return; }
+        if (celebrating() && celebrate(session && arrived || rusted, now)) return;
         if (now < previewUntil) return;
         boolean walking = walk != Gait.NONE;
 
@@ -134,13 +161,6 @@ public final class GroundworkerAnimation {
         }
 
         boolean atWork = session && arrived;
-        // Celebrations and greetings wait for a walk to end: his feet would slide under them.
-        if (levelPending && !walking) {
-            if (!drawn) { set(Clip.DRAW, now); return; }
-            levelPending = false;
-            set(Clip.LEVELUP, now);
-            return;
-        }
         if (!drawn && (atWork || rusted && !walking)) { set(Clip.DRAW, now); return; }
         if (drawn && !atWork && !rusted && !walking) {
             placementPending = false;
@@ -148,6 +168,7 @@ public final class GroundworkerAnimation {
             return;
         }
         if (!drawn) placementPending = false;
+        // Greetings wait for a walk to end: his feet would slide under them.
         if (greetings > 0 && !walking) {
             greetings--;
             set(drawn ? Clip.GREET_WORK : Clip.GREET, now);
@@ -155,6 +176,34 @@ public final class GroundworkerAnimation {
         }
         if (placementPending && !walking) { set(Clip.PLACE, now); return; }
         set(baseline(session, walk, rusted), now);
+    }
+
+    /** The next clip of the celebration; false once it is over. */
+    private boolean celebrate(boolean keepsShovel, long now) {
+        switch (celebration) {
+            case DUE -> {
+                if (!drawn) { set(Clip.DRAW, now); return true; }
+                celebration = Celebration.CHEER;
+                set(Clip.LEVELUP, now);
+                return true;
+            }
+            case CHEER -> {
+                celebration = Celebration.RECOVER;
+                set(Clip.RECOVER, now);
+                return true;
+            }
+            case RECOVER -> {
+                if (!keepsShovel) {
+                    celebration = Celebration.STOW;
+                    set(Clip.STOW, now);
+                    return true;
+                }
+            }
+            default -> { }
+        }
+        celebration = Celebration.NONE;
+        quietUntil = now + LEVEL_QUIET_TICKS;
+        return false;
     }
 
     private Clip baseline(boolean session, Gait walk, boolean rusted) {

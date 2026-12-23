@@ -555,6 +555,11 @@ public final class PathfinderJobTask implements JobTask {
         }
         ticks++;
         if (ticks % 20 == 0) refreshChunkTickets();
+        // Celebrating a level: no work, no walking, and no counter below runs.
+        if (jobManager.held(npc)) {
+            updateLabel();
+            return;
+        }
         switch (phase) {
             case WORKING -> {
                 if (hesitationTicks > 0) hesitationTicks--;

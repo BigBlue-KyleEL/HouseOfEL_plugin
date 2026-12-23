@@ -39,6 +39,11 @@ public final class JobManager {
     /** Call right before setTarget: the job will stop the Helper within {@code reach} of {@code point}. */
     public void heading(NPC npc, org.bukkit.Location point, double reach) { visuals.heading(npc, point, reach); }
 
+    /** He is celebrating a level: do no work, move nowhere and count nothing this tick. */
+    public boolean held(NPC npc) { return visuals.holding(npc); }
+    /** Ends a level-up celebration at once. */
+    public void release(NPC npc) { visuals.release(npc); }
+
     /** What a pause/resume/cancel attempt actually did, so a caller can pick the right response. */
     public enum Outcome { OK, NOT_OWNER, ALREADY_IN_THAT_STATE }
 
@@ -225,6 +230,7 @@ public final class JobManager {
         if (task.isPaused()) {
             return Outcome.ALREADY_IN_THAT_STATE;
         }
+        release(task.npc());
         task.pause();
         store.save(task.toJobState());
         return Outcome.OK;
@@ -253,6 +259,7 @@ public final class JobManager {
         if (!task.playerId().equals(requester)) {
             return Outcome.NOT_OWNER;
         }
+        release(task.npc());
         task.cancelJob();
         return Outcome.OK;
     }

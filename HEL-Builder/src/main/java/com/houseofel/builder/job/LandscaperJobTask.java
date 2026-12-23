@@ -314,6 +314,12 @@ public final class LandscaperJobTask implements JobTask {
         return state;
     }
 
+    /** Hurt and backing away: he gets clear first. */
+    @Override
+    public boolean mustFinishFirst() {
+        return retreatTicks > 0;
+    }
+
     private void tick() {
         if (binding == null) {
             binding = new HelperBinding(npc, npcEntity, jobManager, logger);
@@ -337,7 +343,9 @@ public final class LandscaperJobTask implements JobTask {
             }
         }
 
-        if (npcEntity instanceof LivingEntity living) {
+        // Celebrating a level: no work, no walking, and no counter below runs.
+        boolean held = jobManager.held(npc);
+        if (!held && npcEntity instanceof LivingEntity living) {
             double health = living.getHealth();
             if (lastTickHealth >= 0 && health < lastTickHealth) {
                 npc.getNavigator().cancelNavigation();
@@ -362,7 +370,9 @@ public final class LandscaperJobTask implements JobTask {
             }
         }
 
-        if (retreatTicks > 0) {
+        if (held) {
+            // the visuals let go of him when it is over
+        } else if (retreatTicks > 0) {
             retreatTicks--;
         } else if (hesitationTicks > 0) {
             hesitationTicks--;
@@ -374,7 +384,7 @@ public final class LandscaperJobTask implements JobTask {
             }
         }
 
-        if (phase == Phase.WALKING && outlineTicks % WALK_CUE_PERIOD == 0) {
+        if (!held && phase == Phase.WALKING && outlineTicks % WALK_CUE_PERIOD == 0) {
             world.spawnParticle(Particle.CLOUD, npcEntity.getLocation().add(0, 0.1, 0),
                     2, 0.15, 0.05, 0.15, 0.01);
         }

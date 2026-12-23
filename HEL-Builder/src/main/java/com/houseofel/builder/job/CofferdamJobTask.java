@@ -448,6 +448,12 @@ public final class CofferdamJobTask implements JobTask {
 
     // ── Tick loop ───────────────────────────────────────────────────────────
 
+    /** Building the dam and draining it is one long seal against the water around him. */
+    @Override
+    public boolean mustFinishFirst() {
+        return cofferdamPhase == CofferdamPhase.BUILDING || cofferdamPhase == CofferdamPhase.DRAINING;
+    }
+
     private void tick() {
         flushSpongeCredit();
         if (binding == null) {
@@ -473,7 +479,11 @@ public final class CofferdamJobTask implements JobTask {
             }
         }
 
-        if (placeDelay > 0) {
+        // Celebrating a level: no work, no walking, and no counter below runs.
+        boolean held = jobManager.held(npc);
+        if (held) {
+            // the visuals let go of him when it is over
+        } else if (placeDelay > 0) {
             placeDelay--;
         } else {
             switch (cofferdamPhase) {
@@ -486,7 +496,7 @@ public final class CofferdamJobTask implements JobTask {
         }
 
         if (ended) return;
-        if (walkState == WalkState.WALKING && outlineTicks % WALK_CUE_PERIOD == 0) {
+        if (!held && walkState == WalkState.WALKING && outlineTicks % WALK_CUE_PERIOD == 0) {
             world.spawnParticle(Particle.CLOUD, npcEntity.getLocation().add(0, 0.1, 0),
                     2, 0.15, 0.05, 0.15, 0.01);
         }

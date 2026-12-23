@@ -71,6 +71,7 @@ public final class HelperSummonService {
         if (destination == null) return Outcome.NO_SAFE_SPOT;
 
         if (spawned) {
+            jobManager.release(npc);
             npc.getNavigator().cancelNavigation();
             npc.teleport(destination, PlayerTeleportEvent.TeleportCause.PLUGIN);
         } else if (!npc.spawn(destination)) {

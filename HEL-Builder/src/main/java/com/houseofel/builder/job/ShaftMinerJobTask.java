@@ -441,6 +441,12 @@ public final class ShaftMinerJobTask implements JobTask {
 
     // ── Main tick ──────────────────────────────────────────────────────────
 
+    /** Mid-seal: the plugs and sponges have to run their course before he may stop. */
+    @Override
+    public boolean mustFinishFirst() {
+        return phase == Phase.BULKHEAD;
+    }
+
     private void tick() {
         if (binding == null) {
             binding = new HelperBinding(npc, npcEntity, jobManager, logger);
@@ -463,7 +469,11 @@ public final class ShaftMinerJobTask implements JobTask {
                 return;
             }
         }
-        if (hesitationTicks > 0) {
+        // Celebrating a level: no work, no walking, and no counter below runs.
+        boolean held = jobManager.held(npc);
+        if (held) {
+            // the visuals let go of him when it is over
+        } else if (hesitationTicks > 0) {
             hesitationTicks--;
         } else {
             switch (phase) {
@@ -476,7 +486,7 @@ public final class ShaftMinerJobTask implements JobTask {
                 case RETURNING  -> tickReturn();
             }
         }
-        if ((phase == Phase.WALKING || phase == Phase.HAULING) && outlineTicks % WALK_CUE_PERIOD == 0) {
+        if (!held && (phase == Phase.WALKING || phase == Phase.HAULING) && outlineTicks % WALK_CUE_PERIOD == 0) {
             world.spawnParticle(Particle.CLOUD, npcEntity.getLocation().add(0, 0.1, 0),
                     2, 0.15, 0.05, 0.15, 0.01);
         }
@@ -490,7 +500,7 @@ public final class ShaftMinerJobTask implements JobTask {
         if (outlineTicks % MOB_ALERT_CHECK_PERIOD == 0) {
             checkForHostileMobs();
         }
-        if (outlineTicks % RECONCILE_CHECK_PERIOD_TICKS == 0) {
+        if (!held && outlineTicks % RECONCILE_CHECK_PERIOD_TICKS == 0) {
             reconcileRecentCells();
         }
         outlineTicks++;

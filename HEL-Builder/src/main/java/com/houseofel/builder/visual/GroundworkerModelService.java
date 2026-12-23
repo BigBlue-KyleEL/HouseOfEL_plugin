@@ -50,7 +50,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Owns packet visuals only. Never replaces, scales, mounts, or navigates the Citizens entity. */
+/**
+ * Owns packet visuals. Never replaces, scales, mounts or freezes the Citizens entity. The one thing that
+ * reaches the job is the level-up hold: he stops, the job waits, and he walks on to the same place after.
+ */
 public final class GroundworkerModelService implements HelperVisuals, Listener, CommandExecutor {
     private final JavaPlugin plugin;
     private final BuilderNpcService npcs;
@@ -86,6 +89,13 @@ public final class GroundworkerModelService implements HelperVisuals, Listener, 
         Location headingPoint;
         double headingReach;
         Unsettled unsettled;
+        /** Where the running move goes, so it can be picked up again after a celebration. */
+        Location movePoint;
+        double moveReach;
+        LevelUpHold hold;
+        /** The celebration has started, so its end is the end of the hold. */
+        boolean heldClip;
+        Location resume;
         /** This move needs full speed to get anywhere, whatever walk it shows. */
         boolean pushing;
         int bogged;
@@ -243,8 +253,10 @@ public final class GroundworkerModelService implements HelperVisuals, Listener, 
             // Over the ground only: hopping up a block is not distance walked.
             double moved = at.getWorld() == e.previous.getWorld()
                     ? Math.hypot(at.getX() - e.previous.getX(), at.getZ() - e.previous.getZ()) : 0;
+            boolean teleported = at.getWorld() != e.previous.getWorld() || moved >= 1 || at.getY() - e.previous.getY() > 1.5;
             e.previous = at;
-            GroundworkerWalk.Gait gait = gait(e, moved);
+            hold(e, moved, teleported);
+            GroundworkerWalk.Gait gait = e.hold != null ? GroundworkerWalk.Gait.NONE : gait(e, moved);
             e.label.teleport(at.clone().add(0, nameHeight, 0));
             e.label.text(Component.text(e.npc.getName()));
             // Title changes may restore the original plate; suppress it while our higher plate exists.
@@ -254,7 +266,62 @@ public final class GroundworkerModelService implements HelperVisuals, Listener, 
             boolean rusted = ticks % 20 == 0 ? deaths.rustFor(e.npc.getUniqueId()) != null : e.rusted;
             e.rusted = rusted;
             e.animation.tick(ticks, session, gait, rusted);
+            if (e.hold != null && e.heldClip && !e.animation.celebrating()) letGo(e, true);
         }
+    }
+    private void hold(Entry e, double moved, boolean teleported) {
+        var body = e.npc.getEntity();
+        boolean inFluid = body.isInWater() || body.isInLava();
+        JobTask job = running(e);
+        if (e.hold == null) {
+            if (!LevelUpHold.mayStart(e.animation.wantsCelebration(), inFluid, job != null && job.mustFinishFirst())) return;
+            long clips = 0;
+            for (var clip : new GroundworkerAnimation.Clip[]{GroundworkerAnimation.Clip.STOW, GroundworkerAnimation.Clip.DRAW,
+                    GroundworkerAnimation.Clip.LEVELUP, GroundworkerAnimation.Clip.RECOVER, GroundworkerAnimation.Clip.STOW})
+                clips += speeds.ticks(clip);
+            e.hold = new LevelUpHold(job, ticks, clips + 240);
+            e.heldClip = false;
+            e.resume = null;
+            e.walk.end();
+        }
+        var navigator = e.npc.getNavigator();
+        if (navigator.isNavigating()) {
+            Location goal = navigator.getTargetAsLocation();
+            if (goal != null) e.resume = goal.clone();
+            navigator.cancelNavigation();
+        }
+        switch (e.hold.tick(ticks, job, teleported || inFluid, moved < 0.003 && body.isOnGround())) {
+            case PLAY -> { e.heldClip = true; e.animation.celebrate(); }
+            case CUT -> {
+                // Water before he even began: the level keeps waiting until he is out of it.
+                boolean later = !e.heldClip && inFluid && !teleported;
+                letGo(e, inFluid && !teleported);
+                if (later) e.animation.levelUp();
+            }
+            case STUCK -> {
+                plugin.getLogger().warning("Level-up of NPC #" + e.npc.getId() + " did not finish (" + e.animation.clip() + "); letting him go.");
+                letGo(e, true);
+            }
+            default -> { }
+        }
+    }
+    /** @param walkOn the job goes on as before, so he picks his walk up again */
+    private void letGo(Entry e, boolean walkOn) {
+        Location goal = e.resume;
+        e.hold = null;
+        e.resume = null;
+        e.animation.stopCelebrating();
+        if (!walkOn || goal == null || goal.getWorld() != e.npc.getEntity().getWorld()) return;
+        if (e.movePoint != null) { e.headingPoint = e.movePoint; e.headingReach = e.moveReach; }
+        e.npc.getNavigator().setTarget(goal);
+    }
+    @Override public boolean holding(NPC npc) {
+        Entry e = entries.get(npc.getUniqueId());
+        return e != null && e.hold != null;
+    }
+    @Override public void release(NPC npc) {
+        Entry e = entries.get(npc.getUniqueId());
+        if (e != null && e.hold != null) letGo(e, false);
     }
     /** The walk he is showing now. His feet only move while Citizens is really walking him somewhere. */
     private GroundworkerWalk.Gait gait(Entry e, double moved) {
@@ -291,6 +358,8 @@ public final class GroundworkerModelService implements HelperVisuals, Listener, 
         Location point = e.headingPoint == null ? goal : e.headingPoint;
         double reach = e.headingPoint == null ? 0 : e.headingReach;
         e.headingPoint = null;
+        e.movePoint = point.clone();
+        e.moveReach = reach;
         e.stillTicks = e.parkedTicks = 0;
         e.unsettled = null;
         e.bogged = 0;
@@ -304,9 +373,10 @@ public final class GroundworkerModelService implements HelperVisuals, Listener, 
         }
         pace(e);
     }
-    private boolean working(Entry e) {
+    private boolean working(Entry e) { return running(e) != null; }
+    private JobTask running(Entry e) {
         JobTask job = jobs.find(e.npc.getId());
-        return job != null && !job.isPaused();
+        return job == null || job.isPaused() ? null : job;
     }
     /** A move whose route is not known yet. */
     private record Unsettled(Vector from, Vector point, double reach, boolean working, long since) {}
@@ -440,7 +510,7 @@ public final class GroundworkerModelService implements HelperVisuals, Listener, 
                 var clip = java.util.Arrays.stream(GroundworkerAnimation.Clip.values())
                         .filter(c -> c.name.equals(args[2])).findFirst().orElseThrow();
                 e.animation.preview(clip);
-                sender.sendMessage("Visual preview: " + clip.name + " on NPC #" + id + " (no job/level changes)");
+                sender.sendMessage("Visual preview: " + clip.name + " on NPC #" + id + " (no level changes)");
             } catch (IllegalArgumentException ex) { sender.sendMessage("Unknown NPC id or clip."); }
             return true;
         }

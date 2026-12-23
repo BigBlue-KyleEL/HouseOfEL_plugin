@@ -30,4 +30,7 @@ public interface JobTask {
     JobState toJobState();
 
     long estimatedRemainingMillis();
+
+    /** Stopping now would be unsafe (sealing water or lava, running from harm): a level-up celebration waits. */
+    default boolean mustFinishFirst() { return false; }
 }
