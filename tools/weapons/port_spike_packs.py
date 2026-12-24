@@ -2364,7 +2364,7 @@ def geyser_mapping(display_name: str):
         for f in ("normal", "eclipse", "normal_v", "eclipse_v")]}}
 
 
-def scythe_v2(bedrock: dict[str, bytes]):
+def scythe_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
     """miriyoku's scythe V2 (Kyle 2026-12-23/24, scythe_v2/): the held scythe, body clips and every effect. The old look goes."""
     sys.path.insert(0, str(Path(__file__).resolve().parent / "scythe_v2"))
     import scythe_build
@@ -2384,6 +2384,24 @@ def scythe_v2(bedrock: dict[str, bytes]):
     f = Path(__file__).resolve().parents[2] / "HEL-Weapons" / "src" / "test" / "resources" / "scythe_skills.txt"
     f.write_text("".join(f"{i} {n} {last} {free} {'up' if f'animation.hel_weapons.tp.v2_{n}_up' in clips else '-'}\n"
                          for i, (n, last, _, free) in scythe_build.held.SKILLS.items()), encoding="utf-8", newline="\n")
+    # Java: the same effects as item models, one per tick (a minute's work, so kept while nothing it is made from changes)
+    import pickle
+    import java_bake
+    gone = re.compile(r"/fx/(?:slash|smear|crescent_wave|hook_chain|rift_tear)_")
+    for p in [p for p in java if gone.search(p)]:
+        del java[p]
+    here = Path(java_bake.__file__).parent
+    key = sha1(b"".join(p.encode() + b for p, b in sorted(bedrock.items()) if "v2" in p or "miriyoku" in p)
+               + b"".join((here / f).read_bytes() for f in ("java_bake.py", "view.py", "view_rig.py", "molang.py", "core.py")))
+    kept = cache / "scythe-java.pickle"                        # our own build folder, never anyone else's file
+    baked = pickle.loads(kept.read_bytes()) if kept.exists() else None
+    if not baked or baked[0] != key:
+        baked = (key, *java_bake.build(bedrock, scythe_build.LIFE)[:2])
+        cache.mkdir(parents=True, exist_ok=True)
+        kept.write_bytes(pickle.dumps(baked))
+    java.update(baked[1])
+    f = Path(__file__).resolve().parents[2] / "HEL-Weapons" / "src" / "main" / "resources" / "scythe_java.json"
+    f.write_text(json.dumps(baked[2], separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
 
 
 def main(argv=None):
@@ -2428,7 +2446,7 @@ def main(argv=None):
     scythe3d(bedrock, java)
     maw_fx(bedrock, java)
     body_clips(bedrock)
-    scythe_v2(bedrock)
+    scythe_v2(bedrock, java, a.out)
     hadal_charge_font(java)
     b_problems, defined = validate_bedrock(bedrock)
     j_problems = validate_java(java)

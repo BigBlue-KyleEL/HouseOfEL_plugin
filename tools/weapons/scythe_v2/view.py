@@ -42,7 +42,7 @@ class Pack:
         d = g['description']
         out, par, names = {}, {}, {}
         for b in g['bones']:
-            q, n, uv = [], [], []
+            q, n, uv, box = [], [], [], []
             for c in b.get('cubes', []):
                 o, s, inf = np.array(c['origin'], float), np.array(c['size'], float), float(c.get('inflate', 0))
                 lo = np.array([-(o[0] + s[0]), o[1], o[2]]) - inf
@@ -52,6 +52,7 @@ class Pack:
                     r, pv = c['rotation'], c.get('pivot', b['pivot'])
                     R, pv = rot([-r[0], -r[1], r[2]]), np.array([-pv[0], pv[1], pv[2]], float)
                     C = (C - pv) @ R.T + pv
+                box.append((C[[0, 1, 3, 4]], [(len(q) + k, f) for k, f in enumerate(c['uv'])]))
                 for f, u in c['uv'].items():
                     ix, nn = F[f]
                     (u0, v0), (w, h) = u['uv'], u.get('uv_size', (1, 1))
@@ -63,7 +64,7 @@ class Pack:
             pv = b.get('pivot', [0, 0, 0])
             r = b.get('rotation', [0, 0, 0])
             out[b['name']] = (np.array(q).reshape(-1, 4, 3), np.array(n).reshape(-1, 3), np.array(uv).reshape(-1, 4),
-                              np.array([-pv[0], pv[1], pv[2]], float), np.array([-r[0], -r[1], r[2]], float), b.get('parent'))
+                              np.array([-pv[0], pv[1], pv[2]], float), np.array([-r[0], -r[1], r[2]], float), b.get('parent'), box)
         return out
 
     def texture(self, path):
@@ -144,7 +145,7 @@ def draw_list(pk, d, env, life):
 
         def world(b):
             if b not in W:
-                _, _, _, pv, r0, par = geo[b]
+                _, _, _, pv, r0, par, _ = geo[b]
                 a = add.get(b, {'rotation': np.zeros(3), 'position': np.zeros(3), 'scale': np.ones(3)})
                 m = rot(r0 + a['rotation'] * [-1, -1, 1]) @ np.diag(a['scale'])
                 T = pv + a['position'] * [-1, 1, 1] - m @ pv
@@ -153,8 +154,8 @@ def draw_list(pk, d, env, life):
                     m, T = pr @ m, pr @ T + pt
                 W[b] = (m, T)
             return W[b]
-        Q, N, U = [], [], []
-        for b, (q, n, uv, *_) in geo.items():
+        Q, N, U, B, seen = [], [], [], [], 0
+        for b, (q, n, uv, *_, box) in geo.items():
             if not len(q) or not show[b]:
                 continue
             m, T = world(b)
@@ -163,9 +164,11 @@ def draw_list(pk, d, env, life):
             Q.append(q @ m.T + T)
             N.append(n @ np.linalg.inv(m + np.eye(3) * 1e-9) if np.abs(np.linalg.det(m)) > 1e-9 else n)
             U.append(uv)
+            B += [(c @ m.T + T, [(seen + i, f) for i, f in fs]) for c, fs in box]      # each cube: 4 corners, its faces
+            seen += len(q)
         if Q:
             N = np.concatenate(N)
-            out.append((np.concatenate(Q), N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None], np.concatenate(U), tex, bool(rc.get('ignore_lighting')), name))
+            out.append((np.concatenate(Q), N / np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None], np.concatenate(U), tex, bool(rc.get('ignore_lighting')), name, B))
     return out
 
 

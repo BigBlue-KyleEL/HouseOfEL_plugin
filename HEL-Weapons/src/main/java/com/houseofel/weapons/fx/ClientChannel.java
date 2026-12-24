@@ -59,6 +59,7 @@ public final class ClientChannel {
 
     public void unregister() {
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, CHANNEL);
+        plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, SCYTHE_V2);
     }
 
     public static boolean hasMod(Player p) {
@@ -81,12 +82,18 @@ public final class ClientChannel {
         return sent;
     }
 
+    /** Her own scythe while a skill runs, for herself seen from outside (0.4.3+): a frame of hel_weapons:fx/v2/hand, -1 = the real one. */
+    public void hand(Player p, int frame) {
+        if (!p.getListeningPluginChannels().contains(SCYTHE_V2)) return;
+        p.sendPluginMessage(plugin, SCYTHE_V2, ByteBuffer.allocate(5).put((byte) 1).putInt(frame).array());
+    }
+
     /** What a mod from before 0.4.3 plays instead of a V2 clip; null = nothing (it keeps its pose). */
     static String beforeV2(String clip) {
         return switch (clip) {
             case "v2_ready", "v2_ready_up", "v2_run" -> "idle_ready";
-            case "v2_hit1" -> "swing_right";
-            case "v2_hit2" -> "swing_left";
+            case "v2_hit1", "v2_hit1_up" -> "swing_right";
+            case "v2_hit2", "v2_hit2_up" -> "swing_left";
             default -> null;
         };
     }

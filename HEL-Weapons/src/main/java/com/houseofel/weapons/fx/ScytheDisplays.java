@@ -1,0 +1,146 @@
+package com.houseofel.weapons.fx;
+
+import com.houseofel.weapons.engine.ScytheFrames;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** {@link ScytheFxJava}: one item display per effect, flipping through the pack's models ({@link ScytheFrames}). */
+public final class ScytheDisplays implements ScytheFxJava {
+    private final Plugin plugin;
+    private final ScytheFrames frames;
+    private final Map<String, ItemStack> stacks = new HashMap<>();
+    private final Set<String> missing = new HashSet<>();
+
+    public ScytheDisplays(Plugin plugin, ScytheFrames frames) {
+        this.plugin = plugin;
+        this.frames = frames;
+    }
+
+    /** Frame {@code n} of the item {@code hel_weapons:fx/v2/<sheet>}, on {@code base} (its other data stays). */
+    static ItemStack picture(ItemStack base, String sheet, int n) {
+        ItemStack s = base.clone();
+        ItemMeta meta = s.getItemMeta();
+        meta.setItemModel(new NamespacedKey("hel_weapons", "fx/v2/" + sheet));
+        var data = meta.getCustomModelDataComponent();
+        data.setFloats(List.of((float) n));
+        meta.setCustomModelDataComponent(data);
+        s.setItemMeta(meta);
+        return s;
+    }
+
+    private ItemStack stack(String sheet, int n) {
+        return n < 0 ? new ItemStack(Material.AIR) : stacks.computeIfAbsent(sheet + "#" + n, k -> picture(new ItemStack(Material.PAPER), sheet, n));
+    }
+
+    @Override
+    public Shown draw(String name, Location at, double scale, int variant, int age) {
+        ScytheFrames.Sheet sheet = frames.of(name);
+        if (sheet == null) {
+            if (missing.add(name)) plugin.getLogger().warning("[scythe fx] no Java models for " + name);
+            return null;
+        }
+        return new One(name, ScytheFrames.sheet(name), sheet.scale() * scale, scale, at, variant, age);
+    }
+
+    private final class One implements Shown {
+        private final String name, sheet;
+        private final double size, scale;
+        private final ItemDisplay d;
+        private final Set<UUID> shown = new HashSet<>();
+        private int variant, age, changed, frame = Integer.MIN_VALUE;
+        private boolean joined;
+        private double stretch = Double.NaN, along, pitch;
+
+        One(String name, String sheet, double size, double scale, Location at, int variant, int age) {
+            this.name = name;
+            this.sheet = sheet;
+            this.size = size;
+            this.scale = scale;
+            this.variant = variant;
+            this.age = age;
+            this.d = at.getWorld().spawn(at, ItemDisplay.class, e -> {
+                e.setPersistent(false);
+                e.setVisibleByDefault(false);
+                e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+                e.setShadowRadius(0);
+                e.setViewRange(2);
+                e.setTeleportDuration(1);
+                e.setBillboard(name.equals("sun_o") ? Display.Billboard.VERTICAL : name.equals("sun_h") ? Display.Billboard.CENTER : Display.Billboard.FIXED);
+                e.addScoreboardTag(ScytheFx.TAG);
+                e.addScoreboardTag(ScytheFx.OWN);
+            });
+            update();
+        }
+
+        private void update() {
+            ScytheFrames.Look l = frames.look(name, variant, age, age - changed, joined);
+            if (l.frame() != frame) d.setItemStack(stack(sheet, frame = l.frame()));
+            boolean aims = !name.startsWith("line_");           // a dash line's number is only a length
+            double p = aims ? variant == 0 ? 0 : ScytheFrames.pitch(variant) : 0;
+            if (name.startsWith("rift_n") || name.startsWith("rift_e")) p = 0;
+            if (l.stretch() == stretch && l.along() == along && p == pitch) return;
+            boolean first = Double.isNaN(stretch);
+            stretch = l.stretch();
+            along = l.along();
+            pitch = p;
+            double a = Math.toRadians(p), way = along * scale / 16;
+            d.setInterpolationDelay(0);
+            d.setInterpolationDuration(first ? 0 : 1);
+            d.setTransformation(new Transformation(new Vector3f(0, (float) (-Math.sin(a) * way), (float) (Math.cos(a) * way)),
+                    new Quaternionf().rotationX((float) a), new Vector3f((float) size, (float) size, (float) (size * stretch)), new Quaternionf()));
+        }
+
+        @Override
+        public void viewers(List<Player> now) {
+            for (Player v : now) if (shown.add(v.getUniqueId())) v.showEntity(plugin, d);
+        }
+
+        @Override
+        public void move(Location at) {
+            d.teleport(at);
+        }
+
+        @Override
+        public void variant(int value) {
+            if (ScytheFrames.phase(value) != ScytheFrames.phase(variant)) {
+                joined |= ScytheFrames.phase(variant) > 0;
+                changed = age;
+            }
+            variant = value;
+            update();
+        }
+
+        @Override
+        public void tick(int age) {
+            this.age = age;
+            update();
+        }
+
+        @Override
+        public void end() {
+            d.remove();
+        }
+
+        @Override
+        public int entities() {
+            return 1;
+        }
+    }
+}

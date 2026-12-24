@@ -73,6 +73,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     }
     private TwinRifts twinRifts;
     private com.houseofel.weapons.fx.ScytheFx scytheFx;
+    private com.houseofel.weapons.fx.ScytheHand scytheHand;
     private StandStill standStill;
     private EclipseTransform transform;
     private DuckyLeek duckyLeek;
@@ -166,6 +167,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         thirdPerson = new ThirdPerson(settings, channel, this::state, getLogger());
         Sweep sweep = new Sweep(settings);
         scytheFx = new com.houseofel.weapons.fx.ScytheFx(this, platforms, settings.viewRange);
+        javaScythe();
         java.util.function.Predicate<Player> holdsScythe = p -> scythe(p).isPresent();
         StandStill still = standStill = new StandStill(this, platforms, holdsScythe);
         com.houseofel.weapons.engine.EffectCap effectCap = new com.houseofel.weapons.engine.EffectCap();   // swings + Pact pulses
@@ -521,6 +523,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bubbleRide != null) bubbleRide.clear();
         if (twinRifts != null) twinRifts.clear();
         if (scytheFx != null) scytheFx.clear();
+        if (scytheHand != null) scytheHand.clear();
         if (hadal != null) hadal.clear();
         if (hadalShield != null) hadalShield.clear();
         if (threat != null) threat.clear();
@@ -584,6 +587,24 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (moved > 0) getLogger().info("[items] " + event.getPlayer().getName() + ": " + moved + " weapon(s) moved to their new base item");
     }
 
+    /** miriyoku's skills for Java viewers. Its list of pictures missing or broken = they see the poses only, never an error. */
+    private void javaScythe() {
+        try (var in = new java.io.InputStreamReader(java.util.Objects.requireNonNull(getResource("scythe_java.json")), java.nio.charset.StandardCharsets.UTF_8)) {
+            var frames = new com.houseofel.weapons.engine.ScytheFrames(in);
+            scytheFx.java(new com.houseofel.weapons.fx.ScytheDisplays(this, frames));
+            scytheHand = new com.houseofel.weapons.fx.ScytheHand(platforms, frames, channel, settings.viewRange);
+            thirdPerson.onItemShown(scytheHand::again);
+            getServer().getScheduler().runTaskTimer(this, () -> {
+                for (Player p : getServer().getOnlinePlayers()) {
+                    var held = scythe(p);
+                    scytheHand.tick(p, held.isEmpty() ? null : thirdPerson.playing(p), thirdPerson.skillTicks(p), held.isPresent() && held.get().isForm("eclipse"));
+                }
+            }, 1L, 1L);
+        } catch (java.io.IOException | RuntimeException e) {
+            getLogger().log(java.util.logging.Level.WARNING, "[scythe fx] no Java pictures", e);
+        }
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         save(event.getPlayer());
@@ -591,6 +612,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         umbraSent.remove(event.getPlayer().getUniqueId());
         bedrockHiddenAt.remove(event.getPlayer().getUniqueId());
         thirdPerson.forget(event.getPlayer().getUniqueId());
+        if (scytheHand != null) scytheHand.forget(event.getPlayer().getUniqueId());
         heldLastTick.remove(event.getPlayer().getUniqueId());
         pactMenu.forget(event.getPlayer().getUniqueId());
         bubbleStream.forget(event.getPlayer().getUniqueId());

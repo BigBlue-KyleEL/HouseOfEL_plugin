@@ -42,6 +42,7 @@ public final class ThirdPerson {
     private final ClientChannel channel;
     private final Function<Player, PlayerWeaponState> weaponState;
     private final Logger log;
+    private java.util.function.Consumer<Player> itemShown;
 
     public ThirdPerson(WeaponSettings settings, ClientChannel channel, Function<Player, PlayerWeaponState> weaponState,
                        Logger log) {
@@ -49,6 +50,11 @@ public final class ThirdPerson {
         this.channel = channel;
         this.weaponState = weaponState;
         this.log = log;
+    }
+
+    /** Called when the server has just shown everyone her item again in the middle of a skill. */
+    public void onItemShown(java.util.function.Consumer<Player> then) {
+        itemShown = then;
     }
 
     /** Her legs belong to the game right now: walking, in the air, in water, riding... */
@@ -125,7 +131,7 @@ public final class ThirdPerson {
             if (Bukkit.getCurrentTick() - s.skillStart < s.skill.free) return;
             dropSkill(p, s);
         }
-        set(p, s, State.SWING, "v2_hit" + (step == 2 ? 2 : 1), now, Math.max(swingMs, step == 2 ? 700 : 1150));
+        set(p, s, State.SWING, "v2_hit" + (step == 2 ? 2 : 1) + (moving(p) ? "_up" : ""), now, Math.max(swingMs, step == 2 ? 700 : 1150));
     }
 
     /** Plays a skill from its first tick (it replaces whatever she was doing, a held scythe comes off her back). */
@@ -161,6 +167,12 @@ public final class ThirdPerson {
         BedrockFx.mark(p, 0);
     }
 
+    /** Ticks since the running skill began. */
+    public int skillTicks(Player p) {
+        Tp s = states.get(p.getUniqueId());
+        return s == null ? 0 : Bukkit.getCurrentTick() - s.skillStart;
+    }
+
     /** What plays now, null = no skill. */
     public ScytheSkill playing(Player p) {
         Tp s = states.get(p.getUniqueId());
@@ -178,6 +190,7 @@ public final class ThirdPerson {
     public void itemChanged(Player p) {
         Tp s = states.get(p.getUniqueId());
         if (s == null || s.state != State.SKILL) return;
+        if (itemShown != null) itemShown.accept(p);
         s.seq = s.seq + 1 & 7;
         BedrockFx.mark(p, ScytheSkill.mark(s.skill, s.seq, Bukkit.getCurrentTick() - s.skillStart));
     }
