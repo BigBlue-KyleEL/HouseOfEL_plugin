@@ -72,7 +72,7 @@ def fly(form):
     def wave(p, frames, pick, show, d):
         r.part(p, frames, pick=pick, show=show)
         r.pre.append(f'v.{p} = {d};')
-        r.bone(p, 'go', pos=[0, f'v.{p} * math.sin(-v.a) - 13 * math.max(0, 1 - v.{p} / 95)', f'0 - v.{p} * math.cos(v.a)'], turn=['v.a', 0, 0])
+        r.bone(p, 'go', pos=[0, f'v.{p} * math.sin(-v.a) - 13 * math.max(0, 1 - v.{p} / 95)', f'0 - v.{p} * math.cos(v.a)'], turn=['0 - v.a', 0, 0])
         for i, (c, ang, w, h, uv) in enumerate(P):
             r.bone(p, f'q{i}', 'go', pivot=c, rot=ang, cubes=[cube((0, 0, 0), (w, h, 0), {'south': uv})])
     wave('w0', [tex(form, .5, 0, 0), tex(form, .82, 0, 1), *[tex(form, 1., 0, v) for v in range(4)], *[tex(form, 1., f, 1) for f in (.15, .4, .62, .84)]],

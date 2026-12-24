@@ -28,7 +28,7 @@ KNOB = (((0, 0, 0), (3.4, 3.4, 3.4), 4), ((0, 2.1, 0), (2, 1.4, 2), 1), ((0, -2.
 def add_claw(r, form, big, parent, open_, spin, at, show='1', scale=None, back=False):
     """The claw as its own part under a line whose +y runs along the chain."""
     r.part('claw', [solid(6, range(6), PAL[form])], lit=True, show=show)
-    r.bone('claw', 'aim', turn=['v.a', 0, 0] if not back else ['v.a', 0, 0])
+    r.bone('claw', 'aim', turn=['0 - v.a', 0, 0])
     r.bone('claw', 'line', 'aim', rot=(-90, 0, 0))
     r.bone('claw', 'root', 'line', rot=(180, 0, 0) if back else None, pos=[0, at, 0], turn=[0, spin, 0], scale=scale,
            cubes=[cube(np.array(c) * big, np.array(s) * big, {f: cell(i, 6) for f in ALL}) for c, s, i in KNOB])
@@ -69,7 +69,7 @@ def link_cube(j, s):
 def add_chain(r, form, s, most, wave, frames, speed, first=0., gone='0', inward=False):
     """Links every STEP * s pixels from the start of the line up to v.n. gone 0..1: it crumbles."""
     r.part('chain', link_tex(form, frames, speed), pick=f'math.mod(math.floor(v.t), {frames})', lit=True)
-    r.bone('chain', 'aim', turn=['v.a', 0, 0])
+    r.bone('chain', 'aim', turn=['0 - v.a', 0, 0])
     r.bone('chain', 'line', 'aim', rot=(-90, 0, 0))
     r.pre += [f'v.w = {wave};', 'v.g = ' + gone + ';', 'v.il = v.n > 1 ? 1 / v.n : 1;']
     st, rnd = STEP * s, np.random.default_rng(3)

@@ -5,6 +5,8 @@ import re
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import numpy as np
+
 import fx_body
 import fx_crescent
 import fx_eclipse
@@ -82,7 +84,7 @@ def entities():
         yield F(f'rift_pass_{f}', lambda: (lambda t: fx_rift.puff('puff', t, life=8., sp=1.2, seed=7), 0, 8), dict(puff=Part(p)), bounds=(8, 8))
         # from the new rift to its twin; the number says how steep and how far, like the hook's
         yield F(f'rift_link_{f}', lambda: (fx_rift.streak, 0, 6.5), dict(streak=Part(p, groups=99)), bounds=(60, 40),
-                root={'rotation': ['90 - math.floor(math.mod(q.variant, 1000000) / 1000) / 5', 0, 0], 'scale': [1, 1, f'math.mod(q.variant, 1000) / {fx_rift.LINK:g}']})
+                root={'rotation': ['math.floor(math.mod(q.variant, 1000000) / 1000) / 5 - 90', 0, 0], 'scale': [1, 1, f'math.mod(q.variant, 1000) / {fx_rift.LINK:g}']})
     yield 'hook_side_e', fx_hook.hook_side
     yield 'hook_wrap_small_e', lambda: fx_hook.hook_wrap('e', True)
     e = PAL['e']
@@ -172,4 +174,14 @@ def check(out):
             names = [b for q in d['geometry'].values() for b in pk.geo.get(q, ())]
         if len(names) != len(set(names)):
             bad.append(f'{n}: two bones with one name (the game would move both)')
+    for n in ('hook_out', 'hook_in', 'hook_side', 'crescent', 'rift_link'):       # the aim: 40 degrees down must go down
+        for f in 'ne':
+            if f'hel_weapons:v2_{n}_{f}' not in pk.ent:
+                continue
+            for a in (40, -40):
+                q = np.concatenate([x[0] for x in play(pk, f'v2_{n}_{f}', lambda _: variant(0, a, 300), 3, fps=20) if '.c' not in x[5][-3:]]).reshape(-1, 3)
+                want = np.array([0, -np.sin(np.radians(a)), -np.cos(np.radians(a))])
+                m, far = q.mean(0), q[np.argsort(-np.linalg.norm(q, axis=1))[:40]].mean(0)
+                if m @ want < .9 * np.linalg.norm(m) or far @ want < .9 * np.linalg.norm(far):
+                    bad.append(f'{n}_{f}: aimed at {a} it goes to {m.round()}')
     return bad
