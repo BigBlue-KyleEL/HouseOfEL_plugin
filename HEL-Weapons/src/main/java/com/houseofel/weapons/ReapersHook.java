@@ -8,11 +8,9 @@ import com.houseofel.weapons.engine.SkillTag;
 import com.houseofel.weapons.engine.WeaponSettings;
 import com.houseofel.weapons.fx.BedrockFx;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -48,9 +46,8 @@ import java.util.function.Function;
  *   <li>Bedrock: the button dims and counts down (hidden tip {@code helhook:h<digit>}, the Veil Step button's twin).</li>
  * </ul>
  * Any mob is caught, passive ones too, and other players as allies; never Helper / Citizens NPCs or armor stands.
- * Effects: a slash-style chain (crisp white-hot / crimson / near-black streaks with dropping blood pixels) from her hand
- * to the hook, Bedrock pack particles {@code hel_weapons:hook_chain[_e]} / {@code hook_tip[_e]}; crimson dust for Java
- * viewers; sounds for everyone nearby.
+ * Look (V2, 2026-12-24): a 3D claw and chain from the scythe's orb ({@link com.houseofel.weapons.fx.HookFx}), chain rings
+ * round what it caught, and a clip for every part of it. The claw leaves on tick 2 of the throw.
  */
 public final class ReapersHook implements Listener {
     public static final SkillDefinition DEFINITION = new SkillDefinition("reapers_hook", "Reaper's Hook", Set.of(SkillTag.UTILITY));
@@ -64,7 +61,12 @@ public final class ReapersHook implements Listener {
     private final Sweep sweep;
     private final Function<Player, PlayerWeaponState> states;
     private final String weaponId;
-    private final com.houseofel.weapons.fx.ChainFx javaChain;
+    private final com.houseofel.weapons.fx.ScytheFx fx;
+    private final ThirdPerson body;
+    /** The claw leaves the scythe on this tick of the throw (V2). */
+    static final int LEAVES = 2;
+    /** The flip over a ledge starts this long before she is there. */
+    private static final int FLIP_AHEAD = 3;
 
     private final Map<UUID, Hook> hooks = new HashMap<>();
     private final Map<UUID, String> hudSent = new HashMap<>();
@@ -75,13 +77,16 @@ public final class ReapersHook implements Listener {
         this.icons = icons;
     }
 
-    private enum Phase { FLYING, PULL, DRAG, RETRACT }
+    private enum Phase { WINDUP, FLYING, PULL, DRAG, RETRACT }
 
     private static final class Hook {
         final Vector origin, dir;
         final double range;
         final boolean eclipse;
-        Phase phase = Phase.FLYING;
+        Phase phase = Phase.WINDUP;
+        final int thrown = Bukkit.getCurrentTick();
+        com.houseofel.weapons.fx.HookFx look;
+        boolean flipped;
         int flightTicks, phaseTicks;
         Vector tip;
         Location anchor;                       // PULL: where her feet are reeled to
@@ -101,10 +106,12 @@ public final class ReapersHook implements Listener {
     }
 
     public ReapersHook(Plugin plugin, WeaponSettings settings, WeaponItems items, PlatformService platforms, Sweep sweep,
-                       Function<Player, PlayerWeaponState> states, String weaponId) {
+                       Function<Player, PlayerWeaponState> states, String weaponId,
+                       com.houseofel.weapons.fx.ScytheFx fx, ThirdPerson body) {
         this.plugin = plugin;
         this.settings = settings;
-        this.javaChain = new com.houseofel.weapons.fx.ChainFx(plugin, platforms, settings);
+        this.fx = fx;
+        this.body = body;
         this.items = items;
         this.platforms = platforms;
         this.sweep = sweep;
@@ -126,7 +133,7 @@ public final class ReapersHook implements Listener {
             return;
         }
         var held = scythe(p);
-        if (held.isEmpty()) return;
+        if (held.isEmpty() || body.busy(p)) return;
         long now = System.currentTimeMillis();
         PlayerWeaponState st = states.apply(p);
         long left = st.cooldowns.remainingMs(COOLDOWN, now);
@@ -135,22 +142,45 @@ public final class ReapersHook implements Listener {
             if (settings.hookDenySound) p.playSound(p.getLocation(), "block.note_block.hat", 0.4f, 0.6f);
             return;
         }
-        boolean eclipse = held.get().isForm("eclipse");
-        Location eye = p.getEyeLocation();
-        Hook hook = new Hook(eye.toVector(), eye.getDirection().normalize(),
-                eclipse ? settings.hookEclipseRange : settings.hookRange, eclipse);
-        hooks.put(id, hook);
         st.cooldowns.start(COOLDOWN, now, settings.hookCooldownMs);
         if (icons != null) icons.show(p, CooldownIcon.Skill.REAPERS_HOOK, settings.hookCooldownMs);
         ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.UTILITY, "Reaper's Hook");
+        sendHud(p, now, true);
+        launch(p, held.get().isForm("eclipse"));
+    }
+
+    /** The throw itself, no cooldown asked (also /hel weapon scythe-show). Aim is taken now, the claw leaves on {@link #LEAVES}. */
+    void launch(Player p, boolean eclipse) {
+        Location eye = p.getEyeLocation();
+        Hook hook = new Hook(eye.toVector(), eye.getDirection().normalize(),
+                eclipse ? settings.hookEclipseRange : settings.hookRange, eclipse);
+        Hook old = hooks.put(p.getUniqueId(), hook);
+        if (old != null && old.look != null) old.look.end();
+        hook.look = new com.houseofel.weapons.fx.HookFx(fx, p, eclipse);
+        body.skill(p, com.houseofel.weapons.engine.ScytheSkill.HOOK_CAST);
         throwsCount++;
         World w = p.getWorld();
         w.playSound(eye, "entity.fishing_bobber.throw", 0.9f, 0.6f);
-        w.playSound(eye, "block.chain.place", 0.8f, eclipse ? 0.6f : 0.9f);
         plugin.getLogger().info("[reapers_hook] " + p.getName() + " throw #" + throwsCount + (eclipse ? " Eclipse" : "")
                 + ": range " + hook.range + " b, pitch " + Math.round(eye.getPitch()));
-        sendHud(p, now, true);
-        fly(p, hook);   // first stretch right away, so the press feels instant
+    }
+
+    /** {@link #LEAVES} ticks after the press: off it goes. */
+    private void windup(Player p, Hook hook) {
+        if (Bukkit.getCurrentTick() - hook.thrown < LEAVES) return;
+        hook.phase = Phase.FLYING;
+        hook.phaseTicks = 0;
+        World w = p.getWorld();
+        w.playSound(p.getEyeLocation(), "block.chain.place", 0.8f, hook.eclipse ? 0.6f : 0.9f);
+        RayTraceResult wall = w.rayTraceBlocks(hook.origin.toLocation(w), hook.dir, hook.range, FluidCollisionMode.NEVER, true);
+        hook.look.fly(wall != null ? wall.getHitPosition() : hook.origin.clone().add(hook.dir.clone().multiply(hook.range)));
+        fly(p, hook);
+    }
+
+    /** Is her hook out? -1 no hook, 0 still in her hands, 1 on its way or holding something (duet-test). */
+    int out(UUID id) {
+        Hook h = hooks.get(id);
+        return h == null ? -1 : h.phase == Phase.WINDUP ? 0 : 1;
     }
 
     /** Lets go of whatever the hook holds (pressing again, sneaking, Veil Step, leaving). */
@@ -160,7 +190,9 @@ public final class ReapersHook implements Listener {
         if (hook.phase == Phase.PULL || hook.phase == Phase.DRAG) {
             plugin.getLogger().info("[reapers_hook] " + p.getName() + " released: " + why);
             p.getWorld().playSound(p.getLocation(), "item.trident.return", 0.6f, 1.4f);
+            body.skill(p, com.houseofel.weapons.engine.ScytheSkill.HOOK_LET_GO);
         }
+        hook.look.letGo();
         hook.dragged.clear();
         hook.phase = Phase.RETRACT;
         hook.phaseTicks = 0;
@@ -174,14 +206,16 @@ public final class ReapersHook implements Listener {
             Hook hook = hooks.get(id);
             if (hook != null) {
                 if (!p.isOnline() || p.isDead()) {
-                    hooks.remove(id);
+                    drop(id);
                 } else {
                     switch (hook.phase) {
+                        case WINDUP -> windup(p, hook);
                         case FLYING -> fly(p, hook);
                         case PULL -> pull(p, hook);
                         case DRAG -> drag(p, hook);
                         case RETRACT -> retract(p, hook);
                     }
+                    hook.look.tick();
                 }
             }
             ledgeAssistTick(p);
@@ -209,12 +243,10 @@ public final class ReapersHook implements Listener {
                 } else if (hit.getHitBlock() != null) {
                     caughtBlock(p, hook, hit);
                 }
-                chain(p, hook);
                 return;
             }
             hook.tip = hook.origin.clone().add(hook.dir.clone().multiply(after));
         }
-        chain(p, hook);
         if (after >= hook.range - 1e-6) {
             long miss = ReapersHookRules.cooldownMs(Catch.MISS, settings.hookCooldownMs, settings.hookMissCooldownMs);
             states.apply(p).cooldowns.start(COOLDOWN, System.currentTimeMillis(), miss);
@@ -223,6 +255,8 @@ public final class ReapersHook implements Listener {
             sendHud(p, System.currentTimeMillis(), true);
             hook.phase = Phase.RETRACT;
             hook.phaseTicks = 0;
+            hook.look.miss();
+            body.skill(p, com.houseofel.weapons.engine.ScytheSkill.HOOK_MISS);
         }
     }
 
@@ -250,6 +284,8 @@ public final class ReapersHook implements Listener {
         hook.hitBlock = hit.getHitBlock();
         hook.face = face;
         hook.phase = Phase.PULL;
+        hook.look.wall(hit.getHitPosition(), hook.dir);
+        body.skill(p, com.houseofel.weapons.engine.ScytheSkill.HOOK_PULL);
         hook.phaseTicks = 0;
         hook.lastPos = p.getLocation();
         p.getWorld().playSound(hit.getHitPosition().toLocation(p.getWorld()), "item.trident.hit_ground", 1.0f, 0.8f);
@@ -271,6 +307,8 @@ public final class ReapersHook implements Listener {
                     .forEach(e -> hook.dragged.add((LivingEntity) e));
         }
         hook.phase = Phase.DRAG;
+        hook.look.mobs(hook.dragged, hook.dir);
+        body.skill(p, com.houseofel.weapons.engine.ScytheSkill.HOOK_DRAG);
         hook.phaseTicks = 0;
         Location at = target.getLocation();
         at.getWorld().playSound(at, "item.trident.hit", 1.0f, ally ? 1.3f : 0.8f);
@@ -309,12 +347,26 @@ public final class ReapersHook implements Listener {
         hook.lastPos = loc;
         p.setVelocity(new Vector(v[0], v[1] + 0.08, v[2]));   // a touch of lift against gravity
         hook.tip = hook.anchor.toVector().add(new Vector(0, 1.0, 0));
-        chain(p, hook);
+        if (!hook.flipped && off.length() < settings.hookPullSpeed * FLIP_AHEAD + settings.hookPullArrive && hops(p, hook)) {
+            hook.flipped = true;
+            body.skill(p, com.houseofel.weapons.engine.ScytheSkill.HOOK_FLIP);
+        }
         if (hook.phaseTicks % 6 == 1) p.getWorld().playSound(loc, "block.chain.hit", 0.35f, 1.5f);
+    }
+
+    /** Will she end this pull with a hop up onto something? */
+    private boolean hops(Player p, Hook hook) {
+        double y = p.getLocation().getY(), top = ledgeTop(hook);
+        return Double.isNaN(top) ? hook.anchor.getY() + 0.5 > y : top + LEDGE_MARGIN > y;
     }
 
     private void finishPull(Player p, Hook hook, String why) {
         Location loc = p.getLocation();
+        if (!hook.flipped) {
+            body.skill(p, hops(p, hook) ? com.houseofel.weapons.engine.ScytheSkill.HOOK_FLIP
+                    : com.houseofel.weapons.engine.ScytheSkill.HOOK_SKID);
+        }
+        hook.look.letGo();
         boolean above = hook.anchor.getY() + 0.5 > loc.getY();
         Vector flat = new Vector(hook.dir.getX(), 0, hook.dir.getZ());
         if (flat.lengthSquared() > 1e-6) flat.normalize().multiply(0.25);
@@ -416,76 +468,21 @@ public final class ReapersHook implements Listener {
             hook.dragged.clear();
             hook.phase = Phase.RETRACT;
             hook.phaseTicks = 0;
+            hook.look.letGo();
+            body.skill(p, com.houseofel.weapons.engine.ScytheSkill.HOOK_LET_GO);
             return;
         }
-        chain(p, hook);
         if (hook.phaseTicks % 6 == 1) p.getWorld().playSound(her, "block.chain.hit", 0.35f, 1.3f);
     }
 
-    /** The chain winding back in after a miss / a finished catch: the tip slides back to her hand. */
+    /** The chain crumbles (it draws that itself); then she can throw again. */
     private void retract(Player p, Hook hook) {
-        hook.phaseTicks++;
-        if (hook.phaseTicks > RETRACT_TICKS) {
-            hooks.remove(p.getUniqueId());
-            return;
-        }
-        Vector hand = hand(p);
-        double t = (double) hook.phaseTicks / RETRACT_TICKS;
-        hook.tip = hook.tip.clone().add(hand.clone().subtract(hook.tip).multiply(t));
-        chain(p, hook);
+        if (++hook.phaseTicks > RETRACT_TICKS) hooks.remove(p.getUniqueId());
     }
 
-    // ---- effects ----
-
-    /** Roughly where her scythe hand is (right side, a little below the eye). */
-    private Vector hand(Player p) {
-        Location eye = p.getEyeLocation();
-        double yaw = Math.toRadians(eye.getYaw());
-        double rx = -Math.cos(yaw), rz = -Math.sin(yaw);   // her right
-        return eye.toVector().add(new Vector(rx * 0.35, -0.45, rz * 0.35));
-    }
-
-    /**
-     * The chain from her hand to the tip, plus the hook at the tip, in the slash style (Kyle 2026-11-22: "same style as
-     * our slash effect"): Bedrock gets one burst per segment ({@code hel_weapons:hook_chain[_e]}); the pack fills the
-     * segment with crisp streaks laid along it (white-hot / crimson / near-black) and a few blood pixels that drop and
-     * crumble in ~0.3 s. The segment's direction and length go to the emitter as Molang variables. Pack 1.0.24 (Kyle
-     * 2026-12-11: "still the particle effects only"): the particle is now textured blood-pixel chain links, one quad
-     * per segment; Java gets the same art as chain-link models ({@link com.houseofel.weapons.fx.ChainFx}).
-     */
-    private void chain(Player p, Hook hook) {
-        World w = p.getWorld();
-        Vector from = hand(p);
-        Vector d = hook.tip.clone().subtract(from);
-        double len = d.length();
-        String linkId = hook.eclipse ? "hel_weapons:hook_chain_e" : "hel_weapons:hook_chain";
-        String tipId = hook.eclipse ? "hel_weapons:hook_tip_e" : "hel_weapons:hook_tip";
-        List<Player> javaViewers = javaViewers(w, from.toLocation(w));
-        if (len > 1e-3) {
-            Vector unit = d.clone().multiply(1 / len);
-            int segments = Math.max(1, (int) Math.ceil(len / settings.hookChainSpacing));
-            double seg = len / segments;
-            Map<String, Double> vars = Map.of("dx", unit.getX(), "dy", unit.getY(), "dz", unit.getZ(), "len", seg);
-            for (int i = 0; i < segments; i++) {
-                BedrockFx.particleVars(from.clone().add(unit.clone().multiply(i * seg)).toLocation(w), linkId,
-                        settings.viewRange, vars);
-            }
-            if (!javaViewers.isEmpty()) javaChain.draw(p.getUniqueId(), w, from, hook.tip, hook.eclipse, settings.hookChainSpacing);
-        }
-        Location tip = hook.tip.toLocation(w);
-        BedrockFx.particle(tip, tipId, settings.viewRange);
-        Particle.DustOptions tipDust = new Particle.DustOptions(Color.fromRGB(0xFFF3EE), 1.2f);
-        for (Player v : javaViewers) v.spawnParticle(Particle.DUST, tip, 3, 0.08, 0.08, 0.08, 0, tipDust);
-    }
-
-    /** Java viewers only (Bedrock viewers get the pack particles, so no doubles through Geyser). */
-    private List<Player> javaViewers(World w, Location at) {
-        double range2 = (settings.viewRange + 25) * (settings.viewRange + 25);
-        List<Player> out = new ArrayList<>();
-        for (Player viewer : w.getPlayers()) {
-            if (!platforms.isBedrock(viewer) && viewer.getLocation().distanceSquared(at) <= range2) out.add(viewer);
-        }
-        return out;
+    private void drop(UUID id) {
+        Hook hook = hooks.remove(id);
+        if (hook != null) hook.look.end();
     }
 
     // ---- Bedrock button cooldown ----
@@ -506,17 +503,21 @@ public final class ReapersHook implements Listener {
     }
 
     @EventHandler
+    public void onWorld(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+        drop(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        hooks.remove(id);
+        drop(id);
         hudSent.remove(id);
         ledgeAssist.remove(id);
     }
 
     /** Clears every per-player trace (plugin disable). */
     public void clear() {
-        javaChain.clear();
-        hooks.clear();
+        List.copyOf(hooks.keySet()).forEach(this::drop);
         hudSent.clear();
         ledgeAssist.clear();
     }
