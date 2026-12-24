@@ -9,7 +9,6 @@ import com.houseofel.weapons.engine.WeaponRegistry;
 import com.houseofel.weapons.engine.WeaponSettings;
 import com.houseofel.weapons.fx.ClientChannel;
 import com.houseofel.weapons.fx.PactFx;
-import com.houseofel.weapons.fx.SlashFx;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.NamespacedKey;
@@ -73,6 +72,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bubbleRide != null) bubbleRide.leave(player);
     }
     private TwinRifts twinRifts;
+    private com.houseofel.weapons.fx.ScytheFx scytheFx;
+    private StandStill standStill;
+    private EclipseTransform transform;
     private DuckyLeek duckyLeek;
     private HadalKnell hadal;
     private HadalShield hadalShield;
@@ -163,10 +165,12 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         channel.register();
         thirdPerson = new ThirdPerson(settings, channel, this::state, getLogger());
         Sweep sweep = new Sweep(settings);
-        SlashFx slashes = new SlashFx(this, platforms, settings);
+        scytheFx = new com.houseofel.weapons.fx.ScytheFx(this, platforms, settings.viewRange);
+        java.util.function.Predicate<Player> holdsScythe = p -> scythe(p).isPresent();
+        StandStill still = standStill = new StandStill(this, platforms, holdsScythe);
         com.houseofel.weapons.engine.EffectCap effectCap = new com.houseofel.weapons.engine.EffectCap();   // swings + Pact pulses
-        ReapingArc reapingArc = new ReapingArc(this, settings, platforms, sweep, slashes, channel, thirdPerson, this::state, effectCap);
-        EclipseTransform transform = new EclipseTransform(this, settings, sweep, slashes, reapingArc);
+        ReapingArc reapingArc = new ReapingArc(this, settings, platforms, sweep, scytheFx, channel, thirdPerson, this::state, effectCap);
+        transform = new EclipseTransform(this, settings, items, platforms, sweep, scytheFx, reapingArc, thirdPerson, still, holdsScythe);
         forms = new FormService(this, items, transform, settings, this::state);
         reapingArc.onUmbraChange(forms::afterUmbraChange);
         pactFx = new PactFx(this, platforms, settings, channel, effectCap);
@@ -176,6 +180,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
 
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
+        pm.registerEvents(standStill, this);
+        pm.registerEvents(transform, this);
+        pact.immune(standStill::immune);
         // shared threat / aggro (Masterfile 3.A; Claude Duet 2026-12-12): skills call ThreatService.record
         threat = new ThreatService(this, ThreatService.Settings.from(cfg.getConfigurationSection("threat")));
         pm.registerEvents(threat, this);
@@ -244,12 +251,14 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         narashiTest.add("sunset-shimmer", ctx -> NarashiChecks.sunsetShimmer(ctx, shimmer, bubbleStream));
         // miriyoku's remaining kit (Claude Duet 2026-12-11; docs/MIRIYOKU-DUET-BUILD.md)
         var miri = cfg.getConfigurationSection("miriyoku");
-        twinRifts = new TwinRifts(this, TwinRifts.Settings.from(section(miri, "twin-rifts")), items, platforms,
-                MIRIYOKU_SCYTHE, settings.viewRange);
+        twinRifts = new TwinRifts(this, TwinRifts.Settings.from(section(miri, "twin-rifts")), items,
+                MIRIYOKU_SCYTHE, scytheFx, thirdPerson);
         pm.registerEvents(twinRifts, this);
         narashiTest.add("twin-rifts", ctx -> MiriyokuChecks.twinRifts(ctx, twinRifts));
-        Exhale exhale = new Exhale(this, Exhale.Settings.from(section(miri, "exhale")), sweep, platforms, settings.viewRange);
-        forms.onExitEclipse(exhale::exhale);
+        Exhale exhale = new Exhale(this, Exhale.Settings.from(section(miri, "exhale")), sweep);
+        transform.wire(exhale, this::thump, p -> {
+            if (reapersHook != null) reapersHook.release(p, "changing form");
+        });
         narashiTest.add("exhale", ctx -> MiriyokuChecks.exhale(ctx, exhale));
         GaleHarvest galeHarvest = new GaleHarvest(GaleHarvest.Settings.from(section(miri, "gale-harvest")), items, platforms,
                 MIRIYOKU_SCYTHE, settings.viewRange);
@@ -408,19 +417,20 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(pact, this);
         SkillBar skillBar = new SkillBar(this, settings, items, platforms, MIRIYOKU_SCYTHE);
         pm.registerEvents(skillBar, this);
-        veilStep = new VeilStep(this, settings, items, platforms, sweep, reapingArc, this::state, MIRIYOKU_SCYTHE);
+        veilStep = new VeilStep(this, settings, items, platforms, sweep, reapingArc, this::state, MIRIYOKU_SCYTHE, scytheFx, thirdPerson);
         pm.registerEvents(veilStep, this);
-        reapersHook = new ReapersHook(this, settings, items, platforms, sweep, this::state, MIRIYOKU_SCYTHE);
+        reapersHook = new ReapersHook(this, settings, items, platforms, sweep, this::state, MIRIYOKU_SCYTHE, scytheFx, thirdPerson);
         pm.registerEvents(reapersHook, this);
         veilStep.onDash(p -> reapersHook.release(p, "Veil Step"));   // a dash lets go of the hook (both would steer her)
         skillBar.bind("Reaper's Hook", settings.skillBarReapersHookSlot, () -> settings.hookEnabled, reapersHook::press);
         crescent = new CleavingCrescent(this, settings, items, platforms, sweep, reapingArc, channel, this::state, effectCap,
-                MIRIYOKU_SCYTHE);
+                MIRIYOKU_SCYTHE, scytheFx, thirdPerson);
+        crescent.thump(this::thump);
         crescent.onUmbraChange(forms::afterUmbraChange);
         pm.registerEvents(crescent, this);
         skillBar.bind("Cleaving Crescent", settings.skillBarCrescentSlot, () -> settings.crescentEnabled, crescent::press);
         eclipseShroud = new EclipseShroud(this, new com.houseofel.weapons.fx.AnchorFx(this, platforms, settings.viewRange),
-                p -> items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE) && it.isForm("eclipse")).isPresent());
+                p -> !transform.changing(p) && items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE) && it.isForm("eclipse")).isPresent());
         pm.registerEvents(eclipseShroud, this);
         pm.registerEvents(new StaffPose(this, p -> items.held(p).filter(it -> it.weapon().id().equals(NARASHI_STAFF)).isPresent(),
                 p -> items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), bubbleStream::lastShot, channel), this);
@@ -437,6 +447,12 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pack = new JavaPackService(this, platforms, cfg.getConfigurationSection("java-pack"));
         pm.registerEvents(pack, this);
 
+        WeaponCommand.scytheShow = new ScytheShow(this, items, MIRIYOKU_SCYTHE, reapingArc, veilStep, reapersHook, crescent, twinRifts, transform);
+        getServer().getWorlds().forEach(ScytheShow::sweepDummies);
+        ScytheChecks scytheChecks = new ScytheChecks(this, items, weapons.get(MIRIYOKU_SCYTHE).orElseThrow(), settings, scytheFx, standStill,
+                transform, forms, thirdPerson, crescent, reapersHook, exhale, pact, this::state);
+        scytheChecks.addTo(narashiTest);
+
         core = (HELCore) pm.getPlugin("HEL-Core");
         WeaponCommand.threat = threat;
         WeaponCommand.kyuti = kyuti;
@@ -449,6 +465,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         getServer().getWorlds().forEach(world -> world.getEntitiesByClass(org.bukkit.entity.TextDisplay.class).forEach(e -> {
             if (e.getScoreboardTags().contains(PactFx.CARRIER_TAG)) e.remove();
         }));
+        int strays = getServer().getWorlds().stream().mapToInt(com.houseofel.weapons.fx.ScytheFx::sweepStrays).sum();
+        if (strays > 0) getLogger().info("[scythe fx] removed " + strays + " effect entities a crash left behind");
         getLogger().info("HEL-Weapons enabled: " + weapons.all().size() + " weapon(s), " + skills.all().size()
                 + " skill(s), " + settings.hits.size() + "-hit Reaping Arc, Pact " + Math.round(settings.pactSingleShare * 100)
                 + "% / Eclipse pool " + Math.round(settings.pactEclipsePool * 100) + "% within "
@@ -489,6 +507,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (core != null) core.unregisterSubcommand("weapon");
         if (pactFx != null) pactFx.clear();
         if (noMining != null) noMining.clearAll();
+        if (transform != null) transform.clear();
+        if (standStill != null) standStill.clear();
         if (veilStep != null) veilStep.clear();
         if (eclipseShroud != null) eclipseShroud.clear();
         if (reapersHook != null) reapersHook.clear();
@@ -500,6 +520,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bubbleCarry != null) bubbleCarry.clear();
         if (bubbleRide != null) bubbleRide.clear();
         if (twinRifts != null) twinRifts.clear();
+        if (scytheFx != null) scytheFx.clear();
         if (hadal != null) hadal.clear();
         if (hadalShield != null) hadalShield.clear();
         if (threat != null) threat.clear();

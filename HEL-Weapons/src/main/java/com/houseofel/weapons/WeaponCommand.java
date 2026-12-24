@@ -21,12 +21,15 @@ import java.util.function.Function;
  * /hel weapon give &lt;player&gt; &lt;weapon_id&gt;   (console/admin; the one contract Denizen may use)
  * /hel weapon form &lt;normal|eclipse&gt; [player]  (TEST ONLY: plays the transform visuals; real Eclipse Form later)
  * /hel weapon info [player]
+ * /hel weapon scythe-show &lt;player&gt; &lt;skill|all&gt; [normal|eclipse]  (plays miriyoku's skills to look at)
  * /hel weapon pact &lt;holder&gt; &lt;player|none&gt;  (TEST ONLY: sets the holder's Pact ally; Bedrock players use the menu)
  */
 public final class WeaponCommand implements TabExecutor {
     static final String ADMIN = "houseofel.weapons.admin";
     /** Set by HELWeapons once Narashi's kit is up. */
     static NarashiTest narashiTest;
+    /** Set by HELWeapons: plays miriyoku's skills for looking at. */
+    static ScytheShow scytheShow;
     /** Set by HELWeapons: the shared threat system. */
     static ThreatService threat;
     /** Set by HELWeapons: KyutiCorgi's staff (for /hel weapon kyuti-gauge). */
@@ -81,6 +84,20 @@ public final class WeaponCommand implements TabExecutor {
                 for (Player p : Bukkit.getOnlinePlayers()) n += items.refreshLooks(p.getInventory()) + items.refreshLooks(p.getEnderChest());
                 sender.sendMessage("miriyoku's scythe is now " + args[1].toLowerCase(Locale.ROOT) + " (" + n + " changed)");
             }
+            case "scythe-show" -> {   // /hel weapon scythe-show <player> <skill|all> [normal|eclipse]
+                Player t = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;
+                String form = args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : "normal";
+                if (scytheShow == null || t == null || args.length < 3 || !List.of("normal", "eclipse").contains(form)) {
+                    sender.sendMessage("Usage: /hel weapon scythe-show <player> <" + (scytheShow == null ? "skill"
+                            : String.join("|", scytheShow.names())) + "> [normal|eclipse]");
+                    return true;
+                }
+                sender.sendMessage(scytheShow.play(t, args[2].toLowerCase(Locale.ROOT), form.equals("eclipse")));
+            }
+            case "scythe-test" -> {   // the V2 checks that need players (dev: /heltest spawn first)
+                if (narashiTest != null) narashiTest.run(sender, args, "scythe-");
+                else sender.sendMessage("Self-tests are off on this server (debug.self-tests).");
+            }
             case "kyuti-test" -> {   // KyutiCorgi's staff (Claude Code 2026-12-14): only her parts
                 if (narashiTest != null) narashiTest.run(sender, args, "kyuti-");
                 else sender.sendMessage("Self-tests are off on this server (debug.self-tests).");
@@ -99,7 +116,7 @@ public final class WeaponCommand implements TabExecutor {
                 }
             }
             case "pact" -> pact(sender, args);
-            default -> sender.sendMessage("Usage: /hel weapon give <player> <weapon_id> | form <normal|eclipse> [player] | info [player] | fxtest [player] | pact <holder> <player|none>");
+            default -> sender.sendMessage("Usage: /hel weapon give <player> <weapon_id> | form <normal|eclipse> [player] | info [player] | fxtest [player] | pact <holder> <player|none> | scythe-show <player> <skill|all> [normal|eclipse]");
         }
         return true;
     }
@@ -186,7 +203,7 @@ public final class WeaponCommand implements TabExecutor {
         String[][] tests = {
                 {"1/3 vanilla flame (minecraft:basic_flame_particle)", "minecraft:basic_flame_particle"},
                 {"2/3 old spike burst (hel_eclipse_fx:srv_tf_burst)", "hel_eclipse_fx:srv_tf_burst"},
-                {"3/3 HEL-Weapons burst (hel_weapons:tf_burst)", "hel_weapons:tf_burst"}};
+                {"3/3 HEL-Weapons burst (hel_weapons:veil_burst)", "hel_weapons:veil_burst"}};
         var plugin = Bukkit.getPluginManager().getPlugin("HEL-Weapons");
         for (int i = 0; i < tests.length; i++) {
             String[] test = tests[i];
@@ -252,7 +269,10 @@ public final class WeaponCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (sender instanceof Player && !sender.hasPermission(ADMIN)) return List.of();
         List<String> out = new ArrayList<>();
-        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test", "kyuti-test", "kyuti-gauge", "threat", "scythe-style"));
+        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test", "kyuti-test", "kyuti-gauge", "threat", "scythe-style", "scythe-show", "scythe-test"));
+        else if (args[0].equalsIgnoreCase("scythe-show") && args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+        else if (args[0].equalsIgnoreCase("scythe-show") && args.length == 3 && scytheShow != null) out.addAll(scytheShow.names());
+        else if (args[0].equalsIgnoreCase("scythe-show") && args.length == 4) out.addAll(List.of("normal", "eclipse"));
         else if (args[0].equalsIgnoreCase("pact") && args.length == 3) {
             out.add("none");
             Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));

@@ -35,7 +35,7 @@ final class MiriyokuChecks {
         LivingEntity near = ctx.mob(EntityType.HUSK, 2, 0, 0), far = ctx.mob(EntityType.HUSK, exhale.settings().radius() + 4, 0, 0);
         double nearHp = near.getHealth(), farHp = far.getHealth();
         long before = exhale.hits();
-        exhale.plant(ctx.at, null);
+        exhale.plant(ctx.at);
         ctx.later(exhale.settings().plantTicks() - 2, () -> ctx.check(near.getHealth() == nearHp, "nothing yet while planted"));
         ctx.later(exhale.settings().plantTicks() + 3, () -> {
             ctx.check(exhale.hits() - before == 1, "detonation hit 1 enemy (" + (exhale.hits() - before) + ")");

@@ -1,0 +1,8 @@
+name: HEL-TestPlayers
+version: '1'
+main: com.houseofel.testplayers.TestPlayers
+api-version: '1.13'
+description: DEV ONLY. Stand-in players for the self-tests. Never goes to live.
+commands:
+  heltest:
+    description: "/heltest spawn <n> | remove | walk <on|off> | ticks <n>"

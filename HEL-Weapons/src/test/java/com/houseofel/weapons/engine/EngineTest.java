@@ -80,14 +80,14 @@ class EngineTest {
         HitTiming java = s.timing(Platform.JAVA);
         HitTiming bedrock = s.timing(Platform.BEDROCK);
         assertEquals(10, java.damageTicks(), "Java attackers: damage 0.5 s after the click");
-        assertEquals(10, java.soundTicks());
-        assertEquals(10, java.slashTicks(Platform.JAVA));
-        assertEquals(6, java.slashTicks(Platform.BEDROCK), "Bedrock viewers: the cut of Kyle's clip");
+        assertEquals(4, java.soundTicks());
+        assertEquals(3, java.slashTicks(Platform.JAVA), "V2: the cut comes with the swing, for every viewer");
+        assertEquals(3, java.slashTicks(Platform.BEDROCK));
         assertEquals(8, bedrock.damageTicks(), "Bedrock attackers keep the spike timing");
-        assertEquals(6, bedrock.slashTicks(Platform.JAVA), "the cut of our own cleave clip");
+        assertEquals(3, bedrock.slashTicks(Platform.JAVA));
         assertTrue(bedrock.damageTicks() < java.damageTicks());
         assertEquals(1500, s.swingMs(Platform.JAVA));
-        assertEquals(690, s.swingMs(Platform.BEDROCK));
+        assertEquals(700, s.swingMs(Platform.BEDROCK));
         assertEquals(0, HitTiming.ticks(0));
         assertEquals(1, HitTiming.ticks(50));
     }
