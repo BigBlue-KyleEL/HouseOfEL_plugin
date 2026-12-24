@@ -16,10 +16,10 @@ final class DuckyChecks {
         var held = items.read(stack).orElse(null);
         ctx.check(held != null && held.isForm(DuckyLeek.LEEK), "new leek starts in Leek Mode");
         ctx.check(stack.hasData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE), "hold-to-use (for the Chop's hold)");
-        ctx.check(String.valueOf(stack.getItemMeta().getItemModel()).equals("hel_weapons:ducky_leek"), "model hel_weapons:ducky_leek");
+        ctx.check(String.valueOf(stack.getItemMeta().getItemModel()).equals("hel_weapons:ducky_leek_v2"), "model hel_weapons:ducky_leek_v2");
         items.setForm(stack, def.form(DuckyLeek.AURA).orElseThrow());
         ctx.check(items.read(stack).map(h -> h.isForm(DuckyLeek.AURA)).orElse(false)
-                && String.valueOf(stack.getItemMeta().getItemModel()).equals("hel_weapons:ducky_aura"), "Aura form + its model");
+                && String.valueOf(stack.getItemMeta().getItemModel()).equals("hel_weapons:ducky_aura_v2"), "Aura form + its model");
     }
 
     /** Notes x Big Bubble: a note segment reaching a Big Bubble feeds it (counted as notes). */

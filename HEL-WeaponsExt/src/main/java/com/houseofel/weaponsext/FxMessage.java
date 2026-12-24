@@ -92,7 +92,7 @@ sealed interface FxMessage {
     record Hurt(UUID target) implements FxMessage {}
 
     /** Custom entities the pack defines (Bedrock pack HEL-Weapons.mcpack, tools/weapons/port_spike_packs.py, which checks this list). */
-    List<String> ENTITIES = Stream.concat(ScytheEntities.ALL.stream(), Stream.of(
+    List<String> ENTITIES = Stream.concat(Stream.concat(ScytheEntities.ALL.stream(), LeekEntities.ALL.stream()), Stream.of(
             // Pact link marker (pack 1.0.9): 1..6 orbiting void cubes, Normal and Eclipse
             "hel_weapons:pact_link_1", "hel_weapons:pact_link_1e", "hel_weapons:pact_link_2", "hel_weapons:pact_link_2e",
             "hel_weapons:pact_link_3", "hel_weapons:pact_link_3e", "hel_weapons:pact_link_4", "hel_weapons:pact_link_4e",

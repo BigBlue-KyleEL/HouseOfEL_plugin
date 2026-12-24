@@ -1,8 +1,10 @@
 package com.houseofel.weapons;
 
+import com.houseofel.weapons.engine.LeekClip;
 import com.houseofel.weapons.engine.SkillDefinition;
 import com.houseofel.weapons.engine.SkillTag;
-import com.houseofel.weapons.fx.DuckyFx;
+import com.houseofel.weapons.fx.LeekFx;
+import com.houseofel.weapons.fx.ScytheFx;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
@@ -14,7 +16,6 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.util.Vector;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -23,8 +24,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 
 /**
- * ducky's <b>Electric Angel's Blessing</b> (kit Kyle + ducky 2026-10-11; built by Claude Duet 2026-12-11 on a PLACEHOLDER
- * pixel leek, Java + Bedrock viewers). Two states, Leek Mode and Aura Mode, swapped on the <b>F</b> (swap-hand) key with
+ * ducky's <b>Electric Angel's Blessing</b> (kit Kyle + ducky 2026-10-11, V2 with its own model, clips and effects 2026-12-24). Two states, Leek Mode and Aura Mode, swapped on the <b>F</b> (swap-hand) key with
  * his channel: the glow builds for 1.5 s, then a light-blue flash and the switch; 10 s cooldown. The state lives on the
  * item (its form), so Aura Mode is "equipped": it counts while the leek in Aura form is anywhere in his inventory.
  * <p>
@@ -49,19 +49,23 @@ public final class DuckyLeek implements Listener {
     private final Plugin plugin;
     private final Settings s;
     private final WeaponItems items;
-    private final DuckyFx fx;
+    private final LeekFx fx;
+    private final LeekPose pose;
     private final String weaponId;
     private final Map<UUID, Long> cooldown = new HashMap<>();
     private final Map<UUID, Integer> channel = new HashMap<>();
+    /** What the running channel has drawn, in case it is broken off. */
+    private final Map<UUID, java.util.List<ScytheFx.Drawn>> drawn = new HashMap<>();
     /** mode + input ("leek:swing", "leek:use", "aura:use", ...) -> handler. */
     private final Map<String, java.util.List<Handler>> handlers = new HashMap<>();
     private final java.util.List<BiConsumer<Player, String>> modeListeners = new java.util.ArrayList<>();
 
-    public DuckyLeek(Plugin plugin, Settings settings, WeaponItems items, DuckyFx fx, String weaponId) {
+    public DuckyLeek(Plugin plugin, Settings settings, WeaponItems items, LeekFx fx, LeekPose pose, String weaponId) {
         this.plugin = plugin;
         this.s = settings;
         this.items = items;
         this.fx = fx;
+        this.pose = pose;
         this.weaponId = weaponId;
         items.customize(weaponId, BubbleStream::holdToUse);   // hold right click = a real "hold" (the Chop's charge)
         CombatListener.ROUTES.put(DEFINITION.id(), this::input);
@@ -116,6 +120,7 @@ public final class DuckyLeek implements Listener {
             return;
         }
         channel.put(p.getUniqueId(), 0);
+        channelLook(p, leek(p).get().isForm(LEEK));
         p.getWorld().playSound(p.getLocation(), "block.beacon.ambient", 0.8f, 1.6f);
     }
 
@@ -125,6 +130,8 @@ public final class DuckyLeek implements Listener {
     }
 
     private void tick() {
+        // a leek out of a chest may still have the look it had before V2
+        if (Bukkit.getCurrentTick() % 20 == 0) for (Player p : Bukkit.getOnlinePlayers()) if (leek(p).isPresent()) items.refreshLooks(p.getInventory());
         if (channel.isEmpty()) return;
         for (var it = channel.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
@@ -132,30 +139,39 @@ public final class DuckyLeek implements Listener {
             var held = p == null ? Optional.<WeaponItems.Held>empty() : leek(p);
             if (held.isEmpty()) {   // put it away mid-channel: cancelled
                 it.remove();
+                breakOff(e.getKey(), p);
                 continue;
             }
             int t = e.getValue() + 1;
             e.setValue(t);
-            Vector c = p.getLocation().add(0, 1, 0).toVector();
-            // round 2 (Kyle 2026-12-14: "channeling animation ... not enough"): the aura closes in on him (DuckyAura),
-            // electric bolts crackle round him more and more often, sparks rise, the chime climbs
             double prog = t / (double) Math.max(1, s.channelTicks());
-            java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
-            if (t % Math.max(1, 4 - (int) (prog * 3)) == 0) {
-                double a = rnd.nextDouble(Math.PI * 2), r = rnd.nextDouble(0.9, 1.7);
-                Vector at = c.clone().add(new Vector(Math.cos(a) * r, rnd.nextDouble(-0.8, 1.0), Math.sin(a) * r));
-                fx.bolt(p.getWorld(), at, (float) rnd.nextDouble(360), (float) rnd.nextDouble(360), 0.6 + prog * 0.4);
-            }
-            if (t % 3 == 0) {
-                fx.chunks(p.getWorld(), c.clone().add(new Vector(0, -0.9, 0)), 3 + (int) (prog * 6), 0.7, 0.8, 0.07, 0.6, 2.5);
-                fx.dust(p.getWorld(), c, 2 + (int) (prog * 8), 0.7, prog > 0.5 ? DuckyFx.TEAL_HI : DuckyFx.TEAL, 0.9f);
-            }
             if (t % 5 == 0) p.getWorld().playSound(p.getLocation(), "block.note_block.chime", 0.6f, (float) (0.7 + prog * 1.2));
             if (t >= s.channelTicks()) {
                 it.remove();
                 switchMode(p, held.get());
             }
         }
+    }
+
+    /** The first 40 ticks of the film: the stave winds up round him, or the leek blows and goes dark. */
+    void channelLook(Player p, boolean toAura) {
+        pose.play(p, toAura ? LeekClip.TO_AURA : LeekClip.TO_LEEK);
+        drawn.put(p.getUniqueId(), fx.on(p, toAura ? "leek_up1" : "leek_down1", false));
+    }
+
+    /** The flash and what follows. */
+    void switchLook(Player p, boolean toAura) {
+        java.util.List<ScytheFx.Drawn> d = drawn.remove(p.getUniqueId());
+        if (d != null) d.forEach(ScytheFx.Drawn::end);
+        pose.itemChanged(p);
+        fx.on(p, toAura ? "leek_up2" : "leek_down2", false);
+        if (toAura) fx.on(p, "leek_wings", true);
+    }
+
+    private void breakOff(UUID id, Player p) {
+        java.util.List<ScytheFx.Drawn> d = drawn.remove(id);
+        if (d != null) d.forEach(ScytheFx.Drawn::end);
+        if (p != null && (pose.playing(p) == LeekClip.TO_AURA || pose.playing(p) == LeekClip.TO_LEEK)) pose.stop(p, null);
     }
 
     /** The flash and the switch. */
@@ -165,11 +181,7 @@ public final class DuckyLeek implements Listener {
         held.weapon().form(next).ifPresent(f -> items.setForm(stack, f));
         p.getInventory().setItemInMainHand(stack);
         cooldown.put(p.getUniqueId(), System.currentTimeMillis() + s.cooldownMs());
-        Vector c = p.getLocation().add(0, 1, 0).toVector();
-        fx.chunks(p.getWorld(), c, 26, 0.6, 5, 0.12, 0.4, -4);   // light-blue flash: a hard burst, no glow
-        fx.dust(p.getWorld(), c, 20, 0.9, DuckyFx.WHITE, 1.4f);
-        fx.boltBurst(p.getWorld(), c, 8, 1.1, 1.0);                 // round 2: electric bolts flying out
-        fx.ring(p.getWorld(), p.getLocation().toVector().add(new Vector(0, 0.1, 0)), 3.0);
+        switchLook(p, next.equals(AURA));
         p.getWorld().playSound(p.getLocation(), "block.amethyst_block.resonate", 1f, 1.8f);
         p.getWorld().playSound(p.getLocation(), "entity.player.levelup", 0.4f, 2f);
         p.sendActionBar(net.kyori.adventure.text.Component.text(next.equals(AURA) ? "Aura Mode" : "Leek Mode",
@@ -185,6 +197,6 @@ public final class DuckyLeek implements Listener {
     }
 
     public void forget(UUID id) {
-        channel.remove(id);
+        if (channel.remove(id) != null) breakOff(id, Bukkit.getPlayer(id));
     }
 }

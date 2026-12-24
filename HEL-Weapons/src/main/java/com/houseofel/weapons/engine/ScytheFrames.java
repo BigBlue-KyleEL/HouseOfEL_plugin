@@ -30,6 +30,11 @@ public final class ScytheFrames {
     private final Map<String, int[]> hand = new HashMap<>();
 
     public ScytheFrames(Reader json) {
+        add(json);
+    }
+
+    /** Another weapon's pictures (leek_java.json) on top. */
+    public void add(Reader json) {
         for (Map.Entry<String, JsonElement> e : JsonParser.parseReader(json).getAsJsonObject().entrySet()) {
             JsonObject o = e.getValue().getAsJsonObject();
             if (e.getKey().equals("hand")) {
@@ -132,6 +137,9 @@ public final class ScytheFrames {
                         : phase == 1 && since < 7 ? "join" + since
                         : phase > 1 && since < 4 ? "flare" + since : "both" + age / 2 % 24;
                 return new Look(k == null ? -1 : frame(s, k), 1, 0);
+            }
+            case "leek_sparks" -> {
+                return new Look(frame(s, "t" + age % 22), 1, 0);
             }
             case "rift_link" -> {
                 return new Look(age < 7 ? frame(s, "t" + age) : -1, px / 160, 0);

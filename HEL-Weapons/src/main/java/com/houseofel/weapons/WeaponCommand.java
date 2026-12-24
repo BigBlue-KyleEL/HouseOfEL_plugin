@@ -30,6 +30,7 @@ public final class WeaponCommand implements TabExecutor {
     static NarashiTest narashiTest;
     /** Set by HELWeapons: plays miriyoku's skills for looking at. */
     static ScytheShow scytheShow;
+    static LeekShow leekShow;
     /** Set by HELWeapons: the shared threat system. */
     static ThreatService threat;
     /** Set by HELWeapons: KyutiCorgi's staff (for /hel weapon kyuti-gauge). */
@@ -93,6 +94,14 @@ public final class WeaponCommand implements TabExecutor {
                     return true;
                 }
                 sender.sendMessage(scytheShow.play(t, args[2].toLowerCase(Locale.ROOT), form.equals("eclipse")));
+            }
+            case "leek-show" -> {   // /hel weapon leek-show <player> <skill|all>
+                Player t = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;
+                if (leekShow == null || t == null || args.length < 3) {
+                    sender.sendMessage("Usage: /hel weapon leek-show <player> <" + (leekShow == null ? "skill" : String.join("|", leekShow.names())) + ">");
+                    return true;
+                }
+                sender.sendMessage(leekShow.play(t, args[2].toLowerCase(Locale.ROOT)));
             }
             case "scythe-test" -> {   // the V2 checks that need players (dev: /heltest spawn first)
                 if (narashiTest != null) narashiTest.run(sender, args, "scythe-");
@@ -269,8 +278,9 @@ public final class WeaponCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (sender instanceof Player && !sender.hasPermission(ADMIN)) return List.of();
         List<String> out = new ArrayList<>();
-        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test", "kyuti-test", "kyuti-gauge", "threat", "scythe-style", "scythe-show", "scythe-test"));
-        else if (args[0].equalsIgnoreCase("scythe-show") && args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test", "kyuti-test", "kyuti-gauge", "threat", "scythe-style", "scythe-show", "scythe-test", "leek-show"));
+        else if (args[0].equalsIgnoreCase("leek-show") && args.length == 3 && leekShow != null) out.addAll(leekShow.names());
+        else if ((args[0].equalsIgnoreCase("scythe-show") || args[0].equalsIgnoreCase("leek-show")) && args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         else if (args[0].equalsIgnoreCase("scythe-show") && args.length == 3 && scytheShow != null) out.addAll(scytheShow.names());
         else if (args[0].equalsIgnoreCase("scythe-show") && args.length == 4) out.addAll(List.of("normal", "eclipse"));
         else if (args[0].equalsIgnoreCase("pact") && args.length == 3) {

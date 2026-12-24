@@ -34,6 +34,8 @@ public final class ClientChannel {
     public static final String INPUT = "houseofel:weapon_input";
     /** Client mod 0.4.3+ registers this too: it has miriyoku's V2 clips. */
     public static final String SCYTHE_V2 = "houseofel:scythe_v2";
+    /** Client mod 0.4.5+: ducky's leek V2. op 1 = VarInt entity id, String skill clip ("" = none), VarInt ticks it has run. */
+    public static final String LEEK_V2 = "houseofel:leek_v2";
     public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5, OP_CAMERA = 6, OP_THUMP = 7;
 
     /** Op 7: a camera kick, strength 0..1; up to 1.27 = a long, hard shake (mod 0.4.1+; older ones stop at 1). */
@@ -55,11 +57,13 @@ public final class ClientChannel {
     public void register() {
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, SCYTHE_V2);
+        plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, LEEK_V2);
     }
 
     public void unregister() {
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, CHANNEL);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, SCYTHE_V2);
+        plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, LEEK_V2);
     }
 
     public static boolean hasMod(Player p) {
@@ -86,6 +90,29 @@ public final class ClientChannel {
     public void hand(Player p, int frame) {
         if (!p.getListeningPluginChannels().contains(SCYTHE_V2)) return;
         p.sendPluginMessage(plugin, SCYTHE_V2, ByteBuffer.allocate(5).put((byte) 1).putInt(frame).array());
+    }
+
+    /** ducky's skill clip for everyone near who can draw it. @return clients reached */
+    public int leek(Player target, String clip, int late) {
+        byte[] data = leekBytes(target.getEntityId(), clip, late);
+        int sent = 0;
+        for (Player v : target.getWorld().getPlayers()) {
+            if (!v.getListeningPluginChannels().contains(LEEK_V2)) continue;
+            v.sendPluginMessage(plugin, LEEK_V2, data);
+            sent++;
+        }
+        return sent;
+    }
+
+    static byte[] leekBytes(int entityId, String clip, int late) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(1);
+        writeVarInt(out, entityId);
+        byte[] s = clip.getBytes(StandardCharsets.UTF_8);
+        writeVarInt(out, s.length);
+        out.writeBytes(s);
+        writeVarInt(out, late);
+        return out.toByteArray();
     }
 
     /** What a mod from before 0.4.3 plays instead of a V2 clip; null = nothing (it keeps its pose). */

@@ -1,0 +1,11 @@
+leek_aura -
+leek_down1 40
+leek_down1_me 40
+leek_down2 18
+leek_down2_me 18
+leek_up1 40
+leek_up1_me 40
+leek_up2 38
+leek_up2_me 38
+leek_wings 23
+leek_wings_me 20

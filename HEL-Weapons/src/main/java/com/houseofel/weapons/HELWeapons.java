@@ -64,6 +64,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleShield bubbleShield;
     private BubbleLift bubbleLift;
     private DuckyAura duckyAura;
+    private LeekPose leekPose;
+    private LeekPlain leekPlain;
+    private com.houseofel.weapons.fx.LeekFx leekFx;
     private BubbleCarry bubbleCarry;
     private BubbleRide bubbleRide;
 
@@ -142,7 +145,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 cfg.getString(d + "tagline", "Mi-Ku: thirty-nine, always."),
                 // not STICK (Kyle 2026-12-13): a stick is Litematica's tool item, its overlay took every click
                 cfg.getString(d + "base-item", "AMETHYST_SHARD"),
-                List.of(new WeaponForm(DuckyLeek.LEEK, "hel_weapons:ducky_leek"), new WeaponForm(DuckyLeek.AURA, "hel_weapons:ducky_aura")),
+                List.of(new WeaponForm(DuckyLeek.LEEK, "hel_weapons:ducky_leek_v2"), new WeaponForm(DuckyLeek.AURA, "hel_weapons:ducky_aura_v2")),
                 List.of(DuckyLeek.DEFINITION.id())));
         // Kyle's Hadal Knell (Claude Duet 2026-12-12): placeholder pixel anchor
         String h = "weapons." + HADAL_KNELL + ".";
@@ -282,9 +285,15 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         // ducky's kit (Claude Duet 2026-12-11; docs/DUCKY-DUET-BUILD.md)
         var duc = cfg.getConfigurationSection("ducky");
         com.houseofel.weapons.fx.DuckyFx duckyFx = new com.houseofel.weapons.fx.DuckyFx(this, platforms, bubbleFx, settings.viewRange);
-        duckyLeek = new DuckyLeek(this, DuckyLeek.Settings.from(section(duc, "modes")), items, duckyFx, DUCKY_LEEK);
-        duckyAura = new DuckyAura(this, duckyLeek, duckyFx);
-        pm.registerEvents(duckyAura, this);
+        leekFx = new com.houseofel.weapons.fx.LeekFx(this, scytheFx, platforms);
+        java.util.function.Function<Player, Boolean> leekForm = p -> items.held(p).filter(it -> it.weapon().id().equals(DUCKY_LEEK))
+                .map(it -> it.isForm(DuckyLeek.AURA)).orElse(null);
+        leekPose = new LeekPose(this, leekForm, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF).contains(it.weapon().id())).isPresent(), channel);
+        pm.registerEvents(leekPose, this);
+        duckyLeek = new DuckyLeek(this, DuckyLeek.Settings.from(section(duc, "modes")), items, leekFx, leekPose, DUCKY_LEEK);
+        duckyAura = new DuckyAura(this, duckyLeek, leekFx);
+        leekPlain = new LeekPlain(this, platforms, leekForm, settings.viewRange);
+        WeaponCommand.leekShow = new LeekShow(this, items, duckyLeek);
         pm.registerEvents(duckyLeek, this);
         narashiTest.add("ducky-item", ctx -> DuckyChecks.item(ctx, weapons, items));
         noteBullets = new NoteBullets(this, NoteBullets.Settings.from(section(duc, "note-bullets")), sweep, duckyFx, duckyLeek,
@@ -323,10 +332,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal), this);
         HadalMelee hadalMelee = new HadalMelee(this, HadalMelee.Settings.from(section(had, "melee")), hadal, sweep, bubbleFx);
         pm.registerEvents(hadalMelee, this);
-        HadalClip hadalClip = new HadalClip(this, hadal::inHand, p -> items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), channel);
+        HadalClip hadalClip = new HadalClip(this, hadal::inHand, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, DUCKY_LEEK).contains(it.weapon().id())).isPresent(), channel);
         hadalMelee.clip = hadalClip::play;
         hadal.charging = hadalClip::off;
-        thirdPerson.replaced = hadalClip::on;
+        thirdPerson.replaced = p -> hadalClip.on(p) || leekPose.on(p);
         pm.registerEvents(hadalClip, this);
         narashiTest.add("hadal-clip", ctx -> HadalSim.clip(ctx, hadal, hadalMelee, hadalClip, items, weapons.get(HADAL_KNELL).orElseThrow()));
         narashiTest.add("hadal-pull", ctx -> HadalSim.pull(ctx, hadal));
@@ -443,7 +452,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 p -> !transform.changing(p) && items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE) && it.isForm("eclipse")).isPresent());
         pm.registerEvents(eclipseShroud, this);
         pm.registerEvents(new StaffPose(this, p -> items.held(p).filter(it -> it.weapon().id().equals(NARASHI_STAFF)).isPresent(),
-                p -> hadalClip.on(p) || items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), bubbleStream::lastShot, channel), this);
+                p -> hadalClip.on(p) || items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, DUCKY_LEEK).contains(it.weapon().id())).isPresent(), bubbleStream::lastShot, channel), this);
         CooldownIcon icons = new CooldownIcon(this, platforms);
         pm.registerEvents(icons, this);
         veilStep.icons(icons);
@@ -540,6 +549,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (sonicSpeed != null) sonicSpeed.clear();
         if (allMightChop != null) allMightChop.clear();
         if (duckyAura != null) duckyAura.clear();
+        if (leekPlain != null) leekPlain.clear();
+        if (leekPose != null) leekPose.clear();
         if (kyuti != null) kyuti.saveAll();
         if (kyutiWhirl != null) kyutiWhirl.clear();
         if (kyutiPost != null) kyutiPost.clear();
@@ -599,6 +610,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private void javaScythe() {
         try (var in = new java.io.InputStreamReader(java.util.Objects.requireNonNull(getResource("scythe_java.json")), java.nio.charset.StandardCharsets.UTF_8)) {
             var frames = new com.houseofel.weapons.engine.ScytheFrames(in);
+            try (var leek = new java.io.InputStreamReader(java.util.Objects.requireNonNull(getResource("leek_java.json")), java.nio.charset.StandardCharsets.UTF_8)) {
+                frames.add(leek);
+            }
+            leekFx.frames(frames);
             scytheFx.java(new com.houseofel.weapons.fx.ScytheDisplays(this, frames));
             scytheHand = new com.houseofel.weapons.fx.ScytheHand(platforms, frames, channel, settings.viewRange);
             thirdPerson.onItemShown(scytheHand::again);
@@ -620,6 +635,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         umbraSent.remove(event.getPlayer().getUniqueId());
         bedrockHiddenAt.remove(event.getPlayer().getUniqueId());
         thirdPerson.forget(event.getPlayer().getUniqueId());
+        if (duckyLeek != null) duckyLeek.forget(event.getPlayer().getUniqueId());
+        if (duckyAura != null) duckyAura.forget(event.getPlayer().getUniqueId());
+        if (leekPlain != null) leekPlain.forget(event.getPlayer().getUniqueId());
         if (scytheHand != null) scytheHand.forget(event.getPlayer().getUniqueId());
         heldLastTick.remove(event.getPlayer().getUniqueId());
         pactMenu.forget(event.getPlayer().getUniqueId());
