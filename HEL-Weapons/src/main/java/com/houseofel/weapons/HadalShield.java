@@ -195,7 +195,11 @@ public final class HadalShield implements Listener {
         Player p = hadal.player(r.owner);
         HadalKnell.Anchor a = hadal.anchors.get(r.owner);
         int t = r.age++;
-        if (p == null || a == null || a.planted == null || p.getWorld() != a.world) return;
+        if (p == null || a == null || p.getWorld() != a.world) return;
+        if (a.planted == null || a.state != HadalKnell.State.STUCK) {     // he has it back, or threw it from there: nothing to stand by
+            if ("bell_vigil".equals(hadal.clips.current(p))) hadal.clips.off(p);
+            return;
+        }
         int over = com.houseofel.weapons.fx.GhostBell.TICKS;
         if (t == over && "bell_vigil".equals(hadal.clips.current(p))) hadal.clips.play(p, "bell_end", a.planted.yaw);
         boolean there = p.getLocation().toVector().distanceSquared(a.planted.feet) < 0.36;

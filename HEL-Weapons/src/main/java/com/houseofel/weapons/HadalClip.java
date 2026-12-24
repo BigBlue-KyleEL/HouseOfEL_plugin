@@ -469,6 +469,9 @@ public final class HadalClip implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent event) {
+        String c = current(event.getPlayer());
+        if (c != null && c.startsWith("boat_") && event.getFrom().getWorld() == event.getTo().getWorld()
+                && event.getFrom().distanceSquared(event.getTo()) < 4) return;   // the anchor boat sails by moving its seat, tick by tick
         off(event.getPlayer());
         spots.remove(event.getPlayer().getUniqueId());
     }
