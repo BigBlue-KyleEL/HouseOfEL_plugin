@@ -17,6 +17,7 @@ public final class SkippingStone {
     private final int maxSkips;
     private final double minSpeed, maxPitch;
     private final BubbleFx fx;
+    private final double speed, gravity;
     private final Map<UUID, Integer> skips = new HashMap<>();
 
     public SkippingStone(boolean enabled, int maxSkips, double minSpeed, double maxPitch, HadalKnell hadal, BubbleFx fx) {
@@ -25,12 +26,29 @@ public final class SkippingStone {
         this.minSpeed = minSpeed;
         this.maxPitch = maxPitch;
         this.fx = fx;
+        this.speed = hadal.settings().throwSpeeds()[0];
+        this.gravity = hadal.settings().gravity();
         hadal.throwHooks.add((p, a) -> skips.put(a.owner,
                 a.charge == 0 && Math.abs(p.getLocation().getPitch()) <= this.maxPitch ? 0 : -1));   // only low taps skip
+        hadal.skips = this::willSkip;
         hadal.flightHooks.add((p, a) -> {
             skip(a);
             return false;   // normal flight goes on with the bounced velocity
         });
+    }
+
+    /** A light throw from here is going to touch water flat enough to skip. */
+    private boolean willSkip(org.bukkit.entity.Player p) {
+        if (!enabled || Math.abs(p.getLocation().getPitch()) > maxPitch) return false;
+        var at = p.getEyeLocation();
+        var v = at.getDirection().multiply(speed);
+        for (int t = 0; t < 40 && Math.hypot(v.getX(), v.getZ()) >= minSpeed; t++) {
+            v.setY(v.getY() - gravity).multiply(0.99);
+            Block b = at.add(v).getBlock();
+            if (b.getType() == Material.WATER) return true;
+            if (!b.isPassable()) return false;
+        }
+        return false;
     }
 
     /** duet-test: treat the next flight of {@code owner} as a low tap throw. */

@@ -32,6 +32,7 @@ public final class TideCall {
             if (p.getWorld().isThundering() && hadal.inHand(p) && p.getWorld().getHighestBlockYAt(p.getLocation()) <= p.getLocation().getBlockY()
                     && ThreadLocalRandom.current().nextDouble() < heldChancePerSecond) {
                 p.getWorld().strikeLightningEffect(p.getLocation());   // the anchor takes it; he takes nothing
+                if (!p.isInsideVehicle()) hadal.clips.rest(p, "lightning", Double.NaN);
             }
         }
     }

@@ -53,6 +53,15 @@ public final class AnchorFx {
         return c.add(new Vector(0, 0.35 + 0.65 * Math.abs(Math.min(0, face.getY())), 0));
     }
 
+    /** Stuck with its middle at {@code middle}: the point it bites in at. */
+    public static Vector bite(Vector middle, Vector face) {
+        return middle.clone().add(face.clone().multiply(TIP - BITE));
+    }
+
+    public static Vector middle(Vector bite, Vector face) {
+        return bite.clone().subtract(face.clone().multiply(TIP - BITE));
+    }
+
     public enum Pose { FLY, STUCK, LIE }
 
     private final Plugin plugin;

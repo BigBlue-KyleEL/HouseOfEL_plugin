@@ -58,6 +58,7 @@ public final class HadalShield implements Listener {
         final UUID owner;
         final Location at;
         final long until;
+        int age;
         final com.houseofel.weapons.fx.GhostBell bell;
 
         Ring(UUID owner, Location at, long until, com.houseofel.weapons.fx.GhostBell bell) {
@@ -114,9 +115,20 @@ public final class HadalShield implements Listener {
         a.state = HadalKnell.State.STUCK;
         a.face = new Vector(0, -1, 0);
         a.vel = new Vector();
+        a.planted = beside(p, a);
         hadal.unline(a);
         hadal.thump.accept(feet, 0.8);
         p.getWorld().playSound(feet, "block.anvil.land", 1f, 0.5f);
+    }
+
+    /** It is seen on his right, where his clip rams it in, if there is ground and room for it. */
+    private static HadalKnell.Planted beside(Player p, HadalKnell.Anchor a) {
+        HadalKnell.Planted at = new HadalKnell.Planted(p.getLocation().toVector(), p.getBodyYaw(), a.pos.clone())
+                .at(HadalMoves.get("bell_vigil"), 0);
+        Vector c = com.houseofel.weapons.fx.AnchorFx.middle(at.pos, at.face);
+        var g = a.world.rayTraceBlocks(c.toLocation(a.world).add(0, 0.6, 0), new Vector(0, -1, 0), 2.4, org.bukkit.FluidCollisionMode.NEVER, true);
+        return g != null && Math.abs(g.getHitPosition().getY() - p.getLocation().getY()) < 0.6
+                && c.clone().add(new Vector(0, 0.6, 0)).toLocation(a.world).getBlock().isPassable() ? at : null;
     }
 
     private void bell(Player p, HadalKnell.Anchor a) {
@@ -128,13 +140,16 @@ public final class HadalShield implements Listener {
             return;
         }
         bellCd.put(p.getUniqueId(), now + s.bellCooldownMs());
-        if (a.state == HadalKnell.State.HAND) plant(p, a);
+        boolean home = a.state == HadalKnell.State.HAND;
+        if (home) plant(p, a);
         Location at = a.pos.toLocation(a.world);
         int n = ring(p, at, now);
         int held = hadal.lockAll(a, now, s.lockMs());
         p.sendActionBar(net.kyori.adventure.text.Component.text(held == 0 ? "Ship's Bell: nothing on the chain" : "Ship's Bell: "
                 + held + " locked in place", net.kyori.adventure.text.format.TextColor.color(0x4696DC)));
         ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.TANK, "Ship's Bell");
+        if (home) hadal.clips.play(p, "bell_plant", p.getBodyYaw());
+        else hadal.clips.play(p, "bell_call", HadalMoves.yaw(a.pos.clone().subtract(p.getLocation().toVector())));
         at.getWorld().playSound(at, "ambient.underwater.enter", 2f, 0.5f);
         fx.chunks(at.getWorld(), at.toVector(), "abyss", 14, 0.8, 5, 0.1, 0.35, -3);
         hadal.feedPressure(p.getUniqueId(), 5);
@@ -170,8 +185,24 @@ public final class HadalShield implements Listener {
                 }
             }
         }
+        for (Ring x : rings) vigil(x);
         rings.removeIf(x -> !x.bell.tick() && now > x.until);
         taunt.tick(now);
+    }
+
+    /** He stands by the bell he planted, his hand on it, as long as it tolls; he may walk off and come back. */
+    private void vigil(Ring r) {
+        Player p = hadal.player(r.owner);
+        HadalKnell.Anchor a = hadal.anchors.get(r.owner);
+        int t = r.age++;
+        if (p == null || a == null || a.planted == null || p.getWorld() != a.world) return;
+        int over = com.houseofel.weapons.fx.GhostBell.TICKS;
+        if (t == over && "bell_vigil".equals(hadal.clips.current(p))) hadal.clips.play(p, "bell_end", a.planted.yaw);
+        boolean there = p.getLocation().toVector().distanceSquared(a.planted.feet) < 0.36;
+        if (!there && "bell_vigil".equals(hadal.clips.current(p))) hadal.clips.off(p);
+        if (there && t >= 40 && t < over - 20 && t % 40 == 0 && !a.pulling && !a.swinging && hadal.clips.still(p) >= 8) {
+            hadal.clips.rest(p, "bell_vigil", a.planted.yaw);
+        }
     }
 
     void clear() {

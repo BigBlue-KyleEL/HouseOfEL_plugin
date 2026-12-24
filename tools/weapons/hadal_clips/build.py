@@ -47,7 +47,7 @@ TABLE = {
     "tow_tumble": (ONCE, FACE, ALWAYS, -1, .2), "tow_ski": (LOOP, FACE, ALWAYS, -1, .2), "tow_liftoff": (HOLD, FACE, ALWAYS, -1, .2),
     "tow_fly": (LOOP, FACE, ALWAYS, -1, .2), "tow_crest": (HOLD, FACE, ALWAYS, -1, .2), "tow_dive": (LOOP, FACE, ALWAYS, -1, .2),
     "tow_brace": (HOLD, FACE, ALWAYS, -1, .1), "tow_end": (ONCE, FACE, STILL, 5, .15), "tow_land": (ONCE, FACE, STILL, 20, .15),
-    "bell_plant": (ONCE, STAND, STILL, 20, .15), "bell_vigil": (LOOP, STAND, STILL, 0, .15), "bell_end": (ONCE, STAND, STILL, 0, .15),
+    "bell_plant": (ONCE, FACE, STILL, 20, .15), "bell_vigil": (LOOP, FACE, STILL, 0, .15), "bell_end": (ONCE, FACE, STILL, 0, .15),
     "bell_call": (ONCE, FACE, STILL, 20, .15),
     "maw_open": (ONCE, FACE, STILL, 19, .15), "maw_haul": (LOOP, FACE, STILL, 0, .15), "maw_slam": (ONCE, FACE, STILL, 46, .15),
     "maw_rise": (ONCE, FACE, STILL, 0, .15),
@@ -135,6 +135,9 @@ def clips():
     film = {k: [Pose(r) for r in z[k]] for k in z.files if "." not in k}
     turn = {k: z[k + ".turn"].astype(float) for k in film}
     track = {k: z[k + ".anchor"] for k in film if k + ".anchor" in z.files}
+    # the bell tolls 20, 60, 100... ticks after F and bell_plant ends at 40: the loop has its toll in the middle
+    film["bell_vigil"] = film["bell_vigil"][20:40] + film["bell_vigil"][:21]
+    track["bell_vigil"] = [*track["bell_vigil"][20:40], *track["bell_vigil"][:21]]
     out = {}
 
     def add(name, poses=None, **kw):

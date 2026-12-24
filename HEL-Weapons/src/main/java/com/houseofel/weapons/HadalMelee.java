@@ -60,7 +60,7 @@ public final class HadalMelee implements Listener {
 
     private static final class Swing {
         int t;
-        double startAngle, startRadius, angle, spin, fall, round;
+        double startAngle, startRadius, angle, spin, fall, round, way;
         boolean spent, down, spinning;
         final Set<UUID> hit = new HashSet<>();
     }
@@ -88,15 +88,12 @@ public final class HadalMelee implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
-    /** Shows a body clip on him (HadalClip). */
-    java.util.function.BiConsumer<Player, String> clip = (p, name) -> { };
-
     void bash(Player p) {
         long now = System.currentTimeMillis();
         Long cd = bashCd.get(p.getUniqueId());
         if (cd != null && now < cd) return;
         bashCd.put(p.getUniqueId(), now + s.bashCooldownMs());
-        clip.accept(p, "hadal_heavy_bash");   // its hit frame is tick 9 = windup-ticks
+        hadal.clips.play(p, "heavy_bash");   // its hit frame is tick 9 = windup-ticks
         p.getWorld().playSound(p.getLocation(), "entity.iron_golem.attack", 0.6f, 0.5f);
         p.getWorld().playSound(p.getLocation(), "block.chain.step", 0.8f, 0.5f);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -149,6 +146,8 @@ public final class HadalMelee implements Listener {
         sw.startAngle = Math.atan2(rel.getZ(), rel.getX());
         sw.startRadius = Math.max(1.5, Math.hypot(rel.getX(), rel.getZ()));
         swings.put(p.getUniqueId(), sw);
+        sw.way = HadalMoves.wrap(Math.toDegrees(sw.startAngle) - 90);
+        hadal.clips.keep(p, "swing", sw.way, 0);
         p.getWorld().playSound(p.getLocation(), "entity.player.attack.sweep", 1f, 0.5f);
     }
 
@@ -190,6 +189,7 @@ public final class HadalMelee implements Listener {
                     if (!sw.spent) sw.angle += sw.spin;
                 }
                 if (!sw.spent) {
+                    hadal.clips.keep(p, sw.spinning ? "spin_up" : "swing", sw.way, 0);
                     sweepTo(p, a, sw, c, r, f);
                     if (hold && sw.t > 5) hadal.marks.show(p, 3.0 * sw.t / s.spinTicks());
                     if (sw.t >= s.spinTicks() && hold && launch(p, a, sw)) {
@@ -197,7 +197,10 @@ public final class HadalMelee implements Listener {
                         it.remove();
                         continue;
                     }
-                } else hadal.marks.hide(p);
+                } else {
+                    hadal.marks.hide(p);
+                    hadal.clips.play(p, "swing_coast", hadal.clips.yaw(p));   // it pulls him on round
+                }
             } else if (!coast(a, sw, c)) {
                 it.remove();
                 continue;

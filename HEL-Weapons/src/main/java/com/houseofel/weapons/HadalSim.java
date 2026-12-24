@@ -417,9 +417,9 @@ final class HadalSim {
             for (int t = 38; t < 44; t++) ctx.later(t, () -> s.p.setVelocity(new Vector(0.25, 0, 0)));
             ctx.later(43, () -> {
                 heard.clear();
-                clips.play(s.p, "hadal_heavy_bash");
+                clips.play(s.p, "heavy_bash");
             });
-            ctx.later(72, () -> clips.play(s.p, "hadal_heavy_bash"));   // one tick before the first one's "off"
+            ctx.later(72, () -> clips.play(s.p, "heavy_bash"));   // one tick before the first one's "off"
             ctx.later(104, () -> ctx.check(heard.equals(List.of("43 hadal_heavy_bash_walk", "72 hadal_heavy_bash", "102 off")),
                     "walking = the clip without legs; an old off never cuts a newer clip (" + heard + ")"));
             cut(ctx, clips, s, heard, 110, "starting a throw", () -> CombatListener.ROUTES.get(HadalKnell.DEFINITION.id()).accept(s.p, "use"));
@@ -439,10 +439,95 @@ final class HadalSim {
         });
     }
 
+    /** All of his moves: which clip follows which, and when, for every skill (what they look like: tools/weapons/hadal_clips). */
+    static void moves(NarashiTest.Ctx ctx, HadalKnell hadal, HadalMelee melee, HadalShield shield, KrakensMaw maw, HadalClip clips,
+                      WeaponItems items, com.houseofel.weapons.engine.WeaponDefinition knell) {
+        var item = items.create(knell, knell.form(HadalKnell.FORM_HAND).orElseThrow());
+        java.util.Map<Player, List<String>> all = new java.util.HashMap<>();
+        var before = clips.heard;
+        int zero = org.bukkit.Bukkit.getCurrentTick();
+        clips.heard = (p, c) -> {
+            List<String> l = all.get(p);
+            if (l != null) l.add(org.bukkit.Bukkit.getCurrentTick() - zero + " " + c.replace("hadal_", ""));
+            else before.accept(p, c);
+        };
+        ctx.later(430, () -> clips.heard = before);
+        scene(ctx, hadal, clips, item, all, 0, 200, "a light throw, an empty pull, the catch", s -> {
+            ctx.later(2, () -> hadal.throwAnchor(s.p, s.a, 100));
+            ctx.later(30, () -> {
+                s.a.pos = s.p.getLocation().toVector().add(new Vector(0, 0.3, 8));
+                s.a.state = HadalKnell.State.STUCK;
+                s.a.testPull = true;
+            });
+        }, "2 throw_light", "20 off", "30 strain_short", "76 tear_loose", "~82 catch", "~108 off");
+        scene(ctx, hadal, clips, item, all, 1, 60, "a medium throw", s -> ctx.later(2, () -> hadal.throwAnchor(s.p, s.a, 1000)), "2 throw_medium", "25 off");
+        scene(ctx, hadal, clips, item, all, 2, 60, "a far throw", s -> ctx.later(2, () -> hadal.throwAnchor(s.p, s.a, 2000)), "2 throw_far", "40 off");
+        scene(ctx, hadal, clips, item, all, 3, 200, "a pull with a mob on the chain", s -> {
+            ctx.mob(EntityType.HUSK, 48, 0, 4);
+            s.a.pos = s.p.getLocation().toVector().add(new Vector(0, 0.6, 8));
+            s.a.state = HadalKnell.State.STUCK;
+            ctx.later(10, () -> s.a.testPull = true);
+        }, "10 strain", "110 tear_loose", "~116 catch", "~142 off");
+        scene(ctx, hadal, clips, item, all, 4, 200, "one Wrecking Swing", s -> {
+            s.a.pos = s.p.getLocation().toVector().add(new Vector(4, 0.3, 0));
+            s.a.state = HadalKnell.State.STUCK;
+            ctx.later(2, () -> melee.startSwing(s.p));
+        }, "2 swing", "~28 swing_coast", "~91 off");
+        scene(ctx, hadal, clips, item, all, 5, 160, "hauled to the anchor, standing on it", s -> {
+            for (int y = 0; y < 4; y++) for (int x = -2; x <= 2; x++) s.block(x, y, 10);
+            s.a.pos = s.p.getLocation().toVector().add(new Vector(0, 2.5, 9.35));
+            s.a.face = new Vector(0, 0, 1);
+            s.a.state = HadalKnell.State.STUCK;
+            ctx.later(10, () -> s.a.testPull = s.a.testSneak = true);
+        }, "10 haul_start", "?haul_fly", "* perch_land", "* perch_idle");
+        scene(ctx, hadal, clips, item, all, 6, 420, "the bell from his hand", s -> ctx.later(20,
+                () -> new org.bukkit.event.player.PlayerSwapHandItemsEvent(s.p, item, item).callEvent()),
+                "20 bell_plant", "60 bell_vigil", "~340 bell_end", "~400 off");
+        scene(ctx, hadal, clips, item, all, 7, 120, "the bell from afar", s -> {
+            s.a.pos = s.p.getLocation().toVector().add(new Vector(0, 0.3, 8));
+            s.a.state = HadalKnell.State.STUCK;
+            ctx.later(20, () -> new org.bukkit.event.player.PlayerSwapHandItemsEvent(s.p, item, item).callEvent());
+        }, "20 bell_call", "66 off");
+        scene(ctx, hadal, clips, item, all, 8, 300, "Kraken's Maw", s -> ctx.later(20, () -> {
+            for (int i = 0; i < 12; i++) maw.feed(s.p.getUniqueId(), 10);
+            maw.trigger(s.p);
+        }), "20 maw_open", "39 maw_haul", "~150 maw_slam", "~232 maw_rise", "~254 off");
+    }
+
+    /** {@code want}: "tick clip"; ~ = give or take 3 ticks, * = whenever, ? = may be missing. */
+    private static void scene(NarashiTest.Ctx ctx, HadalKnell hadal, HadalClip clips, org.bukkit.inventory.ItemStack item,
+                              java.util.Map<Player, List<String>> all, int place, int life, String what, Part part, String... want) {
+        NarashiTest.Ctx here = ctx.moved(16 * place, 0, 0);
+        play(here, hadal, life, s -> {
+            s.p.getInventory().setItemInMainHand(item.clone());
+            Location l = s.p.getLocation();
+            l.setYaw(0);
+            l.setPitch(-5);
+            s.p.teleport(l);
+            List<String> heard = new ArrayList<>();
+            all.put(s.p, heard);
+            for (int t = 1; t < life - 2; t++) here.later(t, () -> clips.spot(s.p));
+            part.run(s);
+            here.later(life - 2, () -> {
+                all.remove(s.p);
+                int i = 0;
+                boolean ok = true;
+                for (String w : want) {
+                    boolean maybe = w.startsWith("?");
+                    String[] a = i < heard.size() ? heard.get(i).split(" ") : new String[]{"0", "nothing"}, b = maybe ? new String[]{"*", w.substring(1)} : w.split(" ");
+                    boolean same = a[1].equals(b[1]) && (b[0].equals("*") || Math.abs(Integer.parseInt(a[0]) - Integer.parseInt(b[0].replace("~", ""))) <= (b[0].startsWith("~") ? 3 : 1));
+                    if (same) i++;
+                    else ok &= maybe;
+                }
+                here.check(ok && i == heard.size(), what + ": " + String.join(", ", heard) + (ok && i == heard.size() ? "" : " - wanted " + String.join(", ", want)));
+            });
+        });
+    }
+
     private static void cut(NarashiTest.Ctx ctx, HadalClip clips, Stage s, List<String> heard, int at, String why, Runnable what) {
         ctx.later(at, () -> {
             heard.clear();
-            clips.play(s.p, "hadal_heavy_bash");
+            clips.play(s.p, "heavy_bash");
             if (heard.size() != 1) ctx.fail(why + ": the clip did not start " + heard);
         });
         ctx.later(at + 5, what);

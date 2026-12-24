@@ -77,6 +77,7 @@ public final class AnchorBoat implements Listener {
                     continue;
                 }
                 ride(p, seat, a);
+                hadal.clips.keep(p, "boat_land");
                 continue;
             }
             if (!enabled || a == null || a.state != HadalKnell.State.LYING || !floating.getOrDefault(p.getUniqueId(), false)) continue;
@@ -85,6 +86,9 @@ public final class AnchorBoat implements Listener {
             if (left.contains(p.getUniqueId())) {
                 if (dx * dx + dz * dz > 4) left.remove(p.getUniqueId());
                 continue;
+            }
+            if (dx * dx + dz * dz <= 9 && dy > -0.5 && HadalRide.under(p) > 0.3 && !p.isSneaking() && hadal.clips.idle(p, "boat_jump")) {
+                hadal.clips.keep(p, "boat_jump");            // he jumps for it
             }
             if (dx * dx + dz * dz <= 1.2 && dy > -0.3 && dy < 1.6 && p.getVelocity().getY() < 0 && !p.isSneaking()) mount(p, a);
         }

@@ -135,6 +135,12 @@ public final class HadalKnell implements Listener {
         /** Ticks the tow has had him well off the ground, and then his way down beside the anchor. */
         int towAir;
         HadalLanding landing;
+        /** What his body does on that ride. */
+        final HadalRide ride = new HadalRide();
+        /** He walked while he hauled at it: from then on only his arms do. */
+        boolean strolled;
+        /** Rammed in beside him for the bell: shown there (its game place is under him). null = where it is. */
+        Planted planted;
         /** The bend he has already gone round while being pulled. */
         Vector passed;
         /** Wrecking Swing moves it. */
@@ -167,12 +173,43 @@ public final class HadalKnell implements Listener {
             return state;
         }
 
+        /** Where it is seen stuck ... */
+        Vector seen() {
+            return planted == null ? pos : planted.pos;
+        }
+
+        /** ... and which way its crown points there. */
+        Vector seenFace() {
+            return planted == null ? face : planted.face;
+        }
+
         public Vector position() {
             return pos.clone();
         }
 
         public World world() {
             return world;
+        }
+    }
+
+    /** The bell's anchor: where he stood and faced, where it is seen. */
+    static final class Planted {
+        final Vector feet, real;
+        final double yaw;
+        Vector pos, face;
+
+        Planted(Vector feet, double yaw, Vector real) {
+            this.feet = feet;
+            this.yaw = yaw;
+            this.real = real;
+        }
+
+        /** As {@code clip} has it at tick {@code t}. */
+        Planted at(HadalMoves.Clip clip, int t) {
+            double[] k = clip.anchor()[clip.frame(t)];
+            face = HadalMoves.out(k[3], k[4], k[5], yaw).normalize();
+            pos = AnchorFx.bite(feet.clone().add(HadalMoves.out(k[0], k[1], k[2], yaw)), face);
+            return this;
         }
     }
 
@@ -231,8 +268,10 @@ public final class HadalKnell implements Listener {
     java.util.function.Predicate<Entity> taken = e -> false;
     /** Set by HadalMelee: is a Wrecking Swing running for this owner? (a swing flag left behind froze the anchor) */
     java.util.function.Predicate<UUID> swingRunning = id -> false;
-    /** He starts to charge a throw (HadalClip ends the bash's clip). */
-    java.util.function.Consumer<Player> charging = p -> { };
+    /** What his body does (set by HELWeapons). */
+    HadalClip clips;
+    /** This throw is going to skip over water (Skipping Stone). */
+    java.util.function.Predicate<Player> skips = p -> false;
     private final Map<UUID, Location> lastSpot = new HashMap<>();
     private long ticks;
     /** duet-test stand-ins (HadalSim): players Bukkit doesn't list. */
@@ -390,7 +429,7 @@ public final class HadalKnell implements Listener {
         if (a.state == State.HAND && !chargeStart.containsKey(p.getUniqueId())
                 && System.currentTimeMillis() - a.homeAt >= s.recoverMs()) {
             chargeStart.put(p.getUniqueId(), System.currentTimeMillis());
-            charging.accept(p);
+            clips.off(p);
             p.getWorld().playSound(p.getLocation(), "block.chain.step", 0.8f, 0.5f);
             p.getWorld().playSound(p.getLocation(), "block.heavy_core.place", 0.7f, 0.5f);
         }
@@ -420,6 +459,7 @@ public final class HadalKnell implements Listener {
                     p.swingMainHand();
                 }
             } else if (start != null) {
+                clips.keep(p, "heave");
                 stage(p, HadalRules.stage(now - start, s.mediumMs(), s.farMs()));
                 marks.show(p, HadalRules.marks(now - start, s.mediumMs(), s.farMs()));
                 if (ticks % 12 == 0 && now - start < s.farMs()) {
@@ -467,6 +507,7 @@ public final class HadalKnell implements Listener {
         lock(a, now);
         step(a, p, now);
         perch.tick(a, p);
+        if (perch.on(a.owner)) clips.rest(p, "perch_idle", Double.NaN);
     }
 
     /** The next throw stage is reached: a click and a note (the marks are HadalCharge's). */
@@ -497,7 +538,7 @@ public final class HadalKnell implements Listener {
         }
     }
 
-    private void throwAnchor(Player p, Anchor a, long heldMs) {
+    void throwAnchor(Player p, Anchor a, long heldMs) {
         Location eye = p.getEyeLocation();
         Vector dir = eye.getDirection().normalize();
         a.world = p.getWorld();
@@ -518,6 +559,7 @@ public final class HadalKnell implements Listener {
         p.getWorld().playSound(eye, "block.chain.fall", 1f, 0.6f);
         p.getWorld().playSound(eye, "entity.iron_golem.hurt", 0.4f, 0.5f);
         throwHooks.forEach(h -> h.accept(p, a));
+        clips.play(p, stage == 1 ? skips.test(p) ? "throw_skip" : "throw_light" : stage == 2 ? "throw_medium" : "throw_far");
     }
 
     /** Things that want to know about a throw (Skipping Stone, Tide Call). */
@@ -575,6 +617,7 @@ public final class HadalKnell implements Listener {
         a.state = State.FLYING;
         a.returning = true;
         boolean last = a.bends.isEmpty();
+        if (!a.ripped) clips.keep(p, "strain_walk");         // hand over hand
         Vector to = (last ? chest(p) : a.bends.get(0).clone()).subtract(a.pos);
         double d = to.length();
         if (last && d < Math.max(s.catchRadius(), speed + 0.6)) {
@@ -612,6 +655,8 @@ public final class HadalKnell implements Listener {
         a.towFlown = a.towStuck = a.towAir = 0;
         a.landing = null;
         a.towBest = Double.MAX_VALUE;
+        a.ride.clear();
+        clips.keep(p, "great_throw");
         throwsCount++;
         Location l = p.getLocation();
         a.world.playSound(l, "entity.player.attack.sweep", 1.2f, 0.4f);
@@ -633,7 +678,10 @@ public final class HadalKnell implements Listener {
         }
         boolean flying = a.state == State.FLYING;
         if (!a.towPull) {
-            if (flying && a.towFlown < s.towFree()) return;
+            if (flying && a.towFlown < s.towFree()) {
+                clips.keep(p, "great_throw");
+                return;
+            }
             a.towPull = true;   // the chain is out: it takes him
             p.getWorld().playSound(p.getLocation(), "block.chain.break", 1.2f, 0.5f);
             p.getWorld().playSound(p.getLocation(), "item.trident.riptide_3", 0.9f, 0.7f);
@@ -668,10 +716,12 @@ public final class HadalKnell implements Listener {
         // never faster than the anchor flies (he overtook it on live): a little slower while he is closer than free-blocks
         double flies = a.towFlown < s.towFree() ? s.towStart() : s.towSpeed();
         double speed = flying ? flies * (left < s.towFree() - 3 ? 0.85 : 1) : Math.min(s.towSpeed(), 0.45 + left * 0.1);
-        if (!tug(p, onward(a, p, a.pos), speed)) {
+        Vector to = onward(a, p, a.pos);
+        if (!tug(p, to, speed)) {
             home(a, p, "lava / void ahead");
             return;
         }
+        a.ride.show(clips, p, to.clone().subtract(chest(p)), tugged.get(p.getUniqueId()));
         if (p.getTicksLived() % 3 == 0) {
             fx.groundDust(p.getLocation(), 8, 0.4, 0.1);
             p.getWorld().playSound(p.getLocation(), "block.chain.step", 0.7f, 1.2f);
@@ -697,6 +747,7 @@ public final class HadalKnell implements Listener {
         tuggedAt.put(p.getUniqueId(), ticks);
         p.setVelocity(v);
         safe(p);
+        a.ride.show(clips, p, v, v);
         moved.forEach(m -> m.accept(p, v));
     }
 
@@ -707,7 +758,12 @@ public final class HadalKnell implements Listener {
         if (pulled) {
             p.setVelocity(p.getVelocity().multiply(0.4));
             safe(p);
+            if (!a.pulling && a.ride.clip != null) {
+                if (a.ride.flew() || HadalRide.under(p) > 2) clips.fall(p);
+                else clips.play(p, "tow_end", clips.yaw(p));
+            }
         }
+        a.ride.clear();
     }
 
     // ------------------------------------------------------------------ being pulled
@@ -899,9 +955,10 @@ public final class HadalKnell implements Listener {
             if (a.tense > 0) release(a);
         } else if (a.sneakPull) {
             if (perch.on(a.owner)) return;
-            Vector top = AnchorFx.perch(a.pos, a.face).add(new Vector(0, 1.1, 0)), to = onward(a, p, top);
+            Vector top = AnchorFx.perch(a.seen(), a.seenFace()).add(new Vector(0, 1.1, 0)), to = onward(a, p, top);
             if (to == top && to.distance(chest(p)) < 1.5 && perch.stand(a, p)) {
                 safe(p);
+                clips.play(p, "perch_land");
                 a.world.playSound(a.pos.toLocation(a.world), "block.chain.place", 1f, 0.6f);
                 return;
             }
@@ -909,14 +966,31 @@ public final class HadalKnell implements Listener {
         } else tension(a, p, now);
     }
 
+    /** He hauls at the taut chain: planted, turned round, over his shoulder; walking, only his arms. */
+    private void strain(Anchor a, Player p) {
+        a.strolled |= clips.walks(p) || !clips.idle(p) && clips.idle(p, HadalClip.FIRST);   // the bell first
+        if (a.strolled) clips.keep(p, "strain_walk");
+        else clips.keep(p, a.snapped ? "strain" : "strain_short", toChain(a, p), 0);
+    }
+
+    /** The yaw from him to where his end of the chain runs. */
+    private double toChain(Anchor a, Player p) {
+        List<Vector> pts = points(a, p);
+        return HadalMoves.yaw(pts.get(pts.size() - 2).clone().subtract(chest(p)));
+    }
+
     private void tension(Anchor a, Player p, long now) {
         if (a.tense++ == 0 && !a.loops.isEmpty()) grip(a, p, now);
         Location l = a.pos.toLocation(a.world);
         int left = (a.snapped ? s.lockTicks() : s.tautTicks()) - a.tense;
         if (left <= 0) {
+            boolean braced = !clips.idle(p) && clips.idle(p, "strain", "strain_short");
+            double way = toChain(a, p);
             rip(a, p);
+            if (braced) clips.play(p, "tear_loose", way);
             return;
         }
+        strain(a, p);
         if (left > 20) {
             if (a.tense % 14 == 1) {
                 float k = 1 - left / (float) s.lockTicks();
@@ -1140,6 +1214,7 @@ public final class HadalKnell implements Listener {
     }
 
     void release(Anchor a) {
+        a.strolled = false;
         a.tense = 0;
         a.snapped = false;
     }
@@ -1183,6 +1258,7 @@ public final class HadalKnell implements Listener {
                 home(a, p, null);
                 return;
             }
+            clips.keep(p, "strain_walk");
             Vector v = to.normalize().multiply(Math.min(speed, 1.0));
             if (e instanceof Boat) v.setY(0);
             e.setVelocity(v.setY(Math.max(v.getY(), 0.05)));
@@ -1197,6 +1273,7 @@ public final class HadalKnell implements Listener {
             return;
         }
         if (!tug(p, to, Math.min(speed, 1.2))) home(a, p, "lava / void ahead");
+        else clips.keep(p, "haul_start", HadalMoves.yaw(to.clone().subtract(chest(p))), 0);
     }
 
     /** Out of chain: a throw stops there, a heavy mob running off with the anchor drags him along. */
@@ -1374,7 +1451,10 @@ public final class HadalKnell implements Listener {
     /** Back to his hand (caught, or snapped back). */
     void home(Anchor a, Player p, String why) {
         release(a);
+        boolean caught = p != null && why == null && a.state != State.HAND;
         a.state = State.HAND;
+        a.planted = null;
+        a.ride.clear();
         a.vel = new Vector();
         a.ripped = a.swinging = a.returning = a.tow = a.towPull = false;
         unline(a);
@@ -1389,6 +1469,7 @@ public final class HadalKnell implements Listener {
             p.getWorld().playSound(p.getLocation(), "block.chain.place", 0.8f, 0.8f);
             p.getWorld().playSound(p.getLocation(), "block.heavy_core.place", 1f, 0.6f);   // he catches a lot of iron
         }
+        if (caught && (clips.current(p) == null || !clips.current(p).startsWith("maw_"))) clips.play(p, "catch");
         if (why != null) plugin.getLogger().info("[hadal] anchor snapped back (" + why + ")");
     }
 
@@ -1442,6 +1523,21 @@ public final class HadalKnell implements Listener {
         }
         if (a.drawn == null) a.drawn = fx.drawn();
         Vector at = a.pos;
+        if (a.planted != null && (a.state != State.STUCK || a.planted.real.distanceSquared(a.pos) > 1e-4)) a.planted = null;
+        if (a.planted != null) {
+            if (p != null && clips.current(p) != null && clips.current(p).startsWith("bell_") && !clips.current(p).equals("bell_call")) {
+                a.planted.at(HadalMoves.get(clips.current(p)), clips.time(p));
+            }
+            at = a.planted.pos;
+            face = a.planted.face;
+        }
+        Player carrier = a.state == State.CARRIED && a.carrier != null ? player(a.carrier) : null;
+        if (carrier != null && !clips.idle(carrier) && HadalMoves.get(clips.current(carrier)).anchor() != null) {   // in the friend's arms
+            Planted arms = new Planted(carrier.getLocation().toVector(), carrier.getBodyYaw(), a.pos)
+                    .at(HadalMoves.get(clips.current(carrier)), clips.time(carrier));
+            face = arms.face;
+            at = AnchorFx.middle(arms.pos, face);
+        }
         if (a.snapped) {   // it strains in its hole
             var r = java.util.concurrent.ThreadLocalRandom.current();
             at = at.clone().add(new Vector(r.nextDouble(-0.05, 0.05), r.nextDouble(-0.03, 0.05), r.nextDouble(-0.05, 0.05)));
@@ -1451,7 +1547,7 @@ public final class HadalKnell implements Listener {
         a.age++;   // carried by a teammate too: the chain runs from their hands to his (Kyle 2026-12-17: it vanished)
         List<Vector> pts = points(a, p);
         pts.set(0, ring);
-        if (p != null) pts.set(pts.size() - 1, fist(p));
+        if (p != null) pts.set(pts.size() - 1, clips.fist(p));
         double slack = a.snapped ? 0 : a.tow ? a.towPull ? 0 : 0.25 : a.state == State.FLYING ? a.returning ? 0 : 0.4
                 : a.tense > 0 ? Math.max(0, 1 - a.tense / (double) s.tautTicks()) : a.pulling || a.swinging ? 0 : 1;
         List<AnchorFx.Loop> loops = new ArrayList<>();
@@ -1460,12 +1556,6 @@ public final class HadalKnell implements Listener {
         }
         a.drawn.chain(a.world, pts, slack, loops, s.chain());
         if (a.returning && sp > 0.5 && a.age % 3 == 0) fx.groundDust(a.pos.toLocation(a.world), 6, 0.3, 0.1);
-    }
-
-    /** His right fist, where the chain ends. */
-    private static Vector fist(Player p) {
-        double y = Math.toRadians(p.getBodyYaw());
-        return p.getLocation().toVector().add(new Vector(-Math.cos(y) * 0.38 - Math.sin(y) * 0.2, 0.85, -Math.sin(y) * 0.38 + Math.cos(y) * 0.2));
     }
 
     // ------------------------------------------------------------------ test helpers
