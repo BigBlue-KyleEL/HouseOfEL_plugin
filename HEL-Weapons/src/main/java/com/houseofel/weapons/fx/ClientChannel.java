@@ -80,7 +80,7 @@ public final class ClientChannel {
             if (!hasMod(viewer)) continue;
             byte[] d = clip.startsWith("v2_") && !viewer.getListeningPluginChannels().contains(SCYTHE_V2) ? oldData : data;
             if (d == null) continue;
-            viewer.sendPluginMessage(plugin, CHANNEL, d);
+            tell(viewer, CHANNEL, d);
             sent++;
         }
         return sent;
@@ -89,7 +89,7 @@ public final class ClientChannel {
     /** Her own scythe while a skill runs, for herself seen from outside (0.4.3+): a frame of hel_weapons:fx/v2/hand, -1 = the real one. */
     public void hand(Player p, int frame) {
         if (!p.getListeningPluginChannels().contains(SCYTHE_V2)) return;
-        p.sendPluginMessage(plugin, SCYTHE_V2, ByteBuffer.allocate(5).put((byte) 1).putInt(frame).array());
+        tell(p, SCYTHE_V2, ByteBuffer.allocate(5).put((byte) 1).putInt(frame).array());
     }
 
     /** ducky's skill clip for everyone near who can draw it. @return clients reached */
@@ -98,7 +98,7 @@ public final class ClientChannel {
         int sent = 0;
         for (Player v : target.getWorld().getPlayers()) {
             if (!v.getListeningPluginChannels().contains(LEEK_V2)) continue;
-            v.sendPluginMessage(plugin, LEEK_V2, data);
+            tell(v, LEEK_V2, data);
             sent++;
         }
         return sent;
@@ -129,18 +129,23 @@ public final class ClientChannel {
         byte[] data = sparkBytes((float) at.getX(), (float) at.getY(), (float) at.getZ(), eclipse);
         double r2 = range * range;
         for (Player viewer : at.getWorld().getPlayers()) {
-            if (hasMod(viewer) && viewer.getLocation().distanceSquared(at) <= r2) viewer.sendPluginMessage(plugin, CHANNEL, data);
+            if (hasMod(viewer) && viewer.getLocation().distanceSquared(at) <= r2) tell(viewer, CHANNEL, data);
         }
     }
 
     /** The player's own Umbra bar (max 0 = hide). */
     public void umbra(Player p, double value, double max, boolean eclipse) {
-        p.sendPluginMessage(plugin, CHANNEL, umbraBytes((float) value, (float) max, eclipse));
+        tell(p, CHANNEL, umbraBytes((float) value, (float) max, eclipse));
+    }
+
+    /** The server refuses messages from a plugin that is shutting down, with an error that would stop the rest of the shutdown. */
+    private void tell(Player p, String channel, byte[] data) {
+        if (plugin.isEnabled()) p.sendPluginMessage(plugin, channel, data);
     }
 
     /** Sends raw bytes to one modded viewer. */
     public void send(Player viewer, byte[] data) {
-        if (hasMod(viewer)) viewer.sendPluginMessage(plugin, CHANNEL, data);
+        if (hasMod(viewer)) tell(viewer, CHANNEL, data);
     }
 
     public static byte[] pactLinkBytes(int entityId, int cubes, boolean eclipse) {

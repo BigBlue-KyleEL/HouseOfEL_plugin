@@ -128,11 +128,12 @@ final class DuckyChecks {
                 p.teleport(home);
             });
         }
-        java.util.function.IntSupplier displays = () -> org.bukkit.Bukkit.getPlayerExact("HelTest1").getWorld().getEntitiesByClass(org.bukkit.entity.Display.class).size();
-        int[] before = new int[1];
-        ctx.later(44, () -> before[0] = displays.getAsInt());
-        ctx.later(88, () -> ctx.check(displays.getAsInt() > before[0], "while one of them slams: " + (displays.getAsInt() - before[0]) + " pieces are up"));
-        ctx.later(140, () -> ctx.check(look.count() == 0 && displays.getAsInt() <= before[0], "no piece of a giant leek left"));
+        java.util.function.Supplier<java.util.List<String>> pieces = () -> org.bukkit.Bukkit.getPlayerExact("HelTest1").getWorld()
+                .getEntitiesByClass(org.bukkit.entity.ItemDisplay.class).stream().map(d -> d.getItemStack().getItemMeta())
+                .map(m -> m == null || !m.hasItemModel() ? "" : m.getItemModel().getKey())
+                .filter(m -> m.matches(".*leek_(giant|rider|fed\\d|stage.*|slam.*|after|hit)")).toList();
+        ctx.later(88, () -> ctx.check(!pieces.get().isEmpty(), "while one of them slams: " + pieces.get().size() + " pieces are up"));
+        ctx.later(140, () -> ctx.check(look.count() == 0 && pieces.get().isEmpty(), "no piece of a giant leek left " + pieces.get() + " " + look.count()));
     }
 
     /** Concert: a note bullet on a note block plays it (handled); on stone it isn't. */

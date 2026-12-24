@@ -317,6 +317,12 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(allMightChop, this);
         chopLook.frames(javaFrames);
         return39.before = allMightChop::cancel;
+        pm.registerEvents(new org.bukkit.event.Listener() {        // while his mod can still be told: camera back, giant leek gone
+            @org.bukkit.event.EventHandler
+            public void onDisable(org.bukkit.event.server.PluginDisableEvent event) {
+                if (event.getPlugin() == HELWeapons.this) allMightChop.clear();
+            }
+        }, this);
         WeaponCommand.leekShow.chop(chopLook, allMightChop.settings().fixed());
         allMightChop.thump = this::thump;
         allMightChop.camera = (p, third) -> channel.send(p, ClientChannel.cameraBytes(third));

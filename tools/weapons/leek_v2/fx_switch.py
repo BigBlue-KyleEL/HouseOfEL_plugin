@@ -71,7 +71,7 @@ def add(n, draw, a, b, span, thin=1., **k):
 
 
 add('leek_up1', up, 0, 40, 96, .75)
-add('leek_up2', bare(up), 40, 78, 176, .7, bounds=(30, 24))
+add('leek_up2', bare(up), 40, 78, 176, .35, bounds=(30, 24))
 add('leek_wings', wings, 40, 63, 8)
 add('leek_down1', down, 0, 40, 96)
 add('leek_down2', down, 40, 58, 128)

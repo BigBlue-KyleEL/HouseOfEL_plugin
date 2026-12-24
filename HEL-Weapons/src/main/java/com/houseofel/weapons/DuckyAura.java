@@ -45,6 +45,7 @@ public final class DuckyAura implements Listener {
     private void tick(Player p) {
         UUID id = p.getUniqueId();
         boolean on = !p.isDead() && p.getGameMode() != GameMode.SPECTATOR && !p.isInvisible() && !p.hasPotionEffect(PotionEffectType.INVISIBILITY)
+                && !p.isSwimming() && !p.isGliding() && !p.isRiptiding()          // he lies flat: it would hang above his back
                 && leek.channelProgress(id) < 0 && leek.aura(p) && Bukkit.getCurrentTick() >= wait.getOrDefault(id, 0);
         List<ScytheFx.Drawn> a = auras.get(id);
         if (a != null && (!on || a.stream().anyMatch(ScytheFx.Drawn::gone))) {
