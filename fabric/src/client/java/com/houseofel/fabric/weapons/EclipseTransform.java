@@ -79,6 +79,7 @@ final class EclipseTransform {
         for (Player p : level.players()) {
             Identifier model = p.getMainHandItem().get(DataComponents.ITEM_MODEL);
             Identifier before = HELD.put(p.getId(), model);
+            if (ScytheV2.active()) continue;                 // the V2 transformation comes from the server
             if (WeaponModels.isNormal(before) && WeaponModels.isEclipse(model)) CHARGING.put(p.getId(), 0);
             else if (WeaponModels.isEclipse(before) && WeaponModels.isNormal(model)) {
                 CHARGING.remove(p.getId());

@@ -22,7 +22,9 @@ base {
 // 0.4.0: miriyoku's own scythe cleaves (right to left, left to right), Better Combat's no longer used unless /hoel style
 //        bettercombat; Narashi's staff held across the body / pointed forward
 // 0.4.1: sneaking with the scythe / staff poses bends the upper body too; staff held lower; long camera shake (Maw)
-version = "0.4.1"
+// 0.4.2: Hadal Knell's Heavy Bash (its own branch)
+// 0.4.3: miriyoku's scythe V2: whole-body clips for ready, run, attacks and all six skills (ScytheV2)
+version = "0.4.3"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }

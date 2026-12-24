@@ -130,7 +130,7 @@ public final class WeaponClient {
 
     /** our layer on every player; 1500+ = important gameplay animation (PAL docs) */
     private static final Identifier LAYER = Identifier.fromNamespaceAndPath("houseofel", "weapon");
-    private static final Set<String> LOOPS = Set.of("idle_ready", "idle_relaxed", "staff_idle", "staff_point");
+    private static final Set<String> LOOPS = Set.of("idle_ready", "idle_relaxed", "staff_idle", "staff_point", "v2_ready", "v2_ready_up", "v2_run");
     private static final int FADE_TICKS = 3;     // Bedrock's runtime blend is 0.15 s
     private static final Map<Integer, String> CURRENT = new HashMap<>();
 
@@ -151,7 +151,7 @@ public final class WeaponClient {
     public static void init() {
         PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER, 1500, avatar -> {
             PlayerAnimationController c = new PlayerAnimationController(avatar, (controller, state, setter) -> PlayState.STOP);
-            AdjustmentModifier grip = new AdjustmentModifier(name -> betterCombat && name.equals("right_item")
+            AdjustmentModifier grip = new AdjustmentModifier(name -> betterCombat && !ScytheV2.clip(CURRENT.get(avatar.getId())) && name.equals("right_item")
                     ? Grip.modifier() : Optional.empty());
             grip.fadeIn = false;                             // BC slashes have a 9-tick beginTick: keep the grip fixed
             grip.fadeOut = false;
@@ -171,6 +171,7 @@ public final class WeaponClient {
             else if (p.op() == 6) ChopCamera.apply(p.a());
             else if (p.op() == 7) Thump.kick(p.a());
         });
+        ScytheV2.init();
         ChopCamera.init();
         HadalInput.init();
         ClientPlayNetworking.registerGlobalReceiver(SpikeTpPayload.TYPE, (p, ctx) -> {
@@ -181,6 +182,7 @@ public final class WeaponClient {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             CURRENT.clear();
             SPIKE_SIDE.clear();
+            ScytheV2.clear();
             UmbraHud.clear();
             WindHud.clear();
             PactLinks.clear();
@@ -211,12 +213,17 @@ public final class WeaponClient {
     /** One of our own clips holds this player's arms (all but the put-away hold). */
     public static boolean posesArms(int entityId) {
         String clip = CURRENT.get(entityId);
-        return clip != null && (!betterCombat || clip.startsWith("staff_")) && !clip.equals("idle_relaxed") && !clip.equals("none") && !clip.equals("pose");
+        return clip != null && (!betterCombat || clip.startsWith("staff_") || ScytheV2.clip(clip)) && !clip.equals("idle_relaxed") && !clip.equals("none") && !clip.equals("pose");
     }
 
     /** ... and the body too. */
     public static boolean posesBody(int entityId) {
-        return posesArms(entityId) && (CURRENT.get(entityId).startsWith("swing_") || CURRENT.get(entityId).startsWith("staff_"));
+        return posesArms(entityId) && (CURRENT.get(entityId).startsWith("swing_") || CURRENT.get(entityId).startsWith("staff_") || ScytheV2.clip(CURRENT.get(entityId)));
+    }
+
+    /** The clip on this player now, null = none. */
+    static String current(int entityId) {
+        return CURRENT.get(entityId);
     }
 
     /** Better Combat mode and one of its animations is on this player (the weapon is out) */
@@ -250,10 +257,12 @@ public final class WeaponClient {
         boolean running = was != null && c.isActive();
         if (clip.equals("off")) {
             CURRENT.remove(entityId);
+            ScytheV2.started(entityId, false);
             if (running) c.stop();                           // the weapon has left the hand: no blend needed
             return;
         }
-        if (betterCombat && !clip.startsWith("staff_")) {
+        if (betterCombat) clip = ScytheV2.inBetterCombat(clip);
+        if (betterCombat && !clip.startsWith("staff_") && !ScytheV2.clip(clip)) {
             playBetterCombat(entityId, clip, c, was, running);
             return;
         }
@@ -262,11 +271,14 @@ public final class WeaponClient {
         Identifier id = Identifier.fromNamespaceAndPath("houseofel", house);
         // The scythe's clips chain (each starts where the previous ends), so switch directly; blend out of vanilla, into
         // a forehand (the swing before it may still be on its way back) and between the staff's two holds.
-        boolean chained = running && !house.startsWith("staff_") && !house.startsWith("swing_right") && !house.equals("idle_ready")
+        boolean chained = running && !ScytheV2.clip(house) && !ScytheV2.clip(was) && !house.startsWith("staff_") && !house.startsWith("swing_right") && !house.equals("idle_ready")
                 && !(was != null && was.startsWith("staff_"));
         boolean ok = chained ? c.triggerAnimation(id)
                 : c.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(FADE_TICKS, EasingType.EASE_IN_OUT_SINE), id, true);
-        if (ok) CURRENT.put(entityId, house);
+        if (ok) {
+            CURRENT.put(entityId, house);
+            ScytheV2.started(entityId, ScytheV2.clip(house));
+        }
     }
 
     /** BC has a held pose and slashes only: draw -> pose, swing -> that slash then pose, sheathe -> back to vanilla. */
