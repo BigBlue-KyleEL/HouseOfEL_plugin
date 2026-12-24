@@ -5,7 +5,9 @@ import com.zigythebird.playeranim.animation.PlayerAnimationController;
 import com.zigythebird.playeranim.api.PlayerAnimationAccess;
 import com.zigythebird.playeranim.api.PlayerAnimationFactory;
 import com.zigythebird.playeranimcore.animation.layered.modifier.AbstractFadeModifier;
+import com.zigythebird.playeranimcore.animation.layered.modifier.AbstractModifier;
 import com.zigythebird.playeranimcore.animation.layered.modifier.SpeedModifier;
+import com.zigythebird.playeranimcore.bones.PlayerAnimBone;
 import com.zigythebird.playeranimcore.easing.EasingType;
 import com.zigythebird.playeranimcore.enums.PlayState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -46,7 +48,7 @@ import java.util.Map;
  * that can be left behind. Only skills come from the server (houseofel:leek_v2), and each ends by itself.
  */
 public final class LeekV2 {
-    /** op 1: this player's skill clip ("" = back to normal) and how many ticks it has been running. */
+    /** op 1: this player's skill clip ("" = back to normal, "+name" = on top of the one that plays, "+" = none on top) and how many ticks it has been running. */
     public record Payload(byte op, int entityId, String clip, int late) implements CustomPacketPayload {
         public static final Type<Payload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("houseofel", "leek_v2"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Payload> CODEC = StreamCodec.of(
@@ -70,6 +72,7 @@ public final class LeekV2 {
     }
 
     private static final Identifier LAYER = Identifier.fromNamespaceAndPath("houseofel", "leek");
+    private static final Identifier HIT = Identifier.fromNamespaceAndPath("houseofel", "leek_hit");
     private static final Identifier LEEK = Identifier.fromNamespaceAndPath("hel_weapons", "ducky_leek_v2");
     private static final Identifier AURA = Identifier.fromNamespaceAndPath("hel_weapons", "ducky_aura_v2");
     /** Ticks: blending one clip into the next, standing still before he starts to play about, holding a finished skill. */
@@ -109,11 +112,35 @@ public final class LeekV2 {
             c.addModifierLast(new SpeedModifier(1));
             return c;
         });
+        PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(HIT, 1502, avatar -> {
+            PlayerAnimationController c = new PlayerAnimationController(avatar, (controller, state, setter) -> PlayState.STOP);
+            c.addModifierLast(new Added());
+            return c;
+        });
         PayloadTypeRegistry.clientboundPlay().register(Payload.TYPE, Payload.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(Payload.TYPE, (p, ctx) -> {
             if (p.op() == 1) skill(p.entityId(), p.clip(), p.late());
         });
         ClientTickEvents.END_CLIENT_TICK.register(LeekV2::tick);
+    }
+
+    /** A clip made of differences: it moves the bones from where the clip below it has put them (a hit in the Chop's stance). */
+    private static final class Added extends AbstractModifier {
+        @Override
+        public void get3DTransform(PlayerAnimBone bone) {
+            PlayerAnimBone more = new PlayerAnimBone(bone.getName());
+            super.get3DTransform(more);
+            bone.position.add(more.position);
+            bone.rotation.add(more.rotation);
+        }
+    }
+
+    private static void hit(int entityId, String clip) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || !(level.getEntity(entityId) instanceof Avatar avatar)) return;
+        if (!(PlayerAnimationAccess.getPlayerAnimationLayer(avatar, HIT) instanceof PlayerAnimationController c)) return;
+        if (clip.isEmpty()) c.stop();
+        else c.triggerAnimation(Identifier.fromNamespaceAndPath("houseofel", "ducky_" + clip), 0);
     }
 
     static void clear() {
@@ -129,6 +156,10 @@ public final class LeekV2 {
     // ------------------------------------------------------------------------------------------------ what he is doing
 
     private static void skill(int entityId, String clip, int late) {
+        if (clip.startsWith("+")) {
+            hit(entityId, clip.substring(1));
+            return;
+        }
         Holder h = HOLDERS.get(entityId);
         if (h == null) {                                      // the packet can be a tick ahead of the item in his hand
             if (clip.isEmpty()) return;
@@ -337,7 +368,7 @@ public final class LeekV2 {
             s.in(armTurn, arm0);                              // now in model space, 16 a block
         }
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-        parts(h.clip, time, aura, leek, pose, collector, light, -1, 2);
+        if (!giant(h, time)) parts(h.clip, time, aura, leek, pose, collector, light, -1, 2);
 
         if (!state.isInvisible && !state.isSpectator) {
             boolean world = inWorld(state, start);
@@ -428,6 +459,12 @@ public final class LeekV2 {
                 float u = t - SWAP;
                 return u < 0 ? NONE : new Look(line(u, 0, 1.5f, 4, 1.3f, 10, 1) * (u < 9 ? flicker(t, true) : 1), u < 2 ? line(u, 0, 3.2f, 2, 2.2f) : line(u, 2, 2.2f, 5, SIZE));
             }
+            case "chop_stance" -> {                           // the leek has grown out of it
+                return t > 3.6f ? NONE : new Look(line(t, 1, 1, 3.6f, 0), line(t, 0, SIZE, 3.6f, SIZE * 1.6f));
+            }
+            case "chop_swing" -> {
+                return t < OWN_AGAIN ? NONE : new Look(line(t, OWN_AGAIN, 0, OWN_AGAIN + 7, 1), SIZE);
+            }
             case "to_leek" -> {                               // and sinks back into the leek
                 return t >= 37 ? NONE : new Look(line(t, 20, 1, 37, .35f) * (t > 20 ? flicker(t, false) : 1), line(t, 26, SIZE, 37, 1.02f));
             }
@@ -460,6 +497,14 @@ public final class LeekV2 {
     /** Ticks at which roots and leaf0 to leaf4 change, one by one. */
     private static final int[] TO_AURA = {4, 9, 21, 33, 27, 15}, TO_LEEK = {35, 32, 26, 20, 23, 29};
     private static final int HALO_OFF = 8;
+
+    /** The tick of the Chop's swing on which the giant leek has shrunk back to the one in his hand. */
+    private static final int OWN_AGAIN = 36;
+
+    /** He holds the giant leek (the server's), so not this one. */
+    private static boolean giant(Holder h, float time) {
+        return h.clip.name().equals("chop_stance") || h.clip.name().equals("chop_swing") && time < OWN_AGAIN;
+    }
 
     /** Which form he holds: during the switch the clip decides, not the item, which comes when the server says so. */
     private static boolean aura(Holder h, float time, int form) {
@@ -517,6 +562,7 @@ public final class LeekV2 {
         LeekArt.Clip c = LeekArt.own(own(h.clip.name()));
         if (c == null) return false;
         float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), time = h.time + partial * h.speed;
+        if (giant(h, time)) return true;                      // up there, and Quaver with it
         float w = h.was == null ? 1 : Math.clamp(1 - (h.fade - partial) / FADE, 0, 1);
         boolean aura = aura(h, time, form);
         LeekDraw.Spot[] leek = leek(c, time), bird = quaver(c, time, null, null);
