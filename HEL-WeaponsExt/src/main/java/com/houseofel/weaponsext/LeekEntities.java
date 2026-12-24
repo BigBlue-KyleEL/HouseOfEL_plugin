@@ -7,7 +7,11 @@ import java.util.stream.Stream;
 final class LeekEntities {
     static final List<String> ALL = Stream.of("leek_aura",
             "leek_up1", "leek_up1_me", "leek_up2", "leek_up2_me", "leek_wings", "leek_wings_me",
-            "leek_down1", "leek_down1_me", "leek_down2", "leek_down2_me").map(s -> "hel_weapons:v2_" + s).toList();
+            "leek_down1", "leek_down1_me", "leek_down2", "leek_down2_me",
+            "leek_note", "leek_tap_a", "leek_tap_b", "leek_pop", "leek_pop_g", "leek_pulse", "leek_bars_in", "leek_bars", "leek_bars_off", "leek_chord",
+            "leek_lift", "leek_land", "leek_parasol", "leek_dig", "leek_crush", "leek_skid",
+            "leek_boom1", "leek_boom1_me", "leek_boom2", "leek_boom2_me", "leek_boom3", "leek_boom3_me", "leek_step", "leek_barrier", "leek_brake",
+            "leek_hop1_r", "leek_hop1_l", "leek_hop2_r", "leek_hop2_l", "leek_hop3_r", "leek_hop3_l", "leek_flip", "leek_tail", "leek_rush").map(s -> "hel_weapons:v2_" + s).toList();
 
     private LeekEntities() {
     }

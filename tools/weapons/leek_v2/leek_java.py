@@ -44,10 +44,23 @@ def pieces(sheet, drawn, bad):
         java_bake.OPP = opp
 
 
+def moments(name, life):
+    """[(name of the picture, variant, tick)]"""
+    if name == 'leek_note':                                       # ScytheFrames.look: born (4 places), then flying (the plugin moves it)
+        v = lambda n, still: (1 + n) * 1000000 + 450 * 1000 + still
+        return [(f'w{w}k{k}t{t}', v(k + 10 * w, 0), t + .5) for w in range(4) for k in range(5) for t in (0, 1)] + \
+            [(f'k{k}f{i}', v(k, 1), t + .5) for k in range(5) for i, t in ((0, 3), (1, 4), (2, 5))]
+    if name == 'leek_tail':                                      # sixteen pixels long, level; the plugin stretches and tilts it
+        return [(f'n{n}t{t}', (1 + n) * 1000000 + 450 * 1000 + 16, t + .5) for n in range(6) for t in range((5, 8, 12)[n % 3])]
+    if name == 'leek_rush':
+        return [(f'l{l}t{t}', l * 1000000 + 450 * 1000, t + .5) for l in (1, 2) for t in range(12)]
+    return [(f't{t}', 0, t + (.5 if life > 1 else 0)) for t in range(int(np.ceil(life)))]
+
+
 def one(job):
     name, life = job
     sheet, bad = Sheet(), []
-    shots = [(f't{t}', pieces(sheet, play(_pk, 'v2_' + name, lambda _: 0, t + (.5 if life > 1 else 0), fps=4), bad)) for t in range(int(np.ceil(life)))]
+    shots = [(k, pieces(sheet, play(_pk, 'v2_' + name, lambda _: v, t, fps=4), bad)) for k, v, t in moments(name, life)]
     reach = max((float((np.abs(c) + np.linalg.norm(s) * .5).max()) for _, ps in shots for c, s, *_ in ps), default=1.)
     scale = round(max(reach / 23.9, .5), 3)
     im, at = sheet.pack() if sheet.crops else (np.zeros((16, 16, 4), np.uint8), {})

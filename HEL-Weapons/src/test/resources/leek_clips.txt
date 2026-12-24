@@ -30,3 +30,5 @@
 30 chop_hurt_2 15 once -
 31 chop_hurt_3 17 once -
 32 chop_swing 58 once up
+33 note_jet_fall 39 loop -
+34 note_jet_land 19 once -

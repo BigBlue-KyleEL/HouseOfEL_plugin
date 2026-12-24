@@ -21,8 +21,8 @@ UP = ('leek_ready', 'aura_ready', 'to_aura', 'to_leek', 'note_tap_a', 'note_tap_
 STEP = {'leek_walk': .8634, 'aura_walk': .8634, 'leek_run': 1., 'aura_run': 1.}
 # what he sees himself in each of them
 SELF = {**{n: n for n in OWN}, 'aura_ready': 'aura_idle', 'note_tap_a': 'note_tap', 'note_tap_b': 'note_tap', 'note_solo_in': 'note_solo', 'note_solo_out': 'leek_ready',
-        'note_jet_in': 'note_jet', 'note_jet_out': 'leek_ready', 'note_push': 'leek_ready', **{f'sonic_hop{i}_{s}': f'sonic_hop{i}' for i in (1, 2, 3) for s in 'rl'},
-        'sonic_flip': 'aura_run', 'sonic_stop': 'aura_idle', 'chop_stance': 'aura_idle', 'chop_hurt_1': 'aura_idle', 'chop_hurt_2': 'aura_idle', 'chop_hurt_3': 'aura_idle', 'chop_swing': 'aura_idle'}
+        'note_jet_in': 'note_jet', 'note_jet_out': 'leek_ready', 'note_jet_fall': 'leek_ready', 'note_jet_land': 'leek_ready', 'note_push': 'note_solo', **{f'sonic_hop{i}_{s}': f'sonic_hop{i}' for i in (1, 2, 3) for s in 'rl'},
+        'sonic_flip': 'sonic_hop3', 'sonic_stop': 'aura_idle', 'chop_stance': 'aura_idle', 'chop_hurt_1': 'aura_idle', 'chop_hurt_2': 'aura_idle', 'chop_hurt_3': 'aura_idle', 'chop_swing': 'aura_idle'}
 Q = np.diag([-1., 1, -1])                                         # his own view is bound to the body: +z goes into the screen there
 O = np.array([0, 24., 0])                                         # where a bound bone stands
 HAND = O - [6, 15, 1]                                             # a point of the resting body -> the item, when the hand carries it

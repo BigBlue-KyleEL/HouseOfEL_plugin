@@ -1,6 +1,5 @@
 package com.houseofel.weapons;
 
-import com.houseofel.weapons.fx.DuckyFx;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
@@ -60,6 +59,7 @@ public final class NoteBullets {
         Vector pos;
         final Vector dir;
         double travelled;
+        List<com.houseofel.weapons.fx.ScytheFx.Drawn> drawn = List.of();
 
         Note(UUID shooter, World world, Vector pos, Vector dir) {
             this.shooter = shooter;
@@ -72,7 +72,7 @@ public final class NoteBullets {
     private final Plugin plugin;
     private final Settings s;
     private final Sweep sweep;
-    private final DuckyFx fx;
+    private final NoteLook look;
     private final DuckyLeek leek;
     private final java.util.function.Supplier<BubbleFeeding> narashi;
     private final List<Note> live = new ArrayList<>();
@@ -80,17 +80,17 @@ public final class NoteBullets {
     private final List<Listener> listeners = new ArrayList<>();
     private long shots, hits, fed;
 
-    public NoteBullets(Plugin plugin, Settings settings, Sweep sweep, DuckyFx fx, DuckyLeek leek,
+    public NoteBullets(Plugin plugin, Settings settings, Sweep sweep, NoteLook look, DuckyLeek leek,
                        java.util.function.Supplier<BubbleFeeding> narashi) {
         this.plugin = plugin;
         this.s = settings;
         this.sweep = sweep;
-        this.fx = fx;
+        this.look = look;
         this.leek = leek;
         this.narashi = narashi;
-        leek.on(DuckyLeek.LEEK, "swing", (p, sneaking) -> fire(p));
+        leek.on(DuckyLeek.LEEK, "swing", (p, sneaking) -> fire(p, false));
         leek.on(DuckyLeek.LEEK, "use", (p, sneaking) -> {
-            if (!sneaking) fire(p);
+            if (!sneaking) fire(p, true);
         });
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         Bukkit.getScheduler().runTaskTimer(plugin, this::holdTick, 1L, 1L);
@@ -104,35 +104,43 @@ public final class NoteBullets {
         listeners.add(l);
     }
 
-    void fire(Player p) {
+    void fire(Player p, boolean held) {
         long now = System.currentTimeMillis();
         Long last = lastShot.get(p.getUniqueId());
         if (last != null && now - last < s.minGapMs()) return;
         lastShot.put(p.getUniqueId(), now);
         Location eye = p.getEyeLocation();
         Vector dir = eye.getDirection().normalize();
+        Note note = null;
         if (live.size() < s.maxLive() * 4) {
-            live.add(new Note(p.getUniqueId(), p.getWorld(), eye.toVector().add(dir.clone().multiply(0.6)).add(new Vector(0, -0.2, 0)), dir));
+            live.add(note = new Note(p.getUniqueId(), p.getWorld(), eye.toVector().add(dir.clone().multiply(0.6)).add(new Vector(0, -0.2, 0)), dir));
             shots++;
         }
         // round 2 (Kyle 2026-12-14): "a random spread of pitches in her range" (Miku), not a tune
         float pitch = com.houseofel.weapons.engine.DuckyRules.mikuPitch(java.util.concurrent.ThreadLocalRandom.current().nextInt(1 << 20));
         p.getWorld().playSound(eye, "block.note_block.pling", 0.5f, pitch);
         p.getWorld().playSound(eye, "block.note_block.bell", 0.12f, pitch);
-        recoil(p, dir);
+        int push = recoil(p, dir);
+        List<com.houseofel.weapons.fx.ScytheFx.Drawn> drawn = look.shot(p, eye.clone().add(0, -0.2, 0), held, push == LIFTED, push == PUSHED);
+        if (note != null) note.drawn = drawn;
+        else drawn.forEach(com.houseofel.weapons.fx.ScytheFx.Drawn::end);
     }
 
+    private static final int LIFTED = 1, PUSHED = 2;
+
     /** Jetpack (firing down) / recoil (firing at a close wall). */
-    private void recoil(Player p, Vector dir) {
+    private int recoil(Player p, Vector dir) {
         if (p.getLocation().getPitch() >= s.jetpackPitch()) {
             Vector v = p.getVelocity();
             v.setY(Math.min(s.maxLiftVy(), Math.max(v.getY(), 0) + s.lift()));
             p.setVelocity(v);
             p.setFallDistance(0);
-            return;
+            return LIFTED;
         }
         RayTraceResult wall = p.getWorld().rayTraceBlocks(p.getEyeLocation(), dir, s.wallRange(), FluidCollisionMode.NEVER, true);
-        if (wall != null) p.setVelocity(p.getVelocity().add(dir.clone().setY(0).multiply(-s.push())));
+        if (wall == null) return 0;
+        p.setVelocity(p.getVelocity().add(dir.clone().setY(0).multiply(-s.push())));
+        return PUSHED;
     }
 
     private void tick() {
@@ -140,7 +148,9 @@ public final class NoteBullets {
         for (Iterator<Note> it = live.iterator(); it.hasNext(); ) {
             Note n = it.next();
             Player p = Bukkit.getPlayer(n.shooter);
-            if (p == null || !step(n, p)) it.remove();
+            if (p != null && step(n, p)) continue;
+            it.remove();
+            n.drawn.forEach(com.houseofel.weapons.fx.ScytheFx.Drawn::end);
         }
     }
 
@@ -169,12 +179,10 @@ public final class NoteBullets {
                 for (Listener l : listeners) handled |= b != null && l.hitBlock(p, b);
                 if (!handled) listeners.forEach(l -> l.miss(p));
             }
-            fx.chunks(n.world, at, 4, 0.1, 2, 0.06, 0.25, -5);
+            look.hit(p, n.world, at, n.dir, hit);
             return false;
         }
-        Vector next = n.pos.clone().add(n.dir.clone().multiply(len));
-        fx.note(n.world, next, n.dir, s.speed(), 0.22, 0.075);
-        n.pos = next;
+        n.pos = n.pos.clone().add(n.dir.clone().multiply(len));
         n.travelled += len;
         return true;
     }
@@ -182,7 +190,7 @@ public final class NoteBullets {
     /** Holding right click in Leek Mode keeps firing (hold-to-use item). */
     void holdTick() {
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p.isHandRaised() && !p.isSneaking()) leek.leek(p).filter(h -> h.isForm(DuckyLeek.LEEK)).ifPresent(h -> fire(p));
+            if (p.isHandRaised() && !p.isSneaking()) leek.leek(p).filter(h -> h.isForm(DuckyLeek.LEEK)).ifPresent(h -> fire(p, true));
         }
     }
 

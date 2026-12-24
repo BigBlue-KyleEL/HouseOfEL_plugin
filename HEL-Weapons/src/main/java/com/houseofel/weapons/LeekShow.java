@@ -1,6 +1,7 @@
 package com.houseofel.weapons;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
@@ -31,6 +32,67 @@ public final class LeekShow {
 
     void add(String name, String form, int ticks, Consumer<Player> play) {
         parts.put(name, new Part(form, ticks, play));
+    }
+
+    /** The shots of skill 3, fired for him: they really fly (and hit what stands there). */
+    void notes(NoteBullets notes) {
+        add("tap", DuckyLeek.LEEK, 60, p -> every(p, 0, 12, 4, () -> notes.fire(p, false)));
+        add("solo", DuckyLeek.LEEK, 140, p -> every(p, 0, 3, 32, () -> notes.fire(p, true)));
+        add("jet", DuckyLeek.LEEK, 120, p -> {
+            turn(p, 80);
+            every(p, 1, 3, 9, () -> notes.fire(p, true));
+            later(100, p, () -> turn(p, 0));
+        });
+    }
+
+    /** Sixteen hops of skill 4 straight ahead, as fast as he would be, and the stop. Moves him about 90 blocks and back. */
+    void sonic(SonicLook look, SonicSpeed.Settings s) {
+        add("sonic", DuckyLeek.AURA, 260, p -> {
+            look.show(p, 16 * 12 + 60);
+            Location from = p.getLocation();
+            org.bukkit.util.Vector dir = from.getDirection().setY(0).normalize();
+            Location at = from.clone();
+            for (int t = 0; t <= 16 * 12 + 30; t++) {
+                int n = t / 12, k = t % 12, i = t;
+                later(t + 1, p, () -> {
+                    double was = bonus(s, n - 1), now = bonus(s, n);
+                    if (i <= 16 * 12) {
+                        if (i > 0) at.add(dir.clone().multiply(.285 * (1 + (k == 0 ? was : now))));
+                        Location l = at.clone();
+                        l.setY(from.getY() + JUMP[k]);
+                        p.teleport(l);
+                        if (k == 0 && n > 0) look.land(p, was, now, s.cap(), radius(s, now));
+                        if (k == 0 && n < 16) look.hop(p, n);
+                    } else p.teleport(at.add(dir.clone().multiply(.62 * Math.pow(.55, i - 192))));
+                    look.tick(p, now / s.cap());
+                });
+            }
+            later(16 * 12 + 60, p, () -> {
+                look.end(p);
+                p.teleport(from);
+            });
+        });
+    }
+
+    /** How high a jump is, tick by tick. */
+    private static final double[] JUMP = {0, .42, .753, 1.001, 1.166, 1.249, 1.252, 1.177, 1.024, .797, .495, .121};
+
+    private static double bonus(SonicSpeed.Settings s, int landings) {
+        return com.houseofel.weapons.engine.DuckyRules.speedBonus(Math.max(0, landings), s.step(), s.cap());
+    }
+
+    private static double radius(SonicSpeed.Settings s, double bonus) {
+        return com.houseofel.weapons.engine.DuckyRules.molotov(bonus, s.cap(), s.minRadius(), s.maxRadius(), s.minDamage(), s.maxDamage())[0];
+    }
+
+    private void every(Player p, int from, int step, int times, Runnable r) {
+        for (int i = 0; i < times; i++) later(from + i * step + 1, p, r);
+    }
+
+    private static void turn(Player p, float pitch) {
+        Location l = p.getLocation();
+        l.setPitch(pitch);
+        p.teleport(l);
     }
 
     private void change(Player p, boolean toAura) {

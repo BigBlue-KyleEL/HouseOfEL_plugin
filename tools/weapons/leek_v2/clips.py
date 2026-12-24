@@ -131,7 +131,24 @@ def outside():
     for m in MODS:
         for k, (fn, form, qf, lp) in m.CL.items():
             o[k] = Clip(k, form, bool(lp), pose.solve(fn(), form=form, loop=bool(lp), Q=qf() if qf else None))
+    o.update(sinking())
     return o
+
+
+def sinking():
+    """note_jet_out in two, for however high he is (film 3 does the same): he hangs under the leaves for as long as it takes
+    (its tick 11, swaying; whole rounds of 39 here), and lands (from tick 11 on)."""
+    c, n = s3.jet_out(), 39
+    t, w = pose.T(n), 2 * np.pi / 39
+    f = {k: np.repeat(v[11 * SR][None], n * SR + 1, 0).astype(float) for k, v in c.items()}
+    f['side'] += 6 * np.sin(3 * w * t)
+    f['hx'] += 1.4 * (np.sin(3 * w * t - .5) + np.sin(.5))
+    f['fr'][:, 1] += 1.2 * np.sin(4 * w * t)
+    f['fl'][:, 1] += 1.2 * (np.sin(4 * w * t + 2) - np.sin(2))
+    f['yaw'] += 8 * np.sin(w * t)
+    d = {k: v[11 * SR:] for k, v in c.items()}
+    return {'note_jet_fall': Clip('note_jet_fall', 'leek', True, pose.solve(f, form='leek', loop=True, Q=pose.quaver('head:0'))),
+            'note_jet_land': Clip('note_jet_land', 'leek', False, pose.solve(d, form='leek', Q=pose.quaver('head:0', moves=[(11, 'head:0', 7, 4)], face=((0, 0), (9, 0), (19, 0)))))}
 
 
 @functools.lru_cache(None)
@@ -140,7 +157,10 @@ def own():
     o, films = {}, _fp_quaver()
     for m in MODS:
         for k, (fn, form, lp) in getattr(m, 'FPC', {}).items():
-            F = films.get(k) or film.fpsolve(fn(), form, pose.quaver('leek:12', face=((0, -20),)) if form == 'leek' else pose.quaver('pt:-17,-7,-30', face=((0, 20),)), bool(lp))
+            q = pose.quaver('leek:12', face=((0, -20),)) if form == 'leek' else \
+                pose.quaver('leek:16', face=((0, 0),), K=dict(blink=[(0, k[-1] == '3'), (12, k[-1] == '3')])) if k in ('sonic_hop2', 'sonic_hop3') else \
+                pose.quaver('pt:-17,-7,-30', face=((0, 20),))     # from the third landing on he holds on to the leek (film 4)
+            F = films.get(k) or film.fpsolve(fn(), form, q, bool(lp))
             o[k] = Clip(k, form, bool(lp), F, 'fp')
     return o
 

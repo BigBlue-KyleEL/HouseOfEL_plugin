@@ -65,6 +65,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleLift bubbleLift;
     private DuckyAura duckyAura;
     private LeekPose leekPose;
+    private NoteLook noteLook;
+    private SonicLook sonicLook;
     private LeekPlain leekPlain;
     private com.houseofel.weapons.fx.LeekFx leekFx;
     private BubbleCarry bubbleCarry;
@@ -296,14 +298,16 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         WeaponCommand.leekShow = new LeekShow(this, items, duckyLeek);
         pm.registerEvents(duckyLeek, this);
         narashiTest.add("ducky-item", ctx -> DuckyChecks.item(ctx, weapons, items));
-        noteBullets = new NoteBullets(this, NoteBullets.Settings.from(section(duc, "note-bullets")), sweep, duckyFx, duckyLeek,
+        noteBullets = new NoteBullets(this, NoteBullets.Settings.from(section(duc, "note-bullets")), sweep, noteLook = new NoteLook(this, leekFx, leekPose), duckyLeek,
                 () -> bubbleFeeding);
         narashiTest.add("note-bullets", ctx -> DuckyChecks.noteFeed(ctx, bigBubble, bubbleFeeding));
+        WeaponCommand.leekShow.notes(noteBullets);
         ReturnTo39 return39 = new ReturnTo39(this, ReturnTo39.Settings.from(section(duc, "return-39")), duckyLeek, duckyFx);
         pm.registerEvents(return39, this);
         narashiTest.add("return-39", ctx -> DuckyChecks.return39(ctx));
-        sonicSpeed = new SonicSpeed(this, SonicSpeed.Settings.from(section(duc, "sonic-speed")), duckyLeek, sweep, duckyFx);
+        sonicSpeed = new SonicSpeed(this, SonicSpeed.Settings.from(section(duc, "sonic-speed")), duckyLeek, sweep, sonicLook = new SonicLook(leekFx, leekPose));
         pm.registerEvents(sonicSpeed, this);
+        WeaponCommand.leekShow.sonic(sonicLook, sonicSpeed.settings());
         narashiTest.add("sonic-speed", ctx -> DuckyChecks.molotov(ctx, sonicSpeed));
         allMightChop = new AllMightChop(this, AllMightChop.Settings.from(section(duc, "chop")), duckyLeek, sweep, duckyFx,
                 platforms, settings.viewRange);
@@ -550,6 +554,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (allMightChop != null) allMightChop.clear();
         if (duckyAura != null) duckyAura.clear();
         if (leekPlain != null) leekPlain.clear();
+        if (noteLook != null) noteLook.clear();
         if (leekPose != null) leekPose.clear();
         if (kyuti != null) kyuti.saveAll();
         if (kyutiWhirl != null) kyutiWhirl.clear();

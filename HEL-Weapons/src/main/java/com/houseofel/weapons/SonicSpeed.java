@@ -1,10 +1,6 @@
 package com.houseofel.weapons;
 
-import java.util.concurrent.ThreadLocalRandom;
-import org.bukkit.util.Vector;
-
 import com.houseofel.weapons.engine.DuckyRules;
-import com.houseofel.weapons.fx.DuckyFx;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -60,16 +56,16 @@ public final class SonicSpeed implements Listener {
     private final Settings s;
     private final DuckyLeek leek;
     private final Sweep sweep;
-    private final DuckyFx fx;
+    private final SonicLook look;
     private final Map<UUID, State> states = new HashMap<>();
     private long molotovs;
 
-    public SonicSpeed(Plugin plugin, Settings settings, DuckyLeek leek, Sweep sweep, DuckyFx fx) {
+    public SonicSpeed(Plugin plugin, Settings settings, DuckyLeek leek, Sweep sweep, SonicLook look) {
         this.plugin = plugin;
         this.s = settings;
         this.leek = leek;
         this.sweep = sweep;
-        this.fx = fx;
+        this.look = look;
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         leek.onModeChange((p, mode) -> {
             if (!mode.equals(DuckyLeek.AURA)) reset(p);
@@ -91,7 +87,10 @@ public final class SonicSpeed implements Listener {
             }
             if (st == null) states.put(p.getUniqueId(), st = new State());
             boolean ground = p.isOnGround();
-            if (st.wasOnGround && !ground) st.sprintJump = p.isSprinting();          // took off
+            if (st.wasOnGround && !ground) {                                          // took off
+                st.sprintJump = p.isSprinting();
+                if (st.sprintJump) look.hop(p, st.landings);
+            }
             if (!st.wasOnGround && ground) {                                          // landed
                 st.groundSince = now;
                 if (st.sprintJump) land(p, st);   // round 3: a plain landing no longer resets (it just starts the hold)
@@ -106,39 +105,21 @@ public final class SonicSpeed implements Listener {
                 else apply(p, bonus);
             }
             st.wasOnGround = ground;
-            trail(p, st);
+            if (!look.shown(p)) look.tick(p, DuckyRules.speedBonus(st.landings, s.step(), s.cap()) / s.cap());
         }
     }
 
     private void land(Player p, State st) {
+        double before = DuckyRules.speedBonus(st.landings, s.step(), s.cap());
         st.landings++;
         double bonus = DuckyRules.speedBonus(st.landings, s.step(), s.cap());
         apply(p, bonus);
+        look.land(p, before, bonus, s.cap(), DuckyRules.molotov(bonus, s.cap(), s.minRadius(), s.maxRadius(), s.minDamage(), s.maxDamage())[0]);
         if (bonus > 0) {
             molotov(p.getLocation(), p, bonus);
             if (bonus >= s.cap()) p.sendActionBar(net.kyori.adventure.text.Component.text("Sound barrier!",
                     net.kyori.adventure.text.format.TextColor.color(0x39C5BB)));
         }
-    }
-
-    /**
-     * Round 2 (Kyle 2026-12-14: "reworked to our standard style"): while the stack is up and he is moving, electric
-     * teal bolts streak out behind him (more as he gets faster), lying along his run.
-     */
-    private void trail(Player p, State st) {
-        if (st.landings == 0) return;
-        double bonus = DuckyRules.speedBonus(st.landings, s.step(), s.cap());
-        if (bonus <= 0) return;
-        Vector v = p.getVelocity().setY(0);
-        if (v.lengthSquared() < 0.01) return;
-        long every = bonus >= s.cap() ? 1 : bonus > s.cap() / 2 ? 2 : 3;
-        if (Bukkit.getCurrentTick() % every != 0) return;
-        ThreadLocalRandom r = ThreadLocalRandom.current();
-        Vector dir = v.clone().normalize();
-        Vector at = p.getLocation().toVector().subtract(dir.clone().multiply(r.nextDouble(0.6, 1.4)))
-                .add(new Vector(r.nextDouble(-0.4, 0.4), r.nextDouble(0.3, 1.6), r.nextDouble(-0.4, 0.4)));
-        fx.bolt(p.getWorld(), at, (float) Math.toDegrees(Math.atan2(-dir.getX(), dir.getZ())), (float) r.nextDouble(360),
-                0.6 + 0.5 * bonus / s.cap());
     }
 
     /** The sparkly molotov at {@code at} for a speed bonus (owner null = test). @return enemies hit. */
@@ -157,10 +138,7 @@ public final class SonicSpeed implements Listener {
             n++;
         }
         molotovs++;
-        org.bukkit.util.Vector c = at.toVector().add(new org.bukkit.util.Vector(0, 0.3, 0));
-        fx.chunks(at.getWorld(), c, 6 + (int) (r * 6), r * 0.5, 2 + r * 1.5, 0.09, 0.35, -7);
-        fx.ring(at.getWorld(), at.toVector().add(new org.bukkit.util.Vector(0, 0.1, 0)), r);   // round 2: every landing
-        fx.boltBurst(at.getWorld(), c, 2 + (int) Math.round(6 * bonus / s.cap()), r * 0.45, 0.6 + 0.5 * bonus / s.cap());
+        if (owner == null) look.burst(at, null, bonus / s.cap(), r);
         at.getWorld().playSound(at, "entity.splash_potion.break", 0.5f + (float) (r / 8), 1.6f - (float) (r / 8));
         return n;
     }
@@ -178,6 +156,7 @@ public final class SonicSpeed implements Listener {
             st.landings = 0;
             st.sprintJump = false;
         }
+        look.end(p);
         apply(p, 0);
     }
 
@@ -194,10 +173,12 @@ public final class SonicSpeed implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         apply(event.getPlayer(), 0);   // never leave the modifier on a player
+        look.end(event.getPlayer());
         states.remove(event.getPlayer().getUniqueId());
     }
 
     public void clear() {
+        look.clear();
         Bukkit.getOnlinePlayers().forEach(p -> apply(p, 0));
     }
 }

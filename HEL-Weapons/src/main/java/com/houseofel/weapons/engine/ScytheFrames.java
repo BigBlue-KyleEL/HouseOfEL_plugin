@@ -18,6 +18,9 @@ public final class ScytheFrames {
     /** Lengths (pixels) the chains were made for; must match java_bake.py. */
     static final int[] LENGTHS = {40, 51, 65, 82, 104, 133, 169, 215, 273, 347, 430}, SIDE = {16, 24, 34, 48, 66, 90};
 
+    /** Pixels a tick one of ducky's notes flies: 1.95 blocks. */
+    static final double NOTE_SPEED = 31.2;
+
     /** One effect: how much its models were shrunk, and its frames. */
     public record Sheet(double scale, Map<String, Integer> frames, TreeMap<Integer, Integer> byTick) {
     }
@@ -137,6 +140,17 @@ public final class ScytheFrames {
                         : phase == 1 && since < 7 ? "join" + since
                         : phase > 1 && since < 4 ? "flare" + since : "both" + age / 2 % 24;
                 return new Look(k == null ? -1 : frame(s, k), 1, 0);
+            }
+            case "leek_note" -> {                              // born where Quaver is, then it flies (fx_note.py)
+                int n = Math.max(0, phase - 1);
+                if (age < 2) return new Look(frame(s, "w" + n / 10 + "k" + n % 10 + "t" + age), 1, 0);
+                return new Look(frame(s, "k" + n % 10 + "f" + age % 3), 1, NOTE_SPEED * (age + .5));
+            }
+            case "leek_tail" -> {                              // a piece of stave, as long as he came (fx_sonic.py)
+                return new Look(frame(s, "n" + Math.max(0, phase - 1) + "t" + Math.min(age, 11)), px / 16, 0);
+            }
+            case "leek_rush" -> {
+                return new Look(phase < 1 ? -1 : frame(s, "l" + phase + "t" + age % 12), 1, 0);
             }
             case "leek_sparks" -> {
                 return new Look(frame(s, "t" + age % 22), 1, 0);

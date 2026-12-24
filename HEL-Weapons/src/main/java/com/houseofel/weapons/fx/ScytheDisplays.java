@@ -129,7 +129,7 @@ public final class ScytheDisplays implements ScytheFxJava {
             pitch = p;
             double a = Math.toRadians(p), way = along * scale / 16;
             d.setInterpolationDelay(0);
-            d.setInterpolationDuration(first ? 0 : 1);
+            d.setInterpolationDuration(first || age == 2 && name.equals("leek_note") ? 0 : 1);   // a note's first two models stand where it is
             d.setTransformation(new Transformation(new Vector3f(0, (float) (-Math.sin(a) * way), (float) (Math.cos(a) * way)),
                     new Quaternionf().rotationX((float) a), new Vector3f((float) size, (float) size, (float) (size * stretch)), new Quaternionf()));
         }

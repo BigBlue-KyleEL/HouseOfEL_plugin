@@ -17,7 +17,8 @@ public enum LeekClip {
     SONIC_HOP2_L(23, 12, false, false), SONIC_HOP3_R(24, 12, false, false), SONIC_HOP3_L(25, 12, false, false),
     SONIC_FLIP(26, 12, false, false), SONIC_STOP(27, 26, false, false),
     CHOP_STANCE(28, 78, false, false), CHOP_HURT_1(29, 11, false, false), CHOP_HURT_2(30, 15, false, false),
-    CHOP_HURT_3(31, 17, false, false), CHOP_SWING(32, 58, false, true);
+    CHOP_HURT_3(31, 17, false, false), CHOP_SWING(32, 58, false, true),
+    NOTE_JET_FALL(33, 39, true, false), NOTE_JET_LAND(34, 19, false, false);
 
     /** The tick of both mode-switch clips on which the leek flashes and is the other one. */
     public static final int SWAP = 40;
@@ -39,7 +40,7 @@ public enum LeekClip {
 
     /** Waits on its last frame for whatever comes next, instead of ending. */
     public boolean holds() {
-        return this == CHOP_STANCE || this == NOTE_SOLO_IN || this == NOTE_JET_IN;
+        return this == CHOP_STANCE || this == NOTE_SOLO_IN || this == NOTE_JET_IN || name().startsWith("SONIC_") && this != SONIC_STOP;
     }
 
     /** What he does when he does nothing: standing, playing about after a while, walking, running. */
