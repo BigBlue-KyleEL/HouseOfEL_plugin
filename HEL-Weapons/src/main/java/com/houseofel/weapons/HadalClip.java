@@ -28,7 +28,7 @@ import java.util.function.Predicate;
 /**
  * Kyle's Hadal Knell, third-person body clips (Kyle 2026-12-24, Heavy Bash first). They contain the held anchor, begin and
  * end in the carry pose, and exist twice: whole body, and {@code _walk} without legs for when his own legs are busy.
- * Java plays them in the client mod (0.4.2+, hadal_knell.json), Bedrock from the pack (1.0.57+).
+ * Java plays them in the client mod (0.4.2+, hadal_knell.json), Bedrock from the pack (1.0.58+).
  * <p>
  * One entry per player says which clip is on and since when; "off" is only ever sent for that entry, so a late "off"
  * cannot cut the clip that came after it.
