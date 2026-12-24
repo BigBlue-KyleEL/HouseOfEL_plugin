@@ -18,6 +18,6 @@ public abstract class AvatarRendererMixin {
             at = @At("TAIL"), remap = false)
     private void houseofel$freeHand(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci) {
         if (Grip.onBack(state.id)) state.rightArmPose = HumanoidModel.ArmPose.EMPTY;
-        if (com.houseofel.fabric.weapons.ScytheV2.upright(state.id)) state.isCrouching = false;
+        if (com.houseofel.fabric.weapons.ScytheV2.upright(state.id) || com.houseofel.fabric.weapons.LeekV2.upright(state.id)) state.isCrouching = false;
     }
 }

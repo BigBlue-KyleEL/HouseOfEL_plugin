@@ -118,7 +118,10 @@ public final class ScytheV2 {
     public static void look(AvatarRenderState state, ModelPart head) {
         Long t = SINCE.get(state.id);
         if (t == null || !clip(WeaponClient.current(state.id))) return;
-        float w = (float) Math.clamp((System.currentTimeMillis() - t) / FADE_MS, 0, 1);
+        turn(state, head, (float) Math.clamp((System.currentTimeMillis() - t) / FADE_MS, 0, 1));
+    }
+
+    static void turn(AvatarRenderState state, ModelPart head, float w) {
         Vector3f a = new Quaternionf().rotationZYX(head.zRot, head.yRot, head.xRot)
                 .rotateY((float) Math.toRadians(state.yRot) * w).rotateX((float) Math.toRadians(state.xRot) * w).getEulerAnglesZYX(new Vector3f());
         head.xRot = a.x;

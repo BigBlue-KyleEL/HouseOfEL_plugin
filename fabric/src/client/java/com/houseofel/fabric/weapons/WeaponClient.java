@@ -184,6 +184,7 @@ public final class WeaponClient {
             else if (p.op() == 7) Thump.kick(p.a());
         });
         ScytheV2.init();
+        LeekV2.init();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             for (Integer id : HADAL_LEFT.isEmpty() ? java.util.List.<Integer>of() : java.util.List.copyOf(HADAL_LEFT.keySet())) {
                 if (HADAL_LEFT.merge(id, -1, Integer::sum) <= 0) play(id, "off");
@@ -202,6 +203,7 @@ public final class WeaponClient {
             hadalServer = false;
             SPIKE_SIDE.clear();
             ScytheV2.clear();
+            LeekV2.clear();
             UmbraHud.clear();
             WindHud.clear();
             PactLinks.clear();

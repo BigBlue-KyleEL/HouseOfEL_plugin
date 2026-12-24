@@ -25,12 +25,14 @@ public abstract class CrouchedClipMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("RETURN"))
     private void houseofel$crouch(AvatarRenderState state, CallbackInfo ci) {
         com.houseofel.fabric.weapons.ScytheV2.look(state, ((PlayerModel) (Object) this).head);
-        if (!state.isCrouching || !WeaponClient.posesArms(state.id)) return;
+        boolean leek = com.houseofel.fabric.weapons.LeekV2.poses(state.id);
+        com.houseofel.fabric.weapons.LeekV2.look(state, ((PlayerModel) (Object) this).head);
+        if (!state.isCrouching || !leek && !WeaponClient.posesArms(state.id)) return;
         PlayerModel m = (PlayerModel) (Object) this;
         houseofel$bend(m.rightArm);
         houseofel$bend(m.leftArm);
-        if (WeaponClient.posesBody(state.id)) houseofel$bend(m.body);
-        if (com.houseofel.fabric.weapons.ScytheV2.places(state.id)) {   // the head goes down with the neck but keeps looking where it looks
+        if (leek || WeaponClient.posesBody(state.id)) houseofel$bend(m.body);
+        if (leek || com.houseofel.fabric.weapons.ScytheV2.places(state.id)) {   // the head goes down with the neck but keeps looking where it looks
             float x = m.head.xRot, y = m.head.yRot, z = m.head.zRot;
             houseofel$bend(m.head);
             m.head.y++;                                                  // vanilla: 4.2 px
