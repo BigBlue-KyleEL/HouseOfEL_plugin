@@ -22,7 +22,8 @@ base {
 // 0.4.0: miriyoku's own scythe cleaves (right to left, left to right), Better Combat's no longer used unless /hoel style
 //        bettercombat; Narashi's staff held across the body / pointed forward
 // 0.4.1: sneaking with the scythe / staff poses bends the upper body too; staff held lower; long camera shake (Maw)
-version = "0.4.1"
+// 0.4.2: Hadal Knell: the Heavy Bash is a real body clip (hadal_knell.json), played when the server says so
+version = "0.4.2"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }
