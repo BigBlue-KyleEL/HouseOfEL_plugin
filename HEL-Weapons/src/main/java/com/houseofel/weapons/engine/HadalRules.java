@@ -44,6 +44,12 @@ public final class HadalRules {
         return Math.sqrt(sq(p[0] - a[0] - dx * t) + sq(p[1] - a[1] - dy * t) + sq(p[2] - a[2] - dz * t));
     }
 
+    /** Smooth way from {@code from}, starting at {@code push} (distance over the whole way), to rest at {@code to}; k 0..1. */
+    public static double glide(double from, double push, double to, double k) {
+        double k2 = k * k, k3 = k2 * k;
+        return (2 * k3 - 3 * k2 + 1) * from + (k3 - 2 * k2 + k) * push + (3 * k2 - 2 * k3) * to;
+    }
+
     private static double sq(double v) {
         return v * v;
     }

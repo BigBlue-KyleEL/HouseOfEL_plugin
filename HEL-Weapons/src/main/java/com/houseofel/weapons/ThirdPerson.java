@@ -43,6 +43,8 @@ public final class ThirdPerson {
     private final Function<Player, PlayerWeaponState> weaponState;
     private final Logger log;
     private java.util.function.Consumer<Player> itemShown;
+    /** A clip that is already on him instead (Hadal Knell): our "off" must not cut it. */
+    public java.util.function.Predicate<Player> replaced = p -> false;
 
     public ThirdPerson(WeaponSettings settings, ClientChannel channel, Function<Player, PlayerWeaponState> weaponState,
                        Logger log) {
@@ -80,7 +82,7 @@ public final class ThirdPerson {
             if (s != null) {
                 states.remove(p.getUniqueId());
                 if (s.skill != null) BedrockFx.mark(p, 0);
-                send(p, "off", "off");
+                if (!replaced.test(p)) send(p, "off", "off");
             }
             return;
         }

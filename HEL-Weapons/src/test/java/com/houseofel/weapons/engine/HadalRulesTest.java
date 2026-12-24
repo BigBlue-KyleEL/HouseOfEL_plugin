@@ -25,4 +25,22 @@ class HadalRulesTest {
         assertEquals(1, HadalRules.toSegment(new double[]{2, 1, 0}, new double[]{0, 0, 0}, new double[]{4, 0, 0}), 1e-9);
         assertEquals(2, HadalRules.toSegment(new double[]{6, 0, 0}, new double[]{0, 0, 0}, new double[]{4, 0, 0}), 1e-9);
     }
+
+    /** The landing beside the anchor: from where he is, at the speed he has, to rest, with no step in between. */
+    @Test
+    void glide() {
+        double from = 3, push = 1.2 * 10, to = 9;
+        assertEquals(from, HadalRules.glide(from, push, to, 0), 1e-9);
+        assertEquals(to, HadalRules.glide(from, push, to, 1), 1e-9);
+        double h = 1e-6;
+        assertEquals(push, (HadalRules.glide(from, push, to, h) - from) / h, 1e-3);
+        assertEquals(0, (to - HadalRules.glide(from, push, to, 1 - h)) / h, 1e-3);
+        double was = from, step = push / 10;
+        for (int t = 1; t <= 10; t++) {
+            double at = HadalRules.glide(from, push, to, t / 10.0);
+            assertEquals(step, at - was, 0.25, "tick " + t);   // the speed never jumps
+            step = at - was;
+            was = at;
+        }
+    }
 }

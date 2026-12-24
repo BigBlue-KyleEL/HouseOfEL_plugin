@@ -88,15 +88,19 @@ public final class HadalMelee implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
+    /** Shows a body clip on him (HadalClip). */
+    java.util.function.BiConsumer<Player, String> clip = (p, name) -> { };
+
     void bash(Player p) {
         long now = System.currentTimeMillis();
         Long cd = bashCd.get(p.getUniqueId());
         if (cd != null && now < cd) return;
         bashCd.put(p.getUniqueId(), now + s.bashCooldownMs());
+        clip.accept(p, "hadal_heavy_bash");   // its hit frame is tick 9 = windup-ticks
         p.getWorld().playSound(p.getLocation(), "entity.iron_golem.attack", 0.6f, 0.5f);
         p.getWorld().playSound(p.getLocation(), "block.chain.step", 0.8f, 0.5f);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (p.isOnline() && !p.isDead() && hadal.inHand(p)) land(p);
+            if (hadal.player(p.getUniqueId()) == p && !p.isDead() && hadal.inHand(p)) land(p);
         }, s.bashWindup());
     }
 

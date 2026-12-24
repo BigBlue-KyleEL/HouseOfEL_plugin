@@ -323,12 +323,20 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal), this);
         HadalMelee hadalMelee = new HadalMelee(this, HadalMelee.Settings.from(section(had, "melee")), hadal, sweep, bubbleFx);
         pm.registerEvents(hadalMelee, this);
+        HadalClip hadalClip = new HadalClip(this, hadal::inHand, p -> items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), channel);
+        hadalMelee.clip = hadalClip::play;
+        hadal.charging = hadalClip::off;
+        thirdPerson.replaced = hadalClip::on;
+        pm.registerEvents(hadalClip, this);
+        narashiTest.add("hadal-clip", ctx -> HadalSim.clip(ctx, hadal, hadalMelee, hadalClip, items, weapons.get(HADAL_KNELL).orElseThrow()));
         narashiTest.add("hadal-pull", ctx -> HadalSim.pull(ctx, hadal));
         // what the client mod tells us (0.3.7+): one byte, 1 = left click is down, 0 = up
         getServer().getMessenger().registerIncomingPluginChannel(this, ClientChannel.INPUT,
                 (channelName, player, data) -> {
                     if (data.length > 0) hadal.attackHeld(player.getUniqueId(), data[0] == 1);
                 });
+        narashiTest.addAlone("hadal-land", ctx -> HadalSim.land(ctx, hadal));
+        narashiTest.add("hadal-beside", ctx -> HadalSim.beside(ctx, hadal));
         narashiTest.add("hadal-tow", ctx -> HadalSim.tow(ctx, hadal, hadalMelee));
         narashiTest.add("hadal-climb", ctx -> HadalSim.climb(ctx, hadal));
         narashiTest.add("hadal-mountain", ctx -> HadalSim.mountain(ctx, hadal, hadalMelee));
@@ -435,7 +443,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 p -> !transform.changing(p) && items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE) && it.isForm("eclipse")).isPresent());
         pm.registerEvents(eclipseShroud, this);
         pm.registerEvents(new StaffPose(this, p -> items.held(p).filter(it -> it.weapon().id().equals(NARASHI_STAFF)).isPresent(),
-                p -> items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), bubbleStream::lastShot, channel), this);
+                p -> hadalClip.on(p) || items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), bubbleStream::lastShot, channel), this);
         CooldownIcon icons = new CooldownIcon(this, platforms);
         pm.registerEvents(icons, this);
         veilStep.icons(icons);

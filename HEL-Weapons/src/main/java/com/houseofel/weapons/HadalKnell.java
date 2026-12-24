@@ -132,6 +132,9 @@ public final class HadalKnell implements Listener {
         Vector towDir;
         double towFlown, towBest;
         int towStuck;
+        /** Ticks the tow has had him well off the ground, and then his way down beside the anchor. */
+        int towAir;
+        HadalLanding landing;
         /** The bend he has already gone round while being pulled. */
         Vector passed;
         /** Wrecking Swing moves it. */
@@ -228,6 +231,8 @@ public final class HadalKnell implements Listener {
     java.util.function.Predicate<Entity> taken = e -> false;
     /** Set by HadalMelee: is a Wrecking Swing running for this owner? (a swing flag left behind froze the anchor) */
     java.util.function.Predicate<UUID> swingRunning = id -> false;
+    /** He starts to charge a throw (HadalClip ends the bash's clip). */
+    java.util.function.Consumer<Player> charging = p -> { };
     private final Map<UUID, Location> lastSpot = new HashMap<>();
     private long ticks;
     /** duet-test stand-ins (HadalSim): players Bukkit doesn't list. */
@@ -385,6 +390,7 @@ public final class HadalKnell implements Listener {
         if (a.state == State.HAND && !chargeStart.containsKey(p.getUniqueId())
                 && System.currentTimeMillis() - a.homeAt >= s.recoverMs()) {
             chargeStart.put(p.getUniqueId(), System.currentTimeMillis());
+            charging.accept(p);
             p.getWorld().playSound(p.getLocation(), "block.chain.step", 0.8f, 0.5f);
             p.getWorld().playSound(p.getLocation(), "block.heavy_core.place", 0.7f, 0.5f);
         }
@@ -603,7 +609,8 @@ public final class HadalKnell implements Listener {
         a.fallFrom = a.pos.getY();
         a.tow = true;
         a.towPull = false;
-        a.towFlown = a.towStuck = 0;
+        a.towFlown = a.towStuck = a.towAir = 0;
+        a.landing = null;
         a.towBest = Double.MAX_VALUE;
         throwsCount++;
         Location l = p.getLocation();
@@ -633,7 +640,20 @@ public final class HadalKnell implements Listener {
             thump.accept(p.getLocation(), 0.7);
             fx.groundDust(p.getLocation(), 40, 0.6, 0.2);
         }
+        if (a.landing != null) {
+            land(a, p);
+            return;
+        }
+        if (a.towAir < HadalLanding.LIFTED_TICKS) a.towAir = high(p) ? a.towAir + 1 : 0;
         double left = HadalRules.length(points(a, p).stream().map(HadalKnell::xyz).toList());
+        if (a.towAir >= HadalLanding.LIFTED_TICKS && (a.state == State.STUCK || a.state == State.LYING)) {
+            Vector going = tugged.getOrDefault(p.getUniqueId(), p.getVelocity());
+            if (HadalLanding.near(left, going.length()) && onward(a, p, a.pos) == a.pos
+                    && (a.landing = HadalLanding.plan(p, a.pos, a.towDir, going)) != null) {
+                land(a, p);
+                return;
+            }
+        }
         if (!flying && left < 3.5) {
             endTow(a, p);
             return;
@@ -658,8 +678,31 @@ public final class HadalKnell implements Listener {
         }
     }
 
+    /** Nothing to stand on within {@link HadalLanding#LIFTED} blocks under his feet. */
+    private static boolean high(Player p) {
+        return !p.isOnGround() && p.getWorld().rayTraceBlocks(p.getLocation().add(0, 0.1, 0), new Vector(0, -1, 0), HadalLanding.LIFTED + 0.1,
+                FluidCollisionMode.ALWAYS, true) == null;
+    }
+
+    /** One tick of the landing beside the anchor; friends on the chain are drawn along like in the tow. */
+    private void land(Anchor a, Player p) {
+        Vector v = a.landing.next(p);
+        if (v == null || a.state != State.STUCK && a.state != State.LYING) {
+            boolean there = v == null;
+            endTow(a, p);
+            if (there) p.setVelocity(new Vector(0, Math.min(0, p.getVelocity().getY()), 0));
+            return;
+        }
+        tugged.put(p.getUniqueId(), v.clone());
+        tuggedAt.put(p.getUniqueId(), ticks);
+        p.setVelocity(v);
+        safe(p);
+        moved.forEach(m -> m.accept(p, v));
+    }
+
     private void endTow(Anchor a, Player p) {
         boolean pulled = a.towPull;
+        a.landing = null;
         a.tow = a.towPull = false;
         if (pulled) {
             p.setVelocity(p.getVelocity().multiply(0.4));

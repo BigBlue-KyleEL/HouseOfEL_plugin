@@ -385,4 +385,196 @@ final class HadalSim {
                             + " above the ground and lies there (" + s.a.state + ")"));
         });
     }
+
+    // ------------------------------------------------------------------ 2026-12-24: body clips, landing beside the anchor
+
+    /** The bash's body clip: starts with the click, the hit 9 ticks later, off after 30, and everything that cuts it. */
+    static void clip(NarashiTest.Ctx ctx, HadalKnell hadal, HadalMelee melee, HadalClip clips, WeaponItems items,
+                     com.houseofel.weapons.engine.WeaponDefinition knell) {
+        play(ctx, hadal, 280, s -> {
+            var anchor = items.create(knell, knell.form(HadalKnell.FORM_HAND).orElseThrow());
+            s.p.getInventory().setItemInMainHand(anchor);
+            List<String> heard = new ArrayList<>();
+            int zero = org.bukkit.Bukkit.getCurrentTick();   // this tick = 0, later(t) runs in tick t
+            java.util.function.IntSupplier now = () -> org.bukkit.Bukkit.getCurrentTick() - zero;
+            var before = clips.heard;
+            clips.heard = (p, c) -> {
+                if (p.equals(s.p)) heard.add(now.getAsInt() + " " + c);
+                else before.accept(p, c);
+            };
+            var thump = hadal.thump;
+            int[] hit = {-1};
+            hadal.thump = (at, k) -> {
+                if (hit[0] < 0 && at.getWorld() == s.p.getWorld() && at.distanceSquared(s.p.getLocation()) < 16) hit[0] = now.getAsInt();
+                thump.accept(at, k);
+            };
+            for (int t = 1; t < 275; t++) {
+                ctx.later(t, () -> clips.spot(s.p));         // the stand-in is not in Bukkit's player list
+            }
+            for (int t = 3; t < 30; t += 3) ctx.later(t, () -> melee.bash(s.p));   // clicking like mad: one bash
+            ctx.later(36, () -> ctx.check(heard.equals(List.of("3 hadal_heavy_bash", "33 off")) && hit[0] == 12,
+                    "one clip from the click to 30 ticks later whatever he clicks, hit 9 ticks in (" + heard + ", hit " + hit[0] + ")"));
+            for (int t = 38; t < 44; t++) ctx.later(t, () -> s.p.setVelocity(new Vector(0.25, 0, 0)));
+            ctx.later(43, () -> {
+                heard.clear();
+                clips.play(s.p, "hadal_heavy_bash");
+            });
+            ctx.later(72, () -> clips.play(s.p, "hadal_heavy_bash"));   // one tick before the first one's "off"
+            ctx.later(104, () -> ctx.check(heard.equals(List.of("43 hadal_heavy_bash_walk", "72 hadal_heavy_bash", "102 off")),
+                    "walking = the clip without legs; an old off never cuts a newer clip (" + heard + ")"));
+            cut(ctx, clips, s, heard, 110, "starting a throw", () -> CombatListener.ROUTES.get(HadalKnell.DEFINITION.id()).accept(s.p, "use"));
+            cut(ctx, clips, s, heard, 120, "another hotbar slot", () -> new org.bukkit.event.player.PlayerItemHeldEvent(s.p, 0, 1).callEvent());
+            cut(ctx, clips, s, heard, 130, "a teleport", () -> s.p.teleport(s.p.getLocation().add(0, 0.1, 0)));
+            cut(ctx, clips, s, heard, 140, "F", () -> clips.onF(new org.bukkit.event.player.PlayerSwapHandItemsEvent(s.p, anchor, anchor)));
+            cut(ctx, clips, s, heard, 150, "the anchor leaving his hand", () -> s.p.getInventory().setItemInMainHand(null));
+            ctx.later(160, () -> {
+                s.p.getInventory().setItemInMainHand(anchor);
+                heard.clear();
+            });
+            ctx.later(200, () -> {
+                ctx.check(heard.isEmpty() && !clips.on(s.p), "nothing is sent after that " + heard);
+                clips.heard = before;
+                hadal.thump = thump;
+            });
+        });
+    }
+
+    private static void cut(NarashiTest.Ctx ctx, HadalClip clips, Stage s, List<String> heard, int at, String why, Runnable what) {
+        ctx.later(at, () -> {
+            heard.clear();
+            clips.play(s.p, "hadal_heavy_bash");
+            if (heard.size() != 1) ctx.fail(why + ": the clip did not start " + heard);
+        });
+        ctx.later(at + 5, what);
+        ctx.later(at + 7, () -> ctx.check(heard.size() == 2 && heard.get(1).endsWith(" off"), why + " ends it at once (" + heard + ")"));
+    }
+
+    /** Coming down on an anchor 14 blocks ahead: left of it, right when the left is blocked or burns, as before when both are. */
+    static void beside(NarashiTest.Ctx ctx, HadalKnell hadal) {
+        String[] cases = {"free", "wall on the left", "lava on the left", "both sides blocked", "ditch on the left"};
+        double[] want = {1, -1, -1, 0, -1};
+        for (int c = 0; c < cases.length; c++) {
+            int k = c;
+            NarashiTest.Ctx here = ctx.moved(0, 16 + 14 * c, 0);   // one above the other: the parts beside it need their room
+            play(here, hadal, 130, s -> {
+                for (int x = -4; x <= 4; x++) for (int z = 0; z <= 20; z++) if (k != 4 || x < 1 || z < 8) s.block(x, -1, z);
+                if (k == 1 || k == 3) for (int y = 0; y < 5; y++) for (int z = 11; z <= 17; z++) s.block(1, y, z);
+                if (k == 3) for (int y = 0; y < 5; y++) for (int z = 11; z <= 17; z++) s.block(-2, y, z);
+                if (k == 2) {
+                    for (int z = 12; z <= 16; z++) {
+                        for (int x = 1; x <= 2; x++) {
+                            Block b = here.at.clone().add(x, -1, z).getBlock();
+                            b.setType(Material.LAVA, false);
+                            if (!s.blocks.contains(b)) s.blocks.add(b);
+                        }
+                    }
+                }
+                ride(here, hadal, s, 9);
+                s.a.pos = here.at.clone().add(0, 0.2, 14).toVector();
+                s.a.state = HadalKnell.State.STUCK;
+                s.a.towDir = new Vector(0, -0.5, 1).normalize();
+                double[] worst = {0};
+                boolean[] burnt = {false};
+                watch(here, s, 3, 100, worst, burnt);
+                here.later(105, () -> {
+                    Vector off = s.p.getLocation().toVector().subtract(s.a.pos);
+                    boolean ok = !burnt[0] && (want[k] == 0 ? Math.abs(off.getX()) < 1 : Math.abs(off.getX() - want[k] * 1.5) < 0.5 && Math.abs(off.getZ()) < 0.7);
+                    here.check(ok, cases[k] + ": " + said(off) + (burnt[0] ? ", touched something solid or burning" : ""));
+                });
+            });
+        }
+    }
+
+    /** The great throw itself, before and after, side by side: how far from the anchor he ends (run by name; big). */
+    static void land(NarashiTest.Ctx ctx, HadalKnell hadal) {
+        record Throw(String name, double up, String ground) {
+        }
+        Throw[] all = {new Throw("0 degrees", 0, "flat"), new Throw("10 degrees", 10, "flat"), new Throw("20 degrees", 20, "flat"),
+                new Throw("45 degrees", 45, "flat"), new Throw("60 degrees", 60, "flat"), new Throw("20 degrees, uphill", 20, "hill"),
+                new Throw("20 degrees, high wall", 20, "wall"), new Throw("20 degrees, water", 20, "water")};
+        var plugin = org.bukkit.Bukkit.getPluginManager().getPlugin("HEL-Weapons");
+        for (int i = 0; i < all.length * 2; i++) {
+            Throw th = all[i / 2];
+            boolean before = i % 2 == 0;
+            NarashiTest.Ctx here = ctx.moved(16 * i, 0, 0);
+            for (int c = -1; c < 13; c++) for (int x = -1; x <= 1; x++) here.at.getWorld().addPluginChunkTicket((here.at.getBlockX() >> 4) + x, (here.at.getBlockZ() >> 4) + c, plugin);
+            play(here, hadal, 420, s -> {
+                for (int z = -4; z < 190; z++) {
+                    int high = th.ground.equals("hill") && z > 25 ? Math.min(30, (z - 25) / 3) : 0;
+                    boolean pool = th.ground.equals("water") && z > 30;
+                    for (int x = -6; x <= 6; x++) {
+                        for (int y = Math.max(0, high - 2); y <= high; y++) s.block(x, pool ? -4 : y - 1, z);
+                        if (pool) {
+                            for (int y = -3; y < 0; y++) {
+                                Block b = here.at.clone().add(x, y, z).getBlock();
+                                if (!b.getType().isAir()) continue;
+                                b.setType(Math.abs(x) == 6 || z == 31 || z == 189 ? Material.STONE : Material.WATER, false);
+                                s.blocks.add(b);
+                            }
+                        }
+                        if (th.ground.equals("wall") && z == 60) for (int y = 0; y < 45; y++) s.block(x, y, z);
+                    }
+                }
+                if (before) HadalLanding.BEFORE.add(s.p.getUniqueId());
+                double r = Math.toRadians(th.up);
+                s.a.pos = s.p.getLocation().add(0, 1.3, 1.2).toVector();
+                hadal.startTow(s.a, s.p, s.a.pos.clone().add(new Vector(0, Math.sin(r) * 100, Math.cos(r) * 100)));
+                double[] worst = {0}, end = {0, 0};
+                boolean[] burnt = {false}, beside = {false, false};
+                watch(here, s, 1, 400, worst, burnt);
+                for (int t = 1; t < 400; t++) {
+                    int k = t;
+                    here.later(t, () -> {
+                        end[1] = Math.max(end[1], s.p.getLocation().getY() - here.at.getY());
+                        if (s.a.landing != null) {
+                            beside[0] = true;
+                            beside[1] = s.a.landing.left;
+                        }
+                        if (s.a.tow) end[0] = k;
+                    });
+                }
+                here.later(405, () -> {
+                    Vector off = s.p.getLocation().toVector().subtract(s.a.pos);
+                    here.check(!s.a.tow && s.a.state != HadalKnell.State.HAND && !burnt[0], (before ? "before, " : "NOW,    ") + th.name + ": " + said(off)
+                            + "; rose " + BigBubble.round(end[1]) + ", tow over after " + (int) end[0] + " ticks, anchor " + s.a.state + " " + Math.round(s.a.pos.getZ() - here.at.getZ())
+                            + " blocks away, hardest jolt near the end " + BigBubble.round(worst[0]) + (beside[0] ? ", led to the " + (beside[1] ? "left" : "right") : "")
+                            + (burnt[0] ? ", WENT INTO A BLOCK" : ""));
+                    HadalLanding.BEFORE.remove(s.p.getUniqueId());
+                });
+            });
+        }
+    }
+
+    /** Mid-ride, {@code up} blocks above the ground, the anchor's pull on him. */
+    private static void ride(NarashiTest.Ctx ctx, HadalKnell hadal, Stage s, double up) {
+        s.p.teleport(ctx.at.clone().add(0, up, 0));
+        s.a.tow = s.a.towPull = true;
+        s.a.towBest = Double.MAX_VALUE;
+        s.a.towFlown = 50;
+        s.a.towAir = 0;
+    }
+
+    private static String said(Vector off) {
+        return "ends " + BigBubble.round(Math.hypot(off.getX(), off.getZ())) + " from the anchor's middle (" + BigBubble.round(off.getX()) + " left, "
+                + BigBubble.round(off.getZ()) + " past it, " + BigBubble.round(off.getY()) + " above)";
+    }
+
+    /** worst = the biggest change of speed in one tick while the anchor lies still and he is within 9 blocks of it. */
+    private static void watch(NarashiTest.Ctx ctx, Stage s, int from, int to, double[] worst, boolean[] burnt) {
+        Vector[] was = new Vector[2];
+        for (int t = from; t < to; t++) {
+            ctx.later(t, () -> {
+                Vector at = s.p.getLocation().toVector();
+                if (s.a.tow && s.a.state != HadalKnell.State.FLYING && was[0] != null && at.distance(s.a.pos) < 9) {
+                    worst[0] = Math.max(worst[0], at.clone().subtract(was[1]).subtract(was[1].clone().subtract(was[0])).length());
+                }
+                was[0] = was[1];
+                was[1] = at;
+                for (double y : new double[]{0.3, 1.1, 1.7}) {
+                    Material m = s.p.getLocation().add(0, y, 0).getBlock().getType();
+                    burnt[0] |= m.isOccluding() || m == Material.LAVA || m == Material.FIRE;
+                }
+            });
+        }
+    }
 }
