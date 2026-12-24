@@ -254,3 +254,21 @@ not on peaceful, or the mob and ride parts fail.
 
 Known: starting to walk during a standing bash slides his planted feet until it ends. Bedrock's `[0, 90, 0]` on the held anchor has the
 same sign as animation rotations (Blockbench's source), so `rightItem` needed no correction.
+
+## All the moves, 2026-12-24 - pack 1.0.61, client mod 0.4.5
+Carry, throw and catch, pull and haul, Wrecking Swing and great throw, Ship's Bell, Kraken's Maw, boat, skipping stone, lightning, friends: 53 clips.
+Contains the scythe fixes (pack 1.0.60, mod 0.4.4). Rules, range, timing, controls and effects are unchanged; first person is unchanged.
+
+| What | How |
+|---|---|
+| Poses | `tools/weapons/hadal_clips/poses.npz` (from the film) -> `build.py` writes `hadal_clips.txt` (server), `hadal_clips.bin` (client mod) and `clips/hadal_moves.bedrock.animation.json`. Rebuild the mod and the packs after it. `check.py` = the Bedrock file against the poses (worst 0.27 px). |
+| Server | `HadalClip` holds one entry a player. Skills call `play` (once) or `keep` (every tick while it lasts). `HadalMoves.THEN` = which clip follows by itself; the client has the same list (`HadalAnim`). `HadalRide` picks the flight clips from speed and height. |
+| Client mod 0.4.5 | Registers `houseofel:hadal_v2` and gets `hadal_<clip>[@way[,tilt]]`; it does the carrying by his own steps. Older mods get the Heavy Bash only, no mod gets nothing: both look as before. |
+| Bedrock | Clips by `BedrockFx.tpClip`, direction by a number on the player (`BedrockFx.mark`). |
+| It ends | Item switch, throw charge, F, death, teleport, world change, quit. The anchor boat moves its seat by small teleports: those do not count. Standing clips are sent again every 2 s, so joiners get them. |
+| Also changed | The chain is drawn taut within 8 ticks of a pull; its loose end hangs from his fist; the anchor no longer vanishes for a tick when caught; the bell's anchor is drawn on his right if there is room (the real one is at his feet as before). |
+
+Self-tests: `hadal-moves` (by name). Known: for onlookers the chain ends 1-1.5 blocks ahead of his fist while he flies (as before).
+A friend can catch the anchor in the air or lift it when it lies loose, not when it sticks in the ground. Throwing it on needs
+something in the friend's hand (the game sends no right click on air with an empty one).
+Left out, Kyle has not decided: Tolly, the bigger held anchor, moving the real bell anchor, the Maw opening ahead of him, a darker sky.
