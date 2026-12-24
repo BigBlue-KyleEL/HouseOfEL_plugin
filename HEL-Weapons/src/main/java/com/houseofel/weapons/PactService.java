@@ -152,6 +152,13 @@ public final class PactService implements Listener {
         }
     }
 
+    private java.util.function.Predicate<Player> immune = p -> false;
+
+    /** Who takes no damage right now (her share is set directly, so no damage event could stop it). */
+    void immune(java.util.function.Predicate<Player> immune) {
+        this.immune = immune;
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void afterDamage(EntityDamageEvent event) {
         Pending p = pending.remove(event);
@@ -161,7 +168,7 @@ public final class PactService implements Listener {
         Player ally = (Player) event.getEntity();
         // her share: absorption first, then health, never below the floor (re-checked: same tick, but be safe)
         double room = holder.getHealth() + holder.getAbsorptionAmount() - settings.pactMinHealth;
-        double takes = Math.max(0, Math.min(p.holderTakes(), room));
+        double takes = immune.test(holder) ? 0 : Math.max(0, Math.min(p.holderTakes(), room));   // changing form: nothing hurts her
         if (takes > 0) {
             PactRules.HolderHit hit = PactRules.hitHolder(takes, holder.getHealth(), holder.getAbsorptionAmount());
             holder.setAbsorptionAmount(hit.newAbsorption());

@@ -31,13 +31,6 @@ public final class FormService {
         this.states = states;
     }
 
-    private final java.util.List<java.util.function.Consumer<Player>> onExitEclipse = new java.util.ArrayList<>();
-
-    /** Called whenever a held weapon leaves Eclipse Form (Umbra ran out, or the test command). */
-    public void onExitEclipse(java.util.function.Consumer<Player> listener) {
-        onExitEclipse.add(listener);
-    }
-
     /** @return false when the player holds no weapon, it has no such form, or it is already in it. */
     public boolean switchHeld(Player p, String formId, String why) {
         var held = items.held(p);
@@ -45,13 +38,10 @@ public final class FormService {
         Optional<WeaponForm> form = held.get().weapon().form(formId);
         if (form.isEmpty()) return false;
         ItemStack stack = p.getInventory().getItemInMainHand();
-        items.setForm(stack, form.get());
+        items.setRules(stack, form.get());   // her rules change now; the look follows the film (EclipseTransform)
         p.getInventory().setItemInMainHand(stack);
-        if (formId.equals("eclipse")) transform.toEclipse(p);
-        else {
-            transform.toNormal(p);
-            onExitEclipse.forEach(l -> l.accept(p));   // Exhale (Claude Duet 2026-12-11)
-        }
+        if (formId.equals("eclipse")) transform.toEclipse(p, false);
+        else transform.toNormal(p, false);   // Exhale (Claude Duet 2026-12-11)
         plugin.getLogger().info("[eclipse] " + p.getName() + " -> " + formId + " (" + why + "), Umbra "
                 + states.apply(p).umbra.shown());
         return true;

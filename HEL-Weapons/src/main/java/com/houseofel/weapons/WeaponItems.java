@@ -114,6 +114,32 @@ public final class WeaponItems {
         meta.setItemModel(NamespacedKey.fromString(look(form.itemModel())));
     }
 
+    /** Only what the form can do; what it looks like stays until {@link #refreshLook} (miriyoku's transformation film). */
+    public void setRules(ItemStack stack, WeaponForm form) {
+        ItemMeta meta = stack.getItemMeta();
+        meta.getPersistentDataContainer().set(FORM, PersistentDataType.STRING, form.id());
+        stack.setItemMeta(meta);
+    }
+
+    /** A weapon that does not look like its form does now. @return whether it changed. */
+    public boolean refreshLook(ItemStack stack) {
+        Optional<Held> h = read(stack);
+        if (h.isEmpty() || look(h.get().form().itemModel()).equals(String.valueOf(stack.getItemMeta().getItemModel()))) return false;
+        setForm(stack, h.get().form());
+        return true;
+    }
+
+    /** The held weapon looks like {@code formId} for now, its rules stay; {@link #refreshLooks} puts it right again. */
+    public void showLook(Player p, String formId) {
+        held(p).flatMap(h -> h.weapon().form(formId)).ifPresent(f -> {
+            ItemStack stack = p.getInventory().getItemInMainHand();
+            ItemMeta meta = stack.getItemMeta();
+            meta.setItemModel(NamespacedKey.fromString(look(f.itemModel())));
+            stack.setItemMeta(meta);
+            p.getInventory().setItemInMainHand(stack);
+        });
+    }
+
     /** Switch an existing weapon item to another form in place (keeps everything else on the item). */
     public void setForm(ItemStack stack, WeaponForm form) {
         ItemMeta meta = stack.getItemMeta();
