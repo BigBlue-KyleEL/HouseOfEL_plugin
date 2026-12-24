@@ -38,6 +38,11 @@ public final class NarashiTest {
             this.at = at;
         }
 
+        /** The same part, somewhere else (several set-ups side by side). */
+        Ctx moved(double dx, double dy, double dz) {
+            return new Ctx(part, sender, at.clone().add(dx, dy, dz));
+        }
+
         public void ok(String what) {
             report("OK   " + part + ": " + what);
         }
