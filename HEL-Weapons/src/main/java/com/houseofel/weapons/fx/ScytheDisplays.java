@@ -14,6 +14,7 @@ import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -59,13 +60,20 @@ public final class ScytheDisplays implements ScytheFxJava {
         return new One(name, ScytheFrames.sheet(name), sheet.scale() * scale, scale, at, variant, age);
     }
 
+    private static final int LATE = 2;
+
     private final class One implements Shown {
         private final String name, sheet;
         private final double size, scale;
         private final ItemDisplay d;
         private final Set<UUID> shown = new HashSet<>();
-        private int variant, age, changed, frame = Integer.MIN_VALUE;
+        private int wants, variant, age, changed, frame = Integer.MIN_VALUE;
         private boolean joined;
+        /** What holds a mob waits as long as the game takes to show the mob where it is (mobs glide there, displays don't). */
+        private final ArrayDeque<Location> places = new ArrayDeque<>();
+        private final ArrayDeque<Integer> numbers = new ArrayDeque<>();
+        private final boolean late;
+        private Location goal;
         private double stretch = Double.NaN, along, pitch;
 
         One(String name, String sheet, double size, double scale, Location at, int variant, int age) {
@@ -75,6 +83,9 @@ public final class ScytheDisplays implements ScytheFxJava {
             this.scale = scale;
             this.variant = variant;
             this.age = age;
+            this.late = name.startsWith("hook_in") || name.startsWith("hook_wrap") || name.startsWith("hook_side");
+            this.goal = at.clone();
+            this.wants = variant;
             this.d = at.getWorld().spawn(at, ItemDisplay.class, e -> {
                 e.setPersistent(false);
                 e.setVisibleByDefault(false);
@@ -114,11 +125,17 @@ public final class ScytheDisplays implements ScytheFxJava {
 
         @Override
         public void move(Location at) {
-            d.teleport(at);
+            if (late) goal = at.clone();
+            else d.teleport(at);
         }
 
         @Override
         public void variant(int value) {
+            if (late && ScytheFrames.phase(value) == ScytheFrames.phase(variant)) wants = value;
+            else apply(wants = value);
+        }
+
+        private void apply(int value) {
             if (ScytheFrames.phase(value) != ScytheFrames.phase(variant)) {
                 joined |= ScytheFrames.phase(variant) > 0;
                 changed = age;
@@ -130,6 +147,15 @@ public final class ScytheDisplays implements ScytheFxJava {
         @Override
         public void tick(int age) {
             this.age = age;
+            if (late) {
+                places.add(goal);
+                numbers.add(wants);
+                if (places.size() > LATE) {
+                    d.teleport(places.poll());
+                    int n = numbers.poll();
+                    if (ScytheFrames.phase(n) == ScytheFrames.phase(variant)) variant = n;
+                }
+            }
             update();
         }
 
