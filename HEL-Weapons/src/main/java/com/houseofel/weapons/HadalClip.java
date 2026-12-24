@@ -33,8 +33,8 @@ import java.util.function.Predicate;
  *   <li>{@link #play}: a clip from its first tick, now. {@link #keep}: shown for as long as it is asked for every tick.
  *       {@link #rest}: only if nothing else is on.</li>
  *   <li>Between the clips he carries the anchor (or the chain): on Java the client mod does that by itself, following his
- *       steps (0.4.4+), for Bedrock the carry clips are sent from here.</li>
- *   <li>Mods from before 0.4.4 only know the Heavy Bash.</li>
+ *       steps (0.4.5+), for Bedrock the carry clips are sent from here.</li>
+ *   <li>Mods from before 0.4.5 only know the Heavy Bash.</li>
  *   <li>A direction and a tilt go along with some clips: by name to Java ({@code hadal_tow_fly@250,20}), as one number on
  *       the player to Bedrock ({@link #mark}).</li>
  * </ul>
@@ -493,7 +493,7 @@ public final class HadalClip implements Listener {
 
     /**
      * Tells his mod, once, that this server plays the clips: it then leaves its own older heave out from the first click on
-     * (that one starts with the click, a ping before the clip), and from 0.4.4 on carries the anchor the new way. Entity -1
+     * (that one starts with the click, a ping before the clip), and from 0.4.5 on carries the anchor the new way. Entity -1
      * is nobody, so older mods skip it.
      */
     @EventHandler

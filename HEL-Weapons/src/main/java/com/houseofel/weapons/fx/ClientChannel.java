@@ -34,7 +34,7 @@ public final class ClientChannel {
     public static final String INPUT = "houseofel:weapon_input";
     /** Client mod 0.4.3+ registers this too: it has miriyoku's V2 clips. */
     public static final String SCYTHE_V2 = "houseofel:scythe_v2";
-    /** Client mod 0.4.4+ registers this too: it has all of the Hadal Knell's clips. */
+    /** Client mod 0.4.5+ registers this too: it has all of the Hadal Knell's clips. */
     public static final String HADAL_V2 = "houseofel:hadal_v2";
     public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5, OP_CAMERA = 6, OP_THUMP = 7;
 
@@ -86,7 +86,7 @@ public final class ClientChannel {
         return sent;
     }
 
-    /** A Hadal Knell clip for mods that have them all; {@code old} = what the ones from before 0.4.4 get instead (null = nothing). */
+    /** A Hadal Knell clip for mods that have them all; {@code old} = what the ones from before 0.4.5 get instead (null = nothing). */
     public void hadal(Player target, String clip, String old) {
         byte[] data = animBytes(target.getEntityId(), clip), before = old == null ? null : animBytes(target.getEntityId(), old);
         for (Player viewer : plugin.getServer().getOnlinePlayers()) {

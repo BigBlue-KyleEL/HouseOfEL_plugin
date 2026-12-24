@@ -1,7 +1,8 @@
 """miriyoku's V2 body clips for Java: the approved third-person poses (the .bbmodel files) as Player Animation Library clips for
 the client mod. Usage: java_clips.py <client mod>/fabric/src/client/resources/assets/houseofel/player_animations/scythe.json
 
-"_up" clips (she walks) leave the legs to the game and stand upright: root and waist are taken out again, as on Bedrock."""
+"_up" clips (she walks) leave the legs to the game and stand upright: root and waist are taken out again, as on Bedrock.
+Hit 1 still spins while she walks (Kyle 2026-12-24): there the whole player turns, bone "body"."""
 import json
 import sys
 from pathlib import Path
@@ -54,6 +55,23 @@ def smooth_item(k):
     return q[:, [0, 2, 1]]
 
 
+def keys(ts, v, d, whole=0):
+    """One key per time; a finished whole turn is taken off again."""
+    v, off, out = np.array(v, float), {}, {}
+    for c in range(v.shape[1]) if whole and len(v) > 1 else ():
+        cut = Y.turns(ts, v[:, c], whole)
+        if cut:
+            off.setdefault(cut[0], []).append((c, cut[1]))
+    row = lambda q: [round(float(x) + 0., d) for x in q]
+    for i, t in enumerate(ts):
+        out[f'{t:.4f}' if off else f'{t:.3f}'] = row(v[i])
+        for c, n in off.get(i, ()):
+            v[i:, c] -= n * whole
+        if i in off:
+            out[f'{t + Y.SNAP:.4f}'] = row(v[i])
+    return out
+
+
 def clip(name, up, length, loop):
     step = .05
     ts = [*np.arange(0, length - 1e-6, step), length]
@@ -76,11 +94,12 @@ def clip(name, up, length, loop):
     bones = {}
     for n, (p, r) in rows.items():
         r = np.degrees((smooth_item if n == 'right_item' else smooth)(r))
-        key = lambda v, d: {f'{t:.3f}': [round(float(x) + 0., d) for x in q] for t, q in zip(ts, v)}
-        bones[n] = {'rotation': key(r, 2), 'position': key(p, 3)}
+        bones[n] = {'rotation': keys(ts, r, 2, 360), 'position': keys(ts, p, 3)}
         for ch, v in list(bones[n].items()):                      # nothing moves: one key
             if len({tuple(q) for q in v.values()}) == 1:
                 bones[n][ch] = {'0.000': next(iter(v.values()))}
+    if up and name == 'hit1':
+        bones['body'] = {'rotation': keys(ts, np.array([[0, Y.spin(t * 20), 0] for t in ts]), 2, 360)}
     return {'loop': loop, 'animation_length': round(float(length), 3), 'bones': bones}
 
 
