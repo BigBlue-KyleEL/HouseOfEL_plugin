@@ -45,7 +45,8 @@ import java.util.function.Function;
  *   <li>Cooling down: its icon top right, like a potion effect ({@link CooldownIcon}), gone with a soft chime when it is
  *       ready.</li>
  * </ul>
- * Effects: Bedrock pack particles {@code hel_weapons:veil_burst[_e]} at both ends and {@code veil_trail[_e]} along the
+ * Effects (V2, 2026-12-24): her clip for each direction, shadow copies of her and a cut along the way ({@link #look}), with
+ * void bolts between them. Bedrock pack particles {@code hel_weapons:veil_burst[_e]} at both ends and {@code veil_trail[_e]} along the
  * path, crisp crimson pixels (Weapon Effects Style Guide); Java viewers get crimson dust. Sound for everyone nearby.
  */
 public final class VeilStep implements Listener {
@@ -64,6 +65,8 @@ public final class VeilStep implements Listener {
     private final String weaponId;
     /** Round 2 (Kyle 2026-12-13): the dash leaves 3D void streaks in the standard style. */
     private final com.houseofel.weapons.fx.VoidFx voidFx;
+    private final com.houseofel.weapons.fx.ScytheFx fx;
+    private final ThirdPerson body;
 
     private final Map<UUID, DoubleTap> taps = new HashMap<>();
     private final Set<UUID> airDashUsed = new HashSet<>();
@@ -97,7 +100,8 @@ public final class VeilStep implements Listener {
     }
 
     public VeilStep(Plugin plugin, WeaponSettings settings, WeaponItems items, PlatformService platforms, Sweep sweep,
-                    ReapingArc reapingArc, Function<Player, PlayerWeaponState> states, String weaponId) {
+                    ReapingArc reapingArc, Function<Player, PlayerWeaponState> states, String weaponId,
+                    com.houseofel.weapons.fx.ScytheFx fx, ThirdPerson body) {
         this.plugin = plugin;
         this.settings = settings;
         this.items = items;
@@ -106,6 +110,8 @@ public final class VeilStep implements Listener {
         this.reapingArc = reapingArc;
         this.states = states;
         this.weaponId = weaponId;
+        this.fx = fx;
+        this.body = body;
         this.voidFx = new com.houseofel.weapons.fx.VoidFx(plugin, platforms, settings.viewRange);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
@@ -138,7 +144,7 @@ public final class VeilStep implements Listener {
     /** {@code key} ({@link DoubleTap}) was double-tapped. */
     void press(Player p, int key) {
         var held = scythe(p);
-        if (held.isEmpty()) return;
+        if (held.isEmpty() || body.busy(p)) return;
         long now = System.currentTimeMillis();
         UUID id = p.getUniqueId();
         PlayerWeaponState st = states.apply(p);
@@ -151,14 +157,23 @@ public final class VeilStep implements Listener {
             deny(p, "air dash already used (lands to reset)");
             return;
         }
-        onDash.accept(p);
-        VeilStepRules.Direction dir = VeilStepRules.direction(key, p.getLocation().getYaw());
         boolean eclipse = held.get().isForm("eclipse");
-        double distance = eclipse ? settings.veilStepEclipseDistance : settings.veilStepDistance;
         if (!onGround) airDashUsed.add(id);
         st.cooldowns.start(COOLDOWN, now, settings.veilStepCooldownMs);
         ThreatService.record(p, com.houseofel.weapons.engine.SkillTag.UTILITY, "Veil Step");
         invulnerableUntil.put(id, now + settings.veilStepInvulnerableMs);
+        waiting.add(id);
+        if (icons != null) icons.show(p, CooldownIcon.Skill.VEIL_STEP, settings.veilStepCooldownMs);
+        dash(p, key, eclipse);
+    }
+
+    /** The dash itself, no cooldown asked (also /hel weapon scythe-show). */
+    void dash(Player p, int key, boolean eclipse) {
+        UUID id = p.getUniqueId();
+        boolean onGround = p.isOnGround();
+        onDash.accept(p);
+        VeilStepRules.Direction dir = VeilStepRules.direction(key, p.getLocation().getYaw());
+        double distance = eclipse ? settings.veilStepEclipseDistance : settings.veilStepDistance;
         Location start = p.getLocation();
         Dash dash = new Dash(dir.x(), dir.z(), VeilStepRules.perTick(distance, settings.veilStepDashTicks),
                 settings.veilStepDashTicks, eclipse, start.clone());
@@ -171,12 +186,49 @@ public final class VeilStep implements Listener {
         plugin.getLogger().info("[veil_step] " + p.getName() + " dash #" + dashes + (eclipse ? " Eclipse" : "")
                 + ": key " + key + ", " + distance + " b over " + settings.veilStepDashTicks + " ticks"
                 + (onGround ? "" : ", in the air"));
-        waiting.add(id);
-        if (icons != null) icons.show(p, CooldownIcon.Skill.VEIL_STEP, settings.veilStepCooldownMs);
+        look(p, key, dir, distance, eclipse);
         if (settings.veilStepShakeIntensity > 0 && platforms.isBedrock(p)) {
             BedrockFx.shake(p, settings.veilStepShakeIntensity, settings.veilStepShakeSeconds, false);
         }
         step(p, dash);   // first slice right away, so the press feels instant
+    }
+
+    /** V2: her clip, the cut along her way (as long as she really gets) and the shadow copies she leaves behind. */
+    private void look(Player p, int key, VeilStepRules.Direction dir, double distance, boolean eclipse) {
+        var skill = switch (key) {
+            case DoubleTap.BACK -> com.houseofel.weapons.engine.ScytheSkill.VEIL_BACK;
+            case DoubleTap.LEFT -> com.houseofel.weapons.engine.ScytheSkill.VEIL_LEFT;
+            case DoubleTap.RIGHT -> com.houseofel.weapons.engine.ScytheSkill.VEIL_RIGHT;
+            default -> com.houseofel.weapons.engine.ScytheSkill.VEIL;
+        };
+        body.skill(p, skill);
+        String name = skill.clip(false).substring(3), form = eclipse ? "_e" : "_n";
+        double body = com.houseofel.weapons.fx.ScytheFx.BODY;
+        int px = (int) Math.round(way(p.getWorld(), p.getBoundingBox(), dir.x(), dir.z(), distance) * 16 / body);
+        fx.draw("line_" + name + form, p.getLocation(), body, px, com.houseofel.weapons.fx.ScytheFx.ALL, 11, p);
+        for (int t : eclipse ? new int[]{1, 2, 4} : new int[]{1, 3}) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (p.isOnline() && !p.isDead()) {
+                    fx.draw("ghost_" + name + (t < 2 ? "_0" : "_1") + form, p.getLocation(), body, 0,
+                            com.houseofel.weapons.fx.ScytheFx.ALL, 10, p);
+                }
+            }, t);
+        }
+    }
+
+    /** How far a dash gets before a wall (blocks): the same steps {@link #step} takes, without moving her. */
+    static double way(World w, BoundingBox box, double dx, double dz, double distance) {
+        double gone = 0, oy = 0;
+        while (distance - gone > 1e-6) {
+            double len = Math.min(SUBSTEP, distance - gone);
+            BoundingBox next = box.clone().shift(dx * (gone + len), oy, dz * (gone + len));
+            if (w.hasCollisionsIn(next)) {
+                if (w.hasCollisionsIn(next.clone().shift(0, STEP_UP, 0))) break;
+                oy += STEP_UP;
+            }
+            gone += len;
+        }
+        return gone;
     }
 
     private void deny(Player p, String why) {
@@ -281,7 +333,7 @@ public final class VeilStep implements Listener {
     }
 
     /** Bolts per tick of the dash, how far apart any two must be (blocks), and tries to find such a spot. */
-    private static final int BOLTS_PER_TICK = 2, BOLT_TRIES = 10;
+    private static final int BOLTS_PER_TICK = 1, BOLT_TRIES = 10;
     private static final double BOLT_SPACING = 0.7;
 
     private void trail(Location from, Location to, boolean eclipse, java.util.List<Vector> placed) {
