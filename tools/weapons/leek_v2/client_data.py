@@ -130,6 +130,41 @@ def model(o, name, tex):
     return m
 
 
+BOLTS = 10
+
+
+def bolts(o):
+    """Film 1's crackle: ten pairs of thin jagged lines along the leek, a part each ("z<which>_<0 or 1>"); as in held.py."""
+    o.text('bolts')
+    o.text('bolt')
+    names = [f'z{k}_{i}' for k in range(BOLTS) for i in range(2)]
+    o.u8(len(names))
+    for n in names:
+        o.text(n)
+        o.f(0, 0, 0)
+    quads = []
+    for b in range(len(names)):
+        r = np.random.default_rng((41, b // 2, b % 2))
+        a, y = r.uniform(0, 6.28), r.uniform(0, 26)
+        p = np.array([np.cos(a) * 2.6, y, np.sin(a) * 2.6])
+        q = (p + [r.uniform(-3, 3), r.uniform(5, 9), r.uniform(-3, 3)]) * 1.15
+        P = (p + (q - p) * np.linspace(0, 1, 4)[:, None] + np.r_[[np.zeros(3)], r.uniform(-1, 1, (2, 3)), [np.zeros(3)]]) * art.LS
+        for j, (u, v) in enumerate(zip(P[:-1], P[1:])):
+            d, w, x = (v - u) / np.linalg.norm(v - u), (.42 if j < 2 else .3) / 2, .25 if j < 2 else .75
+            e = np.cross(d, [1., 0, 0] if abs(d[0]) < .8 else [0, 0, 1.])
+            e /= np.linalg.norm(e)
+            for s in (e, np.cross(d, e)):                          # two crossing planes, each seen from both sides
+                for t in (s, -s):
+                    n = np.cross(t, d)
+                    quads.append((b, n, [v - t * w, v + t * w, u - t * w, u + t * w], x))
+    o.u16(len(quads))
+    for b, n, c, x in quads:
+        o.u8(b)
+        o.f(*n)
+        for q in c:
+            o.f(*q, x, .5)
+
+
 def clip(o, c):
     o.text(c.name)
     o.u8(c.view == 'fp')
@@ -169,12 +204,15 @@ def main(root):
     o.u8(1)                                                    # version of this file
     o.f(FS, BIG)
     names = (('leek', 'leek'), ('aura', 'aura'), ('quaver', 'quaver'), ('angel', 'angel'))
-    o.u8(len(names))
+    o.u8(len(names) + 1)
     t = base / 'textures/leek_v2'
     t.mkdir(parents=True, exist_ok=True)
     for n, x in names:
         m = model(o, n, x)
         (t / f'{x}.png').write_bytes(SC.png(m.tex[0]))
+    bolts(o)
+    (t / 'bolt.png').write_bytes(SC.png(np.repeat(np.array([[[250, 255, 254, 255], [134, 238, 226, 255]]], np.uint8), 8, 1).repeat(4, 0)))
+    (t / 'white.png').write_bytes(SC.png(np.full((4, 4, 4), 255, np.uint8)))
     (t / 'holo.png').write_bytes(SC.png(holo_texture()))
     all_ = [*outside().values(), *own().values()]
     o.u8(len(all_))

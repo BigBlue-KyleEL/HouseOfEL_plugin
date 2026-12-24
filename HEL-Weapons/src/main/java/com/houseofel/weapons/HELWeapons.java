@@ -170,6 +170,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         thirdPerson = new ThirdPerson(settings, channel, this::state, getLogger());
         Sweep sweep = new Sweep(settings);
         scytheFx = new com.houseofel.weapons.fx.ScytheFx(this, platforms, settings.viewRange);
+        leekFx = new com.houseofel.weapons.fx.LeekFx(this, scytheFx, platforms);
         javaScythe();
         java.util.function.Predicate<Player> holdsScythe = p -> scythe(p).isPresent();
         StandStill still = standStill = new StandStill(this, platforms, holdsScythe);
@@ -285,7 +286,6 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         // ducky's kit (Claude Duet 2026-12-11; docs/DUCKY-DUET-BUILD.md)
         var duc = cfg.getConfigurationSection("ducky");
         com.houseofel.weapons.fx.DuckyFx duckyFx = new com.houseofel.weapons.fx.DuckyFx(this, platforms, bubbleFx, settings.viewRange);
-        leekFx = new com.houseofel.weapons.fx.LeekFx(this, scytheFx, platforms);
         java.util.function.Function<Player, Boolean> leekForm = p -> items.held(p).filter(it -> it.weapon().id().equals(DUCKY_LEEK))
                 .map(it -> it.isForm(DuckyLeek.AURA)).orElse(null);
         leekPose = new LeekPose(this, leekForm, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF).contains(it.weapon().id())).isPresent(), channel);

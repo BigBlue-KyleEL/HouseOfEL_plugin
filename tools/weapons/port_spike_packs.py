@@ -2454,9 +2454,9 @@ def leek_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
             mark.write_text(key)
         return f
     made_of = sorted(p for p in here.rglob("*") if p.is_file() and "__pycache__" not in p.parts and p.suffix in (".py", ".json", ".csv", ".png", ".bbmodel")
-                     and p.name not in ("leek_java.py", "look.py"))
+                     and p.name not in ("leek_java.py", "leek_hand.py", "client_data.py", "look.py"))
     b = kept("leek-v2", "leek_build.py", [], made_of)
-    j = kept("leek-java", "leek_java.py", [b], [b, here / "leek_java.py", *(scythe / f for f in ("java_bake.py", "view.py", "view_rig.py", "molang.py", "core.py"))])
+    j = kept("leek-java", "leek_java.py", [b], [b, here / "leek_java.py", here / "leek_hand.py", *(scythe / f for f in ("java_bake.py", "view.py", "view_rig.py", "molang.py", "core.py"))])
     made = pickle.loads(b.read_bytes())
     for p, body in made["bedrock"].items():
         if p in bedrock:                                         # the shared list of body clips

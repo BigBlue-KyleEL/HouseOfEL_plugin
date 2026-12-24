@@ -330,8 +330,15 @@ class Track:
         return ids
 
 
+def euler(m):
+    """SC.euler, also for what points exactly along its own second axis (light straight up): there one angle is free, so 0."""
+    if abs(m[2, 0]) > .99999:
+        return np.array([np.degrees(np.arctan2(-m[1, 2], m[1, 1])), -90. * np.sign(m[2, 0]), 0.])
+    return SC.euler(m)
+
+
 def straight(R):
-    return np.array([SC.euler(r) for r in R])
+    return np.array([euler(r) for r in R])
 
 
 class Take:

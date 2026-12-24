@@ -53,13 +53,13 @@ public final class LeekFx {
         return fx.draw(name, at, scale, 0, ScytheFx.ALL, ticks(name), owner);
     }
 
-    /** An effect that goes along with {@code p}: {@code turns} = with his body too, otherwise it keeps pointing the way it began. */
+    /** An effect that goes along with {@code p}: {@code turns} = turning with him too, otherwise it keeps pointing the way it began. */
     public List<ScytheFx.Drawn> on(Player p, String name, boolean turns) {
         List<ScytheFx.Drawn> made = new ArrayList<>(2);
         float yaw = p.getLocation().getYaw();
         Supplier<Location> at = () -> {
             Location l = p.getLocation();
-            l.setYaw(turns ? p.getBodyYaw() : yaw);
+            if (!turns) l.setYaw(yaw);                        // else where he looks: skills turn his body there (the server only guesses the body)
             l.setPitch(0);
             return l;
         };
