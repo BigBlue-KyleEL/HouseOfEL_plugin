@@ -3,6 +3,7 @@ package com.houseofel.weaponsext;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * One drawing order from HEL-Weapons, read from its WeaponFxEvent (a map of plain JDK values; the two jars share no
@@ -10,11 +11,26 @@ import java.util.UUID;
  */
 sealed interface FxMessage {
     /** scale: the drawn entity's size (1 = as modelled), e.g. Cleaving Crescent's flying ribbon at half size. */
-    record Carrier(UUID uuid, String entity, float scale) implements FxMessage {
+    record Carrier(UUID uuid, String entity, float scale, int variant) implements FxMessage {
         Carrier(UUID uuid, String entity) {
-            this(uuid, entity, 1f);
+            this(uuid, entity, 1f, 0);
         }
     }
+
+    /** A drawn entity's number (q.variant), which its formulas read: phase, pitch and length of a chain (scythe V2). */
+    record Variant(UUID uuid, int value) implements FxMessage {}
+
+    /** A harmless number on a player (q.mark_variant): the skill that runs, for the scythe in their hand. */
+    record Mark(UUID target, int value) implements FxMessage {}
+
+    /** Hold a player where they stand (camera free); lets go by itself after {@code seconds} whatever happens. */
+    record Hold(UUID target, boolean on, float seconds) implements FxMessage {}
+
+    /** One of our fogs on a player's screen, instead of the one before; "" = none. */
+    record Fog(UUID target, String id) implements FxMessage {}
+
+    /** A colour over the whole screen: seconds to come, stay and go. */
+    record Fade(UUID target, int rgb, float in, float hold, float out) implements FxMessage {}
 
     record CarrierEnd(UUID uuid) implements FxMessage {}
 
@@ -72,26 +88,18 @@ sealed interface FxMessage {
     /** The hurt flash on a player, for every Bedrock client that sees them. */
     record Hurt(UUID target) implements FxMessage {}
 
-    /** Custom entities the pack defines (Bedrock pack HEL-Weapons.mcpack, tools/weapons/port_spike_packs.py). */
-    List<String> ENTITIES = List.of(
-            "hel_weapons:slash_1", "hel_weapons:slash_1e", "hel_weapons:slash_2", "hel_weapons:slash_2e",
-            "hel_weapons:slash_3", "hel_weapons:slash_3e", "hel_weapons:smear_1", "hel_weapons:smear_1e",
-            "hel_weapons:smear_2", "hel_weapons:smear_2e", "hel_weapons:smear_3", "hel_weapons:smear_3e",
+    /** Custom entities the pack defines (Bedrock pack HEL-Weapons.mcpack, tools/weapons/port_spike_packs.py, which checks this list). */
+    List<String> ENTITIES = Stream.concat(ScytheEntities.ALL.stream(), Stream.of(
             // Pact link marker (pack 1.0.9): 1..6 orbiting void cubes, Normal and Eclipse
             "hel_weapons:pact_link_1", "hel_weapons:pact_link_1e", "hel_weapons:pact_link_2", "hel_weapons:pact_link_2e",
             "hel_weapons:pact_link_3", "hel_weapons:pact_link_3e", "hel_weapons:pact_link_4", "hel_weapons:pact_link_4e",
             "hel_weapons:pact_link_5", "hel_weapons:pact_link_5e", "hel_weapons:pact_link_6", "hel_weapons:pact_link_6e",
-            // Cleaving Crescent's flying slash ribbon and its crumble (pack 1.0.23)
-            "hel_weapons:crescent", "hel_weapons:crescent_e", "hel_weapons:crescent_fade", "hel_weapons:crescent_fade_e",
-            // its crumbling trail (pack 1.0.24)
-            "hel_weapons:crescent_trail", "hel_weapons:crescent_trail_e",
             // Narashi's purple Big Bubble: 3D gold cubes orbiting it (pack 1.0.25)
             "hel_weapons:gold_dust",
             // Narashi round 2 (pack 1.0.29): 3D pixel bubbles, small and big, normal / Sunset Shimmer / gold
             "hel_weapons:bubble3d_n", "hel_weapons:bubble3d_s", "hel_weapons:bubble3d_g",
             "hel_weapons:orb3d_n", "hel_weapons:orb3d_s", "hel_weapons:orb3d_g",
-            // miriyoku round 2/3 (pack 1.0.31): Twin Rifts diamond tear, Veil Step zigzag void bolts (6 shapes)
-            "hel_weapons:rift_tear", "hel_weapons:rift_tear_e",
+            // miriyoku round 2/3 (pack 1.0.31): Veil Step zigzag void bolts (6 shapes)
             "hel_weapons:void_bolt_0", "hel_weapons:void_bolt_1", "hel_weapons:void_bolt_2", "hel_weapons:void_bolt_3",
             "hel_weapons:void_bolt_4", "hel_weapons:void_bolt_5", "hel_weapons:void_bolt_0_e", "hel_weapons:void_bolt_1_e",
             "hel_weapons:void_bolt_2_e", "hel_weapons:void_bolt_3_e", "hel_weapons:void_bolt_4_e", "hel_weapons:void_bolt_5_e",
@@ -125,14 +133,19 @@ sealed interface FxMessage {
             "hel_weapons:kraken_6", "hel_weapons:kraken_7",
             "hel_weapons:maw_core",
             // Narashi's ride bubble: the seat itself (pack 1.0.55)
-            "hel_weapons:ride_bubble");
+            "hel_weapons:ride_bubble")).toList();
 
     static FxMessage parse(Map<String, Object> m) {
         if (m == null || !(m.get("type") instanceof String type)) return null;
         try {
             return switch (type) {
                 case "carrier" -> ENTITIES.contains(str(m, "entity"))
-                        ? new Carrier((UUID) m.get("uuid"), str(m, "entity"), scale(m.get("scale"))) : null;
+                        ? new Carrier((UUID) m.get("uuid"), str(m, "entity"), scale(m.get("scale")), m.get("variant") instanceof Number n ? n.intValue() : 0) : null;
+                case "variant" -> new Variant((UUID) m.get("uuid"), (int) num(m, "value"));
+                case "mark" -> new Mark((UUID) m.get("target"), (int) num(m, "value"));
+                case "hold" -> new Hold((UUID) m.get("target"), Boolean.TRUE.equals(m.get("on")), (float) Math.clamp(num(m, "seconds"), 0, 10));
+                case "fog" -> new Fog((UUID) m.get("target"), str(m, "id"));
+                case "fade" -> new Fade((UUID) m.get("target"), (int) num(m, "rgb"), (float) num(m, "in"), (float) num(m, "hold"), (float) num(m, "out"));
                 case "carrier_end" -> new CarrierEnd((UUID) m.get("uuid"));
                 case "animate" -> new Animate((UUID) m.get("target"), str(m, "animation"), str(m, "controller"),
                         str(m, "stop"), ((Number) m.getOrDefault("blend", 0.15f)).floatValue());

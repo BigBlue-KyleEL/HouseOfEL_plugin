@@ -62,7 +62,22 @@ public class HelWeaponsExtension implements Extension {
     /** Carrier UUID -> what Bedrock should draw. Filled on the main thread BEFORE the carrier is shown to anyone. */
     private final Map<UUID, Drawn> carriers = new ConcurrentHashMap<>();
 
-    private record Drawn(CustomEntityDefinition def, float scale) {}
+    private static final class Drawn {
+        final CustomEntityDefinition def;
+        final float scale;
+        /** Read on every viewer's network thread when the carrier reaches them. */
+        volatile int variant;
+
+        Drawn(CustomEntityDefinition def, float scale, int variant) {
+            this.def = def;
+            this.scale = scale;
+            this.variant = variant;
+        }
+    }
+
+    /** Which fog of ours each player has, and how often each was held (an old safety timer must not end a new hold). */
+    private final Map<UUID, String> fogs = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> holds = new ConcurrentHashMap<>();
     private Plugin host;
     private Listener hook;
     private long animations, particles, swapped, effects;
@@ -74,12 +89,13 @@ public class HelWeaponsExtension implements Extension {
             event.register(def);
             defs.put(id, def);
         }
-        logger().info("Registered " + defs.size() + " custom entities (hel_weapons:slash_*, smear_*, pact_link_*, crescent*, gold_dust, bubble3d_*, orb3d_*, rift_tear*, void_bolt_*, ducky_aura, ducky_bolt_*, anchor3d_*, leek_*, chain3d_*, breakwater3d, leviathan3d, wind_cubes, pinwheel, kraken_*, maw_swirl, soul, eclipse_ring, ship_bell, lift_line, ground_wave, wave_ring*, maw_core, goo_heart, goo_arm_*, ride_bubble)");
+        logger().info("Registered " + defs.size() + " custom entities, " + ScytheEntities.ALL.size() + " of them the scythe's");
     }
 
     /** Input diagnostics (InputTap): off unless dataFolder/input-tap exists. */
     @Subscribe
     public void onJoin(SessionJoinEvent event) {
+        if (event.connection().javaUuid() != null) fogs.remove(event.connection().javaUuid());   // a new session has none
         try {
             if (event.connection() instanceof org.geysermc.geyser.session.GeyserSession gs) {
                 InputTap.install(gs, dataFolder(), msg -> logger().info(msg), this::leaveSeat);
@@ -145,7 +161,7 @@ public class HelWeaponsExtension implements Extension {
         if (msg == null) return;
         try {
             switch (msg) {
-                case FxMessage.Carrier c -> carriers.put(c.uuid(), new Drawn(defs.get(c.entity()), c.scale()));
+                case FxMessage.Carrier c -> carriers.put(c.uuid(), new Drawn(defs.get(c.entity()), c.scale(), c.variant()));
                 case FxMessage.CarrierEnd c -> carriers.remove(c.uuid());
                 case FxMessage.Animate a -> animate(a);
                 case FxMessage.Particle p -> particle(p);
@@ -154,6 +170,11 @@ public class HelWeaponsExtension implements Extension {
                 case FxMessage.Hurt h -> hurt(h);
                 case FxMessage.Shake s -> shake(s);
                 case FxMessage.Unsneak u -> unsneak(u);
+                case FxMessage.Variant v -> variant(v);
+                case FxMessage.Mark m -> mark(m);
+                case FxMessage.Hold h -> hold(h);
+                case FxMessage.Fog f -> fog(f);
+                case FxMessage.Fade f -> fade(f);
             }
         } catch (RuntimeException e) {   // a broken effect must never break the swing that fired it
             logger().error("Bedrock effect failed: " + msg + ": " + e);
@@ -209,6 +230,71 @@ public class HelWeaponsExtension implements Extension {
         s.setLockInput(org.geysermc.geyser.input.InputLocksFlag.SNEAK, lock);
         s.setLockInput(org.geysermc.geyser.input.InputLocksFlag.DISMOUNT, lock);
         s.updateInputLocks();
+    }
+
+    private void variant(FxMessage.Variant v) {
+        Drawn d = carriers.get(v.uuid());
+        if (d == null || d.variant == v.value()) return;
+        d.variant = v.value();
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            if (conn.javaUuid() == null) continue;
+            ((GeyserSession) conn).ensureInEventLoop(() -> {   // after its spawn, which runs there too
+                GeyserEntity e = conn.entities().byUuid(v.uuid());
+                if (e != null) e.override(GeyserEntityDataTypes.VARIANT, d.variant);
+            });
+        }
+    }
+
+    /** The mark is nobody else's: Geyser never writes it on a player. Sent like any other metadata. */
+    private void mark(FxMessage.Mark m) {
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            if (conn.javaUuid() == null) continue;
+            ((GeyserSession) conn).ensureInEventLoop(() -> {
+                GeyserEntity e = m.target().equals(conn.javaUuid()) ? conn.playerEntity() : conn.entities().byUuid(m.target());
+                if (!(e instanceof org.geysermc.geyser.entity.type.Entity entity)) return;
+                entity.getMetadata().put(org.cloudburstmc.protocol.bedrock.data.entity.EntityDataTypes.MARK_VARIANT, m.value());
+                entity.updateBedrockMetadata();
+            });
+        }
+    }
+
+    private void hold(FxMessage.Hold h) {
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            if (!h.target().equals(conn.javaUuid())) continue;
+            GeyserSession s = (GeyserSession) conn;
+            int turn = holds.merge(h.target(), 1, Integer::sum);
+            s.ensureInEventLoop(() -> {
+                lockFeet(s, h.on());
+                if (h.on()) s.scheduleInEventLoop(() -> {
+                    if (holds.getOrDefault(h.target(), 0) == turn) lockFeet(s, false);
+                }, (long) (h.seconds() * 1000), java.util.concurrent.TimeUnit.MILLISECONDS);
+            });
+        }
+    }
+
+    private static void lockFeet(GeyserSession s, boolean lock) {
+        s.setLockInput(org.geysermc.geyser.input.InputLocksFlag.LATERAL_MOVEMENT, lock);
+        s.setLockInput(org.geysermc.geyser.input.InputLocksFlag.JUMP, lock);
+        s.setLockInput(org.geysermc.geyser.input.InputLocksFlag.SNEAK, lock);
+        s.updateInputLocks();
+    }
+
+    private void fog(FxMessage.Fog f) {
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            if (!f.target().equals(conn.javaUuid())) continue;
+            String before = f.id().isEmpty() ? fogs.remove(f.target()) : fogs.put(f.target(), f.id());
+            if (f.id().equals(before)) continue;
+            if (before != null) conn.camera().removeFog(before);
+            if (!f.id().isEmpty()) conn.camera().sendFog(f.id());
+        }
+    }
+
+    private void fade(FxMessage.Fade f) {
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            if (!f.target().equals(conn.javaUuid())) continue;
+            conn.camera().sendCameraFade(org.geysermc.geyser.api.bedrock.camera.CameraFade.builder().color(new java.awt.Color(f.rgb()))
+                    .fadeInSeconds(f.in()).fadeHoldSeconds(f.hold()).fadeOutSeconds(f.out()).build());
+        }
     }
 
     /** Geyser's public camera API (GeyserConnection#camera, a CameraShakePacket under the hood). */
@@ -299,12 +385,13 @@ public class HelWeaponsExtension implements Extension {
     public void onSpawn(ServerSpawnEntityEvent event) {
         Drawn drawn = carriers.get(event.uuid());
         if (drawn == null) return;
-        CustomEntityDefinition def = drawn.def();
+        CustomEntityDefinition def = drawn.def;
         event.definition(def);
         event.preSpawnConsumer(entity -> {
             // Geyser shows text_display as a scale-0 armor stand: undo that, and keep the hitbox tiny so the slash
             // never catches attack clicks (the geometry's visible_bounds keep it from being culled)
-            entity.override(GeyserEntityDataTypes.SCALE, drawn.scale());
+            entity.override(GeyserEntityDataTypes.SCALE, drawn.scale);
+            if (drawn.variant != 0) entity.override(GeyserEntityDataTypes.VARIANT, drawn.variant);
             entity.override(GeyserEntityDataTypes.WIDTH, 0.1f);
             entity.override(GeyserEntityDataTypes.HEIGHT, 0.1f);
         });

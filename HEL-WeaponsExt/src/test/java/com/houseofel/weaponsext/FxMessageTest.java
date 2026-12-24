@@ -13,8 +13,8 @@ class FxMessageTest {
 
     @Test
     void carrier() {
-        assertEquals(new FxMessage.Carrier(id, "hel_weapons:slash_1e"),
-                FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:slash_1e")));
+        assertEquals(new FxMessage.Carrier(id, "hel_weapons:v2_slash_hit1_e"),
+                FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:v2_slash_hit1_e")));
         assertNull(FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel:slash_one_1")),
                 "only entities this extension registered");
         assertEquals(new FxMessage.CarrierEnd(id), FxMessage.parse(Map.of("type", "carrier_end", "uuid", id)));
@@ -22,10 +22,10 @@ class FxMessageTest {
 
     @Test
     void crescentCarriersAndScale() {
-        assertEquals(new FxMessage.Carrier(id, "hel_weapons:crescent_e", 0.5f),
-                FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:crescent_e", "scale", 0.5)));
-        assertEquals(new FxMessage.Carrier(id, "hel_weapons:crescent_fade", 1f),
-                FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:crescent_fade")));
+        assertEquals(new FxMessage.Carrier(id, "hel_weapons:v2_crescent_e", 0.5f, 0),
+                FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:v2_crescent_e", "scale", 0.5)));
+        assertEquals(new FxMessage.Carrier(id, "hel_weapons:v2_cres_dust_n", 1f, 0),
+                FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:v2_cres_dust_n")));
         assertEquals(1f, FxMessage.scale(Double.NaN));
         assertEquals(1f, FxMessage.scale(0.0));
         assertEquals(1f, FxMessage.scale(50));
@@ -41,7 +41,8 @@ class FxMessageTest {
             }
         }
         assertNull(FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:pact_link_7")));
-        assertEquals(118, FxMessage.ENTITIES.size(), "12 slash/smear + 12 Pact link + 6 crescent entities + gold dust + 6 Narashi 3D bubbles + 2 rift tears + 12 void bolts + ducky aura + 6 ducky bolts + 8 anchor poses + 2 leeks + 8 chains + dome + leviathan + wind cubes + pinwheel + 6 kraken + swirl + soul + eclipse ring + bell + lift line + ground wave + 2 wave rings + 20 goo + 2 more kraken + maw core");
+        assertEquals(98 + ScytheEntities.ALL.size(), FxMessage.ENTITIES.size(), "the shared ones + the scythe's");
+        assertEquals(69, ScytheEntities.ALL.size());
         assertEquals(FxMessage.ENTITIES.size(), new java.util.HashSet<>(FxMessage.ENTITIES).size());
     }
 
@@ -118,5 +119,17 @@ class FxMessageTest {
         assertNull(FxMessage.parse(Map.of("type", "explode")));
         assertNull(FxMessage.parse(Map.of("type", "particle", "world", id)));
         assertNull(FxMessage.parse(Map.of("type", "animate", "target", "not-a-uuid")));
+    }
+
+    @Test
+    void scytheOrders() {   // 1.0.57: chain and crescent numbers, the skill mark, hold, fog, flash
+        assertEquals(new FxMessage.Carrier(id, "hel_weapons:v2_hook_out_n", 1f, 450400),
+                FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:v2_hook_out_n", "variant", 450400)));
+        assertEquals(new FxMessage.Variant(id, 3450400), FxMessage.parse(Map.of("type", "variant", "uuid", id, "value", 3450400)));
+        assertEquals(new FxMessage.Mark(id, 18), FxMessage.parse(Map.of("type", "mark", "target", id, "value", 18)));
+        assertEquals(new FxMessage.Hold(id, true, 10f), FxMessage.parse(Map.of("type", "hold", "target", id, "on", true, "seconds", 999)), "never longer than 10 s");
+        assertEquals(new FxMessage.Fog(id, ""), FxMessage.parse(Map.of("type", "fog", "target", id, "id", "")));
+        assertEquals(new FxMessage.Fade(id, 0xFFF0FF, 0f, .05f, .1f), FxMessage.parse(Map.of("type", "fade", "target", id, "rgb", 0xFFF0FF, "in", 0f, "hold", .05f, "out", .1f)));
+        assertNull(FxMessage.parse(Map.of("type", "hold", "target", id)));
     }
 }
