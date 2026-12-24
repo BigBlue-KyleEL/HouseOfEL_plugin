@@ -3,7 +3,7 @@ package com.houseofel.weapons.engine;
 /**
  * ducky's All Might Chop slam, as a heavy overhead swing (Kyle 2026-12-14: "pull it back first ... some kind of weight
  * behind the slam"): rear back, hang, crash down straight ahead, bounce, rest. Pure: ticks in, angle out. The Bedrock
- * pack animates the same numbers (tools/weapons/port_spike_packs.py CHOP_SWING / CHOP_BACK / CHOP_DOWN).
+ * giant leek itself follows chop_path.txt (ChopPath); its moments are the same.
  */
 public final class ChopSwing {
     public static final int BACK = 10, HANG = 4, DOWN = 5, REST = 12, FADE = 5;

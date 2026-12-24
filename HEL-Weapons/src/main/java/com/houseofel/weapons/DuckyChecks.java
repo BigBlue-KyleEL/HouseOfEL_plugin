@@ -66,6 +66,75 @@ final class DuckyChecks {
         ctx.check(far.getHealth() == far.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue(), "the far one untouched");
     }
 
+    /**
+     * Return to 39 s Ago during the Chop (Kyle 2026-12-24, decision 6), with three test players at once: the killing hit comes in the
+     * stance, in the swing before the slam, and after the slam. He is himself again, nothing lands afterwards, and only a slam
+     * that has landed costs its cooldown.
+     */
+    static void chopReturn(NarashiTest.Ctx ctx, AllMightChop chop, ReturnTo39 back, WeaponRegistry weapons, WeaponItems items, ChopLook look) {
+        int[] kill = {20, 25 + 10, 25 + com.houseofel.weapons.engine.ChopSwing.IMPACT + 4};
+        String[] when = {"in the stance", "in the swing before the slam", "after the slam"};
+        for (int i = 0; i < 3; i++) {
+            org.bukkit.entity.Player p = org.bukkit.Bukkit.getPlayerExact("HelTest" + (i + 1));
+            if (p == null) {
+                ctx.fail("needs the test players: /heltest spawn 3 (dev only)");
+                return;
+            }
+            boolean landed = i == 2;
+            String w = when[i];
+            int at = kill[i], used = back.usedToday(p);
+            var def = weapons.get(HELWeapons.DUCKY_LEEK).orElseThrow();
+            var stack = items.create(def, def.form(DuckyLeek.AURA).orElseThrow());
+            var held = p.getInventory().getItemInMainHand().clone();
+            var speed = p.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED);
+            var jump = p.getAttribute(org.bukkit.attribute.Attribute.JUMP_STRENGTH);
+            p.getInventory().setItemInMainHand(stack);
+            p.setGameMode(org.bukkit.GameMode.SURVIVAL);
+            p.setInvulnerable(false);                         // the test players are, as they come
+            p.setHealth(20);
+            back.setUsed(p, 0);
+            org.bukkit.Location home = p.getLocation(), there = home.clone().add(6, 0, 0);
+            double[] was = new double[3];
+            org.bukkit.entity.LivingEntity[] husk = new org.bukkit.entity.LivingEntity[1];
+            ctx.later(45, () -> {                             // he has been here for two seconds: a place to return to
+                p.teleport(there);
+                was[0] = speed.getValue();
+                was[1] = jump.getValue();
+                ctx.check(chop.begin(p, 25) && speed.getValue() == 0 && jump.getValue() == 0, w + ": he is in it, rooted");
+                org.bukkit.util.Vector ahead = there.getDirection().setY(0).normalize().multiply(3);
+                husk[0] = (org.bukkit.entity.LivingEntity) there.getWorld().spawnEntity(there.clone().add(ahead), org.bukkit.entity.EntityType.HUSK);
+                husk[0].setAI(false);
+                husk[0].setSilent(true);
+                husk[0].setPersistent(false);
+            });
+            ctx.later(55, () -> p.damage(6));
+            ctx.later(45 + at, () -> {
+                was[2] = husk[0].getHealth();
+                ctx.check(landed ? was[2] < 20 && chop.cooling(p) : was[2] == 20 && chop.taken(p) >= 6, w + ": before the killing hit (husk " + was[2] + ")");
+                p.setNoDamageTicks(0);
+                p.damage(1000);
+                ctx.check(!p.isDead() && p.getLocation().distance(home) < 1, w + ": he returned");
+                ctx.check(!chop.in(p) && speed.getValue() == was[0] && jump.getValue() == was[1], w + ": out of the Chop, walks and jumps");
+                ctx.check(chop.cooling(p) == landed, w + (landed ? ": the slam that landed keeps its cooldown" : ": no cooldown spent"));
+            });
+            ctx.later(45 + at + 50, () -> {
+                ctx.check(husk[0].getHealth() == was[2], w + ": nothing lands afterwards");
+                ctx.check(!chop.in(p) && speed.getValue() == was[0], w + ": still free");
+                husk[0].remove();
+                back.setUsed(p, used);
+                p.setInvulnerable(true);
+                p.getInventory().setItemInMainHand(held);
+                p.setHealth(20);
+                p.teleport(home);
+            });
+        }
+        java.util.function.IntSupplier displays = () -> org.bukkit.Bukkit.getPlayerExact("HelTest1").getWorld().getEntitiesByClass(org.bukkit.entity.Display.class).size();
+        int[] before = new int[1];
+        ctx.later(44, () -> before[0] = displays.getAsInt());
+        ctx.later(88, () -> ctx.check(displays.getAsInt() > before[0], "while one of them slams: " + (displays.getAsInt() - before[0]) + " pieces are up"));
+        ctx.later(140, () -> ctx.check(look.count() == 0 && displays.getAsInt() <= before[0], "no piece of a giant leek left"));
+    }
+
     /** Concert: a note bullet on a note block plays it (handled); on stone it isn't. */
     static void concert(NarashiTest.Ctx ctx, Concert concert) {
         org.bukkit.block.Block nb = ctx.at.getBlock(), stone = ctx.at.clone().add(1, 0, 0).getBlock();

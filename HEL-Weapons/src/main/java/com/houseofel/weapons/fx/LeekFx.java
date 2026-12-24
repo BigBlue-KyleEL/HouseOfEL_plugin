@@ -74,7 +74,11 @@ public final class LeekFx {
 
     /** One effect that goes where {@code at} says, {@code ticks} long (0 = until it is ended). */
     public ScytheFx.Drawn follow(String name, Supplier<Location> at, Predicate<Player> who, int ticks, Player owner) {
-        ScytheFx.Drawn d = fx.draw(name, at.get(), ScytheFx.BODY, 0, who, ticks, owner);
+        return follow(name, at, who, ticks, owner, ScytheFx.BODY);
+    }
+
+    public ScytheFx.Drawn follow(String name, Supplier<Location> at, Predicate<Player> who, int ticks, Player owner, double scale) {
+        ScytheFx.Drawn d = fx.draw(name, at.get(), scale, 0, who, ticks, owner);
         following.add(new Following(d, at));
         return d;
     }

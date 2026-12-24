@@ -89,6 +89,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private NoteBullets noteBullets;
     private SonicSpeed sonicSpeed;
     private AllMightChop allMightChop;
+    private ChopLook chopLook;
+    /** What Java's effect pictures are called; null = the list is missing. */
+    private com.houseofel.weapons.engine.ScytheFrames javaFrames;
     private Kyuti kyuti;
     private KyutiWhirl kyutiWhirl;
     private KyutiPost kyutiPost;
@@ -287,14 +290,14 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         // [miriyoku hidden features end]
         // ducky's kit (Claude Duet 2026-12-11; docs/DUCKY-DUET-BUILD.md)
         var duc = cfg.getConfigurationSection("ducky");
-        com.houseofel.weapons.fx.DuckyFx duckyFx = new com.houseofel.weapons.fx.DuckyFx(this, platforms, bubbleFx, settings.viewRange);
+        com.houseofel.weapons.fx.DuckyFx duckyFx = new com.houseofel.weapons.fx.DuckyFx(platforms, bubbleFx, settings.viewRange);
         java.util.function.Function<Player, Boolean> leekForm = p -> items.held(p).filter(it -> it.weapon().id().equals(DUCKY_LEEK))
                 .map(it -> it.isForm(DuckyLeek.AURA)).orElse(null);
         leekPose = new LeekPose(this, leekForm, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF).contains(it.weapon().id())).isPresent(), channel);
         pm.registerEvents(leekPose, this);
         duckyLeek = new DuckyLeek(this, DuckyLeek.Settings.from(section(duc, "modes")), items, leekFx, leekPose, DUCKY_LEEK);
         duckyAura = new DuckyAura(this, duckyLeek, leekFx);
-        leekPlain = new LeekPlain(this, platforms, leekForm, settings.viewRange);
+        leekPlain = new LeekPlain(this, platforms, p -> ChopLook.rides(leekPose, p) ? null : leekForm.apply(p), settings.viewRange);
         WeaponCommand.leekShow = new LeekShow(this, items, duckyLeek);
         pm.registerEvents(duckyLeek, this);
         narashiTest.add("ducky-item", ctx -> DuckyChecks.item(ctx, weapons, items));
@@ -309,12 +312,16 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(sonicSpeed, this);
         WeaponCommand.leekShow.sonic(sonicLook, sonicSpeed.settings());
         narashiTest.add("sonic-speed", ctx -> DuckyChecks.molotov(ctx, sonicSpeed));
-        allMightChop = new AllMightChop(this, AllMightChop.Settings.from(section(duc, "chop")), duckyLeek, sweep, duckyFx,
-                platforms, settings.viewRange);
+        allMightChop = new AllMightChop(this, AllMightChop.Settings.from(section(duc, "chop")), duckyLeek, sweep,
+                chopLook = new ChopLook(this, leekFx, leekPose, settings.viewRange));
         pm.registerEvents(allMightChop, this);
+        chopLook.frames(javaFrames);
+        return39.before = allMightChop::cancel;
+        WeaponCommand.leekShow.chop(chopLook, allMightChop.settings().fixed());
         allMightChop.thump = this::thump;
         allMightChop.camera = (p, third) -> channel.send(p, ClientChannel.cameraBytes(third));
         narashiTest.add("chop", ctx -> DuckyChecks.chop(ctx, allMightChop));
+        narashiTest.addAlone("chop-return", ctx -> DuckyChecks.chopReturn(ctx, allMightChop, return39, weapons, items, chopLook));
         new LeekPearl(LeekPearl.Settings.from(section(duc, "leek-pearl")), duckyLeek);
         Concert concert = new Concert(duc == null || duc.getBoolean("concert.enabled", true));
         noteBullets.listen(concert);
@@ -619,6 +626,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 frames.add(leek);
             }
             leekFx.frames(frames);
+            javaFrames = frames;
             scytheFx.java(new com.houseofel.weapons.fx.ScytheDisplays(this, frames));
             scytheHand = new com.houseofel.weapons.fx.ScytheHand(platforms, frames, channel, settings.viewRange);
             thirdPerson.onItemShown(scytheHand::again);

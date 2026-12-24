@@ -155,7 +155,9 @@ public final class DuckyLeek implements Listener {
 
     /** The first 40 ticks of the film: the stave winds up round him, or the leek blows and goes dark. */
     void channelLook(Player p, boolean toAura) {
-        pose.play(p, toAura ? LeekClip.TO_AURA : LeekClip.TO_LEEK);
+        // in the Chop he keeps holding up the giant one until the switch ends it: his own beside it would be a second leek
+        LeekClip now = pose.playing(p);
+        if (now != LeekClip.CHOP_STANCE && now != LeekClip.CHOP_SWING) pose.play(p, toAura ? LeekClip.TO_AURA : LeekClip.TO_LEEK);
         drawn.put(p.getUniqueId(), fx.on(p, toAura ? "leek_up1" : "leek_down1", false));
     }
 

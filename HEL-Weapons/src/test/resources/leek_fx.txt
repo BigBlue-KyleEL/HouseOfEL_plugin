@@ -1,3 +1,4 @@
+leek_after 30
 leek_aura -
 leek_barrier 14
 leek_bars 39
@@ -17,7 +18,12 @@ leek_down1 40
 leek_down1_me 40
 leek_down2 18
 leek_down2_me 18
+leek_fed1 136
+leek_fed2 136
+leek_fed3 136
 leek_flip 12
+leek_giant 136
+leek_hit 7
 leek_hop1_l 12
 leek_hop1_r 12
 leek_hop2_l 12
@@ -31,8 +37,15 @@ leek_parasol 39
 leek_pop 9
 leek_pop_g 9
 leek_pulse 39
+leek_rider 117
 leek_rush 12
 leek_skid 20
+leek_slam 22
+leek_slam_me 22
+leek_stage 78
+leek_stage2 19
+leek_stage2_me 19
+leek_stage_me 78
 leek_step 10
 leek_tail 12
 leek_tap_a 4

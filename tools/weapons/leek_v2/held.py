@@ -302,6 +302,29 @@ def body(c, up):
     return a
 
 
+def layer(c, rest):
+    """A hit in the Chop's stance, on top of the stance's own clip: how far each bone is from `rest` (the stance at tick 20, where the
+    clip was made). Added angles, so it plays under a controller of its own (BedrockFx.tpLayer); back to nothing at the end."""
+    near0, bones = [local(w, PARENT) for w in c.body], {}
+    home = local(rest, PARENT)
+    for b in BODY:
+        pv = np.array(PIVOT[b], float)
+        r0 = near(euler(home[b][0]), np.zeros(3))
+        prev, rk, pk = r0, [], []
+        for t, x in enumerate(near0):
+            w = min(1, (c.n - t) / 3)
+            prev = near(euler(x[b][0]), prev)
+            rk.append((t, (prev - r0) * w))
+            pk.append((t, ((x[b][0] @ pv + x[b][1]) - (home[b][0] @ pv + home[b][1])) * w))
+        o = {}
+        for ch, keys, tl, sg, d in (('rotation', rk, .4, (-1, -1, 1), 1), ('position', pk, .03, (-1, 1, 1), 2)):
+            if max(np.abs(v).max() for _, v in keys) > tl:
+                o[ch] = {tkey(t): [f'v.is_first_person ? 0 : {num(r3(k * a, d))}' for k, a in zip(v, sg)] for t, v in thin(keys, tl)}
+        if o:
+            bones[b] = o
+    return {'loop': False, 'animation_length': r3(c.n / 20, 4), 'bones': bones}
+
+
 def timeline(i):
     """The same two public player variables the scythe uses (nobody but a spear needs them)."""
     if not i:
@@ -378,12 +401,12 @@ def logic(base):
         *[f'v.f{i} = v.m == 0 ? {base} : (v.m == 1 ? v.t >= {UPAT.get(p, FLASH)} : v.t < {DOWNAT.get(p, FLASH)});' for i, p in enumerate(('roots', 'leaf0', 'leaf1', 'leaf2', 'leaf3', 'leaf4', 'halo'))],
         f'v.fl = (v.m > 0 && v.t >= {FLASH - .4} && v.t < {FLASH + 1.4}) ? (v.t < {FLASH + .7} ? 1 : 2) : 0;',
         # his own leek is away while he holds the giant one
-        f"v.gi = v.fp ? 0 : (v.sk == {I['chop_swing']} ? v.t < {num(CHOP_BACK)} : (v.sk >= {I['chop_stance']} && v.sk <= {I['chop_hurt_3']}));",
+        f"v.gi = (v.sk == {I['chop_swing']} ? v.t < {num(CHOP_BACK)} : (v.sk >= {I['chop_stance']} && v.sk <= {I['chop_hurt_3']}));",
         f'v.z = math.mod(math.floor(v.now * 40 / 3) * 7, {BOLTS + 3});',
         # the hologram: how big, and whether it is there this very moment
         f"v.hs = v.m == 1 ? {curve('v.t', [FLASH, FLASH + 2, FLASH + 5], [3.2, 2.2, 1.5])} : (v.m == 2 ? {curve('v.t', [26, 37], [1.5, 1.02])} : 1.5);",
         f"v.hv = !v.fp && !v.gi && (v.m == 0 ? {base} : (v.m == 1 ? v.t >= {FLASH} && (v.t >= {FLASH + 9} || math.mod(math.floor(v.t * 1.7), 3) != 1) : v.t < 37 && (v.t < 20 || math.mod(math.floor(v.t * 1.3), 3) != 1)));",
-        f"v.on = v.fp ? 3 : {table('v.sk', here)};",
+        f"v.on = v.fp ? (v.gi ? 0 : 3) : {table('v.sk', here)};",
     ]
 
 
@@ -526,7 +549,7 @@ def build(out):
     p = 'animations/hel_weapons_tp.animation.json'
     d = json.loads(out[p]) if p in out else {'format_version': '1.8.0', 'animations': {}}
     for n, c in OUT.items():
-        d['animations'][TP + n] = body(c, False)
+        d['animations'][TP + n] = layer(c, OUT['chop_stance'].body[20]) if n.startswith('chop_hurt') else body(c, False)
         if n in UP:
             up = d['animations'][TP + n + '_up'] = body(c, True)
             if not c.loop:                                        # he starts to walk in the middle of it: the same clip goes on without legs

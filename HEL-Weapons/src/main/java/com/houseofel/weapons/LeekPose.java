@@ -92,6 +92,12 @@ public final class LeekPose implements Listener {
         channel.leek(p, "", 0);
     }
 
+    /** A clip on top of the one that plays (a hit in the Chop's stance); null = none any more. */
+    public void layer(Player p, LeekClip clip) {
+        channel.leek(p, clip == null ? "+" : "+" + clip.clip(), 0);
+        if (clip != null && !flat(p)) BedrockFx.tpLayer(p, "ducky_" + clip.clip());    // Bedrock's ends by itself, in less than a second
+    }
+
     /** His leek has just become the other one: Bedrock makes a new item of it, which has to hear where the clip is. */
     public void itemChanged(Player p) {
         On o = on.get(p.getUniqueId());

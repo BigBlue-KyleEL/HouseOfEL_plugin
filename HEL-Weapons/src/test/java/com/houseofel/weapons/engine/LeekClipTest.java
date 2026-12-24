@@ -51,6 +51,15 @@ class LeekClipTest {
                         assertTrue(f.look(name, ScytheSkill.rig(1 + n, -30, 20), t, t, false).frame() >= 0, name + n + " tick " + t);
                 continue;
             }
+            if (name.equals("leek_giant") || name.equals("leek_rider") || name.startsWith("leek_fed")) {   // ChopLook picks these itself
+                int of = name.equals("leek_giant") ? ChopSwing.END : ChopPath.LANDED;
+                if (name.startsWith("leek_fed")) for (int t = 0; t < 10; t++) assertNotNull(f.of(name).frames().get("r" + t));
+                else {
+                    for (int t = 0; t < ChopPath.STANCE; t += 2) assertNotNull(f.of(name).frames().get("s" + t), name + t);
+                    for (int t = 0; t < of; t++) assertNotNull(f.of(name).frames().get("w" + t), name + t);
+                }
+                continue;
+            }
             assertEquals(life, f.of(name).byTick().lastKey() + 1, name);
             for (int t = 0; t < life; t++) assertTrue(f.look(name, 0, t, t, false).frame() >= 0, name + " tick " + t);
         }

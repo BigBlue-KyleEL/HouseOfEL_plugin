@@ -74,6 +74,35 @@ public final class LeekShow {
         });
     }
 
+    /** Skill 5: held to the end with three hits, let go early, cut off in the stance. Nothing lands, no cooldown. */
+    void chop(ChopLook look, boolean fixed) {
+        add("chop", DuckyLeek.AURA, 150, p -> chop(p, look, fixed, 78, 14, 30, 46));
+        add("chop-early", DuckyLeek.AURA, 100, p -> chop(p, look, fixed, 25));
+        add("chop-cut", DuckyLeek.AURA, 80, p -> {
+            ChopLook.Show s = look.start(p, fixed);
+            for (int t = 1; t < 50; t++) {
+                int i = t;
+                later(t, p, () -> s.stance(i / 78.0));
+            }
+            Bukkit.getScheduler().runTaskLater(plugin, () -> s.end(true), 50);
+        });
+    }
+
+    private void chop(Player p, ChopLook look, boolean fixed, int held, int... hits) {
+        ChopLook.Show s = look.start(p, fixed);
+        for (int t = 1; t <= held; t++) {
+            int i = t;
+            later(t, p, () -> s.stance(i / 78.0));
+        }
+        for (int h : hits) later(h, p, s::hurt);
+        later(held + 1, p, () -> s.swing(p.getLocation().getYaw()));
+        for (int t = 1; t <= 42; t++) {
+            int i = t;
+            later(held + 1 + t, p, () -> s.swing(i, 1));
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> s.end(false), held + 45);
+    }
+
     /** How high a jump is, tick by tick. */
     private static final double[] JUMP = {0, .42, .753, 1.001, 1.166, 1.249, 1.252, 1.177, 1.024, .797, .495, .121};
 

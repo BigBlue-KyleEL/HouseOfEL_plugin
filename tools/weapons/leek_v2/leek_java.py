@@ -54,6 +54,11 @@ def moments(name, life):
         return [(f'n{n}t{t}', (1 + n) * 1000000 + 450 * 1000 + 16, t + .5) for n in range(6) for t in range((5, 8, 12)[n % 3])]
     if name == 'leek_rush':
         return [(f'l{l}t{t}', l * 1000000 + 450 * 1000, t + .5) for l in (1, 2) for t in range(12)]
+    if name in ('leek_giant', 'leek_rider'):                     # standing still in every pose; engine/ChopPath moves them
+        return [(f's{t}', 20000000 + 450 * 1000, t + .5) for t in range(0, 78, 2)] + \
+            [(f'w{t}', 21000000 + 450 * 1000, t + .5) for t in range(36 if name == 'leek_giant' else 39)]
+    if name.startswith('leek_fed'):                               # up the leek, then the plugin turns them round it
+        return [(f'r{t}', 20000000 + 450 * 1000, t + .5) for t in range(10)]
     return [(f't{t}', 0, t + (.5 if life > 1 else 0)) for t in range(int(np.ceil(life)))]
 
 

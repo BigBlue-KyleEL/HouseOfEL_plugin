@@ -1324,56 +1324,6 @@ def cutout_effect_entities(bedrock: dict[str, bytes]):
         bedrock[path] = dumps(d)
 
 
-# ducky round 2 (Kyle 2026-12-14): Aura Mode's aura and electric bolts in the standard style (make_ducky_fx.py).
-def ducky3d_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
-    import make_ducky_fx as dfx
-    import make_void_fx as vf
-    bedrock["textures/entity/hel_weapons/ducky/aura.png"] = dfx.png(dfx.aura_texture())
-    bedrock["models/entity/hel_weapons/ducky/aura.geo.json"] = dumps(dfx.aura_geometry("geometry.hel_weapons.ducky_aura"))
-    bedrock["animations/hel_weapons_ducky_aura.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
-        "animation.hel_weapons.ducky_aura": dfx.aura_animation()}})
-    bedrock["render_controllers/hel_weapons_ducky_aura.render_controllers.json"] = dumps({"format_version": "1.8.0",
-        "render_controllers": {"controller.render.hel_weapons.ducky_aura": {
-            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"],
-            "ignore_lighting": True}}})
-    bedrock["entity/hel_weapons/ducky_aura.entity.json"] = dumps({"format_version": "1.10.0", "minecraft:client_entity": {
-        "description": {"identifier": "hel_weapons:ducky_aura", "materials": {"default": "entity_alphatest"},
-                        "textures": {"default": "textures/entity/hel_weapons/ducky/aura"},
-                        "geometry": {"default": "geometry.hel_weapons.ducky_aura"},
-                        "animations": {"spin": "animation.hel_weapons.ducky_aura"}, "scripts": {"animate": ["spin"]},
-                        "render_controllers": ["controller.render.hel_weapons.ducky_aura"]}}})
-    java["assets/hel_weapons/textures/item/fx/ducky_aura.png"] = dfx.png(dfx.aura_texture())
-    java["assets/hel_weapons/models/item/fx/ducky_aura.json"] = dumps(
-        {"textures": {"a": "hel_weapons:item/fx/ducky_aura", "particle": "hel_weapons:item/fx/ducky_aura"},
-         "elements": dfx.aura_java_elements()})
-    java["assets/hel_weapons/items/fx/ducky_aura.json"] = dumps(
-        {"model": {"type": "minecraft:model", "model": "hel_weapons:item/fx/ducky_aura"}})
-    # bolts: the void bolt shapes (their geometry is already in the pack) with teal textures; 2 ticks a crumble stage
-    rc = "controller.render.hel_weapons.ducky_bolt"
-    bedrock["render_controllers/hel_weapons_ducky_bolt.render_controllers.json"] = dumps({"format_version": "1.8.0",
-        "render_controllers": {rc: {
-            "arrays": {"textures": {"Array.stages": [f"Texture.{st}" for st in vf.STAGES]}},
-            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
-            "textures": ["Array.stages[math.min(3, math.floor(q.life_time * 10))]"], "ignore_lighting": True}}})
-    for st in vf.STAGES:
-        im = dfx.png(dfx.bolt_texture(st))
-        bedrock[f"textures/entity/hel_weapons/ducky/bolt_{st}.png"] = im
-        java[f"assets/hel_weapons/textures/item/fx/ducky_bolt_{st}.png"] = im
-    for v in range(vf.BOLT_VARIANTS):
-        bedrock[f"entity/hel_weapons/ducky_bolt_{v}.entity.json"] = dumps({"format_version": "1.10.0",
-            "minecraft:client_entity": {"description": {
-                "identifier": f"hel_weapons:ducky_bolt_{v}", "materials": {"default": "entity_alphatest"},
-                "textures": {st: f"textures/entity/hel_weapons/ducky/bolt_{st}" for st in vf.STAGES},
-                "geometry": {"default": f"geometry.hel_weapons.void_bolt_{v}"}, "render_controllers": [rc]}}})
-        for st in vf.STAGES:
-            name = f"ducky_bolt_{v}_{st}"
-            tex = f"hel_weapons:item/fx/ducky_bolt_{st}"
-            java[f"assets/hel_weapons/models/item/fx/{name}.json"] = dumps(
-                {"textures": {"s": tex, "particle": tex}, "elements": vf.bolt_java_elements(v)})
-            java[f"assets/hel_weapons/items/fx/{name}.json"] = dumps(
-                {"model": {"type": "minecraft:model", "model": f"hel_weapons:item/fx/{name}"}})
-
-
 # ducky's Electric Angel's Blessing (pack 1.0.27, Claude Duet 2026-12-11). PLACEHOLDER leek art (make_leek_fx.py) until a
 # real model exists: a 16 x 16 icon on Bedrock and Java (Leek Mode / Aura Mode), the Note Bullet sprite (Bedrock
 # particle hel_weapons:note, moving like the bubbles, size = variable.size), the All Might Chop shockwave ring
@@ -1406,17 +1356,6 @@ def ducky_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
         "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz",
             "uv": {"texture_width": 8, "texture_height": 8, "uv": [0, 0], "uv_size": [8, 8]}}})
     step = "math.floor(v.particle_age/v.particle_lifetime*3)/3"
-    bedrock["particles/hel_weapons/chop_ring.particle.json"] = _bb_particle("chop_ring", "textures/particle/hel_weapons_pix", {
-        "minecraft:emitter_rate_instant": {"num_particles": "math.clamp(variable.r * 10, 36, 96)"},
-        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
-        "minecraft:emitter_shape_disc": {"radius": 0.4, "plane_normal": [0, 1, 0], "surface_only": True, "direction": "outwards"},
-        "minecraft:particle_lifetime_expression": {"max_lifetime": 0.35},
-        "minecraft:particle_initial_speed": "variable.r / 0.35",
-        "minecraft:particle_motion_dynamic": {},
-        "minecraft:particle_appearance_billboard": {"size": [f"(0.1+variable.r*0.016)*(1-{step}*0.5)", f"(0.1+variable.r*0.016)*(1-{step}*0.5)"], "facing_camera_mode": "rotate_xyz",
-            "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
-        "minecraft:particle_appearance_tinting": {"color": {"interpolant": step, "gradient": {
-            "0.0": [0.98, 1, 1, 1], "0.34": [0.53, 0.93, 0.89, 1], "0.67": [0.22, 0.77, 0.73, 1], "1.0": [0.07, 0.47, 0.47, 1]}}}})
     # round 2 (Kyle 2026-12-14: the Aura Mode leek "looks bland, just a white border"): an animated Aura leek on Java
     # (electric pixels crawl round it, sparkles, glowing leaves); Bedrock's icon is its first frame
     import make_ducky_fx as dfx
@@ -1574,48 +1513,6 @@ def hadal3d_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
     entity("breakwater3d", "geometry.hel_weapons.breakwater3d", frames, {"dome": {"scale": [f"2 * {up}", f"0.1 + 1.9 * {up}", f"2 * {up}"]}}, "breakwater")
     entity("leviathan3d", "geometry.hel_weapons.leviathan3d", "textures/entity/hel_weapons/hadal/leviathan",
            {"body": {"rotation": [0, "q.life_time * 40", 0], "position": [0, "3 + 1.5 * math.sin(q.life_time * 70)", 0], "scale": f"2 * {up}"}})
-
-
-def leek_giant_fx(bedrock: dict[str, bytes]):
-    """ducky's All Might Chop for Bedrock viewers (Java sees the item display HEL-Weapons drives, the same timing:
-    engine/ChopSwing). leek_rise grows upright over the stance; leek_slam rears back, hangs, crashes down forward, bounces."""
-    import make_leek_fx as art
-    import make_ducky_fx as dfx
-    im = dfx.aura_leek_frames()[0]
-    bedrock["textures/entity/hel_weapons/ducky/leek.png"] = art.png(im)
-    # the sprite's diagonal turned upright (-45: +45 lay flat on Kyle's tablet, 2026-12-15), bulb end at the entity's origin, 1.5 px thick
-    half = 16 * math.sqrt(2) / 2
-    uv = {"uv": [0, 0], "uv_size": [16, 16]}
-    bedrock["models/entity/hel_weapons/ducky/leek.geo.json"] = dumps({"format_version": "1.12.0", "minecraft:geometry": [{
-        "description": {"identifier": "geometry.hel_weapons.ducky_leek", "texture_width": 16, "texture_height": 16,
-                        "visible_bounds_width": 20, "visible_bounds_height": 20, "visible_bounds_offset": [0, 4, 0]},
-        "bones": [{"name": "leek", "pivot": [0, 0, 0]},
-                  {"name": "blade", "parent": "leek", "pivot": [0, half - 2, 0],
-                   "rotation": [0, 0, -45], "cubes": [
-                      {"origin": [-8, half - 10, z], "size": [16, 16, 0], "uv": {"north": uv, "south": {"uv": [16, 0], "uv_size": [-16, 16]}}}
-                      for z in (-0.75, -0.25, 0.25, 0.75)]}]}]})
-    t = "q.life_time * 20"
-    back, hold, down, rest = CHOP_SWING
-    k = lambda a, b: f"math.clamp(({t} - {a}) / {b - a}, 0, 1)"
-    ang = (f"{-CHOP_BACK} * math.sin(90 * {k(0, back)}) + {CHOP_BACK + CHOP_DOWN} * math.pow({k(back + hold, back + hold + down)}, 3)"
-           f" - 9 * math.sin(180 * {k(back + hold + down, back + hold + down + 6)})")
-    anims = {"rise": {"leek": {"scale": f"2 + 4 * math.min(1, q.life_time / 3.9)"}},
-             # Bedrock: positive x rotation tips the top forward (+y -> -z)
-             "slam": {"leek": {"rotation": [ang, 0, 0], "scale": f"1 - {k(back + hold + down + rest, back + hold + down + rest + 5)}"}}}
-    bedrock["animations/hel_weapons_ducky_leek.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
-        f"animation.hel_weapons.leek_{n}": {"loop": True, "bones": b} for n, b in anims.items()}})
-    for n in anims:
-        bedrock[f"entity/hel_weapons/leek_{n}.entity.json"] = dumps({"format_version": "1.10.0", "minecraft:client_entity": {
-            "description": {"identifier": f"hel_weapons:leek_{n}", "materials": {"default": "entity_alphatest"},
-                            "textures": {"default": "textures/entity/hel_weapons/ducky/leek"},
-                            "geometry": {"default": "geometry.hel_weapons.ducky_leek"},
-                            "animations": {"move": f"animation.hel_weapons.leek_{n}"}, "scripts": {"animate": ["move"]},
-                            "render_controllers": ["controller.render.hel_weapons.solid"]}}})
-
-
-# Must match engine/ChopSwing.java: ticks to rear back, hang, crash down, rest; degrees back and down.
-CHOP_SWING = (10, 4, 5, 12)
-CHOP_BACK, CHOP_DOWN = 42, 88
 
 
 def hadal_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
@@ -2481,6 +2378,8 @@ def leek_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
     for module in ("HEL-Weapons", "HEL-WeaponsExt"):
         f = root / module / "src" / "test" / "resources" / "leek_fx.txt"
         f.write_text("".join(f"{n} {'-' if t is None else format(t, 'g')}\n" for n, t in sorted(made["life"].items())), encoding="utf-8", newline="\n")
+    f = root / "HEL-Weapons" / "src" / "main" / "resources" / "chop_path.txt"
+    f.write_text(made["path"], encoding="utf-8", newline="\n")
     f = root / "HEL-Weapons" / "src" / "test" / "resources" / "leek_clips.txt"
     f.write_text("".join(" ".join(map(str, c)) + "\n" for c in made["clips"]), encoding="utf-8", newline="\n")
 
@@ -2518,9 +2417,7 @@ def main(argv=None):
     void_fx(bedrock, java)
     rift_fx(bedrock)
     ducky_fx(bedrock, java)
-    ducky3d_fx(bedrock, java)
     hadal_fx(bedrock, java)
-    leek_giant_fx(bedrock)
     cutout_effect_entities(bedrock)
     kyuti_fx(bedrock, java)
     kyuti_hud(bedrock)

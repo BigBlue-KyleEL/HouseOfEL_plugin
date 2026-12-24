@@ -11,7 +11,9 @@ final class LeekEntities {
             "leek_note", "leek_tap_a", "leek_tap_b", "leek_pop", "leek_pop_g", "leek_pulse", "leek_bars_in", "leek_bars", "leek_bars_off", "leek_chord",
             "leek_lift", "leek_land", "leek_parasol", "leek_dig", "leek_crush", "leek_skid",
             "leek_boom1", "leek_boom1_me", "leek_boom2", "leek_boom2_me", "leek_boom3", "leek_boom3_me", "leek_step", "leek_barrier", "leek_brake",
-            "leek_hop1_r", "leek_hop1_l", "leek_hop2_r", "leek_hop2_l", "leek_hop3_r", "leek_hop3_l", "leek_flip", "leek_tail", "leek_rush").map(s -> "hel_weapons:v2_" + s).toList();
+            "leek_hop1_r", "leek_hop1_l", "leek_hop2_r", "leek_hop2_l", "leek_hop3_r", "leek_hop3_l", "leek_flip", "leek_tail", "leek_rush",
+            "leek_giant", "leek_rider", "leek_fed1", "leek_fed2", "leek_fed3", "leek_hit",
+            "leek_stage", "leek_stage_me", "leek_stage2", "leek_stage2_me", "leek_slam", "leek_slam_me", "leek_after").map(s -> "hel_weapons:v2_" + s).toList();
 
     private LeekEntities() {
     }

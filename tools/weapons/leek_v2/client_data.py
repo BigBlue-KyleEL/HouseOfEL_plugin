@@ -62,7 +62,20 @@ def body_clip(c, up):
         for ch, v in list(bones[n].items()):                      # nothing moves: one key
             if len({tuple(q) for q in v.values()}) == 1:
                 bones[n][ch] = {'0.000': next(iter(v.values()))}
-    return {'loop': c.loop, 'animation_length': round(c.n / 20, 3), 'bones': bones}
+    # held at its end, so that the next clip blends in from there and not from arms that hang down
+    return {'loop': True if c.loop else 'hold_on_last_frame', 'animation_length': round(c.n / 20, 3), 'bones': bones}
+
+
+def layer_clip(c, rest):
+    """A hit in the Chop's stance, to be added to it (LeekV2.Added): the difference to the stance at tick 20, where the clip was made."""
+    class Two:
+        body = [rest, *c.body]
+    bones = {}
+    for n, (p, r) in body_rows(Two, False).items():
+        w = np.clip((c.n - np.arange(c.n + 1)) / 3, 0, 1)[:, None]
+        key = lambda v, d: {f'{i / 20:.3f}': [round(float(x) + 0., d) for x in q] for i, q in enumerate(v)}
+        bones[n] = {'rotation': key((r[1:] - r[0]) * w, 2), 'position': key((p[1:] - p[0]) * w, 3)}
+    return {'loop': False, 'animation_length': round(c.n / 20, 3), 'bones': bones}
 
 
 def quat(R):
@@ -194,7 +207,7 @@ def main(root):
     base = Path(root) / 'fabric/src/client/resources/assets/houseofel'
     clips = {}
     for c in outside().values():
-        clips[f'ducky_{c.name}'] = body_clip(c, False)
+        clips[f'ducky_{c.name}'] = layer_clip(c, outside()['chop_stance'].body[20]) if c.name.startswith('chop_hurt') else body_clip(c, False)
         if c.name in UP:
             clips[f'ducky_{c.name}_up'] = body_clip(c, True)
     f = base / 'player_animations/ducky_leek.json'

@@ -56,6 +56,8 @@ public final class ReturnTo39 implements Listener {
     private final DuckyFx fx;
     private final Map<UUID, Deque<Snap>> history = new HashMap<>();
     private long returns;
+    /** Ends the skill he is in, before he is put back; set by HELWeapons. */
+    java.util.function.Consumer<Player> before = p -> { };
 
     public ReturnTo39(Plugin plugin, Settings settings, DuckyLeek leek, DuckyFx fx) {
         this.plugin = plugin;
@@ -97,6 +99,7 @@ public final class ReturnTo39 implements Listener {
             return;
         }
         event.setCancelled(true);
+        before.accept(p);
         Location from = p.getLocation();
         setUsed(p, used + 1);
         var max = p.getAttribute(Attribute.MAX_HEALTH);
@@ -146,7 +149,7 @@ public final class ReturnTo39 implements Listener {
                 || p.getInventory().getItemInOffHand().getType() == Material.TOTEM_OF_UNDYING;
     }
 
-    private int usedToday(Player p) {
+    int usedToday(Player p) {
         var pdc = p.getPersistentDataContainer();
         String today = LocalDate.now().toString();
         if (!today.equals(pdc.get(DAY, PersistentDataType.STRING))) return 0;
@@ -154,7 +157,7 @@ public final class ReturnTo39 implements Listener {
         return u == null ? 0 : u;
     }
 
-    private void setUsed(Player p, int used) {
+    void setUsed(Player p, int used) {
         var pdc = p.getPersistentDataContainer();
         pdc.set(DAY, PersistentDataType.STRING, LocalDate.now().toString());
         pdc.set(USED, PersistentDataType.INTEGER, used);

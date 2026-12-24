@@ -37,6 +37,7 @@ PIVOT = {'root': (0, 0, 0), 'waist': (0, 12, 0), 'body': (0, 24, 0), 'head': (0,
 LEEK = {'leek': ('leek', 'roots', 'leaf0', 'leaf1', 'leaf2', 'leaf3', 'leaf4', 'tag'), 'aura': ('leek', 'roots', 'leaf0', 'leaf1', 'leaf2', 'leaf3', 'leaf4', 'halo')}
 MODS = (s1, s2, s3, s4, s5)
 HEAD_TOP = np.array([0, 33.4, 0])
+s5.HITS[:] = []                                                   # the hits of film 5: in the game they come when they come
 
 
 def inv(a):
@@ -132,7 +133,27 @@ def outside():
         for k, (fn, form, qf, lp) in m.CL.items():
             o[k] = Clip(k, form, bool(lp), pose.solve(fn(), form=form, loop=bool(lp), Q=qf() if qf else None))
     o.update(sinking())
+    riding(o)
     return o
+
+
+def riding(o):
+    """During the Chop Quaver rides the giant leek's tip (fx_chop.py draws him there), is thrown off at the impact and lands on
+    ducky's head on tick 39. The .bbmodel files, made without the giant leek, have him circling all the time."""
+    for k in ('chop_stance', 'chop_hurt_1', 'chop_hurt_2', 'chop_hurt_3'):
+        o[k].on = [None] * (o[k].n + 1)
+    c, F, mq = o['chop_swing'], s5.G()['F'], art.get('angel')
+    end = c.quaver_at_base(0)['quaver'][1]                          # where he flies when ducky just stands there
+    for t in range(c.n + 1):
+        q = pose.at(F, s5.ST + t)[2]
+        u = min(1, max(0, (t - 49) / (c.n - 49)))
+        e = u * u * (3 - 2 * u)
+        P = q['P'] * (1 - e) + end * e + [0, 5 * np.sin(np.pi * u), 0]
+        W = inv(c.world[t]['root'])
+        Q = mq.world(pose.quaver_local(q), (np.eye(3), np.zeros(3)))
+        C = mul(W, (q['R'], P))
+        c.quav[t] = {b: (C[0] @ R * BIG, C[0] @ x * BIG + C[1]) for b, (R, x) in Q.items()}
+        c.on[t], c.size[t] = 'root' if t >= 39 else None, 1.
 
 
 def sinking():
