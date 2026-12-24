@@ -96,6 +96,7 @@ final class ScytheChecks {
         l.setYaw(0);
         l.setPitch(0);
         p.setGameMode(GameMode.SURVIVAL);
+        p.setInvulnerable(false);                            // the test players come invulnerable
         p.teleport(l);
         p.getInventory().clear();
         p.getInventory().setHeldItemSlot(0);
@@ -208,8 +209,12 @@ final class ScytheChecks {
         ctx.later(53, () -> ctx.check(!body.busy(p), "tick 53: she can act"));
         ctx.later(100, () -> {
             clean(ctx, p);
-            LivingEntity mob2 = target(ctx, 3, 3);
-            firstHurt(mob2, 40, t -> ctx.check(t == exhale.settings().plantTicks(), "Exhale goes off on tick " + exhale.settings().plantTicks() + " (" + t + ")"));
+            Location here = p.getLocation().subtract(ctx.at);    // she has been pushed about by now
+            LivingEntity mob2 = target(ctx, here.getX() + 2, here.getZ() + 2);
+            double[] far = new double[1];
+            ctx.later(14, () -> far[0] = mob2.getLocation().distance(p.getLocation()));
+            firstHurt(mob2, 40, t -> ctx.check(t == exhale.settings().plantTicks(), "Exhale goes off on tick " + exhale.settings().plantTicks()
+                    + " (" + t + "; he stands " + Math.round(far[0] * 10) / 10.0 + " away of " + exhale.settings().radius() + ")"));
             ctx.check(forms.switchHeld(p, "normal", "test"), "Exhale starts");
             ctx.check(rules(p, "normal") && looks(p, "eclipse"), "rules: Normal at once, look: still Eclipse");
             ctx.check(still.held(p) && !still.immune(p), "held, but not protected");

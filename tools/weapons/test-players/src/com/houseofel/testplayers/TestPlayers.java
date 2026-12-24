@@ -157,6 +157,11 @@ public final class TestPlayers extends JavaPlugin implements Listener {
             Method loaded = p.connection.getClass().getDeclaredMethod("markClientLoaded");
             loaded.setAccessible(true);
             loaded.invoke(p.connection);
+            // the world's zero point is inside solid rock: they suffocated there and the checks then ran on the dead
+            Player b = p.getBukkitEntity();
+            b.setInvulnerable(true);
+            org.bukkit.World w = b.getWorld();
+            b.teleport(new org.bukkit.Location(w, i * 3 + 0.5, w.getHighestBlockYAt(i * 3, 0) + 1, 0.5));
         }
     }
 
