@@ -61,3 +61,26 @@ def pieces(kind):
         a = np.argmin(((c[:, None] - m[None]) ** 2).sum(2), 1)
         m = np.array([c[a == j].mean(0) if (a == j).any() else m[j] for j in range(n)])
     return a, m
+
+
+# ---- whole turns ----
+SNAP = 1e-4                                        # seconds between "a full turn round" and "back at the start"
+
+
+def turns(ts, v, whole):
+    """[(index, turns)] where a finished whole turn may be taken off a curve without anyone seeing it: the clip then ends
+    where the next one starts. Otherwise the blend into that one whips her all the way back (Kyle's test 1, 2026-12-24)."""
+    n = int(np.round((v[-1] - v[0]) / whole))
+    if not n:
+        return None
+    i = len(v) - 1
+    while i > 0 and abs(v[i - 1] - n * whole - v[0]) <= whole * .25:
+        i -= 1
+    return i, n
+
+
+def spin(t):
+    """How far hit 1 has turned her whole body (degrees) at tick t: the "_up" version turns with it, legs and all."""
+    k = np.array([at('normal', 'hit1', x)['root'][0] @ np.array([0, 0, 1.]) for x in np.arange(0, 23.01, .25)])
+    a = np.degrees(np.unwrap(np.arctan2(k[:, 0], k[:, 2])))
+    return float(np.interp(t, np.arange(0, 23.01, .25), a - a[0]))

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+import body
 import fx_body
 import fx_crescent
 import fx_eclipse
@@ -32,6 +33,41 @@ def timeline(skill):
     return {'0.0': f'v.fp_melee_spear_use_attachable_rotation_z = {skill}; v.fp_melee_spear_attack_attachable_rotation_z = q.life_time;'}
 
 
+def num(v):
+    """The angle in "v.is_first_person ? 0 : 24 - this"."""
+    return float(v) if not isinstance(v, str) else float(re.search(r': (-?[\d.]+)', v)[1])
+
+
+def back(bone):
+    """A whole turn that is over is taken off (body.turns): the key there jumps back to where the next clip starts."""
+    r = bone.get('rotation')
+    if not isinstance(r, dict) or len(r) < 2:
+        return
+    ks = sorted(r, key=float)
+    cut = {}
+    for c in range(3):
+        x = body.turns(ks, [num(r[k][c]) for k in ks], 360)
+        if x:
+            cut[c] = x
+    for c, (i, n) in cut.items():
+        less = lambda v: re.sub(r': (-?[\d.]+)', lambda m: f': {r3(float(m[1]) - 360 * n)}', v)
+        for j in range(i, len(ks)):
+            old = r[ks[j]]
+            pre, post = (old['pre'], old['post']) if isinstance(old, dict) else (old, old)
+            off = lambda v: [less(x) if q == c else x for q, x in enumerate(v)]
+            r[ks[j]] = {'pre': pre, 'post': off(post)} if j == i else {'pre': off(pre), 'post': off(post)} if isinstance(old, dict) else off(old)
+
+
+def biggest_step(bone):
+    """The most one angle changes between two neighbouring keys."""
+    r = bone.get('rotation')
+    if not isinstance(r, dict):
+        return 0
+    ks = sorted(r, key=float)
+    side = lambda k, w: [num(x) for x in (r[k][w] if isinstance(r[k], dict) else r[k])]
+    return max((abs(x - y) for a, b in zip(ks, ks[1:]) for x, y in zip(side(a, 'post'), side(b, 'pre'))), default=0)
+
+
 def body_clips(file):
     """The approved body clips, each telling the item which skill runs. "- this" stays on turns (it replaces the game's own
     pose) and goes from positions, where nobody has seen it work."""
@@ -40,8 +76,15 @@ def body_clips(file):
     ready = src[TP + 'v2_ready']                                  # walking: the game moves her legs, we hold the rest (the _up rule)
     src[TP + 'v2_ready_up'] = {**ready, 'bones': {k: json.loads(json.dumps(v)) for k, v in ready['bones'].items() if k not in ('root', 'waist', 'leftLeg', 'rightLeg')}}
     plain = lambda v: re.sub(r' - this$', '', v) if isinstance(v, str) else [plain(x) for x in v] if isinstance(v, list) else {k: plain(x) for k, x in v.items()} if isinstance(v, dict) else v
+    # hit 1 spins while she walks too: the whole player turns, on top of what the game does with her (Kyle 2026-12-24)
+    src[TP + 'v2_hit1_up']['bones']['root'] = {'rotation': {k: [0, f'v.is_first_person ? 0 : {r3(num(v[1]) - 24)}', 0]
+                                                            for k, v in src[TP + 'v2_hit1']['bones']['root']['rotation'].items()}}
     for k, a in src.items():
         n = k.split('.v2_')[1]
+        for b in a['bones'].values():
+            before = biggest_step(b)
+            back(b)
+            assert biggest_step(b) < before + 1e-3, f'{n}: taking the finished turn off made a jump'
         for b in a['bones'].values():
             if 'position' in b:
                 b['position'] = plain(b['position'])
