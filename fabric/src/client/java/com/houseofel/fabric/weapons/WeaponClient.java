@@ -201,6 +201,7 @@ public final class WeaponClient {
         HadalAnim.init();
         PayloadTypeRegistry.clientboundPlay().register(HadalMoves.TYPE, HadalMoves.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(HadalMoves.TYPE, (p, ctx) -> { });
+        PackModels.init();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             for (Integer id : HADAL_LEFT.isEmpty() ? java.util.List.<Integer>of() : java.util.List.copyOf(HADAL_LEFT.keySet())) {
                 if (HADAL_LEFT.merge(id, -1, Integer::sum) <= 0) play(id, "off");
@@ -315,7 +316,7 @@ public final class WeaponClient {
         if (clip.startsWith(HADAL)) {
             hadalServer = true;
             if (clip.equals("hadal_ready")) return;
-            if (clip.equals("hadal_carry")) {                // sent right after it by a server that plays all the moves (0.4.4)
+            if (clip.equals("hadal_carry")) {                // sent right after it by a server that plays all the moves (0.4.5)
                 HadalAnim.hello();
                 return;
             }

@@ -1,5 +1,6 @@
 package com.houseofel.fabric.mixin;
 
+import com.houseofel.fabric.weapons.FinishedPose;
 import com.houseofel.fabric.weapons.WeaponClient;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
@@ -24,9 +25,18 @@ public abstract class CrouchedClipMixin {
 
     @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("RETURN"))
     private void houseofel$crouch(AvatarRenderState state, CallbackInfo ci) {
-        com.houseofel.fabric.weapons.ScytheV2.look(state, ((PlayerModel) (Object) this).head);
-        if (!state.isCrouching || !WeaponClient.posesArms(state.id)) return;
         PlayerModel m = (PlayerModel) (Object) this;
+        if (!WeaponClient.posesArms(state.id)) return;
+        // The game poses the skin twice a frame, and Entity Model Features puts the finished pose back the second time: what is
+        // done here would come on top twice, on the skin but not on the armor (Kyle 2026-12-24: head tilted, helmet upright).
+        if (FinishedPose.is(state.id, m)) return;
+        com.houseofel.fabric.weapons.ScytheV2.look(state, m.head);
+        if (state.isCrouching) houseofel$crouched(state, m);
+        FinishedPose.keep(state.id, m);
+    }
+
+    @Unique
+    private static void houseofel$crouched(AvatarRenderState state, PlayerModel m) {
         houseofel$bend(m.rightArm);
         houseofel$bend(m.leftArm);
         if (WeaponClient.posesBody(state.id)) houseofel$bend(m.body);

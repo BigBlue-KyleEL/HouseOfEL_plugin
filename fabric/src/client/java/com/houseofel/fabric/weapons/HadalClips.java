@@ -14,7 +14,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Kyle's Hadal Knell, all his moves (0.4.4): assets/houseofel/hadal_clips.bin, made by tools/weapons/hadal_clips/build.py
+ * Kyle's Hadal Knell, all his moves (0.4.5): assets/houseofel/hadal_clips.bin, made by tools/weapons/hadal_clips/build.py
  * from his finished performances. Every joint per tick as a quaternion: in between it turns the short way, whatever the angle.
  */
 final class HadalClips {
@@ -69,7 +69,7 @@ final class HadalClips {
     static void load() {
         try (InputStream in = HadalClips.class.getResourceAsStream("/assets/houseofel/hadal_clips.bin")) {
             read(new DataInputStream(new BufferedInputStream(in)));
-        } catch (IOException | RuntimeException e) {         // then the poses from before 0.4.4 stay
+        } catch (IOException | RuntimeException e) {         // then the poses from before 0.4.5 stay
             CLIPS.clear();
             org.slf4j.LoggerFactory.getLogger("houseofel").error("Hadal Knell clips not loaded", e);
         }

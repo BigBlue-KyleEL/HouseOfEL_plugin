@@ -22,7 +22,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Kyle's Hadal Knell from outside (0.4.4): his whole body in every move, and how he carries it.
+ * Kyle's Hadal Knell from outside (0.4.5): his whole body in every move, and how he carries it.
  * <ul>
  *   <li>The moves come from the server (HadalClip) by name: {@code hadal_swing@<direction>}, {@code hadal_tow_fly@<direction>,<tilt>}.
  *       The same name again only updates its numbers.</li>
