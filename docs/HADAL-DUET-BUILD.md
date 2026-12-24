@@ -237,3 +237,20 @@ goo coils). `krakens-maw` and `hadal-maw-recall` reach across the test area: `al
 ## 2026-12-22, night - pack 1.0.55
 Since 1.0.53 the Kraken's tentacles did not whip down on Bedrock: a typo in `make_maw3d.py` (`/ 0/ 0.2`) in the slam's
 Molang. Fixed; Java was right all along.
+
+## Heavy Bash as a body clip + landing beside the anchor, 2026-12-24 - pack 1.0.58, client mod 0.4.2
+Pack 1.0.57 is the scythe V2 branch's number. Whichever of the two goes live second must contain the other and take a higher one.
+
+| What | How |
+|---|---|
+| Heavy Bash, whole body (`hadal_heavy_bash`) and with his own legs (`hadal_heavy_bash_walk`) | 30 ticks, hit at tick 9 = `windup-ticks`. `HadalMelee.bash` -> `HadalClip.play` in the same tick. `_walk` when he holds a movement key, really moved in the last 2 ticks, sneaks or rides. No clip while swimming, gliding or asleep. |
+| It ends | After 30 ticks, or at once on: throw charge, F, item switch, anchor out of his hand, death, teleport, world change, quit. Each player has one entry with its own clock, so an old "off" can't cut a newer clip. The client lets go by itself after 45 ticks. |
+| Java | `hadal_knell.json` in the client mod, started without a fade. `HadalHold` does nothing while a `hadal_` clip is on. The server says `hadal_ready` once after joining; then the mod leaves out its old local heave (`HadalHold.calm`). Mod 0.4.1 and no mod look as before. |
+| Bedrock | `tools/weapons/clips/hadal_*.bedrock.animation.json`, merged by `body_clips()`. `rest_short()` rewrites the end's angles (180/180/180 -> 0/0/0, same pose), so the anchor can't whirl round while the game fades the clip out. |
+| Landing (`HadalLanding`) | Only after 6 ticks at least 2 blocks off the ground. 1.5 blocks left of the anchor seen from the flight, else right, else as before. 7-13 ticks, by velocity, path checked against blocks, lava and the void. |
+
+Self-tests: `hadal-clip`, `hadal-beside` (in `all`), `hadal-land` (by name: throws up to 150 blocks). Run them with nobody online and
+not on peaceful, or the mob and ride parts fail.
+
+Known: starting to walk during a standing bash slides his planted feet until it ends. Bedrock's `[0, 90, 0]` on the held anchor has the
+same sign as animation rotations (Blockbench's source), so `rightItem` needed no correction.
