@@ -2,8 +2,6 @@ package com.houseofel.weapons.engine;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
@@ -24,43 +22,15 @@ class CrescentRulesTest {
     }
 
     @Test
-    void shardCircle() {
-        List<CrescentRules.Shard> s = CrescentRules.shards(5, 3, 0.3, 6, new Random(7));
-        assertEquals(5, s.size());
-        for (CrescentRules.Shard sh : s) {
-            double r = Math.hypot(sh.x(), sh.z());
-            assertTrue(r <= 3 + E && r >= 3 * (1 - 0.15 * 0.3) - E, "radius " + r);
-        }
-        assertEquals(0, s.get(0).delayTicks());
-        assertEquals(6, s.get(4).delayTicks());
-        // spread around the circle: consecutive angles about 72 degrees apart (with jitter at most +-0.3 of a gap)
-        for (int i = 1; i < 5; i++) {
-            double a0 = Math.atan2(s.get(i - 1).z(), s.get(i - 1).x()), a1 = Math.atan2(s.get(i).z(), s.get(i).x());
-            double gap = Math.toDegrees(Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)));
-            assertTrue(gap > 72 * 0.69 && gap < 72 * 1.31, "gap " + gap);
-        }
-        assertTrue(CrescentRules.shards(0, 3, 0.3, 6, new Random()).isEmpty());
-    }
-
-    @Test
-    void groundFinding() {
-        // solid at y <= 60 (flat ground): highest solid with air above is 60
-        assertEquals(60, CrescentRules.groundY(64, 6, y -> y <= 60));
-        // stopped in mid-air 10 blocks up: nothing within 6 down -> fades
-        assertEquals(Integer.MIN_VALUE, CrescentRules.groundY(70, 6, y -> y <= 60));
-        // a ledge at 66 under the start, more ground at 60: the highest wins
-        assertEquals(66, CrescentRules.groundY(68, 6, y -> y == 66 || y <= 60));
-        // starting inside a solid block with solid above (a wall): the first top surface below the start counts
-        assertEquals(62, CrescentRules.groundY(64, 6, y -> y <= 62 || y >= 64));
-    }
-
-    @Test
-    void shardHitRadiusAndDamage() {
-        assertTrue(CrescentRules.shardHits(0.6, 0.6, 1.0));
-        assertFalse(CrescentRules.shardHits(0.8, 0.8, 1.0));
+    void burstReachesAnyPartOfABody() {
+        // a zombie (0.6 wide, 1.95 high) standing 1.6 below the stop point
+        assertTrue(CrescentRules.inBurst(2.9, -1.6, -0.3, 3.5, 0.35, 0.3, 3), "its near side is within 3 blocks");
+        assertFalse(CrescentRules.inBurst(3.1, -1.6, -0.3, 3.7, 0.35, 0.3, 3));
+        assertTrue(CrescentRules.inBurst(-0.3, -1.6, -0.3, 0.3, 0.35, 0.3, 3), "right where it stops");
+        assertFalse(CrescentRules.inBurst(2.5, 2.5, -0.3, 3.1, 4.4, 0.3, 3), "round, not a box");
         assertEquals(8, CrescentRules.damage(8, false, 1.5), E);
         assertEquals(12, CrescentRules.damage(8, true, 1.5), E);
-        assertEquals(3, CrescentRules.damage(3, true, 1.0), E);
+        assertEquals(3, CrescentRules.damage(3, false, 1.5), E);
     }
 
     @Test
@@ -68,7 +38,7 @@ class CrescentRulesTest {
         CrescentRules.Hits hits = new CrescentRules.Hits();
         UUID a = UUID.randomUUID(), b = UUID.randomUUID();
         assertTrue(hits.add(a));    // the crescent
-        assertFalse(hits.add(a));   // a shard on the same mob
+        assertFalse(hits.add(a));   // the burst on the same mob
         assertFalse(hits.add(a));
         assertTrue(hits.add(b));
         assertEquals(2, hits.mobs());

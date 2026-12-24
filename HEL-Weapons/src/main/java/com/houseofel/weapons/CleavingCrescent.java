@@ -8,7 +8,8 @@ import com.houseofel.weapons.engine.SkillTag;
 import com.houseofel.weapons.engine.WeaponSettings;
 import com.houseofel.weapons.fx.BedrockFx;
 import com.houseofel.weapons.fx.ClientChannel;
-import com.houseofel.weapons.fx.CrescentFx;
+import com.houseofel.weapons.fx.ScytheFx;
+import com.houseofel.weapons.engine.ScytheSkill;
 import org.bukkit.Bukkit;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
@@ -29,7 +30,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -42,17 +42,15 @@ import java.util.function.Function;
  *   <li>Input: the third Bedrock skill button (reserved hotbar slot 9, {@link SkillBar}), left of Reaper's Hook's.</li>
  *   <li>Flies straight where she looks, 1.2 blocks a tick, up to 20 blocks. Stops at the first valid target (8 damage),
  *       the first solid block, or the end of its range. Villagers, pets, NPCs and other non-targets don't stop it.</li>
- *   <li>Splits: 5 shards land on a 3-block circle around the stop point over 0.3 s, each dealing 3 to every target
- *       within 1 block of where it lands. Each shard lands on the ground of its own column (up to 6 blocks down) or
- *       fades without hitting.</li>
+ *   <li>Where it stops it clenches for 3 ticks, then bursts flat: every target within 3 blocks takes 3, once each, on top
+ *       of the 8 (Kyle 2026-12-24; it was 5 falling shards).</li>
  *   <li>Eclipse Form, Void Coil: targets within 5 blocks of the stop point are pulled to it over 0.5 s (horizontal,
- *       never thrown up, not over a cliff), then the shards fall. Bosses aren't pulled but still take damage.</li>
+ *       never thrown up, not over a cliff), then it bursts. Bosses aren't pulled but still take damage.</li>
  *   <li>7 s cooldown from the throw. Umbra: like Reaping Arc, once per throw, counting each mob hit once.</li>
  * </ul>
  * Targets: the shared weapon filter ({@link Sweep}); damage through {@link Sweep#damage}, so region protection applies.
- * Effects (Weapon Effects Style Guide, the normal attacks' look): the flying crescent is the slash ribbon itself
- * ({@link CrescentFx}), crumbling where it stops; hits and the split throw the standard hit sparks; each landing shard
- * cuts a small slash. Bedrock also gets falling-shard streaks and Void Coil's void streaks. Effects need a slot from the
+ * Look (V2, 2026-12-24, tools/weapons/scythe_v2/fx_crescent.py): one flying effect that leaves the scythe on tick 2, dust
+ * where it stops, Void Coil, the burst and the cuts it scores into a floor close below. Effects need a slot from the
  * shared {@link EffectCap}; without one the skill still works, just without its effects.
  */
 public final class CleavingCrescent implements Listener {
@@ -67,7 +65,10 @@ public final class CleavingCrescent implements Listener {
     private final Sweep sweep;
     private final ReapingArc reapingArc;
     private final ClientChannel channel;
-    private final CrescentFx ribbons;
+    private final ScytheFx fx;
+    private final ThirdPerson body;
+    /** It leaves the scythe on this tick of the throw (V2). */
+    static final int LEAVES = 2;
     private final Function<Player, PlayerWeaponState> states;
     private final EffectCap cap;
     private final String weaponId;
@@ -80,43 +81,26 @@ public final class CleavingCrescent implements Listener {
 
     private final List<Throw> throwsActive = new ArrayList<>();
     private final Map<UUID, String> hudSent = new HashMap<>();
-    private final Random rnd = new Random();
     private long ticks, thrown, capped;
 
-    private enum Phase { FLY, COIL, SHARDS }
-
-    private static final class ShardFall {
-        final Location from, to;          // where it starts falling, where it lands (or just fades out)
-        final boolean fades;              // no ground within reach: it fades without hitting
-        final int startTick;              // ticks after the split
-        boolean done;
-        Location last;
-
-        ShardFall(Location from, Location to, boolean fades, int startTick) {
-            this.from = from;
-            this.to = to;
-            this.fades = fades;
-            this.startTick = startTick;
-            this.last = from;
-        }
-    }
+    private enum Phase { WINDUP, FLY, COIL, CLENCH }
 
     private final class Throw {
         final UUID player;
         final World world;
-        final Vector origin, dir, right;
+        final Vector origin, dir;
         final boolean eclipse, fx;
-        final float yaw;                  // the ribbon faces along her aim
-        CrescentFx.Ribbon ribbon;
+        final float yaw, pitch;           // along her aim
+        ScytheFx.Drawn wave;
         final CrescentRules.Hits hits = new CrescentRules.Hits();
-        Phase phase = Phase.FLY;
+        Phase phase = Phase.WINDUP;
+        final int thrown = Bukkit.getCurrentTick();
         int flightTicks, phaseTicks;
         Vector tip;
         Location stop;
         String stopReason = "";
         final List<LivingEntity> coiled = new ArrayList<>();
-        final List<ShardFall> shards = new ArrayList<>();
-        int shardHits, faded;
+        int burstHits;
 
         Throw(Player p, boolean eclipse, boolean fx) {
             this.player = p.getUniqueId();
@@ -124,18 +108,21 @@ public final class CleavingCrescent implements Listener {
             Location eye = p.getEyeLocation();
             this.origin = eye.toVector();
             this.dir = eye.getDirection().normalize();
-            Vector r = new Vector(-dir.getZ(), 0, dir.getX());
-            this.right = r.lengthSquared() < 1e-6 ? new Vector(1, 0, 0) : r.normalize();
             this.eclipse = eclipse;
             this.fx = fx;
-            this.yaw = p.getLocation().getYaw();
+            this.yaw = eye.getYaw();
+            this.pitch = eye.getPitch();
             this.tip = origin.clone();
+        }
+
+        String form() {
+            return eclipse ? "_e" : "_n";
         }
     }
 
     public CleavingCrescent(Plugin plugin, WeaponSettings settings, WeaponItems items, PlatformService platforms,
                             Sweep sweep, ReapingArc reapingArc, ClientChannel channel, Function<Player, PlayerWeaponState> states,
-                            EffectCap cap, String weaponId) {
+                            EffectCap cap, String weaponId, ScytheFx fx, ThirdPerson body) {
         this.plugin = plugin;
         this.settings = settings;
         this.items = items;
@@ -143,7 +130,8 @@ public final class CleavingCrescent implements Listener {
         this.sweep = sweep;
         this.reapingArc = reapingArc;
         this.channel = channel;
-        this.ribbons = new CrescentFx(plugin, platforms, settings);
+        this.fx = fx;
+        this.body = body;
         this.states = states;
         this.cap = cap;
         this.weaponId = weaponId;
@@ -162,7 +150,7 @@ public final class CleavingCrescent implements Listener {
     /** A counted skill-button press (already debounced by {@link SkillBar}). */
     public void press(Player p) {
         var held = scythe(p);
-        if (held.isEmpty()) return;
+        if (held.isEmpty() || body.busy(p)) return;
         long now = System.currentTimeMillis();
         PlayerWeaponState st = states.apply(p);
         long left = st.cooldowns.remainingMs(COOLDOWN, now);
@@ -171,15 +159,20 @@ public final class CleavingCrescent implements Listener {
             if (settings.crescentDenySound) p.playSound(p.getLocation(), "block.note_block.hat", 0.4f, 0.6f);
             return;
         }
-        boolean eclipse = held.get().isForm("eclipse");
-        boolean fx = cap.tryAcquire(p.getUniqueId(), settings.maxEffectsPerPlayer, settings.maxEffectsServer);
-        if (!fx && ++capped % 20 == 1) {
-            plugin.getLogger().info("[cleaving_crescent] effect cap reached, skipped " + capped + " throw effect(s) so far");
-        }
-        Throw t = new Throw(p, eclipse, fx);
-        throwsActive.add(t);
         st.cooldowns.start(COOLDOWN, now, settings.crescentCooldownMs);
         if (icons != null) icons.show(p, CooldownIcon.Skill.CLEAVING_CRESCENT, settings.crescentCooldownMs);
+        sendHud(p, now, true);
+        launch(p, held.get().isForm("eclipse"));
+    }
+
+    /** The throw itself, no cooldown asked (also /hel weapon scythe-show). Aim is taken now, it leaves on {@link #LEAVES}. */
+    void launch(Player p, boolean eclipse) {
+        boolean draw = cap.tryAcquire(p.getUniqueId(), settings.maxEffectsPerPlayer, settings.maxEffectsServer);
+        if (!draw && ++capped % 20 == 1) {
+            plugin.getLogger().info("[cleaving_crescent] effect cap reached, skipped " + capped + " throw effect(s) so far");
+        }
+        throwsActive.add(new Throw(p, eclipse, draw));
+        body.skill(p, ScytheSkill.CRESCENT_THROW);
         thrown++;
         Location eye = p.getEyeLocation();
         World w = p.getWorld();
@@ -187,8 +180,13 @@ public final class CleavingCrescent implements Listener {
         w.playSound(eye, "item.trident.throw", 0.7f, eclipse ? 0.6f : 0.9f);
         plugin.getLogger().info("[cleaving_crescent] " + p.getName() + " throw #" + thrown + (eclipse ? " Eclipse" : "")
                 + ": range " + settings.crescentRange + " b, pitch " + Math.round(eye.getPitch()));
-        sendHud(p, now, true);
-        fly(p, t);   // first stretch right away
+    }
+
+    /** Is one of hers in the air? -1 none, 0 still on the scythe, 1 thrown (duet-test). */
+    int out(UUID id) {
+        int n = -1;
+        for (Throw t : throwsActive) if (t.player.equals(id)) n = Math.max(n, t.phase == Phase.WINDUP ? 0 : 1);
+        return n;
     }
 
     private void tick() {
@@ -219,10 +217,19 @@ public final class CleavingCrescent implements Listener {
     private boolean step(Player p, Throw t) {
         if (p == null || !p.isOnline()) return true;
         switch (t.phase) {
+            case WINDUP -> {
+                if (Bukkit.getCurrentTick() - t.thrown < LEAVES) break;
+                t.phase = Phase.FLY;
+                t.phaseTicks = 0;
+                leave(p, t);
+                fly(p, t);
+            }
             case FLY -> fly(p, t);
             case COIL -> coil(p, t);
-            case SHARDS -> {
-                return shards(p, t);
+            case CLENCH -> {
+                if (++t.phaseTicks < settings.crescentClenchTicks) break;
+                burst(p, t);
+                return true;
             }
         }
         return false;
@@ -252,13 +259,11 @@ public final class CleavingCrescent implements Listener {
                     t.tip = hit.getHitPosition().clone().subtract(t.dir.clone().multiply(0.3));
                     t.stopReason = "hit a block (" + (hit.getHitBlock() == null ? "?" : hit.getHitBlock().getType()) + ")";
                 }
-                drawArc(t);
                 stop(p, t);
                 return;
             }
             t.tip = t.origin.clone().add(t.dir.clone().multiply(after));
         }
-        drawArc(t);
         if (CrescentRules.atRangeEnd(after, settings.crescentRange)) {
             t.stopReason = "end of range";
             stop(p, t);
@@ -267,9 +272,12 @@ public final class CleavingCrescent implements Listener {
 
     private void stop(Player p, Throw t) {
         t.stop = t.tip.toLocation(t.world);
-        // Kyle 2026-12-11: it "just stops without getting stuck": the wave crumbles the moment it stops, in both forms
-        // (round 2-3 kept it hanging through Void Coil, which read as stuck on the block)
-        if (t.ribbon != null) t.ribbon.crumble();
+        t.stop.setYaw(t.yaw);
+        if (t.wave != null) {   // it stops dead where it is and crumbles
+            t.wave.variant(ScytheSkill.rig(1, t.pitch, t.stop.toVector().distance(t.wave.at().toVector())));
+            t.wave.endIn(4);
+            fx.draw("cres_dust" + t.form(), t.stop, 1, 7);
+        }
         t.phaseTicks = 0;
         if (t.fx && t.hits.hits() == 0) spark(t.stop, t.eclipse);   // a target hit already sparked on the target
         t.world.playSound(t.stop, "block.respawn_anchor.deplete", 0.8f, t.eclipse ? 0.7f : 1.2f);
@@ -287,8 +295,10 @@ public final class CleavingCrescent implements Listener {
             }
             t.world.playSound(t.stop, "entity.illusioner.cast_spell", 0.9f, 0.6f);
             t.phase = Phase.COIL;
+            body.skill(p, ScytheSkill.CRESCENT_COIL);
+            if (t.fx) fx.draw("cres_coil", t.stop.clone().add(0, 2 / 16.0, 0), 1, 11);
         } else {
-            startShards(t);
+            clench(p, t);
         }
         plugin.getLogger().info("[cleaving_crescent] " + p.getName() + " stopped at " + String.format("%.1f", t.stop.toVector().distance(t.origin))
                 + " b (" + t.stopReason + ")" + (t.eclipse ? ", Void Coil pulling " + pulled : ""));
@@ -311,8 +321,7 @@ public final class CleavingCrescent implements Listener {
             e.setVelocity(new Vector(v[0], vy, v[1]));
             e.setFallDistance(0);
         }
-        if (t.fx && t.phaseTicks % 2 == 1) coilStreaks(t);
-        if (t.phaseTicks >= settings.crescentCoilTicks) startShards(t);
+        if (t.phaseTicks >= settings.crescentCoilTicks) clench(p, t);
     }
 
     /** Would a step of v from c walk off a drop deeper than cliff-drop blocks? */
@@ -330,86 +339,52 @@ public final class CleavingCrescent implements Listener {
         return !w.getBlockAt(x, y, z).isPassable();
     }
 
-    // ---- shards ----
+    // ---- the burst ----
 
-    private void startShards(Throw t) {
-        t.phase = Phase.SHARDS;
+    /** Its pieces draw together for clench-ticks (her other hand closes), then {@link #burst}. */
+    private void clench(Player p, Throw t) {
+        t.phase = Phase.CLENCH;
         t.phaseTicks = 0;
-        List<CrescentRules.Shard> plan = CrescentRules.shards(settings.crescentShardCount, settings.crescentShardRadius,
-                settings.crescentShardJitter, settings.crescentShardWindowTicks, rnd);
-        int fromY = t.stop.getBlockY();
-        for (CrescentRules.Shard s : plan) {
-            double x = t.stop.getX() + s.x(), z = t.stop.getZ() + s.z();
-            int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
-            int ground = CrescentRules.groundY(fromY, settings.crescentGroundMaxDown, y -> solid(t.world, bx, y, bz));
-            Location to = ground == Integer.MIN_VALUE ? null : new Location(t.world, x, ground + 1.05, z);
-            double landY = to != null ? to.getY() : t.stop.getY() - 1.5;
-            Location from = new Location(t.world, t.stop.getX() + s.x() * 0.35,
-                    Math.max(t.stop.getY(), landY) + settings.crescentShardDropHeight * 0.5, t.stop.getZ() + s.z() * 0.35);
-            int start = Math.max(0, s.delayTicks() - settings.crescentShardFallTicks + 1);
-            boolean fades = to == null;
-            t.shards.add(new ShardFall(from, fades ? new Location(t.world, x, landY, z) : to, fades, start));
-            if (fades) t.faded++;
-        }
+        body.skill(p, t.eclipse ? ScytheSkill.CRESCENT_BURST_E : ScytheSkill.CRESCENT_BURST);
+        if (t.fx) fx.draw("cres_burst" + t.form(), t.stop.clone().add(0, -1 / 16.0, 0), 1, 13);
     }
 
-    /** One tick of the falling shards; true when every shard is down. */
-    private boolean shards(Player p, Throw t) {
-        t.phaseTicks++;
-        boolean all = true;
-        int fall = settings.crescentShardFallTicks;
-        for (ShardFall s : t.shards) {
-            if (s.done) continue;
-            all = false;
-            int k = t.phaseTicks - s.startTick;
-            if (k <= 0) continue;
-            double u = Math.min(1.0, (double) k / fall);
-            Location at = s.from.clone().add(s.to.toVector().subtract(s.from.toVector()).multiply(u));
-            at.add(0, Math.sin(u * Math.PI) * 0.4, 0);   // a small arc out of the split
-            if (t.fx) {
-                Vector d = at.toVector().subtract(s.last.toVector());
-                double len = d.length();
-                if (len > 1e-6) {
-                    d.multiply(1 / len);
-                    BedrockFx.particleVars(at, t.eclipse ? "hel_weapons:crescent_shard_e" : "hel_weapons:crescent_shard",
-                            settings.viewRange, Map.of("dx", d.getX(), "dy", d.getY(), "dz", d.getZ(), "len", Math.min(len, 1.5)));
-                }
-            }
-            s.last = at;
-            if (u >= 1.0) {
-                s.done = true;
-                if (s.fades) continue;   // no ground: it just fades, no hit
-                land(p, t, s.to);
-            }
-        }
-        return all;
-    }
-
-    private void land(Player p, Throw t, Location at) {
-        if (t.fx) {   // the shard cuts a small slash where it lands, at its own angle
-            ribbons.mark(t.world, at.toVector().add(new Vector(0, 0.45, 0)), (float) (t.yaw + rnd.nextInt(360)), t.eclipse);
-            spark(at.clone().add(0, 0.3, 0), t.eclipse);
-        }
-        t.world.playSound(at, "block.pointed_dripstone.land", 0.6f, t.eclipse ? 0.7f : 1.1f);
-        double r = settings.crescentShardHitRadius;
-        double dmg = CrescentRules.damage(settings.crescentShardDamage, t.eclipse, settings.crescentEclipseMultiplier);
-        for (Entity e : t.world.getNearbyEntities(at, r + 0.6, 2.0, r + 0.6)) {
+    /** Every target within reach of the stop point, once each (Kyle 2026-12-24: instead of the falling shards). */
+    private void burst(Player p, Throw t) {
+        double r = settings.crescentBurstRadius;
+        double dmg = CrescentRules.damage(settings.crescentBurstDamage, t.eclipse, settings.crescentEclipseMultiplier);
+        for (Entity e : t.world.getNearbyEntities(t.stop, r + 0.1, r + 0.1, r + 0.1)) {
             if (e == p || !sweep.hittable(e)) continue;
-            Location c = e.getLocation();
-            double half = e.getWidth() / 2;
-            double dx = Math.max(0, Math.abs(c.getX() - at.getX()) - half), dz = Math.max(0, Math.abs(c.getZ() - at.getZ()) - half);
-            if (!CrescentRules.shardHits(dx, dz, r) || c.getY() > at.getY() + 1.5 || c.getY() + e.getHeight() < at.getY() - 0.5) continue;
+            var b = e.getBoundingBox().shift(t.stop.toVector().multiply(-1));
+            if (!CrescentRules.inBurst(b.getMinX(), b.getMinY(), b.getMinZ(), b.getMaxX(), b.getMaxY(), b.getMaxZ(), r)) continue;
             LivingEntity target = (LivingEntity) e;
             if (sweep.damage(target, p, dmg)) {
                 t.hits.add(target.getUniqueId());
-                t.shardHits++;
+                t.burstHits++;
                 reapingArc.spark(target, t.eclipse);
             }
         }
+        t.world.playSound(t.stop, "entity.player.attack.sweep", 1.0f, t.eclipse ? 0.5f : 0.7f);
+        t.world.playSound(t.stop, "block.amethyst_cluster.break", 0.9f, t.eclipse ? 0.5f : 0.8f);
+        if (!t.fx) return;
+        thump.accept(t.stop, .5);
+        // the floor is scored under the pieces when there is one close below
+        RayTraceResult floor = t.world.rayTraceBlocks(t.stop, new Vector(0, -1, 0), 22 / 16.0, FluidCollisionMode.NEVER, true);
+        if (floor != null) {
+            Location l = floor.getHitPosition().toLocation(t.world);
+            l.setYaw(t.yaw);
+            fx.draw("cres_cut" + t.form(), l, 1, 11);
+        }
+    }
+
+    private java.util.function.BiConsumer<Location, Double> thump = (l, k) -> { };
+
+    void thump(java.util.function.BiConsumer<Location, Double> thump) {
+        this.thump = thump;
     }
 
     private void finish(Player p, Throw t) {
-        if (t.ribbon != null) t.ribbon.crumble();   // no-op if it already crumbled (e.g. thrower left mid-flight)
+        if (t.wave != null) t.wave.endIn(4);   // e.g. the thrower left mid-flight
         if (t.fx) Bukkit.getScheduler().runTaskLater(plugin, () -> cap.release(t.player), 8L);
         int mobs = t.hits.mobs();
         if (p != null && p.isOnline() && mobs > 0) {
@@ -418,17 +393,18 @@ public final class CleavingCrescent implements Listener {
             if (afterUmbraChange != null) afterUmbraChange.accept(p);
         }
         plugin.getLogger().info("[cleaving_crescent] " + (p == null ? t.player : p.getName()) + " throw done: "
-                + mobs + " mob(s) hit, " + t.hits.hits() + " hit(s) (" + t.shardHits + " from shards), "
-                + t.faded + " shard(s) faded" + (t.eclipse ? ", coiled " + t.coiled.size() : ""));
+                + mobs + " mob(s) hit, " + t.hits.hits() + " hit(s) (" + t.burstHits + " from the burst)" + (t.eclipse ? ", coiled " + t.coiled.size() : ""));
     }
 
     // ---- effects ----
 
-    /** The flying crescent: the slash ribbon, launched on the first tick of the flight and moved with it after. */
-    private void drawArc(Throw t) {
+    /** Off the scythe: the flying crescent is one effect that knows how far it may go; {@link #stop} tells it the rest. */
+    private void leave(Player p, Throw t) {
         if (!t.fx) return;
-        if (t.ribbon == null) t.ribbon = ribbons.launch(t.world, t.tip, t.yaw, t.eclipse);
-        else t.ribbon.move(t.tip);
+        RayTraceResult wall = t.world.rayTraceBlocks(t.origin.toLocation(t.world), t.dir, settings.crescentRange, FluidCollisionMode.NEVER, true);
+        double far = wall == null ? settings.crescentRange : wall.getHitPosition().distance(t.origin);
+        Location at = t.origin.clone().add(t.dir.clone().multiply(6 / 16.0)).toLocation(t.world, t.yaw, 0);
+        t.wave = fx.draw("crescent" + t.form(), at, 1, ScytheSkill.rig(0, t.pitch, Math.max(0.1, far - 6 / 16.0)), ScytheFx.ALL, 0, p);
     }
 
     /** The standard hit sparks at a point (Bedrock pack particle; the client mod draws them for Java viewers). */
@@ -436,20 +412,6 @@ public final class CleavingCrescent implements Listener {
         if (!settings.hitSparks) return;
         BedrockFx.particle(at, settings.bedrockSparkId(eclipse), settings.viewRange);
         channel.spark(at, eclipse, settings.viewRange);
-    }
-
-    /** Void Coil: void streaks rushing in from the coil's edge to the stop point (the Eclipse transform's pull-in). */
-    private void coilStreaks(Throw t) {
-        double r = settings.crescentCoilRadius;
-        for (int i = 0; i < 6; i++) {
-            double a = rnd.nextDouble() * Math.PI * 2;
-            Location at = t.stop.clone().add(Math.cos(a) * r, 0.3 + rnd.nextDouble() * 1.2, Math.sin(a) * r);
-            Vector in = t.stop.toVector().subtract(at.toVector());
-            double len = in.length();
-            in.multiply(1 / len);
-            BedrockFx.particleVars(at, "hel_weapons:crescent_coil", settings.viewRange,
-                    Map.of("dx", in.getX(), "dy", in.getY(), "dz", in.getZ(), "len", len));
-        }
     }
 
     // ---- Bedrock button cooldown ----
@@ -472,7 +434,7 @@ public final class CleavingCrescent implements Listener {
     /** Clears every per-player trace (plugin disable). */
     public void clear() {
         for (Throw t : throwsActive) {
-            if (t.ribbon != null) t.ribbon.remove();
+            if (t.wave != null) t.wave.end();
             if (t.fx) cap.release(t.player);
         }
         throwsActive.clear();
