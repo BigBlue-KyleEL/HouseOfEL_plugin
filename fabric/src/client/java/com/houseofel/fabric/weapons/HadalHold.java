@@ -17,6 +17,7 @@ import net.minecraft.world.entity.HumanoidArm;
  */
 public final class HadalHold {
     private static final Identifier ANCHOR = Identifier.fromNamespaceAndPath("hel_weapons", "hadal_knell");
+    private static final Identifier CHAIN = Identifier.fromNamespaceAndPath("hel_weapons", "hadal_chain");
     private static final float MODEL_TILT = -22f;         // make_anchor3d.DISPLAY["anchor"] third person rotation x
     private static final float DRAG_ARM = -14f, DRAG_RING = -8f;
 
@@ -24,8 +25,17 @@ public final class HadalHold {
     }
 
     public static boolean holds(AvatarRenderState s) {
+        return has(s, ANCHOR);
+    }
+
+    /** Only the end of the chain: the anchor is out. */
+    static boolean holdsChain(AvatarRenderState s) {
+        return has(s, CHAIN);
+    }
+
+    private static boolean has(AvatarRenderState s, Identifier model) {
         return s.mainArm == HumanoidArm.RIGHT && s.rightHandItemStack != null && !s.rightHandItemStack.isEmpty()
-                && ANCHOR.equals(s.rightHandItemStack.get(DataComponents.ITEM_MODEL));
+                && model.equals(s.rightHandItemStack.get(DataComponents.ITEM_MODEL));
     }
 
     private static boolean heaving(AvatarRenderState s) {

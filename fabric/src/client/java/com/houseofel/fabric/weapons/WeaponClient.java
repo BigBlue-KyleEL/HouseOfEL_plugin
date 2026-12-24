@@ -319,6 +319,7 @@ public final class WeaponClient {
                 HadalAnim.hello();
                 return;
             }
+            if (!clip.startsWith("hadal_heavy_bash")) HadalAnim.hello();   // only such a server sends any other: the greeting got lost
         }
         var level = Minecraft.getInstance().level;
         Entity e = level == null ? null : level.getEntity(entityId);
@@ -326,7 +327,8 @@ public final class WeaponClient {
             if (CURRENT.containsKey(entityId)) play(entityId, "off_other");   // another weapon's clip underneath
             return;
         }
-        if (clip.equals("off_other")) clip = "off";
+        if (clip.equals("off_other") || clip.equals("hadal_off")) clip = "off";
+        if (clip.indexOf('@') >= 0) clip = clip.substring(0, clip.indexOf('@'));   // a direction is no part of a clip's id (it threw him out)
         HADAL_LEFT.remove(entityId);                         // whatever comes now replaces it
         if (clip.equals("off") && !(e instanceof Avatar)) CURRENT.remove(entityId);
         if (!(e instanceof Avatar avatar)) return;          // not loaded here; held idles are re-sent every 2 s

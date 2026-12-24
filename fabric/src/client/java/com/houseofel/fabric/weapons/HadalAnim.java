@@ -43,6 +43,13 @@ public final class HadalAnim implements IAnimation {
     /** A tow tilts him about his chest. */
     private static final float CHEST = 20;
 
+    /** Runs on into the next one by itself (the server's HadalMoves.THEN): no ping between them. */
+    private static final java.util.Map<String, String> THEN = java.util.Map.of("heave", "heave_hold", "haul_start", "haul_fly",
+            "perch_land", "perch_idle", "tow_tumble", "tow_ski", "bell_plant", "bell_vigil", "maw_open", "maw_haul", "maw_slam", "maw_rise",
+            "boat_land", "boat_sail");
+    /** The last pose waits this long for the next clip. */
+    private static final java.util.Map<String, Integer> LINGER = java.util.Map.of("swing", 10, "tear_loose", 12);
+
     private static boolean server;
 
     private final Avatar avatar;
@@ -104,7 +111,7 @@ public final class HadalAnim implements IAnimation {
     /** From the server. @return whether this is one of ours. */
     static boolean play(Avatar avatar, String name) {
         if (!server || !(PlayerAnimationAccess.getPlayerAnimationLayer(avatar, LAYER) instanceof HadalAnim h)) return false;
-        if (name.equals("off")) {
+        if (name.equals("hadal_off")) {
             h.end(4);
             return true;
         }
@@ -113,7 +120,7 @@ public final class HadalAnim implements IAnimation {
         Clip c = HadalClips.get(name.substring(6, at < 0 ? name.length() : at));
         if (c == null) return false;
         float t = h.time(0);
-        boolean same = h.clip == c && c.plays != HadalClips.ONCE;
+        boolean same = h.clip == c && (c.plays != HadalClips.ONCE || at > 0 && t - h.since > 1 && t - h.since < c.ticks);
         h.hasWay = at > 0;
         if (at > 0) {
             String[] p = name.substring(at + 1).split(",");
@@ -125,6 +132,7 @@ public final class HadalAnim implements IAnimation {
             }
         }
         h.heard = t;
+        if (h.clip != null && h.clip.name.equals(THEN.get(c.name)) && t - h.since < 6) return true;   // already one further, the word was late
         if (same) return true;
         h.change(blend(h.clip, c));
         h.clip = c;
@@ -197,11 +205,21 @@ public final class HadalAnim implements IAnimation {
         last = t;
         float speed = avatar.walkAnimation.speed(data.getPartialTick());
         moving = speed > 0.12f || avatar.isPassenger() && clip == null;
+        if (clip != null && clip.plays != HadalClips.LOOP && t - since >= clip.ticks && THEN.containsKey(clip.name)) {
+            Clip next = HadalClips.get(THEN.get(clip.name));
+            float began = since + clip.ticks;
+            change(clip.name.startsWith("tow_") ? 4 : 3);
+            clip = next;
+            since = began;
+            heard = t;
+        }
         if (clip != null) {
             float x = t - since;
-            boolean over = clip.plays == HadalClips.ONCE ? x >= clip.ticks : t - heard > SILENCE;
+            stood = x > 1 && (stood || !moving);              // down from a flight his pace takes a while to die down: that is no step
+            boolean over = clip.plays == HadalClips.ONCE ? x >= clip.ticks + LINGER.getOrDefault(clip.name, 0) : t - heard > SILENCE;
+            // (in his own game only, others wait for that word: a man who has just been flying still counts as walking there)
             // his own first step ends the quiet rest of a move at once, the server's word for it comes a ping later
-            if (over || clip.plays == HadalClips.ONCE && clip.free >= 0 && x >= clip.free && moving && !avatar.isPassenger()) end(over ? 3 : 5);
+            if (over || clip.plays == HadalClips.ONCE && clip.free >= 0 && x >= clip.free && moving && avatar == Minecraft.getInstance().player && (stood || !clip.name.endsWith("_land") && !clip.name.equals("tow_end")) && !avatar.isPassenger()) end(over ? 3 : 5);
         }
         boolean rest = clip != null && clip.plays == HadalClips.LOOP && clip.free == 0;   // bell and Maw: only while he stands there
         boolean own = clip == null || rest && moving;
@@ -236,7 +254,7 @@ public final class HadalAnim implements IAnimation {
         shown = true;
     }
 
-    private boolean restCarried;
+    private boolean restCarried, stood;
 
     /** The clip from the server. */
     private void move(float t, float dt, float partial) {
@@ -391,6 +409,33 @@ public final class HadalAnim implements IAnimation {
         HadalAnim h = of(s.id);
         return h != null && h.isActive() && h.shown;
     }
+
+    /** Only the end of the chain is in his hand, and a clip moves the arm: it hangs from his fist. */
+    public static boolean hangs(AvatarRenderState s) {
+        if (!server || !HadalHold.holdsChain(s)) return false;
+        HadalAnim h = of(s.id);
+        return h != null && h.isActive() && h.shown;
+    }
+
+    /** Just before that end is drawn: {@code pose} as his arm holds it becomes the same thing hanging down (flying, it trails). */
+    public static void hangChain(AvatarRenderState s, PoseStack.Pose pose, Matrix4f model, ModelPart rightArm, ModelPart chest) {
+        HadalAnim h = of(s.id);
+        if (h == null) return;
+        PoseStack arm = new PoseStack(), body = new PoseStack();
+        rightArm.translateAndRotate(arm);
+        chest.translateAndRotate(body);
+        Vector3f fist = arm.last().pose().transformPosition(new Vector3f(FIST)), ahead = body.last().pose().transformDirection(new Vector3f(0, 0, 1));
+        Quaternionf turn = new Quaternionf().rotationY((float) Math.atan2(ahead.x, ahead.z))
+                .slerp(body.last().pose().getUnnormalizedRotation(new Quaternionf()), Math.clamp(h.now.tilt / 60, 0, 1));
+        Matrix4f held = new Matrix4f(model).mul(arm.last().pose()).invert().mul(pose.pose());
+        Matrix4f m = new Matrix4f(model).translate(fist).rotate(turn).translate(-FIST.x, -FIST.y, -FIST.z).mul(held);
+        pose.pose().set(m);
+        Matrix3f n = m.get3x3(new Matrix3f());
+        n.scale(1 / (float) Math.cbrt(Math.abs(n.determinant())));
+        pose.normal().set(n);
+    }
+
+    private static final Vector3f FIST = new Vector3f(-1 / 16f, 9 / 16f, 0);   // in the arm part
 
     /** Just before the anchor is drawn. {@code model} = where the whole player model is. */
     public static void placeAnchor(AvatarRenderState s, PoseStack.Pose pose, Matrix4f model, ModelPart rightArm) {
