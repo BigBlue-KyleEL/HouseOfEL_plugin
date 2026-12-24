@@ -17,12 +17,12 @@ FORMS = {'n': 'normal', 'e': 'eclipse'}
 SKILLS = {
     1: ('veil', 14, (0, 1, 4.5, 13), 6), 2: ('veil_back', 14, (0, 1, 4.5, 13), 6), 3: ('veil_left', 14, (0, 1, 4.5, 13), 6),
     4: ('veil_right', 14, (0, 1, 4.5, 13), 6),
-    5: ('hook_cast', 60, (0, 2.2, 99, 100), 99), 6: ('hook_miss', 9, (-1, 0, 3, 11), 5), 7: ('hook_drag', 80, (-1, 0, 99, 100), 99),
-    8: ('hook_let_go', 10, (-1, 0, 0, 8), 5), 9: ('hook_pull', 120, (-1, 0, 199, 200), 99), 10: ('hook_flip', 22, (-1, 0, 6, 14), 17),
-    11: ('hook_skid', 12, (-1, 0, 0, 8), 5),
-    12: ('crescent_throw', 60, (0, 1.8, 99, 100), 99), 13: ('crescent_burst', 16, (-1, 0, 7, 15), 8), 14: ('crescent_coil', 20, (-1, 0, 99, 100), 99),
-    15: ('crescent_burst_e', 16, (-1, 0, 7, 15), 8),
-    16: ('rift_cut', 20, (0, 2, 9.5, 17), 12), 17: ('rift_twin', 18, (0, 2, 9.5, 17), 12),
+    5: ('hook_cast', 60, (0, 2.2, 99, 100), 3), 6: ('hook_miss', 9, (-1, 0, 3, 11), 3), 7: ('hook_drag', 80, (-1, 0, 99, 100), 3),
+    8: ('hook_let_go', 10, (-1, 0, 0, 8), 3), 9: ('hook_pull', 120, (-1, 0, 199, 200), 99), 10: ('hook_flip', 22, (-1, 0, 6, 14), 17),
+    11: ('hook_skid', 12, (-1, 0, 0, 8), 3),
+    12: ('crescent_throw', 60, (0, 1.8, 99, 100), 3), 13: ('crescent_burst', 16, (-1, 0, 7, 15), 5), 14: ('crescent_coil', 20, (-1, 0, 99, 100), 3),
+    15: ('crescent_burst_e', 16, (-1, 0, 7, 15), 5),
+    16: ('rift_cut', 20, (0, 2, 9.5, 17), 8), 17: ('rift_twin', 18, (0, 2, 9.5, 17), 8),
     18: ('eclipse', 96, None, 52), 19: ('exhale', 66, None, 16),
 }
 HITS = {1: 'hit1', 2: 'hit2'}
@@ -298,7 +298,7 @@ def state_machine():
         'v.fe = v.fl > 0 && (v.sk == 18 || v.st < 15.7); v.fn = v.fl > 0 && v.sk == 19 && v.st >= 15.7;',
         # the slow rings fold into the orb while a skill runs and open again after it (they were not in the approved videos, and
         # a tablet has better use for 1,380 faces just then)
-        'v.av = math.clamp(v.av + ((v.sk == 0 || (v.sk < 19 && v.st >= v.free + 4)) && v.se ? 3 : -9) * q.delta_time, 0, 1); v.au = v.se && v.av > 0.02;',
+        'v.av = math.clamp(v.av + ((v.sk == 0 || (v.sk == 18 && v.st >= 74)) && v.se ? 3 : -9) * q.delta_time, 0, 1); v.au = v.se && v.av > 0.02;',
         # the orb
         f'v.gn = {pick(0)}; v.gf = {pick(1)}; v.gh = {pick(2)}; v.gx = {pick(3)};',
         f'v.g = v.sk == 0 ? 0 : (v.sk == 18 ? {e} : (v.sk == 19 ? {x} : (v.st < v.gf ? (v.st - v.gn) / math.max(v.gf - v.gn, 0.01) : (v.st < v.gh ? 1 : 1 - (v.st - v.gh) / (v.gx - v.gh)))));',

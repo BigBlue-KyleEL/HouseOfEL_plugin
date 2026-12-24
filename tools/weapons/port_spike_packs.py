@@ -2380,6 +2380,10 @@ def scythe_v2(bedrock: dict[str, bytes]):
         f = Path(__file__).resolve().parents[2] / module / "src" / "test" / "resources" / "scythe_fx.txt"
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text("".join(f"{n} {'-' if t is None else format(t, 'g')}\n" for n, t in sorted(scythe_build.LIFE.items())), encoding="utf-8", newline="\n")
+    clips = json.loads(bedrock["animations/hel_weapons_tp.animation.json"])["animations"]
+    f = Path(__file__).resolve().parents[2] / "HEL-Weapons" / "src" / "test" / "resources" / "scythe_skills.txt"
+    f.write_text("".join(f"{i} {n} {last} {free} {'up' if f'animation.hel_weapons.tp.v2_{n}_up' in clips else '-'}\n"
+                         for i, (n, last, _, free) in scythe_build.held.SKILLS.items()), encoding="utf-8", newline="\n")
 
 
 def main(argv=None):
