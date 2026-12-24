@@ -12,6 +12,7 @@ import com.zigythebird.playeranimcore.enums.PlayState;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -134,6 +135,17 @@ public final class WeaponClient {
     private static final int FADE_TICKS = 3;     // Bedrock's runtime blend is 0.15 s
     private static final Map<Integer, String> CURRENT = new HashMap<>();
 
+    /**
+     * Kyle's Hadal Knell (0.4.2): body clips with the held anchor in them (hadal_knell.json). They begin and end in
+     * {@link HadalHold}'s carry pose, so they start without a fade, and HadalHold keeps its hands off while one is on.
+     * "hadal_ready" is no clip: the server says once per connection that it plays them.
+     */
+    private static final String HADAL = "hadal_";
+    private static boolean hadalServer;
+    /** Ticks until a clip lets go by itself, should the server's "off" never arrive (it comes after 30). */
+    private static final int HADAL_LET_GO = 45;
+    private static final Map<Integer, Integer> HADAL_LEFT = new HashMap<>();
+
     private static final boolean BC_LOADED = FabricLoader.getInstance().isModLoaded("bettercombat");
     /** Our own clips by default since 0.4.0 (Kyle 2026-12-19: his own cleave instead); /hoel style bettercombat switches. */
     private static boolean betterCombat = false;
@@ -151,7 +163,7 @@ public final class WeaponClient {
     public static void init() {
         PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER, 1500, avatar -> {
             PlayerAnimationController c = new PlayerAnimationController(avatar, (controller, state, setter) -> PlayState.STOP);
-            AdjustmentModifier grip = new AdjustmentModifier(name -> betterCombat && !ScytheV2.clip(CURRENT.get(avatar.getId())) && name.equals("right_item")
+            AdjustmentModifier grip = new AdjustmentModifier(name -> betterCombat && !hadalOn(avatar.getId()) && !ScytheV2.clip(CURRENT.get(avatar.getId())) && name.equals("right_item")
                     ? Grip.modifier() : Optional.empty());
             grip.fadeIn = false;                             // BC slashes have a 9-tick beginTick: keep the grip fixed
             grip.fadeOut = false;
@@ -172,6 +184,11 @@ public final class WeaponClient {
             else if (p.op() == 7) Thump.kick(p.a());
         });
         ScytheV2.init();
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            for (Integer id : HADAL_LEFT.isEmpty() ? java.util.List.<Integer>of() : java.util.List.copyOf(HADAL_LEFT.keySet())) {
+                if (HADAL_LEFT.merge(id, -1, Integer::sum) <= 0) play(id, "off");
+            }
+        });
         ChopCamera.init();
         HadalInput.init();
         ClientPlayNetworking.registerGlobalReceiver(SpikeTpPayload.TYPE, (p, ctx) -> {
@@ -181,6 +198,8 @@ public final class WeaponClient {
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             CURRENT.clear();
+            HADAL_LEFT.clear();
+            hadalServer = false;
             SPIKE_SIDE.clear();
             ScytheV2.clear();
             UmbraHud.clear();
@@ -213,17 +232,40 @@ public final class WeaponClient {
     /** One of our own clips holds this player's arms (all but the put-away hold). */
     public static boolean posesArms(int entityId) {
         String clip = CURRENT.get(entityId);
-        return clip != null && (!betterCombat || clip.startsWith("staff_") || ScytheV2.clip(clip)) && !clip.equals("idle_relaxed") && !clip.equals("none") && !clip.equals("pose");
+        return clip != null && (!betterCombat || clip.startsWith("staff_") || ScytheV2.clip(clip) || clip.startsWith(HADAL)) && !clip.equals("idle_relaxed") && !clip.equals("none") && !clip.equals("pose");
     }
 
     /** ... and the body too. */
     public static boolean posesBody(int entityId) {
-        return posesArms(entityId) && (CURRENT.get(entityId).startsWith("swing_") || CURRENT.get(entityId).startsWith("staff_") || ScytheV2.clip(CURRENT.get(entityId)));
+        return posesArms(entityId) && (CURRENT.get(entityId).startsWith("swing_") || CURRENT.get(entityId).startsWith("staff_") || CURRENT.get(entityId).startsWith(HADAL) || ScytheV2.clip(CURRENT.get(entityId)));
     }
 
     /** The clip on this player now, null = none. */
     static String current(int entityId) {
         return CURRENT.get(entityId);
+    }
+
+    private static boolean hadalOn(int entityId) {
+        String clip = CURRENT.get(entityId);
+        return clip != null && clip.startsWith(HADAL);
+    }
+
+    /** A Hadal Knell clip is really running on this player: it places his arms and the anchor, HadalHold must not. */
+    public static boolean hadalPosing(int entityId) {
+        if (!hadalOn(entityId)) return false;
+        var level = Minecraft.getInstance().level;           // asked per frame, but only for who holds the anchor
+        return level != null && level.getEntity(entityId) instanceof Avatar avatar
+                && PlayerAnimationAccess.getPlayerAnimationLayer(avatar, LAYER) instanceof PlayerAnimationController c && c.isActive();
+    }
+
+    /** ... and it stands him on legs of its own (the clips named _walk leave them to the game). */
+    public static boolean hadalPosesLegs(int entityId) {
+        return hadalPosing(entityId) && !CURRENT.get(entityId).endsWith("_walk");
+    }
+
+    /** This server plays the bash as a clip: the mod's own heave on the click would only show for the length of the ping. */
+    static boolean hadalServer() {
+        return hadalServer;
     }
 
     /** Better Combat mode and one of its animations is on this player (the weapon is out) */
@@ -249,8 +291,14 @@ public final class WeaponClient {
     }
 
     private static void play(int entityId, String clip) {
+        if (clip.startsWith(HADAL)) {
+            hadalServer = true;
+            if (clip.equals("hadal_ready")) return;
+        }
+        HADAL_LEFT.remove(entityId);                         // whatever comes now replaces it
         var level = Minecraft.getInstance().level;
         Entity e = level == null ? null : level.getEntity(entityId);
+        if (clip.equals("off") && !(e instanceof Avatar)) CURRENT.remove(entityId);
         if (!(e instanceof Avatar avatar)) return;          // not loaded here; held idles are re-sent every 2 s
         if (!(PlayerAnimationAccess.getPlayerAnimationLayer(avatar, LAYER) instanceof PlayerAnimationController c)) return;
         String was = CURRENT.get(entityId);
@@ -259,6 +307,13 @@ public final class WeaponClient {
             CURRENT.remove(entityId);
             ScytheV2.started(entityId, false);
             if (running) c.stop();                           // the weapon has left the hand: no blend needed
+            return;
+        }
+        if (clip.startsWith(HADAL)) {
+            if (!c.triggerAnimation(Identifier.fromNamespaceAndPath("houseofel", clip))) return;   // a clip this mod doesn't have
+            CURRENT.put(entityId, clip);
+            ScytheV2.started(entityId, false);
+            HADAL_LEFT.put(entityId, HADAL_LET_GO);
             return;
         }
         if (betterCombat) clip = ScytheV2.inBetterCombat(clip);
@@ -272,7 +327,7 @@ public final class WeaponClient {
         // The scythe's clips chain (each starts where the previous ends), so switch directly; blend out of vanilla, into
         // a forehand (the swing before it may still be on its way back) and between the staff's two holds.
         boolean chained = running && !ScytheV2.clip(house) && !ScytheV2.clip(was) && !house.startsWith("staff_") && !house.startsWith("swing_right") && !house.equals("idle_ready")
-                && !(was != null && was.startsWith("staff_"));
+                && !(was != null && (was.startsWith("staff_") || was.startsWith(HADAL)));
         boolean ok = chained ? c.triggerAnimation(id)
                 : c.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(FADE_TICKS, EasingType.EASE_IN_OUT_SINE), id, true);
         if (ok) {

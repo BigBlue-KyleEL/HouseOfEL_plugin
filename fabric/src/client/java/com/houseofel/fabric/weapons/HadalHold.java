@@ -13,6 +13,7 @@ import net.minecraft.world.entity.HumanoidArm;
  * left-right axis: arm 0 = hanging, 90 = straight ahead, 180 = overhead; ring = where the ring points from the crown,
  * 0 = ahead, so the crown trails behind. The resource pack's item model expects the plain vanilla arm (18 ahead) and
  * turns the anchor by MODEL_TILT; without this mod that alone is the dragged pose.
+ * Since 0.4.2 the server plays the bash as a clip ({@link WeaponClient#hadalPosing}); the heave below is for older servers.
  */
 public final class HadalHold {
     private static final Identifier ANCHOR = Identifier.fromNamespaceAndPath("hel_weapons", "hadal_knell");
@@ -29,6 +30,15 @@ public final class HadalHold {
 
     private static boolean heaving(AvatarRenderState s) {
         return s.rightArmPose == HumanoidModel.ArmPose.THROW_TRIDENT;
+    }
+
+    /**
+     * Before vanilla poses him. On a server that plays the bash as a clip, the click itself moves nothing: the clip
+     * arrives one ping later, starts from the carry pose, and an interrupted one falls back into it, not into the middle
+     * of the old heave.
+     */
+    public static void calm(AvatarRenderState s) {
+        if (s.swingAnimation > 0 && !s.isVisuallySwimming && !s.isFallFlying && WeaponClient.hadalServer() && holds(s)) s.swingAnimation = 0;
     }
 
     /** {arm, ring} now. */
@@ -51,7 +61,7 @@ public final class HadalHold {
 
     /** After vanilla posed the arms. */
     public static void poseArms(AvatarRenderState s, HumanoidModel<?> m) {
-        if (!holds(s)) return;
+        if (!holds(s) || WeaponClient.hadalPosing(s.id)) return;
         if (heaving(s)) {                                  // both hands under it
             m.leftArm.xRot = m.rightArm.xRot + 0.25f;
             m.leftArm.yRot = 0.35f;
@@ -73,7 +83,8 @@ public final class HadalHold {
 
     /** Extra turn (degrees, about his left-right axis) that puts the anchor where {@link #pose} wants it; 0 = none. */
     public static float extraTilt(AvatarRenderState s) {
-        if (!holds(s) || heaving(s) || s.rightArmPose != HumanoidModel.ArmPose.ITEM || s.isVisuallySwimming || s.isFallFlying) return 0;
+        if (!holds(s) || heaving(s) || s.rightArmPose != HumanoidModel.ArmPose.ITEM || s.isVisuallySwimming || s.isFallFlying
+                || WeaponClient.hadalPosing(s.id)) return 0;
         float[] p = pose(s);
         return p[1] - p[0] - MODEL_TILT;
     }
