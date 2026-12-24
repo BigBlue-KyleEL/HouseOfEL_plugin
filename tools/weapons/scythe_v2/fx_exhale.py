@@ -132,14 +132,17 @@ PA, PR, PZ = _q.uniform(0, 6.283, NP), _q.uniform(12, 74, NP), _q.uniform(1.4, 4
 PC, PV, PB = _q.integers(0, 3, NP), _q.uniform(.6, 1.4, NP), _q.uniform(4.6, 10, NP)
 
 
-def stones(t, tip):
+SMALL = set(np.argsort(PZ)[:13].tolist())      # pebbles nobody can see from a few blocks away
+
+
+def stones(t, tip, fp=True):
     if not 4.6 <= t < 44:
         return []
     ids, Q, Z, M = [], [], [], []
     for i in range(NP):
         d = np.array([np.cos(PA[i]), 0, np.sin(PA[i])])
         b, x = tip + d * PR[i], min(t, D) - PB[i]
-        if x <= 0:
+        if x <= 0 or not fp and i in SMALL:
             continue
         pl = C1(x / 9.) ** 1.5 * .42
         p = b * (1 - pl) + tip * pl
@@ -199,7 +202,7 @@ def blast(t, ob, tip, fp):
     p = np.stack([np.cos(a) * R, 12 + g.normal(0, 4, n) + g.uniform(0, 4.5, n) * e - .27 * e * e, np.sin(a) * R], 1)
     p[:, 1] = np.maximum(p[:, 1], 1)
     z = g.uniform(1.8, 4.2, n) * (1 - np.floor(k * 3) / 3.6)
-    ok = (k < 1) & (np.linalg.norm(p - Y.HEAD, axis=1) > (30 if fp else 0))
+    ok = (k < 1) & (np.linalg.norm(p - Y.HEAD, axis=1) > (30 if fp else 0)) & (fp | (np.arange(n) < 42))   # from outside fewer do
     if ok.any():
         o.append(Boxes('bits', np.where(ok)[0], p[ok], z[ok], np.clip(np.floor(k * 4.6), 0, 4)[ok]))
     return o
@@ -249,7 +252,8 @@ def ash(t, fp):
     y = r.uniform(18, 84, n) - (t - 17) * r.uniform(1.0, 2.0, n)
     p = np.stack([np.cos(a) * R + 3 * np.sin(t * .12 + a * 3), y, np.sin(a) * R + 3 * np.cos(t * .1 + a * 2)], 1)
     z, c = r.uniform(.8, 1.7, n) * C1((t - 20) / 3) * C1((62 - t) / 12), r.choice([1, 2, 3, 3, 4, 5], n)
-    ok = (y > .8) & (z > .15) & (np.linalg.norm(p - Y.HEAD, axis=1) > (58 if fp else 0))
+    ok = (y > .8) & (z > (.15 if fp else .5)) & \
+         (np.linalg.norm(p - Y.HEAD, axis=1) > (58 if fp else 0))
     return [Boxes('ash', np.where(ok)[0], p[ok], z[ok], c[ok])] if ok.any() else []
 
 
@@ -294,7 +298,7 @@ def little(t, ob, h, fp):
 def world(t, fp=False):
     c, kd, tip = min(t, 65.9), 'eclipse' if t < 15 else 'normal', FPT if fp else TIP
     ob = Y.orb_fp(kd, 'exhale', c) if fp else Y.orb(kd, 'exhale', c)
-    o = ground(t, tip) + bite(t, tip) + inflow(t, ob, tip, fp) + stones(t, tip) + blast(t, ob, tip, fp) + freed(t, tip, fp) + ash(t, fp)
+    o = ground(t, tip) + bite(t, tip) + inflow(t, ob, tip, fp) + stones(t, tip, fp) + blast(t, ob, tip, fp) + freed(t, tip, fp) + ash(t, fp)
     if fp:
         o += breath(t, Y.HEAD + [0, -7.5, -15], np.array([0, 0, -1.]), .62, 1.9) + little(t, ob, Y.HEAD, True)
     else:
