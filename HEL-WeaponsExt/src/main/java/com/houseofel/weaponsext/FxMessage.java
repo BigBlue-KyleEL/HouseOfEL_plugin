@@ -32,6 +32,9 @@ sealed interface FxMessage {
     /** A colour over the whole screen: seconds to come, stay and go. */
     record Fade(UUID target, int rgb, float in, float hold, float out) implements FxMessage {}
 
+    /** Whether the OTHER Bedrock players see this player sneak (Twin Rifts is cut standing up). */
+    record ShowSneak(UUID target, boolean on) implements FxMessage {}
+
     record CarrierEnd(UUID uuid) implements FxMessage {}
 
     record Animate(UUID target, String animation, String controller, String stop, float blend) implements FxMessage {}
@@ -144,6 +147,7 @@ sealed interface FxMessage {
                 case "variant" -> new Variant((UUID) m.get("uuid"), (int) num(m, "value"));
                 case "mark" -> new Mark((UUID) m.get("target"), (int) num(m, "value"));
                 case "hold" -> new Hold((UUID) m.get("target"), Boolean.TRUE.equals(m.get("on")), (float) Math.clamp(num(m, "seconds"), 0, 10));
+                case "show_sneak" -> new ShowSneak((UUID) m.get("target"), Boolean.TRUE.equals(m.get("on")));
                 case "fog" -> new Fog((UUID) m.get("target"), str(m, "id"));
                 case "fade" -> new Fade((UUID) m.get("target"), (int) num(m, "rgb"), (float) num(m, "in"), (float) num(m, "hold"), (float) num(m, "out"));
                 case "carrier_end" -> new CarrierEnd((UUID) m.get("uuid"));

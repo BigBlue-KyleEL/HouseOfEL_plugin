@@ -596,7 +596,7 @@ reapers-hook:
 
 # Cleaving Crescent (miriyoku's thrown crescent; Kyle 2026-12-09 "Balanced"). Bedrock: the skill button left of
 # Reaper's Hook (reserved slot skill-bar.cleaving-crescent-slot). Flies where she looks; stops at the first target, solid
-# block or the end of its range; splits into shards that land around the stop point. Eclipse Form: Void Coil pulls the
+# block or the end of its range; clenches and bursts there. Eclipse Form: Void Coil pulls the
 # targets around the stop point together first.
 cleaving-crescent:
   enabled: true               # false = the button only shows a "pressed" chat line
@@ -605,27 +605,18 @@ cleaving-crescent:
   hit-size: 0.4               # how wide the crescent's path is for catching a target (blocks)
   damage: 8                   # to the target it stops on
   cooldown-ms: 7000           # from the throw
-  eclipse-damage-multiplier: 1.0   # crescent + shard damage in Eclipse Form
-  shards:
-    count: 5
-    radius: 3.0               # blocks from the stop point
-    jitter: 0.3               # 0 = perfectly even around the circle, 1 = loose
-    window-ticks: 6           # all shards land within this (6 = 0.3 s)
-    fall-ticks: 3             # each shard's fall
-    drop-height: 2.0          # how high above its landing point a shard starts falling
-    damage: 3                 # per shard, to every target in its hit radius (a target can take several)
-    hit-radius: 1.0           # blocks around the landing point
-    ground-max-down: 6        # a shard lands on the highest solid block this far below; none = it fades, no hit
+  eclipse-damage-multiplier: 1.0   # crescent + burst damage in Eclipse Form
+  burst:                      # Kyle 2026-12-24: one burst instead of 5 falling shards
+    radius: 3.0               # every enemy this close to the stop point...
+    damage: 3                 # ...once each (whoever it flew into too, on top of the 8)
+    clench-ticks: 3           # it draws together this long, then bursts. Eclipse Form: after Void Coil
   void-coil:                  # Eclipse Form
     radius: 5.0               # targets this close to the stop point are pulled to it
-    ticks: 10                 # over 0.5 s, then the shards fall
+    ticks: 10                 # over 0.5 s, then it bursts
     max-speed: 0.8            # blocks/tick, horizontal only (never thrown upward)
     arrive: 0.8               # stops pulling this close
     cliff-drop: 3             # a target on the ground isn't pulled over a drop deeper than this
     not-pulled: [WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN]   # bosses: still damaged
-  effects:
-    ribbon-scale: 0.85        # size of the flying crescent wave (1 = as wide as a normal slash, ~4.3 blocks)
-    shard-mark-scale: 0.35    # each landing shard leaves a small crumbling copy of the wave
   deny-sound: true            # a soft click when pressed on cooldown
   bedrock-cooldown-on-button: true   # the button dims and counts down the seconds left
 
@@ -637,7 +628,7 @@ targets:                      # shared filter: hostile + neutral mobs only
 
 swing-length-ms:              # how long one swing lasts (a click during it queues ONE more)
   java: 1500                  # Better Combat's scythe slash
-  bedrock: 690                # Kyle's swing clip
+  bedrock: 700                # scythe V2: hit 2 starts from hit 1's own end (2026-12-24)
 
 input:
   swing-dedupe-ms:            # two swing reports closer than this are one click (Bedrock taps can double-fire)
@@ -648,16 +639,16 @@ input:
 # When each part lands, in ms after the swing starts, per ATTACKER platform.
 # Each viewer platform's slash waits for the swing that platform's viewers see.
 timing:
-  java-attacker:              # Kyle 2026-11-04: Java hits land 0.5 s after the click (Better Combat's slash)
+  java-attacker:              # Kyle 2026-11-04: Java hits land 0.5 s after the click
     damage-ms: 500
-    sound-ms: 500
-    java-viewer-slash-ms: 500
-    bedrock-viewer-slash-ms: 300   # cut of Kyle's Bedrock swing clip
-  bedrock-attacker:           # the spike's Bedrock timing (blade cut of Kyle's 0.69 s clip); 0 = truly instant
+    sound-ms: 200
+    java-viewer-slash-ms: 150      # scythe V2 (2026-12-24): the cut follows the blade, the same swing for everyone
+    bedrock-viewer-slash-ms: 150
+  bedrock-attacker:
     damage-ms: 400
-    sound-ms: 300
-    java-viewer-slash-ms: 300   # the cut of our own cleave clip (2026-12-19)
-    bedrock-viewer-slash-ms: 300
+    sound-ms: 200
+    java-viewer-slash-ms: 150
+    bedrock-viewer-slash-ms: 150
 
 effects:
   max-per-player: 3           # swing effects alive at once; extra swings skip the effect (damage still lands)
@@ -682,7 +673,7 @@ effects:
 eclipse-transform:            # /hel weapon form eclipse (TEST ONLY)
   aoe-damage: 5               # 360-degree release, same target filter
   aoe-radius: 9.2
-  release-ticks: 41
+  release-ticks: 46           # the turning cut (scythe V2, 2026-12-24; was 41)
 
 third-person:                 # body animation states
   draw-ms: 900

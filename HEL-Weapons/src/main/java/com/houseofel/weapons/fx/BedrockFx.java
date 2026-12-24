@@ -79,4 +79,29 @@ public final class BedrockFx {
         WeaponFxEvent.fire(Map.of("type", "particle", "world", at.getWorld().getUID(),
                 "x", at.getX(), "y", at.getY(), "z", at.getZ(), "id", id, "range", range));
     }
+
+    /** The number the scythe in {@code target}'s hands reads ({@link com.houseofel.weapons.engine.ScytheSkill#mark}). */
+    public static void mark(Player target, int value) {
+        WeaponFxEvent.fire(Map.of("type", "mark", "target", target.getUniqueId(), "value", value));
+    }
+
+    /** Locks {@code target}'s own walking, jumping and sneaking (camera stays free); lets go by itself after {@code seconds}. */
+    public static void hold(Player target, boolean on, double seconds) {
+        WeaponFxEvent.fire(Map.of("type", "hold", "target", target.getUniqueId(), "on", on, "seconds", seconds));
+    }
+
+    /** The sky on {@code target}'s own screen; "" = as it was. */
+    public static void fog(Player target, String id) {
+        WeaponFxEvent.fire(Map.of("type", "fog", "target", target.getUniqueId(), "id", id));
+    }
+
+    /** One colour over {@code target}'s whole screen, seconds in / held / out. */
+    public static void fade(Player target, int rgb, double in, double hold, double out) {
+        WeaponFxEvent.fire(Map.of("type", "fade", "target", target.getUniqueId(), "rgb", rgb, "in", in, "hold", hold, "out", out));
+    }
+
+    /** Whether OTHER Bedrock players see {@code target} sneak; her own sneaking is not touched. */
+    public static void showSneak(Player target, boolean sneaks) {
+        WeaponFxEvent.fire(Map.of("type", "show_sneak", "target", target.getUniqueId(), "on", sneaks));
+    }
 }

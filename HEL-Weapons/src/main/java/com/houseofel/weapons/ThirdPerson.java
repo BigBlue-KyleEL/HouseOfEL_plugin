@@ -1,9 +1,11 @@
 package com.houseofel.weapons;
 
 import com.houseofel.weapons.engine.PlayerWeaponState;
+import com.houseofel.weapons.engine.ScytheSkill;
 import com.houseofel.weapons.engine.WeaponSettings;
 import com.houseofel.weapons.fx.BedrockFx;
 import com.houseofel.weapons.fx.ClientChannel;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.util.Map;
@@ -13,19 +15,26 @@ import java.util.function.Function;
 import java.util.logging.Logger;
 
 /**
- * What every weapon holder's body is doing, sent to both platforms (ported from the spike's state machine):
- * take the weapon out -> unsheathe -> ready idle; click -> swing; calm for a while -> sheathe -> relaxed (Java: carried
- * on the back); a click while relaxed draws it again; put away -> off.
- * Bedrock viewers get Kyle's Blockbench clips (animation.hel_weapons.tp.*), Java viewers get the clip name over
- * {@link ClientChannel} (Better Combat's animations in the client mod). The held idles are re-sent every few seconds so
- * players who arrive later catch up.
+ * What the scythe holder's body is doing, sent to both platforms: take it out -> unsheathe -> ready; click -> the one-two;
+ * a skill -> its own clip (V2, 2026-12-24); calm for a while -> sheathe -> relaxed; put away -> off.
+ * <ul>
+ *   <li>Bedrock viewers get animation.hel_weapons.tp.*; her own first-person scythe follows the same clip: the clip's
+ *       timeline tells it which skill runs, and a number on her player entity says the same a second way.</li>
+ *   <li>Java viewers get the clip name over {@link ClientChannel}.</li>
+ *   <li>While she walks, "_up" clips leave root, waist and legs to the game. A skill's quiet ending gives way to an
+ *       attack or to walking ({@link ScytheSkill#free}).</li>
+ * </ul>
  */
 public final class ThirdPerson {
-    private enum State { DRAW, READY, SWING, SHEATHE, RELAXED }
+    private enum State { DRAW, READY, SWING, SKILL, SHEATHE, RELAXED }
 
     private static final class Tp {
         State state;
         long until, lastActive, lastSent;
+        String clip = "";
+        ScytheSkill skill;
+        int skillStart, seq;
+        boolean skillUp;
     }
 
     private final Map<UUID, Tp> states = new ConcurrentHashMap<>();
@@ -42,12 +51,29 @@ public final class ThirdPerson {
         this.log = log;
     }
 
+    /** Her legs belong to the game right now: walking, in the air, in water, riding... */
+    static boolean walking(Player p) {
+        var in = p.getCurrentInput();
+        return in.isForward() || in.isBackward() || in.isLeft() || in.isRight() || !p.isOnGround() || p.isInWater() || p.isInsideVehicle();
+    }
+
+    /** ...or sneaking. */
+    static boolean moving(Player p) {
+        return walking(p) || p.isSneaking();
+    }
+
+    private static String ready(Player p) {
+        if (p.isSprinting() && p.isOnGround() && !p.isInWater()) return "v2_run";
+        return moving(p) ? "v2_ready_up" : "v2_ready";
+    }
+
     /** Every 2 ticks for every online player. */
     public void tick(Player p, boolean holdsWeapon, long now) {
         Tp s = states.get(p.getUniqueId());
         if (!holdsWeapon) {
             if (s != null) {
                 states.remove(p.getUniqueId());
+                if (s.skill != null) BedrockFx.mark(p, 0);
                 send(p, "off", "off");
             }
             return;
@@ -55,25 +81,31 @@ public final class ThirdPerson {
         if (s == null) {
             s = new Tp();
             states.put(p.getUniqueId(), s);
-            set(p, s, State.DRAW, "unsheathe", "unsheathe", now, settings.tpDrawMs);
+            set(p, s, State.DRAW, "unsheathe", now, settings.tpDrawMs);
             return;
         }
         switch (s.state) {
             case DRAW, SWING -> {
                 // a queued swing is about to start: don't flash the ready pose in between
-                if (now >= s.until && !weaponState.apply(p).swings.busy(now)) {
-                    set(p, s, State.READY, "idle_ready", "idle_ready", now, 0);
-                }
+                if (now >= s.until && !weaponState.apply(p).swings.busy(now)) set(p, s, State.READY, ready(p), now, 0);
+            }
+            case SKILL -> {
+                int t = Bukkit.getCurrentTick() - s.skillStart;
+                boolean walks = s.skill.walkFree() >= 0 && t >= s.skill.walkFree() && !s.skillUp && moving(p);
+                if (t >= s.skill.lasts || walks) endSkill(p, s, now);
+                else if (s.skill == ScytheSkill.HOOK_DRAG && !s.skillUp && moving(p)) play(p, s, s.skill, now);
             }
             case SHEATHE -> {
-                if (now >= s.until) set(p, s, State.RELAXED, "idle_relaxed", "idle_relaxed", now, 0);
+                if (now >= s.until) set(p, s, State.RELAXED, "idle_relaxed", now, 0);
             }
             case READY -> {
+                String clip = ready(p);
                 if (now - s.lastActive >= settings.tpCalmMs) {
-                    set(p, s, State.SHEATHE, "sheathe", "sheathe", now, settings.tpSheatheMs);
-                } else if (now - s.lastSent >= settings.tpResendMs) {
+                    set(p, s, State.SHEATHE, "sheathe", now, settings.tpSheatheMs);
+                } else if (!clip.equals(s.clip) || now - s.lastSent >= settings.tpResendMs) {
                     s.lastSent = now;
-                    send(p, "idle_ready", "idle_ready");
+                    s.clip = clip;
+                    send(p, clip, clip);
                 }
             }
             case RELAXED -> {
@@ -85,34 +117,82 @@ public final class ThirdPerson {
         }
     }
 
-    /** The forehand ends carried on her left; its clip then takes this long to come back to the ready hold (make_cleave.py). */
-    private static final long CARRY_BACK_MS = 460;
-
-    /**
-     * A swing starts now: draw first if the weapon is put away, else this hit's clips. {@code javaAttacker}: her slash
-     * comes later (0.5 s after a Java click), so Java viewers see the clip timed for that.
-     */
-    public void swing(Player p, WeaponSettings.ComboHit hit, long now, long swingMs, boolean javaAttacker) {
+    /** A swing starts now: hit {@code step}'s clip, unless a skill still needs her arms. */
+    public void swing(Player p, int step, long now, long swingMs) {
         Tp s = states.get(p.getUniqueId());
         if (s == null || !p.isOnline()) return;
-        if (s.state == State.RELAXED || s.state == State.SHEATHE) {
-            set(p, s, State.DRAW, "unsheathe", "unsheathe", now, settings.tpDrawMs);
-        } else {
-            String java = hit.javaClip() + (javaAttacker && hit.javaClip().startsWith("swing_") ? "_slow" : "");
-            set(p, s, State.SWING, java, hit.bedrockClip(), now, swingMs + (hit.bedrockClip().equals("swing") ? CARRY_BACK_MS : 0));
+        if (s.state == State.SKILL) {
+            if (Bukkit.getCurrentTick() - s.skillStart < s.skill.free) return;
+            dropSkill(p, s);
         }
+        set(p, s, State.SWING, "v2_hit" + (step == 2 ? 2 : 1), now, Math.max(swingMs, step == 2 ? 700 : 1150));
+    }
+
+    /** Plays a skill from its first tick (it replaces whatever she was doing, a held scythe comes off her back). */
+    public void skill(Player p, ScytheSkill skill) {
+        Tp s = states.computeIfAbsent(p.getUniqueId(), k -> new Tp());
+        play(p, s, skill, System.currentTimeMillis());
+    }
+
+    private void play(Player p, Tp s, ScytheSkill skill, long now) {
+        s.skill = skill;
+        s.skillStart = Bukkit.getCurrentTick();
+        // Twin Rifts is cut while sneaking: standing still she is shown upright (BedrockFx.showSneak), with the full clip
+        boolean rift = skill == ScytheSkill.RIFT_CUT || skill == ScytheSkill.RIFT_TWIN;
+        s.skillUp = skill.up && (rift ? walking(p) : moving(p));
+        s.seq = s.seq + 1 & 7;
+        set(p, s, State.SKILL, skill.clip(s.skillUp), now, skill.lasts * 50L);
+        BedrockFx.mark(p, ScytheSkill.mark(skill, s.seq, 0));
+    }
+
+    /** {@code skill} is over (a held pose waits for this); another one that started since is left alone. */
+    public void endSkill(Player p, ScytheSkill skill) {
+        Tp s = states.get(p.getUniqueId());
+        if (s != null && s.state == State.SKILL && s.skill == skill) endSkill(p, s, System.currentTimeMillis());
+    }
+
+    private void endSkill(Player p, Tp s, long now) {
+        dropSkill(p, s);
+        set(p, s, State.READY, ready(p), now, 0);
+    }
+
+    private static void dropSkill(Player p, Tp s) {
+        s.skill = null;
+        BedrockFx.mark(p, 0);
+    }
+
+    /** What plays now, null = no skill. */
+    public ScytheSkill playing(Player p) {
+        Tp s = states.get(p.getUniqueId());
+        return s == null || s.state != State.SKILL ? null : s.skill;
+    }
+
+    /** Transformation and Exhale: no attack and no other skill before their free tick. */
+    public boolean busy(Player p) {
+        Tp s = states.get(p.getUniqueId());
+        return s != null && s.state == State.SKILL && (s.skill == ScytheSkill.ECLIPSE || s.skill == ScytheSkill.EXHALE)
+                && Bukkit.getCurrentTick() - s.skillStart < s.skill.free;
+    }
+
+    /** Her item was replaced mid-skill (new look): the new one starts with no memory, so tell it where the skill is. */
+    public void itemChanged(Player p) {
+        Tp s = states.get(p.getUniqueId());
+        if (s == null || s.state != State.SKILL) return;
+        s.seq = s.seq + 1 & 7;
+        BedrockFx.mark(p, ScytheSkill.mark(s.skill, s.seq, Bukkit.getCurrentTick() - s.skillStart));
     }
 
     public void forget(UUID id) {
         states.remove(id);
     }
 
-    private void set(Player p, Tp s, State state, String javaClip, String bedrockClip, long now, long duration) {
+    private void set(Player p, Tp s, State state, String clip, long now, long duration) {
         s.state = state;
+        s.clip = clip;
         s.until = now + duration;
         s.lastSent = now;
         if (state != State.SHEATHE && state != State.RELAXED) s.lastActive = now;
-        send(p, javaClip, bedrockClip);
+        send(p, clip, clip);
     }
 
     private void send(Player p, String javaClip, String bedrockClip) {

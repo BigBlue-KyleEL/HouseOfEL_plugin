@@ -173,6 +173,7 @@ public class HelWeaponsExtension implements Extension {
                 case FxMessage.Variant v -> variant(v);
                 case FxMessage.Mark m -> mark(m);
                 case FxMessage.Hold h -> hold(h);
+                case FxMessage.ShowSneak k -> showSneak(k);
                 case FxMessage.Fog f -> fog(f);
                 case FxMessage.Fade f -> fade(f);
             }
@@ -253,6 +254,17 @@ public class HelWeaponsExtension implements Extension {
                 GeyserEntity e = m.target().equals(conn.javaUuid()) ? conn.playerEntity() : conn.entities().byUuid(m.target());
                 if (!(e instanceof org.geysermc.geyser.entity.type.Entity entity)) return;
                 entity.getMetadata().put(org.cloudburstmc.protocol.bedrock.data.entity.EntityDataTypes.MARK_VARIANT, m.value());
+                entity.updateBedrockMetadata();
+            });
+        }
+    }
+
+    private void showSneak(FxMessage.ShowSneak k) {
+        for (GeyserConnection conn : GeyserApi.api().onlineConnections()) {
+            if (conn.javaUuid() == null || k.target().equals(conn.javaUuid())) continue;
+            ((GeyserSession) conn).ensureInEventLoop(() -> {
+                if (!(conn.entities().byUuid(k.target()) instanceof org.geysermc.geyser.entity.type.Entity entity)) return;
+                entity.setFlag(org.cloudburstmc.protocol.bedrock.data.entity.EntityFlag.SNEAKING, k.on());
                 entity.updateBedrockMetadata();
             });
         }

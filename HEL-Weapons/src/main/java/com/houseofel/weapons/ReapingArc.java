@@ -11,7 +11,7 @@ import com.houseofel.weapons.engine.SwingClock;
 import com.houseofel.weapons.engine.WeaponSettings;
 import com.houseofel.weapons.fx.BedrockFx;
 import com.houseofel.weapons.fx.ClientChannel;
-import com.houseofel.weapons.fx.SlashFx;
+import com.houseofel.weapons.fx.ScytheFx;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -36,7 +36,7 @@ public final class ReapingArc {
     private final WeaponSettings settings;
     private final PlatformService platforms;
     private final Sweep sweep;
-    private final SlashFx slashes;
+    private final ScytheFx slashes;
     private final ClientChannel channel;
     private final ThirdPerson thirdPerson;
     private final Function<Player, PlayerWeaponState> states;
@@ -47,9 +47,11 @@ public final class ReapingArc {
     public void onUmbraChange(java.util.function.Consumer<Player> listener) {
         this.afterUmbraChange = listener;
     }
+    /** How long the longer cut stays (the pack's own lifetime). */
+    private static final int SLASH_TICKS = 11;
     private long swings, capped;
 
-    public ReapingArc(Plugin plugin, WeaponSettings settings, PlatformService platforms, Sweep sweep, SlashFx slashes,
+    public ReapingArc(Plugin plugin, WeaponSettings settings, PlatformService platforms, Sweep sweep, ScytheFx slashes,
                       ClientChannel channel, ThirdPerson thirdPerson, Function<Player, PlayerWeaponState> states, EffectCap cap) {
         this.cap = cap;
         this.plugin = plugin;
@@ -64,22 +66,25 @@ public final class ReapingArc {
 
     /** A real attack click (already debounced). */
     public void click(Player p, WeaponItems.Held held, long now) {
+        if (thirdPerson.busy(p)) return;   // changing form: her hands are full
         Platform pf = platforms.of(p);
         PlayerWeaponState st = states.apply(p);
         long swingMs = settings.swingMs(pf);
         SwingClock.Swing swing = st.swings.click(now, swingMs, settings.comboResetMs, settings.hits.size());
         if (swing == null) return;   // one swing already queued
         boolean eclipse = held.isForm("eclipse");
-        WeaponSettings.ComboHit hit = settings.hit(swing.step());
         HitTiming t = settings.timing(pf);
         long start = swing.ticksUntilStart(now);
 
-        later(start, () -> thirdPerson.swing(p, hit, swing.startMs(), swingMs, pf == Platform.JAVA));
+        later(start, () -> thirdPerson.swing(p, swing.step(), swing.startMs(), swingMs));
         if (cap.tryAcquire(p.getUniqueId(), settings.maxEffectsPerPlayer, settings.maxEffectsServer)) {
-            later(start + t.slashTicks(Platform.JAVA), () -> slashes.fire(p, hit.javaSlash(), eclipse, Platform.JAVA, 0));
-            later(start + t.slashTicks(Platform.BEDROCK), () -> slashes.fire(p, hit.bedrockSlash(), eclipse, Platform.BEDROCK, 0));
-            long done = start + Math.max(t.slashTicks(Platform.JAVA), t.slashTicks(Platform.BEDROCK)) + slashes.lifetimeTicks();
-            Bukkit.getScheduler().runTaskLater(plugin, () -> cap.release(p.getUniqueId()), done);
+            // the cut is drawn once for everyone: V2's swing is the same on both platforms
+            String cut = "slash_hit" + (swing.step() == 2 ? 2 : 1) + (eclipse ? "_e" : "_n");
+            long at = start + t.slashTicks(pf);
+            later(at, () -> {
+                if (p.isOnline() && !p.isDead()) slashes.draw(cut, p.getLocation(), ScytheFx.BODY, SLASH_TICKS);
+            });
+            Bukkit.getScheduler().runTaskLater(plugin, () -> cap.release(p.getUniqueId()), at + SLASH_TICKS);
         } else if (++capped % 20 == 1) {
             plugin.getLogger().info("[reaping_arc] effect cap reached, skipped " + capped + " effect(s) so far");
         }
@@ -89,6 +94,16 @@ public final class ReapingArc {
             plugin.getLogger().info("[reaping_arc] " + p.getName() + " (" + pf + ") hit " + swing.step()
                     + (eclipse ? " Eclipse" : "") + " start +" + start + "t, damage +" + t.damageTicks() + "t; " + swings + " swings");
         }
+    }
+
+    /** Only what hit {@code step} looks and sounds like (/hel weapon scythe-show). */
+    void show(Player p, int step, boolean eclipse) {
+        HitTiming t = settings.timing(platforms.of(p));
+        thirdPerson.swing(p, step, System.currentTimeMillis(), settings.swingMs(platforms.of(p)));
+        later(t.slashTicks(platforms.of(p)), () -> {
+            if (p.isOnline()) slashes.draw("slash_hit" + (step == 2 ? 2 : 1) + (eclipse ? "_e" : "_n"), p.getLocation(), ScytheFx.BODY, SLASH_TICKS);
+        });
+        later(t.soundTicks(), () -> sound(p, eclipse));
     }
 
     private void later(long ticks, Runnable r) {

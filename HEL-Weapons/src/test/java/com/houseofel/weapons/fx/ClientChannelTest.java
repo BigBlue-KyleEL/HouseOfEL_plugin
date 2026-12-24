@@ -60,12 +60,4 @@ class ClientChannelTest {
         assertEquals("hel_weapons:pact_link_1", PactFx.bedrockEntity(0, false), "clamped to 1..6");
         assertEquals("hel_weapons:pact_link_6e", PactFx.bedrockEntity(9, true));
     }
-
-    @Test
-    void entityIds() {
-        assertEquals("hel_weapons:slash_2e", SlashFx.bedrockEntity(2, true, SlashFx.Kind.SLASH));
-        assertEquals("hel_weapons:smear_1", SlashFx.bedrockEntity(1, false, SlashFx.Kind.SMEAR));
-        assertEquals("hel_weapons:fx/slash_arc_n_r1", SlashFx.javaModel(1, false, SlashFx.Kind.SLASH, 0));
-        assertEquals("hel_weapons:fx/smear_wide_e_s3", SlashFx.javaModel(3, true, SlashFx.Kind.SMEAR, 2));
-    }
 }

@@ -128,6 +128,7 @@ class FxMessageTest {
         assertEquals(new FxMessage.Variant(id, 3450400), FxMessage.parse(Map.of("type", "variant", "uuid", id, "value", 3450400)));
         assertEquals(new FxMessage.Mark(id, 18), FxMessage.parse(Map.of("type", "mark", "target", id, "value", 18)));
         assertEquals(new FxMessage.Hold(id, true, 10f), FxMessage.parse(Map.of("type", "hold", "target", id, "on", true, "seconds", 999)), "never longer than 10 s");
+        assertEquals(new FxMessage.ShowSneak(id, false), FxMessage.parse(Map.of("type", "show_sneak", "target", id, "on", false)));
         assertEquals(new FxMessage.Fog(id, ""), FxMessage.parse(Map.of("type", "fog", "target", id, "id", "")));
         assertEquals(new FxMessage.Fade(id, 0xFFF0FF, 0f, .05f, .1f), FxMessage.parse(Map.of("type", "fade", "target", id, "rgb", 0xFFF0FF, "in", 0f, "hold", .05f, "out", .1f)));
         assertNull(FxMessage.parse(Map.of("type", "hold", "target", id)));

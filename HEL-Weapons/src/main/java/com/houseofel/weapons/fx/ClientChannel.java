@@ -32,6 +32,8 @@ public final class ClientChannel {
     public static final String CHANNEL = "houseofel:weapon";
     /** Client mod -> server (0.3.7+): one byte while the Hadal Knell is in hand, 1 = left click held, 0 = let go. */
     public static final String INPUT = "houseofel:weapon_input";
+    /** Client mod 0.4.3+ registers this too: it has miriyoku's V2 clips. */
+    public static final String SCYTHE_V2 = "houseofel:scythe_v2";
     public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5, OP_CAMERA = 6, OP_THUMP = 7;
 
     /** Op 7: a camera kick, strength 0..1; up to 1.27 = a long, hard shake (mod 0.4.1+; older ones stop at 1). */
@@ -52,6 +54,7 @@ public final class ClientChannel {
 
     public void register() {
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
+        plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, SCYTHE_V2);
     }
 
     public void unregister() {
@@ -65,14 +68,27 @@ public final class ClientChannel {
     /** Tells every modded Java client what animation {@code target} is in. @return clients reached */
     public int anim(Player target, String clip) {
         byte[] data = animBytes(target.getEntityId(), clip);
+        String old = beforeV2(clip);
+        byte[] oldData = old == null ? null : animBytes(target.getEntityId(), old);
         int sent = 0;
         for (Player viewer : plugin.getServer().getOnlinePlayers()) {
-            if (hasMod(viewer)) {
-                viewer.sendPluginMessage(plugin, CHANNEL, data);
-                sent++;
-            }
+            if (!hasMod(viewer)) continue;
+            byte[] d = clip.startsWith("v2_") && !viewer.getListeningPluginChannels().contains(SCYTHE_V2) ? oldData : data;
+            if (d == null) continue;
+            viewer.sendPluginMessage(plugin, CHANNEL, d);
+            sent++;
         }
         return sent;
+    }
+
+    /** What a mod from before 0.4.3 plays instead of a V2 clip; null = nothing (it keeps its pose). */
+    static String beforeV2(String clip) {
+        return switch (clip) {
+            case "v2_ready", "v2_ready_up", "v2_run" -> "idle_ready";
+            case "v2_hit1" -> "swing_right";
+            case "v2_hit2" -> "swing_left";
+            default -> null;
+        };
     }
 
     public void spark(Location at, boolean eclipse, double range) {

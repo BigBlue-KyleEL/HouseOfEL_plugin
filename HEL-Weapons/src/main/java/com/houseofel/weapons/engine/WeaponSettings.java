@@ -111,15 +111,12 @@ public final class WeaponSettings {
     public final boolean crescentEnabled, crescentDenySound, crescentBedrockHud;
     public final double crescentRange, crescentSpeed, crescentHitSize, crescentDamage, crescentEclipseMultiplier;
     public final long crescentCooldownMs;
-    public final int crescentShardCount, crescentShardWindowTicks, crescentShardFallTicks, crescentGroundMaxDown;
-    public final double crescentShardRadius, crescentShardJitter, crescentShardDamage, crescentShardHitRadius,
-            crescentShardDropHeight;
+    /** The burst where it stops: every enemy this close, once each. */
+    public final double crescentBurstRadius, crescentBurstDamage;
+    public final int crescentClenchTicks;
     public final double crescentCoilRadius, crescentCoilMaxSpeed, crescentCoilArrive;
     public final int crescentCoilTicks, crescentCoilCliffDrop;
     public final Set<String> crescentCoilBosses;
-    /** Size of the flying slash ribbon (1 = a normal attack's slash) and of each shard's landing slash. */
-    public final double crescentRibbonScale, crescentMarkScale;
-
     // modpack check
     public final boolean modCheckEnabled;
     public final long modCheckDelayTicks;
@@ -170,12 +167,12 @@ public final class WeaponSettings {
         protectedTag = c.getString("targets.protected-tag", "hel_weapons_protected");
 
         javaSwingMs = c.getLong("swing-length-ms.java", 1500);
-        bedrockSwingMs = c.getLong("swing-length-ms.bedrock", 690);
+        bedrockSwingMs = c.getLong("swing-length-ms.bedrock", 700);
         javaDedupeMs = c.getLong("input.swing-dedupe-ms.java", 150);
         bedrockDedupeMs = c.getLong("input.swing-dedupe-ms.bedrock", 250);
         ignoreAfterUseMs = c.getLong("input.ignore-swing-after-use-ms", 250);
-        javaAttacker = timing(c, "timing.java-attacker", 500, 500, 500, 300);
-        bedrockAttacker = timing(c, "timing.bedrock-attacker", 400, 300, 300, 300);
+        javaAttacker = timing(c, "timing.java-attacker", 500, 200, 150, 150);
+        bedrockAttacker = timing(c, "timing.bedrock-attacker", 400, 200, 150, 150);
 
         maxEffectsPerPlayer = c.getInt("effects.max-per-player", 3);
         maxEffectsServer = c.getInt("effects.max-server", 24);
@@ -187,7 +184,7 @@ public final class WeaponSettings {
 
         transformAoeDamage = c.getDouble("eclipse-transform.aoe-damage", 5);
         transformAoeRadius = c.getDouble("eclipse-transform.aoe-radius", 9.2);
-        transformReleaseTicks = c.getLong("eclipse-transform.release-ticks", 41);
+        transformReleaseTicks = c.getLong("eclipse-transform.release-ticks", 46);
 
         tpDrawMs = c.getLong("third-person.draw-ms", 900);
         tpSheatheMs = c.getLong("third-person.sheathe-ms", 900);
@@ -273,15 +270,9 @@ public final class WeaponSettings {
         crescentDamage = c.getDouble("cleaving-crescent.damage", 8);
         crescentCooldownMs = c.getLong("cleaving-crescent.cooldown-ms", 7000);
         crescentEclipseMultiplier = c.getDouble("cleaving-crescent.eclipse-damage-multiplier", 1.0);
-        crescentShardCount = Math.max(0, c.getInt("cleaving-crescent.shards.count", 5));
-        crescentShardRadius = c.getDouble("cleaving-crescent.shards.radius", 3);
-        crescentShardJitter = c.getDouble("cleaving-crescent.shards.jitter", 0.3);
-        crescentShardWindowTicks = Math.max(0, c.getInt("cleaving-crescent.shards.window-ticks", 6));
-        crescentShardFallTicks = Math.max(1, c.getInt("cleaving-crescent.shards.fall-ticks", 3));
-        crescentShardDropHeight = c.getDouble("cleaving-crescent.shards.drop-height", 2.0);
-        crescentShardDamage = c.getDouble("cleaving-crescent.shards.damage", 3);
-        crescentShardHitRadius = c.getDouble("cleaving-crescent.shards.hit-radius", 1.0);
-        crescentGroundMaxDown = Math.max(0, c.getInt("cleaving-crescent.shards.ground-max-down", 6));
+        crescentBurstRadius = Math.max(0, c.getDouble("cleaving-crescent.burst.radius", 3));
+        crescentBurstDamage = c.getDouble("cleaving-crescent.burst.damage", 3);
+        crescentClenchTicks = Math.max(0, c.getInt("cleaving-crescent.burst.clench-ticks", 3));
         crescentCoilRadius = c.getDouble("cleaving-crescent.void-coil.radius", 5);
         crescentCoilTicks = Math.max(1, c.getInt("cleaving-crescent.void-coil.ticks", 10));
         crescentCoilMaxSpeed = c.getDouble("cleaving-crescent.void-coil.max-speed", 0.8);
@@ -290,8 +281,6 @@ public final class WeaponSettings {
         crescentCoilBosses = Set.copyOf(c.getStringList("cleaving-crescent.void-coil.not-pulled",
                 List.of("WITHER", "ENDER_DRAGON", "WARDEN", "ELDER_GUARDIAN")).stream()
                 .map(s -> s.toUpperCase(java.util.Locale.ROOT)).toList());
-        crescentRibbonScale = Math.max(0.1, Math.min(2.0, c.getDouble("cleaving-crescent.effects.ribbon-scale", 0.85)));
-        crescentMarkScale = Math.max(0.1, Math.min(2.0, c.getDouble("cleaving-crescent.effects.shard-mark-scale", 0.35)));
         crescentDenySound = c.getBoolean("cleaving-crescent.deny-sound", true);
         crescentBedrockHud = c.getBoolean("cleaving-crescent.bedrock-cooldown-on-button", true);
         hookDenySound = c.getBoolean("reapers-hook.deny-sound", true);

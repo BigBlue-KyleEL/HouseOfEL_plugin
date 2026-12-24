@@ -23,27 +23,19 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.logging.Level;
 
 /**
  * miriyoku round 2 (Kyle 2026-12-13 test notes): Veil Step and Twin Rifts in the standard style, as 3D pack art
  * (tools/weapons/make_void_fx.py) instead of particles only.
- * <ul>
- *   <li><b>Void bolts</b> (Veil Step): zigzag crimson lightning along the dash, at random spots around her, crumbling
- *       full, d1, d2, d3 (two ticks a stage).</li>
- *   <li><b>Rift tear</b> (Twin Rifts): a ragged diamond tear in three depth layers, jittering through 4 frames, for as
- *       long as the rift is open.</li>
- * </ul>
- * Bedrock: hidden text_display carriers HEL-WeaponsExt swaps for hel_weapons:void_streak[_e] / rift_tear[_e]. Java:
- * item_displays with hel_weapons:fx/void_streak_&lt;n|e&gt;_&lt;stage&gt; / rift_tear_&lt;n|e&gt;. Never throws into the skill code.
+ * Void bolts (Veil Step): zigzag crimson lightning along the dash, at random spots around her, crumbling full, d1, d2, d3.
+ * Bedrock: hidden text_display carriers HEL-WeaponsExt swaps for hel_weapons:void_bolt_*. Java: item_displays with
+ * hel_weapons:fx/void_bolt_*. Never throws into the skill code. (Twin Rifts' tear moved to {@link ScytheFx}.)
  */
 public final class VoidFx {
     private static final String[] STAGES = {"full", "d1", "d2", "d3"};
     /** Ticks each crumble stage shows. */
-    private static final int STAGE_TICKS = 4;   // round 4 (Kyle 2026-12-13): bolts stay twice as long
-    /** The tear model is 2.5 blocks tall at scale 1. */
-    public static final double TEAR_HALF_HEIGHT = 1.25;
+    private static final int STAGE_TICKS = 2;   // V2 (2026-12-24): half as many bolts, half as long; the shadow copies carry the dash now
 
     private final Plugin plugin;
     private final PlatformService platforms;
@@ -102,69 +94,6 @@ public final class VoidFx {
             }
         } catch (RuntimeException e) {
             plugin.getLogger().log(Level.WARNING, "[void fx] bolt failed", e);
-        }
-    }
-
-    /** A rift's tear, open until {@link Tear#remove}; call {@link Tear#tick} now and then so newcomers see it. */
-    public Tear tear(Location at, Vector facing, boolean eclipse, double scale) {
-        Tear t = new Tear(at.clone(), yaw(facing), eclipse, scale);
-        t.tick();
-        return t;
-    }
-
-    public final class Tear {
-        private final Location at;
-        private final boolean eclipse;
-        private final double scale;
-        private TextDisplay bedrock;
-        private ItemDisplay java;
-        private final List<UUID> shown = new ArrayList<>();
-        private boolean gone;
-
-        private Tear(Location at, float yaw, boolean eclipse, double scale) {
-            this.at = at;
-            this.at.setYaw(yaw);
-            this.at.setPitch(0);
-            this.eclipse = eclipse;
-            this.scale = scale;
-        }
-
-        public void tick() {
-            if (gone) return;
-            try {
-                World w = at.getWorld();
-                if ((bedrock == null || !bedrock.isValid()) && WeaponFxEvent.listened()) {
-                    List<Player> b = viewers(at, true);
-                    if (!b.isEmpty()) {
-                        bedrock = carrier(w, at, "hel_weapons:rift_tear" + (eclipse ? "_e" : ""), scale, b);
-                        b.forEach(v -> shown.add(v.getUniqueId()));
-                    }
-                }
-                if (java == null || !java.isValid()) {
-                    List<Player> j = viewers(at, false);
-                    if (!j.isEmpty()) {
-                        java = display(w, at, "hel_weapons:fx/rift_tear_" + (eclipse ? "e" : "n"), scale, j);
-                        j.forEach(v -> shown.add(v.getUniqueId()));
-                    }
-                }
-                for (Player v : w.getPlayers()) {   // anyone who walked into range since
-                    if (shown.contains(v.getUniqueId()) || v.getLocation().distanceSquared(at) > viewRange * viewRange) continue;
-                    Entity e = platforms.isBedrock(v) ? bedrock : java;
-                    if (e != null && e.isValid()) {
-                        v.showEntity(plugin, e);
-                        shown.add(v.getUniqueId());
-                    }
-                }
-            } catch (RuntimeException e) {
-                plugin.getLogger().log(Level.WARNING, "[void fx] tear failed", e);
-            }
-        }
-
-        public void remove() {
-            if (gone) return;
-            gone = true;
-            if (bedrock != null) endCarrier(bedrock);
-            if (java != null) java.remove();
         }
     }
 
