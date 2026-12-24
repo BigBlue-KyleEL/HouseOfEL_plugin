@@ -1,12 +1,11 @@
 package com.houseofel.weapons;
 
+import com.houseofel.weapons.engine.ScytheSkill;
 import com.houseofel.weapons.fx.BedrockFx;
+import com.houseofel.weapons.fx.ScytheFx;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
-import org.bukkit.Particle;
-import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
@@ -44,10 +43,8 @@ import java.util.UUID;
  *   <li>Same world only; B at most 160 blocks from A. Long cooldown: 60 s after the pair closes (8 s if A closes unlinked).</li>
  *   <li>Teleports go through PlayerTeleportEvent (cause PLUGIN), so protection plugins can refuse one.</li>
  * </ul>
- * Look (Style Guide: crisp void/crimson pixels, may stay on screen): a round rift ring of pixels swirling inward, facing
- * the way she was looking, with near-black pixels drifting in its middle; Eclipse = violet void. Bedrock: pack particles
- * hel_weapons:rift_ring[_e] / rift_core; Java: crisp dust in the same colours. Opening / passing / closing: the Veil Step
- * burst.
+ * Look (V2, 2026-12-24, tools/weapons/scythe_v2/fx_rift.py): a seam cut into the air, wrenched open into a deep tear that
+ * waits half open for its twin, a crackle of light when they join, a flare whenever something passes.
  */
 public final class TwinRifts implements Listener {
     public record Settings(boolean enabled, double aimRange, long linkWindowMs, long openMs, long cooldownMs,
@@ -65,12 +62,28 @@ public final class TwinRifts implements Listener {
         final Location at;
         final Vector facing;
         final boolean eclipse;
-        /** Round 2 (Kyle 2026-12-13): a messy diamond tear in space and time (3D pack art). */
-        com.houseofel.weapons.fx.VoidFx.Tear tear;
-        Rift(Location at, Vector facing, boolean eclipse) {
+        /** Stands on the ground: drawn with its lower tip just above it (the rules' point stays where it was). */
+        final boolean stands;
+        private ScytheFx.Drawn tear;
+        private int flare = 1;
+        private boolean shut;
+
+        Rift(Location at, Vector facing, boolean eclipse, boolean stands) {
             this.at = at;
             this.facing = facing;
             this.eclipse = eclipse;
+            this.stands = stands;
+        }
+
+        private String form() {
+            return eclipse ? "_e" : "_n";
+        }
+
+        private Location drawn() {
+            Location l = at.clone();
+            if (stands) l.add(0, 23 / 16.0 - s.radius(), 0);
+            l.setYaw(com.houseofel.weapons.fx.VoidFx.yaw(facing));
+            return l;
         }
     }
 
@@ -79,19 +92,15 @@ public final class TwinRifts implements Listener {
         long openedAt, linkedAt;
     }
 
-    private static final Color[] RING = {Color.fromRGB(220, 26, 40), Color.fromRGB(128, 6, 22), Color.fromRGB(40, 0, 8)},
-            RING_E = {Color.fromRGB(140, 60, 200), Color.fromRGB(70, 8, 50), Color.fromRGB(18, 0, 18)};
-
     private final Plugin plugin;
     private final Settings s;
     private final WeaponItems items;
-    private final PlatformService platforms;
     private final String scytheId;
-    private final double viewRange;
-    private final com.houseofel.weapons.fx.VoidFx voidFx;
+    private final ScytheFx fx;
+    private final ThirdPerson body;
     final Map<UUID, Pair> pairs = new HashMap<>();
     private final Map<UUID, Long> cooldownUntil = new HashMap<>(), lastPress = new HashMap<>(), passedAt = new HashMap<>();
-    private long ticks, passes;
+    private long passes;
 
     private CooldownIcon icons;
 
@@ -99,15 +108,13 @@ public final class TwinRifts implements Listener {
         this.icons = icons;
     }
 
-    public TwinRifts(Plugin plugin, Settings settings, WeaponItems items, PlatformService platforms, String scytheId,
-                     double viewRange) {
+    public TwinRifts(Plugin plugin, Settings settings, WeaponItems items, String scytheId, ScytheFx fx, ThirdPerson body) {
         this.plugin = plugin;
         this.s = settings;
         this.items = items;
-        this.platforms = platforms;
         this.scytheId = scytheId;
-        this.viewRange = viewRange;
-        this.voidFx = new com.houseofel.weapons.fx.VoidFx(plugin, platforms, viewRange);
+        this.fx = fx;
+        this.body = body;
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
@@ -130,6 +137,7 @@ public final class TwinRifts implements Listener {
     }
 
     void press(Player p, boolean eclipse, long now) {
+        if (body.busy(p)) return;
         Pair pair = pairs.get(p.getUniqueId());
         if (pair == null) {
             Long cd = cooldownUntil.get(p.getUniqueId());
@@ -141,6 +149,7 @@ public final class TwinRifts implements Listener {
             }
             pair = new Pair();
             pair.a = open(p, eclipse);
+            cut(p, pair.a, null);
             pair.openedAt = now;
             pairs.put(p.getUniqueId(), pair);
             plugin.getLogger().info("[twin_rifts] " + p.getName() + " opens rift A at " + pair.a.at.toVector().toBlockVector());
@@ -153,10 +162,10 @@ public final class TwinRifts implements Listener {
         if (b.at.getWorld() != pair.a.at.getWorld() || b.at.distance(pair.a.at) > s.maxLinkDistance()) {
             p.sendActionBar(net.kyori.adventure.text.Component.text("Too far from the first rift",
                     net.kyori.adventure.text.format.TextColor.color(0x9A4CC8)));
-            burst(b, true);
             return;
         }
         pair.b = b;
+        cut(p, b, pair.a);
         pair.linkedAt = now;
         cooldownUntil.put(p.getUniqueId(), now + s.openMs() + s.cooldownMs());
         if (icons != null) icons.show(p, CooldownIcon.Skill.TWIN_RIFTS, s.openMs() + s.cooldownMs());
@@ -164,6 +173,34 @@ public final class TwinRifts implements Listener {
         plugin.getLogger().info("[twin_rifts] " + p.getName() + " links rift B at " + b.at.toVector().toBlockVector()
                 + " (" + Math.round(pair.a.at.distance(b.at)) + " blocks)");
     }
+
+    /** Both rifts in a row, no cooldown asked (/hel weapon scythe-show): one ahead of her, its twin to her right. */
+    void show(Player p, boolean eclipse) {
+        Location l = p.getLocation();
+        Vector ahead = l.getDirection().setY(0);
+        if (ahead.lengthSquared() < 1e-4) ahead = new Vector(0, 0, 1);
+        ahead.normalize();
+        Vector right = new Vector(-ahead.getZ(), 0, ahead.getX());
+        Vector back = ahead.clone().multiply(-1);
+        boolean stands = p.isOnGround();
+        Rift a = new Rift(l.clone().add(ahead.clone().multiply(4)).add(0, s.radius(), 0), back, eclipse, stands);
+        Rift b = new Rift(l.clone().add(ahead.clone().multiply(4)).add(right.multiply(5)).add(0, s.radius(), 0), back, eclipse, stands);
+        cut(p, a, null);
+        shown.add(a);
+        later(30, () -> {
+            if (!p.isOnline() || a.shut) return;
+            cut(p, b, a);
+            shown.add(b);
+        });
+        later(90, () -> {
+            shut(a);
+            shut(b);
+            shown.remove(a);
+            shown.remove(b);
+        });
+    }
+
+    private final java.util.Set<Rift> shown = new java.util.HashSet<>();
 
     /** A rift where she aims: in front of the first block face within aim-range, else at aim-range. */
     private Rift open(Player p, boolean eclipse) {
@@ -177,18 +214,17 @@ public final class TwinRifts implements Listener {
         // stand it on the ground if it is near the floor: centre ~1.1 above the block below
         Block below = l.getBlock();
         for (int i = 0; i < 2 && !below.getType().isSolid(); i++) below = below.getRelative(0, -1, 0);
-        if (below.getType().isSolid() && l.getY() - (below.getY() + 1) < 1.6) l.setY(below.getY() + 1 + s.radius());
+        boolean stands = below.getType().isSolid() && l.getY() - (below.getY() + 1) < 1.6;
+        if (stands) l.setY(below.getY() + 1 + s.radius());
         Vector facing = dir.clone().setY(0);
         if (facing.lengthSquared() < 1e-4) facing = new Vector(0, 0, 1);
-        Rift r = new Rift(l, facing.normalize().multiply(-1), eclipse);   // faces back toward her
-        burst(r, false);
+        Rift r = new Rift(l, facing.normalize().multiply(-1), eclipse, stands);   // faces back toward her
         p.getWorld().playSound(l, "block.end_portal_frame.fill", 0.8f, 0.7f);
         return r;
     }
 
     private void tick() {
         if (pairs.isEmpty()) return;
-        ticks++;
         long now = System.currentTimeMillis();
         for (var it = pairs.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
@@ -197,18 +233,14 @@ public final class TwinRifts implements Listener {
             boolean over = linked ? now - pair.linkedAt > s.openMs() : now - pair.openedAt > s.linkWindowMs();
             if (over) {
                 it.remove();
-                burst(pair.a, true);
-                if (linked) burst(pair.b, true);
+                shut(pair.a);
+                if (linked) shut(pair.b);
                 else {
                     cooldownUntil.put(e.getKey(), now + s.unlinkedCooldownMs());
                     Player owner = Bukkit.getPlayer(e.getKey());
                     if (owner != null && icons != null) icons.show(owner, CooldownIcon.Skill.TWIN_RIFTS, s.unlinkedCooldownMs());
                 }
                 continue;
-            }
-            if (ticks % 2 == 0) {
-                draw(pair.a);
-                if (linked) draw(pair.b);
             }
             if (linked) {
                 pass(pair.a, pair.b, now);
@@ -239,7 +271,9 @@ public final class TwinRifts implements Listener {
             passedAt.put(e.getUniqueId(), now);
             passes++;
             from.at.getWorld().playSound(from.at, "entity.enderman.teleport", 0.6f, 0.6f);
-            burst(to, false);
+            flare(from);
+            flare(to);
+            fx.draw("rift_pass" + to.form(), to.drawn(), 1, 8);
         }
     }
 
@@ -253,47 +287,61 @@ public final class TwinRifts implements Listener {
 
     // ------------------------------------------------------------------ look
 
-    private void draw(Rift r) {
-        // round 2: the tear itself (3D, both platforms); the old ring of particles is gone, the core keeps swirling
-        if (r.tear == null) {
-            r.tear = voidFx.tear(r.at, r.facing, r.eclipse, s.radius() / com.houseofel.weapons.fx.VoidFx.TEAR_HALF_HEIGHT * 1.15);
-        } else if (ticks % 10 == 0) {
-            r.tear.tick();
+    /** Her cut (V2): a seam in the air from tick 2.4, wrenched open at 6; the second one joins the first at 7. */
+    void cut(Player p, Rift r, Rift twin) {
+        body.skill(p, twin == null ? ScytheSkill.RIFT_CUT : ScytheSkill.RIFT_TWIN);
+        if (p.isSneaking() && !ThirdPerson.walking(p)) {   // she sneaks to cast it, the film's cut stands up straight
+            BedrockFx.showSneak(p, false);
+            later(20, () -> {
+                if (p.isOnline() && p.isSneaking()) BedrockFx.showSneak(p, true);
+            });
         }
-        if (ticks % 4 == 0 && anyBedrock(r.at)) {
-            BedrockFx.particleVars(r.at, "hel_weapons:rift_core", viewRange,
-                    Map.of("nx", r.facing.getX(), "ny", 0.0, "nz", r.facing.getZ(), "r", s.radius()));
-        }
-    }
-
-    private void burst(Rift r, boolean close) {
-        if (close && r.tear != null) {
-            r.tear.remove();
-            r.tear = null;
-        }
-        BedrockFx.particle(r.at, r.eclipse ? "hel_weapons:veil_burst_e" : "hel_weapons:veil_burst", viewRange);
-        Color c = (r.eclipse ? RING_E : RING)[close ? 2 : 0];
-        for (Player v : r.at.getWorld().getPlayers()) {
-            if (!platforms.isBedrock(v) && v.getLocation().distanceSquared(r.at) <= viewRange * viewRange) {
-                v.spawnParticle(Particle.DUST, r.at, 12, 0.5, 0.7, 0.5, 0, new Particle.DustOptions(c, 1.4f), true);
+        later(2, () -> fx.draw("rift_open" + (twin == null ? "" : "_up") + r.form(), r.drawn(), 1, 13));
+        later(6, () -> {
+            if (!r.shut) r.tear = fx.draw("rift" + r.form(), r.drawn(), 1, ScytheSkill.rig(0, 0, 0), ScytheFx.ALL, 0, null);
+        });
+        if (twin == null) return;
+        later(7, () -> {
+            if (r.shut || twin.shut) return;
+            for (Rift x : new Rift[]{r, twin}) {
+                if (x.tear != null) x.tear.variant(ScytheSkill.rig(1, 0, 0));
+                fx.draw("rift_joined" + x.form(), x.drawn(), 1, 9);
             }
-        }
-        if (close) r.at.getWorld().playSound(r.at, "block.beacon.deactivate", 0.5f, 1.6f);
+            Location from = r.drawn();
+            Vector d = twin.drawn().toVector().subtract(from.toVector());
+            from.setYaw(com.houseofel.weapons.fx.VoidFx.yaw(d));
+            fx.draw("rift_link" + r.form(), from, 1, ScytheSkill.rig(0, Math.toDegrees(Math.atan2(-d.getY(), Math.hypot(d.getX(), d.getZ()))),
+                    d.length()), ScytheFx.ALL, 7, null);
+        });
     }
 
-    private boolean anyBedrock(Location at) {
-        for (Player v : at.getWorld().getPlayers()) {
-            if (platforms.isBedrock(v) && v.getLocation().distanceSquared(at) <= viewRange * viewRange) return true;
+    private void later(long ticks, Runnable r) {
+        Bukkit.getScheduler().runTaskLater(plugin, r, ticks);
+    }
+
+    /** Somebody went through: its edges light up. */
+    private void flare(Rift r) {
+        r.flare = r.flare == 2 ? 3 : 2;
+        if (r.tear != null) r.tear.variant(ScytheSkill.rig(r.flare, 0, 0));
+    }
+
+    private void shut(Rift r) {
+        if (r.shut) return;
+        r.shut = true;
+        if (r.tear != null) {
+            r.tear.variant(ScytheSkill.rig(9, 0, 0));
+            r.tear.endIn(5);
+            later(4, () -> fx.draw("rift_shut" + r.form(), r.drawn(), 1, 9));
         }
-        return false;
+        r.at.getWorld().playSound(r.at, "block.beacon.deactivate", 0.5f, 1.6f);
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Pair pair = pairs.remove(event.getPlayer().getUniqueId());
         if (pair != null) {
-            burst(pair.a, true);
-            if (pair.b != null) burst(pair.b, true);
+            shut(pair.a);
+            if (pair.b != null) shut(pair.b);
         }
         lastPress.remove(event.getPlayer().getUniqueId());
     }
@@ -305,8 +353,8 @@ public final class TwinRifts implements Listener {
     /** narashi-test style check helper: opens a linked pair at fixed spots for {@code owner}. */
     Pair openTestPair(UUID owner, Location a, Location b, Vector facing) {
         Pair pair = new Pair();
-        pair.a = new Rift(a, facing.clone().normalize(), false);
-        pair.b = new Rift(b, facing.clone().normalize(), false);
+        pair.a = new Rift(a, facing.clone().normalize(), false, false);
+        pair.b = new Rift(b, facing.clone().normalize(), false, false);
         pair.openedAt = pair.linkedAt = System.currentTimeMillis();
         pairs.put(owner, pair);
         return pair;
@@ -315,9 +363,16 @@ public final class TwinRifts implements Listener {
     public void clear() {
         for (Pair p : pairs.values()) {
             for (Rift r : new Rift[]{p.a, p.b}) {
-                if (r != null && r.tear != null) r.tear.remove();
+                if (r == null) continue;
+                r.shut = true;
+                if (r.tear != null) r.tear.end();
             }
         }
         pairs.clear();
+        for (Rift r : shown) {
+            r.shut = true;
+            if (r.tear != null) r.tear.end();
+        }
+        shown.clear();
     }
 }
