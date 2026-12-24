@@ -31,12 +31,17 @@ public abstract class ItemInHandLayerMixin {
     @Unique private Matrix4f houseofel$right;
     @Unique private Matrix4f houseofel$left;
     @Unique private Matrix4f houseofel$back;
+    @Unique private Matrix4f houseofel$model;
 
     @Inject(method = "submitArmWithItem", at = @At("HEAD"))
     private void houseofel$measure(ArmedEntityRenderState state, ItemStackRenderState item, ItemStack stack, HumanoidArm arm,
                                 PoseStack poseStack, SubmitNodeCollector collector, int light, CallbackInfo ci) {
-        houseofel$right = houseofel$left = houseofel$back = null;
+        houseofel$right = houseofel$left = houseofel$back = houseofel$model = null;
         if (arm != HumanoidArm.RIGHT || !(state instanceof AvatarRenderState a)) return;
+        if (com.houseofel.fabric.weapons.HadalAnim.places(a)) {
+            houseofel$model = new Matrix4f(poseStack.last().pose());
+            return;
+        }
         if (Grip.onBack(a.id) && ((RenderLayer<?, ?>) (Object) this).getParentModel() instanceof PlayerModel pm) {
             PoseStack tmp = new PoseStack();
             tmp.last().set(poseStack.last());
@@ -65,6 +70,12 @@ public abstract class ItemInHandLayerMixin {
             target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"))
     private void houseofel$place(ArmedEntityRenderState state, ItemStackRenderState item, ItemStack stack, HumanoidArm arm,
                               PoseStack poseStack, SubmitNodeCollector collector, int light, CallbackInfo ci) {
+        if (houseofel$model != null && arm == HumanoidArm.RIGHT && state instanceof AvatarRenderState a
+                && ((RenderLayer<?, ?>) (Object) this).getParentModel() instanceof PlayerModel pm) {
+            com.houseofel.fabric.weapons.HadalAnim.placeAnchor(a, poseStack.last(), houseofel$model, pm.rightArm);
+            houseofel$model = null;
+            return;
+        }
         if (houseofel$back != null) Grip.backPose(poseStack.last(), houseofel$back);
         else if (houseofel$right != null && houseofel$left != null && state instanceof AvatarRenderState a)
             Grip.aimPose(poseStack.last(), houseofel$right, houseofel$left, Grip.phase(a.id));
