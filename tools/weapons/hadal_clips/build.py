@@ -348,6 +348,12 @@ def track(rows, off, write):
     return out
 
 
+def hang(p):
+    """The arm's turn undone, all but where his chest faces."""
+    z = p.b @ [0, 0, 1]
+    return (p.b @ p.r).T @ Ry(np.degrees(np.arctan2(z[0], z[2])))
+
+
 def write_bedrock(C):
     out = {}
     for c in C.values():
@@ -402,6 +408,9 @@ def write_bedrock(C):
                 Rs.append(R)
                 ps.append(place(R @ ITEM + t - ITEM))
             B["rightItem"] = {"rotation": track(flip(angles(Rs)), .3, own), "position": track(ps, .04, add)}
+        elif c.name not in ("heave", "heave_hold"):          # only the end of the chain in his hand: it hangs, however he holds his arm
+            Rs = [hang(p) for p in P]
+            B["rightItem"] = {"rotation": track(flip(angles(Rs)), .5, own), "position": track([place(FIST - ITEM - R @ (FIST - ITEM)) for R in Rs], .06, add)}
         a = {"loop": True if c.plays == LOOP else "hold_on_last_frame", "animation_length": c.ticks / 20, "bones": B}
         if c.legs == GAIT:                                   # his real pace; the game's own legs: 38.17 degrees a step unit, a stride is 12 ticks
             a["anim_time_update"] = f"math.mod(q.modified_distance_moved * {38.17 / 360 * STRIDE[c.name] / 20:.5f}, {c.ticks / 20:g})"

@@ -16,13 +16,13 @@ final class HadalRide {
 
     String clip;
     private int since, air;
-    private boolean crested;
+    private boolean crested, rose;
     private double way = Double.NaN;
 
     void clear() {
         clip = null;
         since = air = 0;
-        crested = false;
+        crested = rose = false;
         way = Double.NaN;
     }
 
@@ -38,6 +38,7 @@ final class HadalRide {
         String was = clip;
         since++;
         air = ground > 1 ? air + 1 : 0;
+        rose |= vy >= FAST && ground > 2;
         if (was == null) clip = elevation > 5 ? "tow_liftoff" : "tow_tumble";
         else if (air == 0 && vy <= 0.05 && (!was.equals("tow_liftoff") || since > 8)) {
             if (flew()) clip = "tow_ski";
@@ -45,9 +46,11 @@ final class HadalRide {
             if (was.equals("tow_liftoff") && since < 28 && vy > -0.1) return clip;
             if (was.equals("tow_brace") && vy < FAST && ground / Math.max(0.05, -vy) < 20) return clip;
             if (vy < -0.1 && ground / -vy <= 13) clip = "tow_brace";
-            else if (vy < -FAST) clip = "tow_dive";
+            else if (since < 6 && (was.equals("tow_fly") || was.equals("tow_dive"))) return clip;   // no flashes
+            else if (vy < -FAST && ground / -vy > 19) clip = "tow_dive";
             else if (was.equals("tow_crest") && since < 26) return clip;
-            else if (vy < FAST && !crested && flew()) {
+            else if (was.equals("tow_dive") && vy < -0.1) return clip;
+            else if (vy < FAST && !crested && rose) {
                 clip = "tow_crest";
                 crested = true;
             } else clip = "tow_fly";

@@ -500,9 +500,22 @@ public final class HadalClip implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player p = event.getPlayer();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline()) return;
-            channel.send(p, ClientChannel.animBytes(-1, READY));
-            channel.send(p, ClientChannel.animBytes(-1, CARRY));
+            if (p.isOnline()) greet(p);
         }, 20L);
+    }
+
+    /** ... and whenever his mod says it is there: a slow join took longer than that second (2026-12-24, my test client). */
+    @EventHandler
+    public void onMod(org.bukkit.event.player.PlayerRegisterChannelEvent event) {
+        if (!event.getChannel().equals(ClientChannel.CHANNEL) && !event.getChannel().equals(ClientChannel.HADAL_V2)) return;
+        Player p = event.getPlayer();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline()) greet(p);
+        }, 2L);
+    }
+
+    private void greet(Player p) {
+        channel.send(p, ClientChannel.animBytes(-1, READY));
+        channel.send(p, ClientChannel.animBytes(-1, CARRY));
     }
 }

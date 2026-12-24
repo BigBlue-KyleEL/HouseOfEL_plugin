@@ -479,7 +479,7 @@ final class HadalSim {
             s.a.face = new Vector(0, 0, 1);
             s.a.state = HadalKnell.State.STUCK;
             ctx.later(10, () -> s.a.testPull = s.a.testSneak = true);
-        }, "10 haul_start", "?haul_fly", "* perch_land", "* perch_idle");
+        }, "10 haul_start", "?haul_fly", "?off", "* perch_land", "* perch_idle");
         scene(ctx, hadal, clips, item, all, 6, 420, "the bell from his hand", s -> ctx.later(20,
                 () -> new org.bukkit.event.player.PlayerSwapHandItemsEvent(s.p, item, item).callEvent()),
                 "20 bell_plant", "60 bell_vigil", "~340 bell_end", "~400 off");
@@ -498,6 +498,9 @@ final class HadalSim {
     private static void scene(NarashiTest.Ctx ctx, HadalKnell hadal, HadalClip clips, org.bukkit.inventory.ItemStack item,
                               java.util.Map<Player, List<String>> all, int place, int life, String what, Part part, String... want) {
         NarashiTest.Ctx here = ctx.moved(16 * place, 0, 0);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+            here.at.getWorld().addPluginChunkTicket((here.at.getBlockX() >> 4) + x, (here.at.getBlockZ() >> 4) + z, org.bukkit.Bukkit.getPluginManager().getPlugin("HEL-Weapons"));
+        }
         play(here, hadal, life, s -> {
             s.p.getInventory().setItemInMainHand(item.clone());
             Location l = s.p.getLocation();

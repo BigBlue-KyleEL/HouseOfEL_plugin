@@ -1469,6 +1469,7 @@ public final class HadalKnell implements Listener {
             p.getWorld().playSound(p.getLocation(), "block.chain.place", 0.8f, 0.8f);
             p.getWorld().playSound(p.getLocation(), "block.heavy_core.place", 1f, 0.6f);   // he catches a lot of iron
         }
+        if (caught) syncItem(p);   // into his hand in the tick it stops being drawn, or nobody sees it for one
         if (caught && (clips.current(p) == null || !clips.current(p).startsWith("maw_"))) clips.play(p, "catch");
         if (why != null) plugin.getLogger().info("[hadal] anchor snapped back (" + why + ")");
     }
@@ -1549,13 +1550,19 @@ public final class HadalKnell implements Listener {
         pts.set(0, ring);
         if (p != null) pts.set(pts.size() - 1, clips.fist(p));
         double slack = a.snapped ? 0 : a.tow ? a.towPull ? 0 : 0.25 : a.state == State.FLYING ? a.returning ? 0 : 0.4
-                : a.tense > 0 ? Math.max(0, 1 - a.tense / (double) s.tautTicks()) : a.pulling || a.swinging ? 0 : 1;
+                : a.tense > 0 ? tight(a.tense) : a.pulling || a.swinging ? 0 : 1;
         List<AnchorFx.Loop> loops = new ArrayList<>();
         for (Held h : a.loops) {
             loops.add(new AnchorFx.Loop(middle(h.mob), (h.mob.getWidth() / 2 + 0.22) * (1 + 0.35 * (h.pin != null ? 0 : slack))));   // it bites in as it tightens
         }
         a.drawn.chain(a.world, pts, slack, loops, s.chain());
         if (a.returning && sp > 0.5 && a.age % 3 == 0) fx.groundDust(a.pos.toLocation(a.world), 6, 0.3, 0.1);
+    }
+
+    /** How loose the chain hangs {@code t} ticks into the pull: his first heave takes up most of it, the last bit goes as it bites. */
+    private double tight(int t) {
+        double left = Math.max(0, 1 - t / (double) s.tautTicks());
+        return left * Math.max(0.3, 1 - 0.7 * t / 8);
     }
 
     // ------------------------------------------------------------------ test helpers
