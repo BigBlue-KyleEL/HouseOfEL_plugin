@@ -207,7 +207,7 @@ public final class LeekV2 {
 
     /** Skill clips that wait on their last frame for the server's next one. */
     private static boolean holds(String clip) {
-        return clip.equals("chop_stance") || clip.equals("note_solo_in") || clip.equals("note_jet_in");
+        return clip.equals("chop_stance") || clip.equals("note_solo_in") || clip.equals("note_jet_in") || clip.startsWith("sonic_") && !clip.equals("sonic_stop");
     }
 
     /** Clips that also come without legs (client_data.py, UP). */
@@ -540,9 +540,12 @@ public final class LeekV2 {
         return switch (clip) {
             case "aura_ready" -> "aura_idle";
             case "note_tap_a", "note_tap_b" -> "note_tap";
-            case "note_solo_in", "note_solo_out", "note_push" -> "note_solo";
-            case "note_jet_in", "note_jet_out" -> "note_jet";
+            case "note_solo_in", "note_push" -> "note_solo";
+            case "note_jet_in" -> "note_jet";
+            case "note_solo_out", "note_jet_out", "note_jet_fall", "note_jet_land" -> "leek_ready";
             case "sonic_hop1_r", "sonic_hop1_l" -> "sonic_hop1";
+            case "sonic_hop2_r", "sonic_hop2_l" -> "sonic_hop2";
+            case "sonic_hop3_r", "sonic_hop3_l" -> "sonic_hop3";
             case "sonic_flip" -> "sonic_hop3";
             case "sonic_stop", "chop_stance", "chop_swing" -> "aura_idle";
             default -> clip;
