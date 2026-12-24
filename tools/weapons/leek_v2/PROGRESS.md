@@ -3,7 +3,9 @@
 ## State, 2026-12-24
 **No skill is built yet.** Done: both worktrees, source files copied to `source/`, code read. No game code, pack, client mod or server changed.
 - `ducky-v2` from `scythe-v2` 881885c; `ducky-v2-client` from `scythe-v2-client` 36d8b06.
-- Pack 1.0.60 and client mod 0.4.4 were free: no commit message on any branch names them.
+- **Numbers: pack 1.0.61, client mod 0.4.5.** 1.0.60 / 0.4.4 went to the Hadal Knell animations (branches `hadal-moves`,
+  `fabric-hadal-moves`, same starting commits as ours, worked on in parallel by another session, 2026-12-24).
+  Whichever goes live second merges the other branch in first and takes numbers above it.
 - Spec and films: `MC 3D Assets/Members/WastedVirus/Leek Animations V2` (read only). Looked at so far: overview sheets of
   films 1 and 2 (a frame every 2 s). Films 3-7 and the hologram test: not yet.
 - `source/`: all .bbmodel files, `chop_path.csv`, `chop_wobble.csv` (the two Chop CSVs, renamed).
