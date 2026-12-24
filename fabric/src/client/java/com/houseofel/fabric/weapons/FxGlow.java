@@ -28,7 +28,7 @@ public final class FxGlow {
             try {                                             // by reflection: Iris is not needed to build or run this mod
                 Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi"), program = Class.forName("net.irisshaders.iris.api.v0.IrisProgram");
                 api.getMethod("assignPipeline", RenderPipeline.class, program)
-                        .invoke(api.getMethod("getInstance").invoke(null), PIPELINE, program.getField("EMISSIVE_ENTITIES").get(null));
+                        .invoke(api.getMethod("getInstance").invoke(null), PIPELINE, program.getField("ENTITIES").get(null));   // not EMISSIVE_ENTITIES: that one adds its colour to what is behind, black turns see-through
             } catch (ReflectiveOperationException | LinkageError e) {
                 org.slf4j.LoggerFactory.getLogger("houseofel").warn("Iris: weapon effects may look wrong with a shader pack on", e);
             }
