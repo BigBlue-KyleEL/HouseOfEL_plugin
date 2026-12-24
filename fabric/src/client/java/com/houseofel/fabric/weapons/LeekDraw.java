@@ -80,13 +80,23 @@ final class LeekDraw {
      * (the game's model stands on its head).
      */
     static void model(LeekArt.Model m, Spot[] at, PoseStack stack, SubmitNodeCollector collector, int light, int color, float shine, int up) {
+        model(m, m.texture(), ALL, at, stack, collector, light, color, shine, up);
+    }
+
+    /** Every part. */
+    static final int ALL = -1;
+
+    /** Only these parts of it (bit = part), and with this texture. */
+    static void model(LeekArt.Model m, String texture, int parts, Spot[] at, PoseStack stack, SubmitNodeCollector collector, int light, int color, float shine, int up) {
+        if (parts == 0) return;
         Matrix4f[] place = matrices(at);
         Quaternionf[] turn = turns(at);
-        collector.submitCustomGeometry(stack, solid(m.texture()), (pose, out) -> {
+        collector.submitCustomGeometry(stack, solid(texture), (pose, out) -> {
             float[] q = m.quads();
             Vector3f v = new Vector3f(), n = new Vector3f();
             for (int i = 0, k = 0; i < m.bone().length; i++, k += LeekArt.Model.SIZE) {
                 int b = m.bone()[i];
+                if (parts != ALL && (parts >> b & 1) == 0) continue;
                 n.set(q[k], q[k + 1], q[k + 2]).rotate(turn[b]).mul(1 - shine).add(0, up * shine, 0).normalize();
                 for (int c : CORNERS) {
                     int o = k + 3 + c * 5;
@@ -96,6 +106,16 @@ final class LeekDraw {
                 }
             }
         });
+    }
+
+    /** Little lightning running over the plasma leek: a new pair every tick and a half, now and then none. */
+    static void crackle(int lines, Spot leek, float now, PoseStack stack, SubmitNodeCollector collector, int up) {
+        LeekArt.Model m = LeekArt.MODELS.get("bolts");
+        int pairs = m.bones().length / 2, k = Math.floorMod((int) Math.floor(now / 1.5f) * 7, pairs + 3);
+        if (k >= pairs) return;
+        Spot[] at = new Spot[m.bones().length];
+        java.util.Arrays.fill(at, leek);
+        model(m, m.texture(), (lines > 1 ? 3 : 1) << 2 * k, at, stack, collector, 0xF000F0, -1, 1, up);
     }
 
     private static final int[] CORNERS = {0, 2, 3, 1};
@@ -260,7 +280,7 @@ final class LeekDraw {
             float[] f = face.v;
             for (int c : CORNERS) {
                 int o = c * 6;
-                out.addVertex(pose, f[o], f[o + 1], f[o + 2]).setColor(1f, 1f, 1f, f[o + 5]).setUv(f[o + 3], f[o + 4])
+                out.addVertex(pose, f[o], f[o + 1], f[o + 2]).setColor(1f, 1f, 1f, Math.min(1, f[o + 5])).setUv(f[o + 3], f[o + 4])
                         .setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 0, 1, 0);
             }
         }

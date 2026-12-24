@@ -194,6 +194,8 @@ public final class LeekV2 {
             if (h.clip != c) start(h, c, 0);
             h.speed = name.endsWith("_walk") ? pace(h, WALK) : name.endsWith("_run") ? pace(h, RUN) : 1;
         }
+        // in a skill his body faces where he looks, as the game does it when somebody hits: that is where the effects are, too
+        else if (!away) p.yBodyRot += net.minecraft.util.Mth.wrapDegrees(p.getYHeadRot() - p.yBodyRot) * .45f;
         String body = away ? null : h.clip.name();
         if (body != null && (loose || moving && (!ahead || h.skill != null)) && free(body)) body += "_up";
         body(p.level() instanceof ClientLevel l ? l : null, p.getId(), body, h, h.time);
@@ -313,8 +315,8 @@ public final class LeekV2 {
         if (form == 0 || arm != HumanoidArm.RIGHT || state.mainArm != HumanoidArm.RIGHT || h == null || h.clip == null || state.isBaby) return false;
         float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), time = h.time + partial * h.speed;
         float w = h.was == null ? 1 : Math.clamp(1 - (h.fade - partial) / FADE, 0, 1);
-        boolean aura = form == 2;
-        LeekArt.Model shape = LeekArt.MODELS.get(aura ? "aura" : "leek");
+        boolean aura = aura(h, time, form);
+        LeekArt.Model shape = LeekArt.MODELS.get("aura");
         LeekDraw.Spot[] leek = leek(h.clip, time);
         if (h.was != null) leek = blend(leek(h.was, h.wasTime), leek, w);
 
@@ -334,13 +336,12 @@ public final class LeekV2 {
             s.turn.premul(flip);
             s.in(armTurn, arm0);                              // now in model space, 16 a block
         }
-        spin(shape, leek);
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-        LeekDraw.model(shape, leek, pose, collector, LeekDraw.glow(light, aura ? 9 : 0), -1, aura ? .5f : 0, -1);
+        parts(h.clip, time, aura, leek, pose, collector, light, -1, 2);
 
         if (!state.isInvisible && !state.isSpectator) {
             boolean world = inWorld(state, start);
-            if (aura && world) hologram(h, state, shape, leek, pose, collector);
+            if (world) hologram(h, time, aura, shape, leek, pose, collector);
             if (fits(state)) {
                 Quaternionf headTurn = new Quaternionf().rotationZYX(model.head.zRot, model.head.yRot, model.head.xRot).mul(flip);
                 Vector3f head = new Vector3f(model.head.x, model.head.y, model.head.z);
@@ -349,7 +350,7 @@ public final class LeekV2 {
                 LeekDraw.Spot[] q = quaver(h.clip, time, headTurn, headAt, flip);
                 if (h.was != null) q = blend(quaver(h.was, h.wasTime, headTurn, headAt, flip), q, w);
                 LeekArt.Model bird = LeekArt.MODELS.get(aura ? "angel" : "quaver");
-                if (q != null && q.length >= bird.bones().length) LeekDraw.model(bird, q, pose, collector, LeekDraw.glow(light, aura ? 5 : 2), -1, aura ? .45f : .3f, -1);
+                if (q != null) LeekDraw.model(bird, all(q, bird), pose, collector, LeekDraw.glow(light, aura ? 5 : 2), -1, aura ? .45f : .3f, -1);
             }
         }
         pose.popPose();
@@ -383,7 +384,12 @@ public final class LeekV2 {
 
     private static final float LATE = .8f, WIDER = 1.12f, SIZE = 1.5f;
 
-    private static void hologram(Holder h, AvatarRenderState state, LeekArt.Model shape, LeekDraw.Spot[] leek, PoseStack pose, SubmitNodeCollector collector) {
+    private static void hologram(Holder h, float time, boolean aura, LeekArt.Model shape, LeekDraw.Spot[] leek, PoseStack pose, SubmitNodeCollector collector) {
+        Look look = look(h, time, aura);
+        if (look.strength <= .02f) {
+            h.late = null;
+            return;
+        }
         float now = now(), step = now - h.lateAt;
         if (h.late == null || h.late.length != leek.length || step > 10 || step < 0) {
             h.late = new LeekDraw.Spot[leek.length];
@@ -393,8 +399,6 @@ public final class LeekV2 {
             for (int i = 0; i < leek.length; i++) h.late[i].lerp(leek[i], w);
         }
         h.lateAt = now;
-        Look look = look(h, now);
-        if (look.strength <= 0) return;
         LeekDraw.Spot stalk = h.late[0];
         Vector3f middle = stalk.at(0, LeekDraw.MIDDLE, 0);
         LeekDraw.Spot[] at = new LeekDraw.Spot[leek.length];
@@ -418,8 +422,88 @@ public final class LeekV2 {
     }
 
     /** How strong and how big the hologram is at this moment of a clip. */
-    private static Look look(Holder h, float now) {
-        return new Look(1, SIZE);
+    private static Look look(Holder h, float t, boolean aura) {
+        switch (h.clip.name()) {
+            case "to_aura" -> {                               // it snaps in from outside, flickering
+                float u = t - SWAP;
+                return u < 0 ? NONE : new Look(line(u, 0, 1.5f, 4, 1.3f, 10, 1) * (u < 9 ? flicker(t, true) : 1), u < 2 ? line(u, 0, 3.2f, 2, 2.2f) : line(u, 2, 2.2f, 5, SIZE));
+            }
+            case "to_leek" -> {                               // and sinks back into the leek
+                return t >= 37 ? NONE : new Look(line(t, 20, 1, 37, .35f) * (t > 20 ? flicker(t, false) : 1), line(t, 26, SIZE, 37, 1.02f));
+            }
+        }
+        return aura ? new Look(1, SIZE) : NONE;
+    }
+
+    private static final Look NONE = new Look(0, SIZE);
+
+    /** The films' flicker: a pattern, not chance, so everyone sees the same. */
+    private static float flicker(float t, boolean on) {
+        int k = ((int) (t * 1.5f) * 7 + 3) % 5;
+        return (on ? k == 0 || k == 2 : k == 1) ? .25f : 1;
+    }
+
+    /** Straight lines through x, y, x, y ...; level outside them. */
+    private static float line(float x, float... p) {
+        for (int i = 0; i < p.length; i += 2) {
+            if (x > p[i]) continue;
+            return i == 0 ? p[1] : p[i - 1] + (p[i + 1] - p[i - 1]) * (x - p[i - 2]) / (p[i] - p[i - 2]);
+        }
+        return p[p.length - 1];
+    }
+
+    // ------------------------------------------------------------------------------------------------ one form into the other
+
+    /** The tick of the flash, in both directions. */
+    private static final int SWAP = 40;
+    private static final int STALK = 0, LEAVES = 0x7F;        // bones: leek, roots, leaf0-4, and last the tag or the halo
+    /** Ticks at which roots and leaf0 to leaf4 change, one by one. */
+    private static final int[] TO_AURA = {4, 9, 21, 33, 27, 15}, TO_LEEK = {35, 32, 26, 20, 23, 29};
+    private static final int HALO_OFF = 8;
+
+    /** Which form he holds: during the switch the clip decides, not the item, which comes when the server says so. */
+    private static boolean aura(Holder h, float time, int form) {
+        return switch (h.clip.name()) {
+            case "to_aura" -> time >= SWAP;
+            case "to_leek" -> time < SWAP;
+            default -> form == 2;
+        };
+    }
+
+    /** Draws the leek: all of one form, or during the switch some parts of each; the flash; the crackle on the plasma. */
+    private static void parts(LeekArt.Clip c, float t, boolean aura, LeekDraw.Spot[] at, PoseStack pose, SubmitNodeCollector collector, int light, int up, int lines) {
+        LeekArt.Model green = LeekArt.MODELS.get("leek"), plasma = LeekArt.MODELS.get("aura");
+        LeekDraw.Spot[] halo = at.clone();
+        int last = at.length - 1;
+        if (!c.aura()) halo[last] = new LeekDraw.Spot().set(at[STALK]);          // the clip was made with the tag there
+        spin(plasma, halo);
+        LeekDraw.Spot[] tag = at.clone();
+        if (c.aura()) tag[last] = at[STALK];
+        int lit = aura ? LeekDraw.ALL : 0;
+        boolean toAura = c.name().equals("to_aura"), toLeek = c.name().equals("to_leek");
+        if (toAura && t < SWAP) {
+            for (int i = 0; i < TO_AURA.length; i++) if (t >= TO_AURA[i]) lit |= 2 << i;
+        } else if (toLeek && t < SWAP) {
+            lit = LEAVES | (t < HALO_OFF ? 1 << last : 0);
+            for (int i = 0; i < TO_LEEK.length; i++) if (t >= TO_LEEK[i]) lit &= ~(2 << i);
+        }
+        float flash = t - SWAP;
+        if (toAura && flash >= 0 && flash < 1.4f || toLeek && flash >= 0 && flash < .7f) {
+            LeekDraw.model(aura ? plasma : green, "white", LeekDraw.ALL, aura ? halo : tag, pose, collector, 0xF000F0, flash < .7f ? 0xFFFAFFFE : 0xFF86EEE2, 1, up);
+            return;
+        }
+        int leaves = aura && !toLeek ? 0 : toLeek && t < SWAP ? LEAVES & ~lit : (1 << at.length) - 1 & ~lit;
+        LeekDraw.model(green, green.texture(), leaves, tag, pose, collector, light, -1, 0, up);
+        LeekDraw.model(plasma, plasma.texture(), lit, halo, pose, collector, LeekDraw.glow(light, 9), -1, .5f, up);
+        if (aura) LeekDraw.crackle(toAura && flash < 20 ? lines + 1 : lines, at[STALK], now(), pose, collector, up);
+    }
+
+    /** One place per part of this model: what the clip was made without (the angel's halo) goes with his body. */
+    private static LeekDraw.Spot[] all(LeekDraw.Spot[] at, LeekArt.Model m) {
+        if (at.length >= m.bones().length) return at;
+        LeekDraw.Spot[] s = java.util.Arrays.copyOf(at, m.bones().length);
+        java.util.Arrays.fill(s, at.length, s.length, at[m.find("q_body")]);
+        return s;
     }
 
     /**
@@ -434,20 +518,19 @@ public final class LeekV2 {
         if (c == null) return false;
         float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), time = h.time + partial * h.speed;
         float w = h.was == null ? 1 : Math.clamp(1 - (h.fade - partial) / FADE, 0, 1);
-        boolean aura = form == 2;
+        boolean aura = aura(h, time, form);
         LeekDraw.Spot[] leek = leek(c, time), bird = quaver(c, time, null, null);
         LeekArt.Clip was = h.was == null ? null : LeekArt.own(own(h.was.name()));
         if (was != null) {
             leek = blend(leek(was, h.wasTime), leek, w);
             bird = blend(quaver(was, h.wasTime, null, null), bird, w);
         }
-        LeekArt.Model shape = LeekArt.MODELS.get(aura ? "aura" : "leek"), small = LeekArt.MODELS.get(aura ? "angel" : "quaver");
-        spin(shape, leek);
+        LeekArt.Model small = LeekArt.MODELS.get(aura ? "angel" : "quaver");
         pose.pushPose();
         if (h.skill == null) pose.translate(0, -.6f * lowered, 0);
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
-        LeekDraw.model(shape, leek, pose, collector, LeekDraw.glow(light, aura ? 9 : 0), -1, aura ? .5f : 0, 1);
-        if (bird != null && bird.length >= small.bones().length) LeekDraw.model(small, bird, pose, collector, LeekDraw.glow(light, aura ? 5 : 2), -1, aura ? .45f : .3f, 1);
+        parts(c, time, aura, leek, pose, collector, light, 1, 1);
+        if (bird != null) LeekDraw.model(small, all(bird, small), pose, collector, LeekDraw.glow(light, aura ? 5 : 2), -1, aura ? .45f : .3f, 1);
         pose.popPose();
         return true;
     }
