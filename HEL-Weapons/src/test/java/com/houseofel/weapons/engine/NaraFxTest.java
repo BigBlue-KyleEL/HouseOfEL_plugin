@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -35,10 +36,12 @@ class NaraFxTest {
         NaraFrames java = new NaraFrames(open("/nara_java.json"));
         pack().forEach((n, life) -> {
             if (life == 0) return;
-            NaraFrames.Sheet s = java.of(n), signs = java.of(n + "_s");
+            NaraFrames.Sheet s = java.of(n), signs = java.of(n + "_sign");
             assertTrue(s != null || signs != null, n);
             assertEquals((int) Math.ceil(life), (s == null ? signs : s).frames().length, n);
         });
+        // Iris takes x_s and x_n for the shine and bump maps of x and never loads them as pictures
+        for (String n : java.names()) for (String end : new String[]{"_s", "_n"}) assertFalse(java.names().contains(n + end), n + end);
         for (String p : new String[]{"n", "s"}) {
             for (int k = 1; k <= 14; k++) assertNotNull(java.of("shield_" + p + "_" + k));
             assertNotNull(java.of("hold_" + p));
