@@ -445,6 +445,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 p -> hadalClip.on(p) || items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), channel);
         pm.registerEvents(staffPose, this);
         staffPose.sunset(shimmer::active);
+        staffPose.effects(bubbleFx.nara());
+        WeaponCommand.naraShow = staffPose::show;
         bubbleStream.pose(staffPose);
         bigBubble.pose(staffPose);
         bubbleFeeding.pose(staffPose);

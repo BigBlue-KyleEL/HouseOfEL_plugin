@@ -28,6 +28,23 @@ def places():
     return o
 
 
+def blown():
+    """The bubble she blows for herself while she rests (idle_blow): its ticks and where it is then."""
+    H = C.X.fpsolve(C.X.FP['idle_blow'][0](), False)
+    ts = [51, 58, 66, 74, 82, 90, 98, 106, 114, 118]
+    P = []
+    for t in ts:
+        g = nfx.S1((t - 51) / 29.)
+        if t < 82:
+            P.append(k2.lanfp(H, t) + [-1.5 * g, .4 * g, -2 - 3 * g])
+        else:
+            q = nfx.S1((t - 82) / 34.)
+            s = np.array([17.5, -9, -34.])
+            P.append(s + (np.array([13, 11, -38.]) - s) * q)
+    P = np.array(P)
+    return ts, P
+
+
 def build(out):
     f = 'attachables/hel_weapons/narashi/narashi_staff.json'
     a = json.loads(out[f])
@@ -54,18 +71,7 @@ def build(out):
         x, y, z = at(p)
         add(f'own_r{i}', B[0][0], 0, 1., [f'{x} + {r3(vx)} * {u} + 0.3 * math.sin({u} * 25.8 + {r3(i * RAD)})', f'{y} + {r3(vy)} * {u}', f'{z} - 0.1 * {u}'],
             f'{u} < {r3(life)} ? {r3(size)} * v.rg * math.min(1, {u} / 3 + 0.3) * math.min(1, ({r3(life)} - {u}) / 2) : 0')
-    H = C.X.fpsolve(C.X.FP['idle_blow'][0](), False)
-    ts = [51, 58, 66, 74, 82, 90, 98, 106, 114, 118]
-    P = []
-    for t in ts:
-        g = nfx.S1((t - 51) / 29.)
-        if t < 82:
-            P.append(k2.lanfp(H, t) + [-1.5 * g, .4 * g, -2 - 3 * g])
-        else:
-            q = nfx.S1((t - 82) / 34.)
-            s = np.array([17.5, -9, -34.])
-            P.append(s + (np.array([13, 11, -38.]) - s) * q)
-    P = np.array(P)
+    ts, P = blown()
     w = wob(1.)
     k = f'v.bt < 51 || v.bt > 119 ? 0 : {pw("v.bt", [51, 82, 117, 118.5, 119], [1.8, 10.8, 11.4, 14, 0])}'
     add('own_blow', B[1][0], dy, 1., [pw('v.bt', ts, list(P[:, 0])), pw('v.bt', ts, list(P[:, 1])), pw('v.bt', ts, list(-P[:, 2]))], [f'({k}) * {x}' for x in w])

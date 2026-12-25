@@ -2081,27 +2081,11 @@ def narashi_icon() -> bytes:
     return b.getvalue()
 
 
-def narashi_staff(bedrock: dict[str, bytes], java: dict[str, bytes]):
-    """Narashi's Sunset Bubbler as a chunky voxel staff (make_staff3d.py, Kyle 2026-12-17), shaped after the approved
-    Sunset Seedburst concept: Java item model (3D in hand, its front view in the inventory), Bedrock attachable."""
-    import make_anchor3d as a3
-    import make_staff3d as st3
-    icon = st3.icon()
-    bedrock["textures/items/hel_weapons/narashi/staff.png"] = a3.png(icon)
+def narashi_staff(bedrock: dict[str, bytes]):
+    """Narashi's Sunset Bubbler: its inventory item on Bedrock. The staff itself, on both games: narashi_v2/."""
     it = json.loads(bedrock["textures/item_texture.json"])
     it["texture_data"]["hel_weapons.narashi_staff"] = {"textures": "textures/items/hel_weapons/narashi/staff"}
     bedrock["textures/item_texture.json"] = dumps(it)
-    atlas = a3.png(a3.texture("staff"))
-    tex = "hel_weapons:item/narashi/staff3d"
-    java["assets/hel_weapons/textures/item/narashi/staff3d.png"] = atlas
-    java["assets/hel_weapons/textures/item/narashi/staff_icon.png"] = a3.png(icon)
-    java["assets/hel_weapons/models/item/narashi/staff3d.json"] = dumps(
-        {"textures": {"a": tex, "particle": tex}, "display": st3.display(), "elements": st3.java_elements()})
-    java["assets/hel_weapons/models/item/narashi/staff_icon.json"] = dumps(
-        {"parent": "minecraft:item/generated", "textures": {"layer0": "hel_weapons:item/narashi/staff_icon"}})
-    ref = lambda mdl: {"type": "minecraft:model", "model": f"hel_weapons:item/narashi/{mdl}"}
-    java["assets/hel_weapons/items/narashi_staff.json"] = dumps({"model": {"type": "minecraft:select", "property": "minecraft:display_context",
-        "cases": [{"when": ["gui", "on_shelf"], "model": ref("staff_icon")}], "fallback": ref("staff3d")}})
 
 
 def narashi_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
@@ -2111,6 +2095,7 @@ def narashi_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
     import clips
     import fx
     import jballs
+    import java_staff
     import jfx
     import own
     import staff
@@ -2118,6 +2103,7 @@ def narashi_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
     faces = fx.build(bedrock, cache)
     own.build(bedrock)
     jballs.build(bedrock, java)
+    java_staff.build(bedrock, java)
     res = Path(__file__).resolve().parents[2] / "HEL-Weapons/src/main/resources"
     table, _ = jfx.build(bedrock, java)
     (res / "nara_java.json").write_bytes(jfx.S.dumps(table))
@@ -2440,7 +2426,7 @@ def main(argv=None):
     crescent_ribbon_fx(bedrock)
     java = port_java(a.java_src)
     java_blood_fx(java)
-    narashi_staff(bedrock, java)
+    narashi_staff(bedrock)
     narashi_fx(bedrock)
     narashi_java_fx(java)
     narashi3d_fx(bedrock, java)

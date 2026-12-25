@@ -105,6 +105,26 @@ public final class StaffPose implements Listener {
         with(p, h -> h.mind.drop(clip));
     }
 
+    /** /hel weapon nara-show: a clip by name (a loop for five seconds), or "fx:" and an effect, two blocks in front of her. */
+    String show(Player p, String name) {
+        if (name.startsWith("fx:")) {
+            if (nara == null || !com.houseofel.weapons.fx.NaraFx.names().contains(name.substring(3))) return "No such effect. " + com.houseofel.weapons.fx.NaraFx.names();
+            nara.test(name.substring(3), p.getEyeLocation().add(p.getLocation().getDirection().multiply(2.5)), 1, 0, 60);
+            return p.getName() + ": " + name;
+        }
+        StaffMind.Clip c = StaffMind.get(name);
+        if (c == null || !hers.containsKey(p.getUniqueId())) return c == null ? "No such clip." : p.getName() + " isn't holding the Sunset Bubbler.";
+        if (c.loop()) keep(p, name, 100);
+        else play(p, name);
+        return p.getName() + ": " + name + ", " + c.ticks() + " ticks";
+    }
+
+    private com.houseofel.weapons.fx.NaraFx nara;
+
+    void effects(com.houseofel.weapons.fx.NaraFx fx) {
+        nara = fx;
+    }
+
     void fireOut(Player p) {
         with(p, h -> h.fireAt = ticks);
     }

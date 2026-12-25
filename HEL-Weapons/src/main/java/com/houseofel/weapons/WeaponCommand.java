@@ -22,6 +22,7 @@ import java.util.function.Function;
  * /hel weapon form &lt;normal|eclipse&gt; [player]  (TEST ONLY: plays the transform visuals; real Eclipse Form later)
  * /hel weapon info [player]
  * /hel weapon scythe-show &lt;player&gt; &lt;skill|all&gt; [normal|eclipse]  (plays miriyoku's skills to look at)
+ * /hel weapon nara-show &lt;player&gt; &lt;clip|fx:effect&gt;  (plays one of Narashi's clips or effects to look at)
  * /hel weapon pact &lt;holder&gt; &lt;player|none&gt;  (TEST ONLY: sets the holder's Pact ally; Bedrock players use the menu)
  */
 public final class WeaponCommand implements TabExecutor {
@@ -30,6 +31,8 @@ public final class WeaponCommand implements TabExecutor {
     static NarashiTest narashiTest;
     /** Set by HELWeapons: plays miriyoku's skills for looking at. */
     static ScytheShow scytheShow;
+    /** Narashi's clips and effects to look at: player, name -> what happened. */
+    static java.util.function.BiFunction<Player, String, String> naraShow;
     /** Set by HELWeapons: the shared threat system. */
     static ThreatService threat;
     /** Set by HELWeapons: KyutiCorgi's staff (for /hel weapon kyuti-gauge). */
@@ -93,6 +96,11 @@ public final class WeaponCommand implements TabExecutor {
                     return true;
                 }
                 sender.sendMessage(scytheShow.play(t, args[2].toLowerCase(Locale.ROOT), form.equals("eclipse")));
+            }
+            case "nara-show" -> {   // /hel weapon nara-show <player> <clip|fx:effect>
+                Player t = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;
+                sender.sendMessage(naraShow == null || t == null || args.length < 3 ? "Usage: /hel weapon nara-show <player> <clip|fx:effect>"
+                        : naraShow.apply(t, args[2].toLowerCase(Locale.ROOT)));
             }
             case "scythe-test" -> {   // the V2 checks that need players (dev: /heltest spawn first)
                 if (narashiTest != null) narashiTest.run(sender, args, "scythe-");
