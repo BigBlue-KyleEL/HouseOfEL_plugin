@@ -25,7 +25,7 @@ _s.loader.exec_module(SC)
 import art  # noqa: E402
 import film  # noqa: E402
 import pose  # noqa: E402
-import s1, s2, s3, s4, s5  # noqa: E401,E402
+import s1, s2, s3, s4, s5, s6, s7  # noqa: E401,E402
 
 SR, LS = pose.SR, art.LS
 BIG, BIG_FP = 1.25, 1.25 * .72                    # Quaver next to him / in front of his own eye
@@ -35,7 +35,8 @@ PARENT = {'root': None, 'waist': 'root', 'body': 'waist', 'head': 'body', 'right
 PIVOT = {'root': (0, 0, 0), 'waist': (0, 12, 0), 'body': (0, 24, 0), 'head': (0, 24, 0), 'rightArm': (5, 22, 0), 'leftArm': (-5, 22, 0),
          'rightLeg': (1.9, 12, 0), 'leftLeg': (-1.9, 12, 0)}
 LEEK = {'leek': ('leek', 'roots', 'leaf0', 'leaf1', 'leaf2', 'leaf3', 'leaf4', 'tag'), 'aura': ('leek', 'roots', 'leaf0', 'leaf1', 'leaf2', 'leaf3', 'leaf4', 'halo')}
-MODS = (s1, s2, s3, s4, s5)
+MODS = (s1, s2, s3, s4, s5, s6, s7)
+LATE = (s6, s7)                                    # their clips come last: a clip's place in the list is its number in the game
 HEAD_TOP = np.array([0, 33.4, 0])
 s5.HITS[:] = []                                                   # the hits of film 5: in the game they come when they come
 
@@ -122,17 +123,26 @@ def _fp_quaver():
     b['note_tap'] = at(fp['note_tap'](), 'leek', s3.qshot([0], 'leek:12', face=((0, -20), (2, 0), (10, 0), (16, -20))))
     b['note_solo'] = at(fp['note_solo'](), 'leek', s3.qshot(s3.SH(0, 39), 'leek:9', face=((0, 0),)), True)
     b['note_jet'] = at(fp['note_jet'](), 'leek', q('pt:-9,7,-26', face=((0, 20),), K=dict(blink=[(0, 1), (39, 1)])), True)
+    # film 6: left behind, he comes flying in on tick 30, bumps into ducky's nose and drifts back to his place
+    b['return_39'] = s6.G()['fp']
+    # film 7: hanging on to the bulb of the stuck leek, thrown off as it comes out; up over the stage for the Encore
+    b['pearl_land'] = at(fp['pearl_land'](), 'leek', q('leek:-5', moves=[(15, 'pt:-8,4,-30', 6, 3), (22, 'leek:12', 7, 3)], face=((0, 180), (15, 180), (21, 500), (30, 700))))
+    b['encore'] = at(fp['encore'](), 'leek', q('leek:9', moves=[(1, 'pt:-9,8,-36', 5, 2), (44, 'leek:12', 9, 5)], face=((0, 0), (1, 0), (5, 180), (20, 900), (44, 900), (58, 1060)), sing=[(1, 20)]))
     return b
 
 
 @functools.lru_cache(None)
 def outside():
-    """{name: Clip} of everything the others see of skills 1 to 5."""
+    """{name: Clip} of everything the others see."""
     o = {}
-    for m in MODS:
-        for k, (fn, form, qf, lp) in m.CL.items():
-            o[k] = Clip(k, form, bool(lp), pose.solve(fn(), form=form, loop=bool(lp), Q=qf() if qf else None))
+
+    def add(mods):
+        for m in mods:
+            for k, (fn, form, qf, lp) in m.CL.items():
+                o[k] = Clip(k, form, bool(lp), pose.solve(fn(), form=form, loop=bool(lp), Q=qf() if qf else None))
+    add(m for m in MODS if m not in LATE)
     o.update(sinking())
+    add(LATE)
     riding(o)
     return o
 

@@ -1,6 +1,5 @@
 package com.houseofel.weapons;
 
-import com.houseofel.weapons.fx.DuckyFx;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
@@ -34,15 +33,15 @@ public final class Encore implements NoteBullets.Listener {
     private final Plugin plugin;
     private final Settings s;
     private final Sweep sweep;
-    private final DuckyFx fx;
+    private final EncoreLook look;
     private final Map<UUID, Integer> streak = new HashMap<>();
     private long encores;
 
-    public Encore(Plugin plugin, Settings settings, Sweep sweep, DuckyFx fx) {
+    public Encore(Plugin plugin, Settings settings, Sweep sweep, EncoreLook look) {
         this.plugin = plugin;
         this.s = settings;
         this.sweep = sweep;
-        this.fx = fx;
+        this.look = look;
     }
 
     public Settings settings() {
@@ -61,7 +60,9 @@ public final class Encore implements NoteBullets.Listener {
 
     @Override
     public void hitMob(Player p, LivingEntity mob) {
-        if (s.enabled() && count(p.getUniqueId())) encore(p);
+        if (!s.enabled()) return;
+        if (count(p.getUniqueId())) encore(p);
+        else if (s.hits() == 39 && streak.getOrDefault(p.getUniqueId(), 0) >= 37) look.near(p, streak.get(p.getUniqueId()));
     }
 
     @Override
@@ -71,9 +72,7 @@ public final class Encore implements NoteBullets.Listener {
 
     void encore(Player p) {
         encores++;
-        org.bukkit.util.Vector c = p.getLocation().add(0, 1.6, 0).toVector();
-        fx.noteBurst(p.getWorld(), c, 39, s.radius());
-        fx.chunks(p.getWorld(), c, 24, 1, 5, 0.12, 0.4, -4);
+        look.stage(p);
         for (int i = 0; i < JINGLE.length; i++) {
             float pitch = JINGLE[i];
             Bukkit.getScheduler().runTaskLater(plugin, () -> p.getWorld().playSound(p.getLocation(), "block.note_block.bell", 1f, pitch), i * 3L);
@@ -82,6 +81,7 @@ public final class Encore implements NoteBullets.Listener {
         for (Entity e : p.getNearbyEntities(r, r, r)) {
             if (!(e instanceof Mob m) || !sweep.hittable(e) || !m.isAware()) continue;
             m.setAware(false);
+            look.freeze(m, s.stunTicks());
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (m.isValid()) m.setAware(true);
             }, s.stunTicks());

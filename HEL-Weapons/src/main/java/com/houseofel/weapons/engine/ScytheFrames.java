@@ -155,6 +155,16 @@ public final class ScytheFrames {
             case "leek_sparks" -> {
                 return new Look(frame(s, "t" + age % 22), 1, 0);
             }
+            case "leek_echo" -> {                              // fx_return.py: which copy; the followers wait out the breath
+                int n = Math.max(0, phase - 1);
+                return new Look(n % EchoPath.COPIES > 0 && age < EchoPath.BREATH || age >= EchoPath.TICKS ? -1 : frame(s, "n" + n + "t" + age), 1, 0);
+            }
+            case "leek_pearl" -> {
+                return new Look(frame(s, "t" + age % 16), 1, 0);
+            }
+            case "leek_pause" -> {
+                return new Look(frame(s, "t" + age % 39), 1, 0);
+            }
             case "rift_link" -> {
                 return new Look(age < 7 ? frame(s, "t" + age) : -1, px / 160, 0);
             }

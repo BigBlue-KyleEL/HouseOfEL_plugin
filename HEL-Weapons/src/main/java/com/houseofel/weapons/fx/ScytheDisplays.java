@@ -93,7 +93,7 @@ public final class ScytheDisplays implements ScytheFxJava {
                 e.setShadowRadius(0);
                 e.setViewRange(2);
                 e.setTeleportDuration(1);
-                e.setBillboard(name.equals("sun_o") ? Display.Billboard.VERTICAL : name.equals("sun_h") ? Display.Billboard.CENTER : Display.Billboard.FIXED);
+                e.setBillboard(name.equals("sun_o") ? Display.Billboard.VERTICAL : name.equals("sun_h") || LeekFx.sign(name) ? Display.Billboard.CENTER : Display.Billboard.FIXED);
                 e.addScoreboardTag(ScytheFx.TAG);
                 e.addScoreboardTag(ScytheFx.OWN);
             });
@@ -131,7 +131,8 @@ public final class ScytheDisplays implements ScytheFxJava {
             d.setInterpolationDelay(0);
             d.setInterpolationDuration(first || age == 2 && name.equals("leek_note") ? 0 : 1);   // a note's first two models stand where it is
             d.setTransformation(new Transformation(new Vector3f(0, (float) (-Math.sin(a) * way), (float) (Math.cos(a) * way)),
-                    new Quaternionf().rotationX((float) a), new Vector3f((float) size, (float) size, (float) (size * stretch)), new Quaternionf()));
+                    LeekFx.sign(name) ? new Quaternionf().rotationY((float) Math.PI) : new Quaternionf().rotationX((float) a),   // one that turns with the camera has its back to it
+                    new Vector3f((float) size, (float) size, (float) (size * stretch)), new Quaternionf()));
         }
 
         @Override

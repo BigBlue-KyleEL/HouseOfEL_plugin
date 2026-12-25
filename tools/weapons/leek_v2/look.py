@@ -37,7 +37,7 @@ class Look:
         self.pk = view.Pack({p: b for p, b in files.items() if 'leek' in p or 'ducky' in p or 'hel_weapons_tp' in p})
         self.tp = json.loads(files['animations/hel_weapons_tp.animation.json'])['animations']
         a = json.loads(files['animations/hel_weapons_tp.animation.json'])['animations']
-        self.ids = {n[len('animation.hel_weapons.tp.ducky_'):]: int(c['timeline']['0.0'].split('= ')[1].split(';')[0]) for n, c in a.items() if '.ducky_' in n}
+        self.ids = {n[len('animation.hel_weapons.tp.ducky_'):]: int(c['timeline']['0.0'].split('= ')[1].split(';')[0]) for n, c in a.items() if '.ducky_' in n and 'timeline' in c}
         self.bind = {}
         for v in 'tf':
             for b in json.loads(files[f'models/entity/hel_weapons/leek/held_{v}.geo.json'])['minecraft:geometry'][0]['bones']:
@@ -65,7 +65,7 @@ class Look:
     def item(self, clip, t, fp=False, form=None, how='clip', before=0):
         """The faces of the item in its own space. how: clip = the body clip told it, mark = only the server's number did."""
         i = self.ids[clip]
-        form = form or ('aura' if clip.startswith(('aura', 'sonic', 'chop', 'to_leek')) else 'leek')
+        form = form or ('aura' if clip.startswith(('aura', 'sonic', 'chop', 'to_leek', 'return')) else 'leek')
         d = self.pk.att[f'hel_weapons:ducky_{form}_v2']
         own = {'q': {'life_time': 5 + t / 20, 'mark_variant': 0. if how == 'clip' else float(i + 64), 'is_local_player': 1. if fp else 0., 'modified_distance_moved': 0.},
                'v': {'fp_melee_spear_use_attachable_rotation_z': float(i) if how == 'clip' else 0., 'fp_melee_spear_attack_attachable_rotation_z': 5.}}

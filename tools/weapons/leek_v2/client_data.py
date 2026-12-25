@@ -22,7 +22,8 @@ PARTS = {'body': ('torso', (0, 24., 0), (0, 0, 0)), 'head': ('head', (0, 24., 0)
          'rightArm': ('right_arm', (5., 22, 0), (-5, 2, 0)), 'leftArm': ('left_arm', (-5., 22, 0), (5, 2, 0)),
          'rightLeg': ('right_leg', (1.9, 12, 0), (-1.9, 12, 0)), 'leftLeg': ('left_leg', (-1.9, 12, 0), (1.9, 12, 0))}
 # clips he can walk through: they also come without legs and lift. Standing still while he sneaks or rides uses the ready ones
-UP = ('leek_ready', 'aura_ready', 'to_aura', 'to_leek', 'note_tap_a', 'note_tap_b', 'note_solo_in', 'note_solo', 'note_solo_out', 'chop_swing')
+UP = ('leek_ready', 'aura_ready', 'to_aura', 'to_leek', 'note_tap_a', 'note_tap_b', 'note_solo_in', 'note_solo', 'note_solo_out',
+      'chop_swing', 'return_39', 'pearl_throw', 'pearl_land', 'encore')
 FACES = ('north', 'south', 'east', 'west', 'up', 'down')
 
 

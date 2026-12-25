@@ -11,7 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MODULES = [m for m in ('fx_switch', 'fx_note', 'fx_sonic', 'fx_chop') if (HERE / f'{m}.py').exists()]
+MODULES = [m for m in ('fx_switch', 'fx_note', 'fx_sonic', 'fx_chop', 'fx_return', 'fx_encore') if (HERE / f'{m}.py').exists()]
 
 
 def first():

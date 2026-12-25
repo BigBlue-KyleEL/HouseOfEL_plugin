@@ -14,7 +14,8 @@ CHAIN = [(a, b) for a in HOPS for b in HOPS if a[-1] != b[-1]] + [(a, b) for a i
     + [('sonic_flip', b) for b in (*HOPS, 'sonic_stop')] \
     + [('note_tap_a', 'note_tap_b'), ('note_tap_b', 'note_tap_a'), ('note_solo_in', 'note_solo'), ('note_solo', 'note_solo_out'),
        ('note_jet_in', 'note_jet'), ('note_jet', 'note_jet_out'), ('note_jet', 'note_jet_fall'), ('note_jet_out', 'note_jet_fall'),
-       ('note_jet_fall', 'note_jet_land'), ('chop_stance', 'chop_swing')]
+       ('note_jet_fall', 'note_jet_land'), ('chop_stance', 'chop_swing'),
+       ('pearl_throw', 'pearl_land'), ('note_solo', 'encore'), ('note_tap_a', 'encore'), ('note_tap_b', 'encore'), ('encore', 'note_solo_in')]
 LOOPS = [f'{f}_{x}' for f in ('leek', 'aura') for x in ('ready', 'walk', 'run', 'idle')]
 SHIFTS = np.array(list(itertools.product((-360., 0, 360.), repeat=3)))
 

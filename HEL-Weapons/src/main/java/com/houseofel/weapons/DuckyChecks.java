@@ -136,6 +136,62 @@ final class DuckyChecks {
         ctx.later(140, () -> ctx.check(look.count() == 0 && pieces.get().isEmpty(), "no piece of a giant leek left " + pieces.get() + " " + look.count()));
     }
 
+    /** The looks of skills 6 and 7 on three test players: each begins, ends by itself or with whoever has it, and nothing stays. */
+    static void looks(NarashiTest.Ctx ctx, WeaponRegistry weapons, WeaponItems items, LeekPose pose, ReturnLook back, LeekPearl pearl, PearlLook flights,
+                      EncoreLook encore, com.houseofel.weapons.fx.ScytheFx fx) {
+        org.bukkit.entity.Player[] p = new org.bukkit.entity.Player[3];
+        org.bukkit.inventory.ItemStack[] held = new org.bukkit.inventory.ItemStack[3];
+        org.bukkit.Location[] home = new org.bukkit.Location[3];
+        var def = weapons.get(HELWeapons.DUCKY_LEEK).orElseThrow();
+        for (int i = 0; i < 3; i++) {
+            p[i] = org.bukkit.Bukkit.getPlayerExact("HelTest" + (i + 1));
+            if (p[i] == null) {
+                ctx.fail("needs the test players: /heltest spawn 3 (dev only)");
+                return;
+            }
+            held[i] = p[i].getInventory().getItemInMainHand().clone();
+            home[i] = p[i].getLocation();
+            p[i].getInventory().setItemInMainHand(items.create(def, def.form(i == 0 ? DuckyLeek.AURA : DuckyLeek.LEEK).orElseThrow()));
+        }
+        ctx.later(20, () -> {
+            back.back(p[0], p[0].getLocation());
+            ctx.check(pose.playing(p[0]) == com.houseofel.weapons.engine.LeekClip.RETURN_39 && back.count() == 1, "return: he un-falls, one echo is up");
+            org.bukkit.Location up = home[1].clone();
+            up.setPitch(-35);
+            p[1].teleport(up);
+            pearl.launch(p[1], p[1].getInventory().getItemInMainHand());
+            ctx.check(pose.playing(p[1]) == com.houseofel.weapons.engine.LeekClip.PEARL_THROW && flights.count() == 1, "pearl: it flies, his hand is empty");
+        });
+        ctx.later(30, () -> {
+            var mob = ctx.mob(org.bukkit.entity.EntityType.HUSK, 2, 0, 0);
+            encore.stage(p[2]);
+            encore.freeze(mob, 60);
+            ctx.check(pose.playing(p[2]) == com.houseofel.weapons.engine.LeekClip.ENCORE && encore.count() == 1, "encore: he poses, one husk has a sign");
+            ctx.later(20, () -> {
+                mob.remove();
+                ctx.later(3, () -> ctx.check(encore.count() == 0, "the husk is gone, its sign too"));
+            });
+        });
+        ctx.later(62, () -> ctx.check(back.count() == 0, "return: the echo is over"));
+        boolean[] pulled = new boolean[1];
+        for (int t = 22; t < 128; t += 2) ctx.later(t, () -> pulled[0] |= pose.playing(p[1]) == com.houseofel.weapons.engine.LeekClip.PEARL_LAND);
+        ctx.later(130, () -> {
+            ctx.check(pulled[0], "pearl: he pulled it out of the ground");
+            ctx.check(flights.count() == 0 && pose.playing(p[1]) == null && p[1].getLocation().distance(home[1]) > 3, "pearl: landed " + Math.round(p[1].getLocation().distance(home[1])) + " blocks on, the leek is back");
+            ctx.check(pose.playing(p[0]) == null && pose.playing(p[2]) == null, "both others are done, too");
+            // thrown, and then he puts it away: nothing flies on
+            pearl.launch(p[1], p[1].getInventory().getItemInMainHand());
+            p[1].getInventory().setItemInMainHand(null);
+        });
+        ctx.later(280, () -> {                                // the last landing's marks fade for 54 ticks
+            for (int i = 1; i < 3; i++) ctx.check(flights.count() == 0 && pose.playing(p[i]) == null && fx.count(p[i].getUniqueId()) == 0, "nothing of it left on " + p[i].getName() + " (" + fx.count(p[i].getUniqueId()) + ")");
+            for (int i = 0; i < 3; i++) {
+                p[i].getInventory().setItemInMainHand(held[i]);
+                p[i].teleport(home[i]);
+            }
+        });
+    }
+
     /** Concert: a note bullet on a note block plays it (handled); on stone it isn't. */
     static void concert(NarashiTest.Ctx ctx, Concert concert) {
         org.bukkit.block.Block nb = ctx.at.getBlock(), stone = ctx.at.clone().add(1, 0, 0).getBlock();

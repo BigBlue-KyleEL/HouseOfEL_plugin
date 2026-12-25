@@ -279,6 +279,12 @@ public final class NoteLook {
         return r != null;
     }
 
+    /** He keeps the button down: a shot every third tick. */
+    boolean holding(Player p) {
+        State st = states.get(p.getUniqueId());
+        return st != null && now - st.last < 4;
+    }
+
     void clear() {
         states.values().forEach(st -> quiet(st, null));
         states.clear();

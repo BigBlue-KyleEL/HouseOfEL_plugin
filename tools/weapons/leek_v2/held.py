@@ -17,13 +17,15 @@ cube, dumps, euler, near, png, r3, rot, thin, tkey = SC.cube, SC.dumps, SC.euler
 TP, GID, AID, RID = 'animation.hel_weapons.tp.ducky_', 'geometry.hel_weapons.leek.', 'animation.hel_weapons.leek.', 'controller.render.hel_weapons.leek.'
 OUT, OWN = outside(), own()
 IDS = {n: i + 1 for i, n in enumerate(OUT)}                       # the number a clip has on the player
-UP = ('leek_ready', 'aura_ready', 'to_aura', 'to_leek', 'note_tap_a', 'note_tap_b', 'note_solo_in', 'note_solo', 'note_solo_out', 'chop_swing')
+UP = ('leek_ready', 'aura_ready', 'to_aura', 'to_leek', 'note_tap_a', 'note_tap_b', 'note_solo_in', 'note_solo', 'note_solo_out',
+      'chop_swing', 'return_39', 'pearl_throw', 'pearl_land', 'encore')
 # blocks of limb swing (the game's own step counter: 4 x the ground covered, at most 1 a tick) per clip tick: feet that don't slide
 STEP = {'leek_walk': .8634, 'aura_walk': .8634, 'leek_run': 1., 'aura_run': 1.}
 # what he sees himself in each of them
 SELF = {**{n: n for n in OWN}, 'aura_ready': 'aura_idle', 'note_tap_a': 'note_tap', 'note_tap_b': 'note_tap', 'note_solo_in': 'note_solo', 'note_solo_out': 'leek_ready',
         'note_jet_in': 'note_jet', 'note_jet_out': 'leek_ready', 'note_jet_fall': 'leek_ready', 'note_jet_land': 'leek_ready', 'note_push': 'note_solo', **{f'sonic_hop{i}_{s}': f'sonic_hop{i}' for i in (1, 2, 3) for s in 'rl'},
-        'sonic_flip': 'sonic_hop3', 'sonic_stop': 'aura_idle', 'chop_stance': 'aura_idle', 'chop_hurt_1': 'aura_idle', 'chop_hurt_2': 'aura_idle', 'chop_hurt_3': 'aura_idle', 'chop_swing': 'aura_idle'}
+        'sonic_flip': 'sonic_hop3', 'sonic_stop': 'aura_idle', 'chop_stance': 'aura_idle', 'chop_hurt_1': 'aura_idle', 'chop_hurt_2': 'aura_idle', 'chop_hurt_3': 'aura_idle', 'chop_swing': 'aura_idle',
+        'pearl_throw': 'leek_ready'}
 Q = np.diag([-1., 1, -1])                                         # his own view is bound to the body: +z goes into the screen there
 O = np.array([0, 24., 0])                                         # where a bound bone stands
 HAND = O - [6, 15, 1]                                             # a point of the resting body -> the item, when the hand carries it
@@ -373,7 +375,7 @@ def carrier(c, on, var):
 
 def logic(base):
     I = IDS
-    dur = {i: num(99999 if OUT[n].loop else OUT[n].n / 20 + (3 if n == 'chop_stance' else .5)) for n, i in I.items()}
+    dur = {i: num(99999 if OUT[n].loop else OUT[n].n / 20 + {'chop_stance': 3, 'pearl_throw': 12}.get(n, .5)) for n, i in I.items()}
     time = {i: (f'math.mod(c.owning_entity->q.modified_distance_moved * {num(1 / STEP[n], 5)}, {OUT[n].n})' if n in STEP else f'math.mod(v.st, {OUT[n].n})' if OUT[n].loop
                 else f'math.min(v.st, {OUT[n].n})') for n, i in I.items()}
     aura = lambda n: 1 if n.startswith(('aura', 'sonic', 'chop')) else 0
@@ -401,13 +403,13 @@ def logic(base):
         f'v.m = v.sk == {ta} ? 1 : (v.sk == {tl} ? 2 : 0); v.f = v.m == 0 ? {base} : (v.m == 1 ? v.t >= {FLASH} : v.t < {FLASH});',
         *[f'v.f{i} = v.m == 0 ? {base} : (v.m == 1 ? v.t >= {UPAT.get(p, FLASH)} : v.t < {DOWNAT.get(p, FLASH)});' for i, p in enumerate(('roots', 'leaf0', 'leaf1', 'leaf2', 'leaf3', 'leaf4', 'halo'))],
         f'v.fl = (v.m > 0 && v.t >= {FLASH - .4} && v.t < {FLASH + 1.4}) ? (v.t < {FLASH + .7} ? 1 : 2) : 0;',
-        # his own leek is away while he holds the giant one
-        f"v.gi = (v.sk == {I['chop_swing']} ? v.t < {num(CHOP_BACK)} : (v.sk >= {I['chop_stance']} && v.sk <= {I['chop_hurt_3']}));",
+        # his own leek is away while he holds the giant one, and while it flies
+        f"v.gi = v.sk == {I['pearl_throw']} || (v.sk == {I['chop_swing']} ? v.t < {num(CHOP_BACK)} : (v.sk >= {I['chop_stance']} && v.sk <= {I['chop_hurt_3']}));",
         f'v.z = math.mod(math.floor(v.now * 40 / 3) * 7, {BOLTS + 3});',
         # the hologram: how big, and whether it is there this very moment
         f"v.hs = v.m == 1 ? {curve('v.t', [FLASH, FLASH + 2, FLASH + 5], [3.2, 2.2, 1.5])} : (v.m == 2 ? {curve('v.t', [26, 37], [1.5, 1.02])} : 1.5);",
         f"v.hv = !v.fp && !v.gi && (v.m == 0 ? {base} : (v.m == 1 ? v.t >= {FLASH} && (v.t >= {FLASH + 9} || math.mod(math.floor(v.t * 1.7), 3) != 1) : v.t < 37 && (v.t < 20 || math.mod(math.floor(v.t * 1.3), 3) != 1)));",
-        f"v.on = v.fp ? (v.gi ? 0 : 3) : {table('v.sk', here)};",
+        f"v.on = v.fp ? (v.gi || (v.sk == {I['return_39']} && v.t < 30) ? 0 : 3) : {table('v.sk', here)};",
     ]
 
 

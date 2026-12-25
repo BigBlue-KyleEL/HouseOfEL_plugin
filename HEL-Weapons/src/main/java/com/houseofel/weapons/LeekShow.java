@@ -88,6 +88,20 @@ public final class LeekShow {
         });
     }
 
+    /** Skills 6 and 7: put back (he stays where he is, his echo runs beside him), the pearl for real, the Encore with whoever is near. */
+    void hidden(ReturnLook back, LeekPearl pearl, EncoreLook encore) {
+        add("return", DuckyLeek.AURA, 100, back::show);
+        add("pearl", DuckyLeek.LEEK, 140, p -> leek.leek(p).ifPresent(h -> pearl.launch(p, h.stack())));
+        add("encore", DuckyLeek.LEEK, 130, p -> {
+            encore.near(p, 37);
+            later(8, p, () -> encore.near(p, 38));
+            later(16, p, () -> {
+                encore.stage(p);
+                for (var e : p.getNearbyEntities(6, 6, 6)) if (e instanceof org.bukkit.entity.Mob m) encore.freeze(m, 60);
+            });
+        });
+    }
+
     private void chop(Player p, ChopLook look, boolean fixed, int held, int... hits) {
         ChopLook.Show s = look.start(p, fixed);
         for (int t = 1; t <= held; t++) {

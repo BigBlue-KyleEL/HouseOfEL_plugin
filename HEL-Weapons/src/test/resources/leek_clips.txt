@@ -32,3 +32,7 @@
 32 chop_swing 58 once up
 33 note_jet_fall 39 loop -
 34 note_jet_land 19 once -
+35 return_39 78 once up
+36 pearl_throw 16 once up
+37 pearl_land 30 once up
+38 encore 58 once up

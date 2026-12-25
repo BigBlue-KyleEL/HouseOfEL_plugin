@@ -83,6 +83,50 @@ public final class LeekFx {
         return d;
     }
 
+    /** Drawn round his eye, not his feet: it has to stay in the corner of his view. */
+    static boolean sign(String name) {
+        return name.equals("leek_sign") || name.equals("leek_score");
+    }
+
+    /**
+     * A sign in the corners of his own view. Java's display turns with his camera by itself; Bedrock's entity only knows yaw,
+     * so there it is moved up and down in front of him instead.
+     */
+    public void sign(Player p, String name) {
+        follow(name, () -> {
+            Location l = p.getEyeLocation();
+            l.setYaw(0);
+            l.setPitch(0);
+            return l;
+        }, java().and(ScytheFx.only(p)), ticks(name), p, 1);
+        follow(name, () -> {
+            Location l = p.getEyeLocation();
+            org.bukkit.util.Vector to = l.getDirection();
+            l.setPitch(0);
+            return l.add(to.subtract(l.getDirection()).multiply(SIGN));
+        }, bedrock().and(ScytheFx.only(p)), ticks(name), p, 1);
+    }
+
+    /** A number over {@code at}, facing everyone who sees it: one effect a viewer (from behind it would read backwards). */
+    public void number(String name, Supplier<Location> at, Predicate<Player> who, Player owner) {
+        Location here = at.get();
+        for (Player v : here.getWorld().getPlayers()) {
+            if (!who.test(v) || v.getLocation().distanceSquared(here) > NEAR * NEAR) continue;
+            follow(name, () -> {
+                Location l = at.get(), eye = v.getLocation();
+                if (eye.getWorld() == l.getWorld()) l.setYaw((float) Math.toDegrees(Math.atan2(l.getX() - eye.getX(), eye.getZ() - l.getZ())));
+                l.setPitch(0);
+                return l;
+            }, ScytheFx.only(v), ticks(name), owner);
+        }
+    }
+
+    /** Further away nobody reads a number. */
+    private static final double NEAR = 48;
+
+    /** How far in front of him signs are, blocks (fx_return.py: 40 pixels). */
+    private static final double SIGN = 2.5;
+
     public Predicate<Player> java() {
         return v -> !platforms.isBedrock(v);
     }

@@ -60,6 +60,11 @@ class LeekClipTest {
                 }
                 continue;
             }
+            if (name.equals("leek_echo")) {                     // five copies running, one standing still
+                for (int n = 0; n < 6; n++) for (int t = n % 5 == 0 ? 0 : EchoPath.BREATH; t < EchoPath.TICKS; t++)
+                    assertTrue(f.look(name, ScytheSkill.rig(1 + n, 0, 0), t, t, false).frame() >= 0, name + n + " tick " + t);
+                continue;
+            }
             assertEquals(life, f.of(name).byTick().lastKey() + 1, name);
             for (int t = 0; t < life; t++) assertTrue(f.look(name, 0, t, t, false).frame() >= 0, name + " tick " + t);
         }
