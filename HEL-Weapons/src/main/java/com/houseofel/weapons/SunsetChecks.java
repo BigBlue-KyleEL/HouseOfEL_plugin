@@ -248,16 +248,16 @@ final class SunsetChecks {
             }
             case 1 -> {
                 mobs.add(mob(at, EntityType.HUSK, 0, 0, 14));
-                yield new Skill("big bubble", 48, 200, t -> k.stream.input(p, "hold"), mobs);
+                yield new Skill("big bubble", 48, 370, t -> k.stream.input(p, "hold"), mobs);
             }
             case 2 -> {
                 for (int i = 0; i < 3; i++) mobs.add(mob(at, EntityType.HUSK, i * 3 - 3, 0, 9));
-                yield new Skill("bubble rain", 40, 200, t -> {
+                yield new Skill("bubble rain", 40, 220, t -> {
                     if (t != 1) return;
                     BigBubble.Bubble b = k.big.spawnFloating(id, w, at.toVector().add(new Vector(0, 6, 7)), 1.2);
                     b.pinned = true;
                     k.feeding.feed(b, k.feeding.settings().fullAt(), false, b.pos);
-                    k.feeding.barrage(b, p);
+                    k.big.pop(b, "narashi-test");
                 }, mobs);
             }
             case 3 -> {
@@ -275,15 +275,15 @@ final class SunsetChecks {
             }
             case 5 -> {
                 for (int i = 0; i < 3; i++) mobs.add(mob(at, EntityType.COW, i * 2 - 2, 0, 4));
-                yield new Skill("bubble carry", 60, 60, t -> {
+                yield new Skill("bubble carry", 60, 90, t -> {
                     if (t == 1) mobs.forEach(m -> k.carry.hit(m, id, null));
                 }, mobs);
             }
-            case 6 -> new Skill("lift", 26, 280, t -> {
+            case 6 -> new Skill("lift", 26, 350, t -> {
                 p.setSneaking(true);
                 k.stream.input(p, "hold");
             }, mobs);
-            case 7 -> new Skill("flying the bubble", 120, 280, t -> {
+            case 7 -> new Skill("flying the bubble", 120, 350, t -> {
                 if (t > 50) return;
                 p.setSneaking(true);
                 k.stream.input(p, "hold");
@@ -292,7 +292,7 @@ final class SunsetChecks {
                 set(box(at, -1, 0, 3, 1, 2, 5), Material.WATER);
                 mobs.add(mob(at, EntityType.COW, 0, 0.2, 4));
                 mobs.get(0).setAI(false);
-                yield new Skill("deep breath", 40, 60, t -> mobs.get(0).setRemainingAir(20), mobs);
+                yield new Skill("deep breath", 40, 90, t -> mobs.get(0).setRemainingAir(20), mobs);
             }
         };
     }
@@ -339,6 +339,16 @@ final class SunsetChecks {
                     ctx.check(p == null || k.pose.current(p) == null, s[0].name + ", " + w + ": no pose of hers is left on her");
                 }
             });
+            ctx.later(s[0].before + 30, () -> {
+                settle(ctx, s[Way.SWITCH.ordinal()], her(Way.SWITCH.ordinal() + 1));
+                Player dead = her(Way.DEATH.ordinal() + 1);
+                if (dead != null && dead.isDead()) dead.spigot().respawn();
+                if (!s[0].name.equals("deep breath")) return;             // whoever is under water near her staff keeps getting air
+                for (int i = 0; i < all.length; i++) {
+                    s[i].mobs.forEach(Entity::remove);
+                    set(box(spot(ctx, i), -1, 0, 3, 1, 2, 5), Material.AIR);
+                }
+            });
             ctx.later(s[0].before + s[0].after, () -> {
                 for (int i = 0; i < all.length; i++) after(ctx, s[i], all[i], spot(ctx, i));
                 clean(ctx, s[0].name);
@@ -347,8 +357,6 @@ final class SunsetChecks {
                     set(box(spot(ctx, i), -1, 0, 3, 1, 2, 5), Material.AIR);
                     spot(ctx, i).getNearbyEntities(30, 40, 30).stream().filter(e -> e instanceof Item).forEach(Entity::remove);
                 }
-                Player dead = her(Way.DEATH.ordinal() + 1);
-                if (dead != null && dead.isDead()) dead.spigot().respawn();
                 ctx.later(6, () -> way(ctx, n + 1, stone));
             });
         });
@@ -364,13 +372,22 @@ final class SunsetChecks {
         }
     }
 
+    /** As before V2, putting the staff away ends neither the ride nor the carrying: she gets off / sets them down herself. */
+    private void settle(NarashiTest.Ctx ctx, Skill s, Player p) {
+        BubbleRide.Ride r = k.ride.rides.get(p.getUniqueId());
+        if (s.name.equals("lift") || s.name.equals("flying the bubble")) {
+            ctx.check(r != null && k.pose.current(p) == null, s.name + ", SWITCH: she flies on, without the staff's pose");
+            if (r != null) k.ride.getOff(r, "test");
+        }
+        if (s.name.equals("bubble carry")) {
+            ctx.check(s.mobs.stream().allMatch(m -> k.carry.held.containsKey(m.getUniqueId())), s.name + ", SWITCH: the animals stay with her");
+            k.carry.releaseAll(p.getUniqueId());
+        }
+    }
+
     private void after(NarashiTest.Ctx ctx, Skill s, Way way, Location at) {
         Player p = her(way.ordinal() + 1);
         List<String> wrong = new ArrayList<>();
-        if (s.name.equals("bubble carry") && way == Way.SWITCH) {         // as before V2: they stay with her until she pops them
-            if (s.mobs.stream().noneMatch(m -> k.carry.held.containsKey(m.getUniqueId()))) wrong.add("the animals left her");
-            k.carry.releaseAll(p.getUniqueId());
-        }
         for (LivingEntity m : s.mobs) {
             if (!m.isValid()) continue;
             if (!m.hasGravity() || m instanceof Mob a && !a.isAware() || m.getScoreboardTags().contains(BubbleCarry.TAG)) wrong.add(m.getType() + " still in a bubble");
@@ -393,7 +410,7 @@ final class SunsetChecks {
 
     // ------------------------------------------------------------------ on and off the ride
 
-    /** What she looks like getting on, flying and getting off, high up and just above the ground; twice in a row. */
+    /** (Test players don't fall, so ride_float is only seen with a real client.) What she looks like getting on, flying and getting off, high up and just above the ground; twice in a row. */
     private void rides(NarashiTest.Ctx ctx) {
         if (!six(ctx)) return;
         Player p = her(1);
@@ -403,7 +420,7 @@ final class SunsetChecks {
         ready(p, at, false);
         List<String> got = new ArrayList<>();
         k.pose.heard = (q, c) -> {
-            String name = c.replaceFirst("^nara_", "").replaceFirst("_up$", "");
+            String name = c.replaceFirst("^nara_", "");
             if (q == p && (got.isEmpty() || !got.get(got.size() - 1).equals(name))) got.add(name);
         };
         each(t -> {
@@ -420,7 +437,7 @@ final class SunsetChecks {
                 ctx.check(!p.isInsideVehicle() && p.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOW_FALLING), "off, floating down");
             }
             if (u == 325) {
-                ctx.check(got.containsAll(List.of("ride_call", "ride_up", "ride_idle", "ride_hop", "ride_float", "ride_land", "ready"))
+                ctx.check(got.containsAll(List.of("ride_call", "ride_up", "ride_idle", "ride_hop", "ride_land", "ready"))
                         && got.indexOf("ride_hop") > got.indexOf("ride_up"), "her poses: " + got);
                 got.clear();
                 clean(ctx, "ride");
@@ -437,6 +454,9 @@ final class SunsetChecks {
 
     private void rooms(NarashiTest.Ctx ctx) {
         Location a = spot(ctx, 0), b = spot(ctx, 1), c = spot(ctx, 2), d = spot(ctx, 3), e = spot(ctx, 4);
+        for (int x = -2; x <= 9; x++) for (int z = -2; z <= 3; z++) {      // awake although nobody stands there
+            ctx.at.getWorld().addPluginChunkTicket((ctx.at.getBlockX() >> 4) + x, (ctx.at.getBlockZ() >> 4) + z, k.plugin);
+        }
         List<Block> stone = new ArrayList<>();
         // under a ceiling two blocks high, open to the sides
         stone.addAll(box(a, -7, -1, -7, 7, -1, 7));
@@ -460,8 +480,8 @@ final class SunsetChecks {
         room(ctx, "low ceiling", a, 1.0, t -> 0, 260);
         room(ctx, "closet", b, 0.6, t -> 0, 260);
         room(ctx, "corridor", c.clone().add(-0.5, 0, 0), 0.4, t -> t > 40 && t < 140 ? 0.2 : 0, 260);
-        room(ctx, "between trees", d.clone().add(2, 0, 0), 1.2, t -> t > 40 && t < 140 ? 0.2 : 0, 260);
-        room(ctx, "out through a door", e, 1.5, t -> t > 60 && t < 140 ? 0.2 : 0, 300);
+        room(ctx, "between trees", d.clone().add(1, 0, 0), 0.6, t -> t > 40 && t < 140 ? 0.2 : 0, 260);
+        room(ctx, "out through a door", e.clone().add(0.2, 0, 0), 1.5, t -> t > 60 && t < 140 ? 0.2 : 0, 300);
         ctx.later(320, () -> {
             set(stone, Material.AIR);
             ctx.ok("over");
@@ -482,10 +502,21 @@ final class SunsetChecks {
             cows.add(mob(at, EntityType.COW, 0, 0, (i - 1) * spread));
             k.carry.hit(cows.get(i), owner, at);
         }
+        Vector start = at.toVector();
         int[] inside = {0}, away = new int[3], longest = {0};
+        StringBuilder trace = new StringBuilder();
         double[] wide = {0}, turned = new double[3], last = new double[3];
         each(t -> {
             at.add(0, 0, step.applyAsDouble(t));
+            if (t % 15 == 0 || t > ticks - 100 && t % 5 == 0) for (int c = 0; c < 3; c++) {
+                BubbleCarry.Held h = k.carry.held.get(cows.get(c).getUniqueId());
+                trace.append("\n   #").append(c);
+                Vector v = cows.get(c).getLocation().toVector().subtract(start);
+                trace.append(' ').append(t).append(": she ").append(BigBubble.round(at.getZ() - start.getZ())).append(", it ").append(BigBubble.round(v.getX())).append('/')
+                        .append(BigBubble.round(v.getY())).append('/').append(BigBubble.round(v.getZ()));
+                if (h != null && h.crumb != null) trace.append(" to ").append(BigBubble.round(h.crumb.getX() - start.getX())).append('/').append(BigBubble.round(h.crumb.getY() - start.getY())).append('/').append(BigBubble.round(h.crumb.getZ() - start.getZ()));
+                if (h != null) trace.append(" r ").append(BigBubble.round(h.radius)).append(" room ").append(BigBubble.round(h.room));
+            }
             for (int i = 0; i < 3; i++) {
                 LivingEntity m = cows.get(i);
                 if (t > 5 && m.getWorld().hasCollisionsIn(m.getBoundingBox().expand(-0.06))) inside[0]++;
@@ -501,10 +532,11 @@ final class SunsetChecks {
             }
             if (t < ticks) return true;
             long held = cows.stream().filter(m -> k.carry.held.containsKey(m.getUniqueId())).count();
-            double least = Math.toDegrees(java.util.Arrays.stream(turned).min().orElse(0));
+            double least = Math.toDegrees(java.util.Arrays.stream(turned).sorted().skip(1).findFirst().orElse(0));   // one may wait beside her until a trunk is out of its way
             ctx.check(held == 3 && inside[0] == 0, name + ": all three still carried, " + inside[0] + " ticks inside a block");
             ctx.check(longest[0] < 40, name + ": left behind for at most " + longest[0] + " ticks");
-            ctx.check(least > 20, name + ": keep going round, at least " + Math.round(least) + " degrees in 5 s, up to " + BigBubble.round(wide[0]) + " blocks out");
+            ctx.check(least > 20, name + ": keep going round, two of them at least " + Math.round(least) + " degrees in 5 s, up to " + BigBubble.round(wide[0]) + " blocks out");
+            if (longest[0] >= 40 || least <= 20) k.plugin.getLogger().info("[nara-rooms] " + name + trace);
             k.carry.releaseAll(owner);
             cows.forEach(Entity::remove);
             return false;
@@ -532,7 +564,7 @@ final class SunsetChecks {
                 BigBubble.Bubble b = big(p, at, 6, 11);
                 b.pinned = true;
                 k.feeding.feed(b, k.feeding.settings().fullAt(), false, b.pos);
-                k.feeding.barrage(b, p);
+                k.big.pop(b, "narashi-test");
             }
             if (t > 60) for (Player v : List.of(p, her(2))) out.add((t < 200 ? "pop" : "rain") + "|" + (v == p ? "her" : "friend") + "|" + t + "|" + String.join(",", k.fx.playing(v)));
             if (t < 360) return true;

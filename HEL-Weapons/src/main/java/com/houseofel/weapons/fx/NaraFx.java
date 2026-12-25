@@ -223,6 +223,7 @@ public final class NaraFx {
 
         /** Bubble Rain begins: the crescent starts its round, the circle opens on the ground, light falls. */
         public void rain() {
+            if (gone || raining) return;
             raining = true;
             if (sun != null) sun.variant(1);
             Location g = ground(world, pos, 24);

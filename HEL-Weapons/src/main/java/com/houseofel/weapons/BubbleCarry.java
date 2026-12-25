@@ -88,8 +88,8 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         int slot;
         /** How far out it circles and how high above her feet: less while something is in the way. */
         double radius = Double.NaN, room, lift = 1, headroom = 1;
-        /** The last point of her way it could see (it follows her through doors). */
-        Vector crumb;
+        /** Something is between it and its place: the furthest point of her own way it can fly to (it follows her through doors). */
+        Vector crumb, aside;
         com.houseofel.weapons.fx.NaraFx.Hold orb;
 
         Held(LivingEntity m, UUID owner, long until, boolean trap) {
@@ -333,7 +333,7 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         double[] p = BubbleRules.orbitPoint(c.turned + h.offset, h.radius);
         double bob = BubbleRules.bob(ticks, s.bobSeconds(), h.slot / (double) Math.max(1, s.max()), s.bobHeight());
         Vector goal = at.toVector().add(new Vector(p[0] + c.move.getX() * LEAD, h.lift + bob * h.lift, p[1] + c.move.getZ() * LEAD));
-        if (h.crumb != null) goal = h.crumb.clone().add(new Vector(0, h.lift, 0));
+        if (h.crumb != null) return capped(h.crumb.clone().subtract(m.getLocation().toVector()).multiply(FOLLOW), CATCH_UP);
         return capped(goal.subtract(m.getLocation().toVector()).multiply(FOLLOW), CATCH_UP).add(c.move);
     }
 
@@ -363,24 +363,63 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         h.room = room;
         if (Double.isNaN(h.radius)) h.radius = Math.min(room, Math.max(CLOSEST, m.getLocation().toVector().subtract(feet).setY(0).length()));
         h.crumb = null;
-        Vector mid = centre(m);
-        if (sees(m, mid, feet.clone().add(new Vector(0, 1, 0)))) return;
+        double[] q = BubbleRules.orbitPoint(angle, Math.min(h.radius, room));
+        if (clear(m, feet.clone().add(new Vector(q[0], h.headroom, q[1])), w, tall)) return;
         for (Vector p : c.way) {
-            if (!sees(m, mid, p.clone().add(new Vector(0, 0.8, 0)))) continue;
-            h.crumb = p;
+            Vector stop = stop(m, p, w, tall);
+            if (stop == null || !clear(m, stop, w, tall)) continue;
+            h.crumb = stop;
             return;
         }
+        if (ticks / 3 % 3 == 0) h.aside = aside(m, c, w, tall);
+        h.crumb = h.aside;
+    }
+
+    /** Pressed against a trunk or a corner, no point of her way in a straight line: a step to the side from where there is one. */
+    private static Vector aside(LivingEntity m, Circle c, double w, double tall) {
+        Vector from = m.getLocation().toVector();
+        for (double far = 1; far < 3; far++) {
+            for (int i = 0; i < 8; i++) {
+                double a = i * Math.PI / 4;
+                Vector to = from.clone().add(new Vector(Math.cos(a) * far, 0, Math.sin(a) * far));
+                if (!clear(from, m, to, w, tall)) continue;
+                for (Vector p : c.way) {
+                    if (p.distanceSquared(to) > 16) continue;
+                    Vector stop = stop(m, p, w, tall);
+                    if (stop != null && clear(to, m, stop, w, tall)) return to;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Where it fits at a point of her way: right there, or in the middle of that block (a doorway); null = nowhere. */
+    private static Vector stop(LivingEntity m, Vector p, double w, double tall) {
+        for (double up : new double[]{0.5, 0.1}) {
+            Vector there = p.clone().add(new Vector(0, up, 0)), middle = new Vector(Math.floor(p.getX()) + 0.5, p.getY() + up, Math.floor(p.getZ()) + 0.5);
+            if (fits(m, there, w, tall)) return there;
+            if (fits(m, middle, w, tall)) return middle;
+        }
+        return null;
+    }
+
+    /** It can fly there in a straight line, its whole body. */
+    private static boolean clear(LivingEntity m, Vector to, double w, double tall) {
+        return clear(m.getLocation().toVector(), m, to, w, tall);
+    }
+
+    private static boolean clear(Vector from, LivingEntity m, Vector to, double w, double tall) {
+        Vector way = to.clone().subtract(from);
+        int n = (int) Math.ceil(way.length() / 0.4);
+        for (int i = 1; i <= n; i++) {
+            if (!fits(m, from.clone().add(way.clone().multiply(i / (double) n)), w - 0.03, tall - 0.03)) return false;
+        }
+        return true;
     }
 
     private static boolean fits(LivingEntity m, Vector feet, double half, double tall) {
         return !m.getWorld().hasCollisionsIn(new org.bukkit.util.BoundingBox(feet.getX() - half, feet.getY() + 0.02, feet.getZ() - half,
                 feet.getX() + half, feet.getY() + tall, feet.getZ() + half));
-    }
-
-    private static boolean sees(LivingEntity m, Vector from, Vector to) {
-        Vector way = to.clone().subtract(from);
-        double d = way.length();
-        return d < 0.3 || m.getWorld().rayTraceBlocks(from.toLocation(m.getWorld()), way, d, org.bukkit.FluidCollisionMode.NEVER, true) == null;
     }
 
     private static Vector capped(Vector v, double max) {

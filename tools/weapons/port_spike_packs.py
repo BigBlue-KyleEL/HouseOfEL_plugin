@@ -2083,6 +2083,7 @@ def narashi_icon() -> bytes:
 
 def narashi_staff(bedrock: dict[str, bytes]):
     """Narashi's Sunset Bubbler: its inventory item on Bedrock. The staff itself, on both games: narashi_v2/."""
+    import make_staff3d  # noqa: F401  the old staff is gone, but its script also paints every "chain" gold: the anchor's, too (live since 2026-12-19)
     it = json.loads(bedrock["textures/item_texture.json"])
     it["texture_data"]["hel_weapons.narashi_staff"] = {"textures": "textures/items/hel_weapons/narashi/staff"}
     bedrock["textures/item_texture.json"] = dumps(it)

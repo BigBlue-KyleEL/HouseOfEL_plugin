@@ -192,19 +192,74 @@ public final class TestPlayers extends JavaPlugin implements Listener {
                     press.setAccessible(true);
                     press.invoke(f.get(weapons), Bukkit.getPlayerExact(args[1]));
                 }
+                case "rain" -> rain(Integer.parseInt(args[1]));
                 case "ticks" -> {
                     samples = new double[Integer.parseInt(args[1])];
                     taken = 0;
                     asked = sender;
                     SENT.clear();
                 }
-                default -> sender.sendMessage("/heltest spawn <n> | remove | walk <on|off> | hook <player> | ticks <n>");
+                default -> sender.sendMessage("/heltest spawn <n> | remove | walk <on|off> | hook <player> | rain <times> | ticks <n>");
             }
         } catch (Exception e) {
             getLogger().log(java.util.logging.Level.SEVERE, "failed", e);
             sender.sendMessage("failed: " + e);
         }
         return true;
+    }
+
+    private static Object call(Object on, String name, Object... with) throws ReflectiveOperationException {
+        for (Method m : on.getClass().getDeclaredMethods()) {
+            if (!m.getName().equals(name) || m.getParameterCount() != with.length) continue;
+            m.setAccessible(true);
+            return m.invoke(on, with);
+        }
+        throw new NoSuchMethodException(name);
+    }
+
+    private static Object field(Object on, String name) throws ReflectiveOperationException {
+        var f = on.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(on);
+    }
+
+    /** Narashi's Bubble Rain (HelTest1's) over 6 enemies and 3 friends, {@code times} in a row: the same for any build of HEL-Weapons. */
+    private void rain(int times) {
+        Player her = Bukkit.getPlayerExact("HelTest1");
+        org.bukkit.World w = her.getWorld();
+        org.bukkit.Location at = new org.bukkit.Location(w, 0.5, w.getHighestBlockYAt(0, 0) + 1, 0.5);
+        her.teleport(at);
+        for (int i = 2; i <= 4; i++) Bukkit.getPlayerExact("HelTest" + i).teleport(at.clone().add(i * 2 - 6, 0, 8));
+        for (int i = 0; i < 6; i++) {
+            var g = (org.bukkit.entity.LivingEntity) w.spawnEntity(at.clone().add(i % 3 * 3 - 3, 0, 10 + i / 3 * 3), org.bukkit.entity.EntityType.HUSK);
+            g.setAI(false);
+            g.setRemoveWhenFarAway(false);
+            g.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(1000);
+            g.setHealth(1000);
+            g.addScoreboardTag("heltest_rain");
+        }
+        Object weapons = Bukkit.getPluginManager().getPlugin("HEL-Weapons");
+        for (int i = 0; i <= times; i++) {
+            int n = i;
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (n == times) {
+                    w.getEntities().stream().filter(e -> e.getScoreboardTags().contains("heltest_rain")).forEach(org.bukkit.entity.Entity::remove);
+                    return;
+                }
+                try {
+                    Object big = field(weapons, "bigBubble"), feeding = field(weapons, "bubbleFeeding");
+                    Object b = call(big, "spawnFloating", her.getUniqueId(), w, at.toVector().add(new org.bukkit.util.Vector(0, 6, 11)), 1.2);
+                    var pinned = b.getClass().getDeclaredField("pinned");
+                    pinned.setAccessible(true);
+                    pinned.setBoolean(b, true);
+                    Object pos = field(b, "pos");
+                    call(feeding, "feed", b, 1000.0, false, pos);
+                    call(big, "pop", b, "heltest");
+                } catch (ReflectiveOperationException e) {
+                    getLogger().log(java.util.logging.Level.SEVERE, "rain", e);
+                }
+            }, 5 + 125L * i);
+        }
     }
 
     @EventHandler
