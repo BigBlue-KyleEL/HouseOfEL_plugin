@@ -25,6 +25,9 @@ final class LeekPlain {
     /** From leek_java.py: how much his two models were shrunk, and their middle in pixels above his feet. */
     private static final float[][] BIRD = {{.272f, .06f, 5.54f, -.43f}, {.258f, .15f, 5.03f, -.43f}};
 
+    /** On his Quaver, for checks that count effects: this one is no effect that has to end. */
+    static final String BIRD_TAG = "hel_leek_quaver";
+
     private static final class Bird {
         ItemDisplay d;
         boolean aura;
@@ -84,6 +87,7 @@ final class LeekPlain {
             e.setTransformation(new Transformation(new Vector3f(-m[1], m[2], -m[3]).mul(k / 16), new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
             e.addScoreboardTag(ScytheFx.TAG);
             e.addScoreboardTag(ScytheFx.OWN);
+            e.addScoreboardTag(BIRD_TAG);
         });
         return b;
     }

@@ -290,7 +290,7 @@ final class ScytheChecks {
     private void clean(NarashiTest.Ctx ctx, Player p) {
         long left = fx.count(p.getUniqueId());
         long there = Bukkit.getWorlds().stream().flatMap(w -> w.getEntitiesByClass(Display.class).stream())
-                .filter(e -> e.isValid() && e.getScoreboardTags().contains(ScytheFx.OWN)).count();
+                .filter(e -> e.isValid() && e.getScoreboardTags().contains(ScytheFx.OWN) && !e.getScoreboardTags().contains(LeekPlain.BIRD_TAG)).count();
         boolean mods = p.isOnline() && p.getAttribute(Attribute.MOVEMENT_SPEED).getModifiers().stream()
                 .anyMatch(m -> m.getKey().getKey().equals("stand_still"));
         ctx.check(left == 0 && there <= fx.entities() && !mods, "nothing left behind (" + left + " of hers, " + there + " entities, "
