@@ -1,6 +1,6 @@
 """The effects for Java, from the finished Bedrock pack. What plays once is written as one item model per tick (like the scythe's,
 scythe_v2/java_bake.py) and an item display flips through them: "hel_weapons:fx/nara/<name>", frame = custom_model_data. The little
-signs (hearts, stars) are an item of their own, "<name>_s", on a display that turns to its viewer. What stays is written in parts
+signs (hearts, stars) are an item of their own, "<name>_sign" (never "_s" or "_n": Iris takes those for shine maps of <name>), on a display that turns to its viewer. What stays is written in parts
 that the plugin moves (fx/NaraDisplays.java has the same formulas as the rigs in fx.py). nara_java.json tells it scales and frames."""
 import json
 from concurrent.futures import ProcessPoolExecutor
@@ -183,11 +183,12 @@ def _one(n):
     if n in lasting():
         return [(n, *lasting()[n]())]
     life = fx.shots()[n][1]
-    F = [drawn(n, t + .5) for t in range(int(np.ceil(life)))]
+    level = 450000 if len(fx.shots()[n]) > 3 else 0                # aimed: made looking straight ahead, the plugin turns it (NaraNumbers.aim(0))
+    F = [drawn(n, t + .5, level) for t in range(int(np.ceil(life)))]
     sign = lambda x: x[5].rsplit('.', 1)[1] in T.FLAT
     out = [(n, *bake(n, [[x for x in f if not sign(x)] for f in F], _pk))]
     if any(sign(x) for f in F for x in f):
-        out.append((n + '_s', *bake(n + '_s', [[x for x in f if sign(x)] for f in F], _pk)))
+        out.append((n + '_sign', *bake(n + '_sign', [[x for x in f if sign(x)] for f in F], _pk)))
     return [x for x in out if x[2]]
 
 

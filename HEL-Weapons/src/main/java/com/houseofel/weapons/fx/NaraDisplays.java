@@ -189,11 +189,11 @@ public final class NaraDisplays implements ScytheFxJava {
         }
 
         private boolean once(String name) {
-            NaraFrames.Sheet s = frames.of(name), signs = frames.of(name + "_s");
+            NaraFrames.Sheet s = frames.of(name), signs = frames.of(name + "_sign");
             if (s == null && signs == null) return false;
             Quaternionf aim = AIMED.contains(name) ? x(com.houseofel.weapons.engine.ScytheFrames.pitch(variant)) : new Quaternionf();
             if (s != null) part(1, t -> new Pose(name, frame(s, t), new Vector3f(), aim, new Vector3f(1), new Quaternionf()));
-            if (signs != null) part(Display.Billboard.VERTICAL, 1, t -> Pose.of(name + "_s", frame(signs, t), 1));
+            if (signs != null) part(Display.Billboard.VERTICAL, 1, t -> Pose.of(name + "_sign", frame(signs, t), 1));
             return true;
         }
 

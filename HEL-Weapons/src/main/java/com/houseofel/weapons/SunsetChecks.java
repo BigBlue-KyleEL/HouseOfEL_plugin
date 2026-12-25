@@ -56,6 +56,10 @@ final class SunsetChecks {
 
     void addTo(NarashiTest t) {
         t.addAlone("nara-clips", this::clips);
+        for (int i = 0; i < SKILLS; i++) {
+            int n = i;
+            t.addAlone("nara-play-" + n, ctx -> play(ctx, n));
+        }
         t.addAlone("nara-ways", this::ways);
         t.addAlone("nara-rides", this::rides);
         t.addAlone("nara-rooms", this::rooms);
@@ -295,6 +299,26 @@ final class SunsetChecks {
                 yield new Skill("deep breath", 40, 90, t -> mobs.get(0).setRemainingAir(20), mobs);
             }
         };
+    }
+
+    /** One skill for the camera: HelTest1 casts it on the ground at spawn, HelTest2 stands by; nothing is checked. */
+    private void play(NarashiTest.Ctx ctx, int n) {
+        Location at = ctx.at.getWorld().getSpawnLocation().toBlockLocation().add(0.5, 0, 0.5);
+        at.setY(at.getWorld().getHighestBlockYAt(at) + 1);
+        at.setYaw(0);
+        ready(her(1), at, false);
+        her(2).teleport(at.clone().add(2.5, 0, 2));
+        ctx.later(10, () -> {
+            Skill s = skill(n, her(1), at);
+            each(t -> {
+                if (t <= s.before) s.casts.accept(t);
+                if (t < s.before + 200) return true;
+                s.mobs.forEach(Entity::remove);
+                her(1).setSneaking(false);
+                if (n == 8) set(box(at, -1, 0, 3, 1, 2, 5), Material.AIR);
+                return false;
+            });
+        });
     }
 
     private static final int SKILLS = 9;

@@ -37,7 +37,7 @@ def elements(faces, size=(1., 1.), scale=1., mid=(0, 0, 0), glass=True, at=(0., 
                 for name, q in list(f.items()):
                     x0, y0, x1, y1 = q['uv']
                     f.setdefault(OPP[name], {**q, 'uv': [x0, y1, x1, y0] if name in ('up', 'down') else [x1, y0, x0, y1]})
-            q = {'from': r(m - h), 'to': r(m + h), 'shade': False, 'faces': f}
+            q = {'from': r(m - h), 'to': r(m + h), 'shade_direction_override': 'up', 'light_emission': 15, 'faces': f}
             if np.abs(a).max() > .01:
                 q['rotation'] = {'origin': r(m), 'x': round(float(a[0]), 2), 'y': round(float(a[1]), 2), 'z': round(float(a[2]), 2)}
             out.append(q)

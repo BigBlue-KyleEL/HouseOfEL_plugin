@@ -208,7 +208,7 @@ def java_elements(d: int, tex: str = "#b") -> list[dict]:
         x0, y0, x1, y1 = _uv_corners(rect, ox, oy)
         uv = [round(x0 * k, 4), round(y0 * k, 4), round(x1 * k, 4), round(y1 * k, 4)]
         mirror = [uv[2], uv[1], uv[0], uv[3]]
-        els.append({"from": lo, "to": hi, "shade": False,
+        els.append({"from": lo, "to": hi, "shade_direction_override": "up", "light_emission": 15,   # "shade" does nothing for items since 26.x: grey undersides
                     "faces": {face: {"uv": uv, "texture": tex}, OPP[face]: {"uv": mirror, "texture": tex}}})
     return els
 

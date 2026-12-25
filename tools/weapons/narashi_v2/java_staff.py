@@ -94,7 +94,7 @@ def build(bedrock, java):
         assert not np.any(r0), part
         els = jballs.elements([(q, n, uv, None, True, None, boxes)], mid=(0, 32, 0), glass=False)   # the origin (her fist) at 8, 0, 8
         for e in els:
-            e.pop('shade')
+            del e['shade_direction_override'], e['light_emission']      # the staff is lit like any item
             assert min(e['from'] + e['to']) >= -16 and max(e['from'] + e['to']) <= 32, (part, e)
         if part != 'bubg':
             whole += els

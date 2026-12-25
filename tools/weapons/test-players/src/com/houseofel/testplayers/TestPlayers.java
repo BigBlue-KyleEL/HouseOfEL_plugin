@@ -192,14 +192,22 @@ public final class TestPlayers extends JavaPlugin implements Listener {
                     press.setAccessible(true);
                     press.invoke(f.get(weapons), Bukkit.getPlayerExact(args[1]));
                 }
-                case "rain" -> rain(Integer.parseInt(args[1]));
+                case "rain" -> rain(Integer.parseInt(args[1]), 0);
+                case "rains" -> {   // four fields far apart at once: enough drops to compare the damage of two builds
+                    for (int i = 0; i < 4; i++) rain(Integer.parseInt(args[1]), i);
+                }
+                case "bedrock" -> {   // HelTest4 to HelTest6 are sent what a Bedrock player gets
+                    var c = Bukkit.getPluginManager().getPlugin("HEL-Weapons").getClass().getClassLoader().loadClass("com.houseofel.weapons.PlatformService");
+                    @SuppressWarnings("unchecked") var on = (java.util.Collection<java.util.UUID>) field(c, "PRETEND");
+                    for (int i = 4; i <= 6; i++) on.add(Bukkit.getPlayerExact("HelTest" + i).getUniqueId());
+                }
                 case "ticks" -> {
                     samples = new double[Integer.parseInt(args[1])];
                     taken = 0;
                     asked = sender;
                     SENT.clear();
                 }
-                default -> sender.sendMessage("/heltest spawn <n> | remove | walk <on|off> | hook <player> | rain <times> | ticks <n>");
+                default -> sender.sendMessage("/heltest spawn <n> | remove | walk <on|off> | hook <player> | rain <times> | bedrock | ticks <n>");
             }
         } catch (Exception e) {
             getLogger().log(java.util.logging.Level.SEVERE, "failed", e);
@@ -218,32 +226,36 @@ public final class TestPlayers extends JavaPlugin implements Listener {
     }
 
     private static Object field(Object on, String name) throws ReflectiveOperationException {
-        var f = on.getClass().getDeclaredField(name);
+        var f = (on instanceof Class<?> c ? c : on.getClass()).getDeclaredField(name);
         f.setAccessible(true);
         return f.get(on);
     }
 
     /** Narashi's Bubble Rain (HelTest1's) over 6 enemies and 3 friends, {@code times} in a row: the same for any build of HEL-Weapons. */
-    private void rain(int times) {
-        Player her = Bukkit.getPlayerExact("HelTest1");
+    private void rain(int times, int field) {
+        Player her = Bukkit.getPlayerExact(field == 0 ? "HelTest1" : "HelTest" + (field + 3));
         org.bukkit.World w = her.getWorld();
-        org.bukkit.Location at = new org.bukkit.Location(w, 0.5, w.getHighestBlockYAt(0, 0) + 1, 0.5);
+        org.bukkit.Location at = new org.bukkit.Location(w, 0.5 + field * 96, w.getHighestBlockYAt(field * 96, 0) + 1, 0.5);
+        String tag = "heltest_rain" + field;
         her.teleport(at);
-        for (int i = 2; i <= 4; i++) Bukkit.getPlayerExact("HelTest" + i).teleport(at.clone().add(i * 2 - 6, 0, 8));
+        if (field == 0) for (int i = 2; i <= 4; i++) Bukkit.getPlayerExact("HelTest" + i).teleport(at.clone().add(i * 2 - 6, 0, 8));
         for (int i = 0; i < 6; i++) {
             var g = (org.bukkit.entity.LivingEntity) w.spawnEntity(at.clone().add(i % 3 * 3 - 3, 0, 10 + i / 3 * 3), org.bukkit.entity.EntityType.HUSK);
             g.setAI(false);
             g.setRemoveWhenFarAway(false);
             g.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(1000);
             g.setHealth(1000);
-            g.addScoreboardTag("heltest_rain");
+            g.addScoreboardTag(tag);
         }
         Object weapons = Bukkit.getPluginManager().getPlugin("HEL-Weapons");
         for (int i = 0; i <= times; i++) {
             int n = i;
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 if (n == times) {
-                    w.getEntities().stream().filter(e -> e.getScoreboardTags().contains("heltest_rain")).forEach(org.bukkit.entity.Entity::remove);
+                    double lost = 0;
+                    for (var e : w.getEntities()) if (e.getScoreboardTags().contains(tag)) lost += 1000 - ((org.bukkit.entity.LivingEntity) e).getHealth();
+                    getLogger().info("[rain] " + times + " rains took " + Math.round(lost * 10) / 10.0 + " health from 6 enemies on field " + field);
+                    w.getEntities().stream().filter(e -> e.getScoreboardTags().contains(tag)).forEach(org.bukkit.entity.Entity::remove);
                     return;
                 }
                 try {

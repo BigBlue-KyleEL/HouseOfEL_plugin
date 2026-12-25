@@ -2226,7 +2226,7 @@ def ride_fx(bedrock: dict[str, bytes], java: dict[str, bytes], entity):
     for shape in r3.SHAPES:
         tex = f"hel_weapons:item/maw/{shape}"
         java[f"assets/hel_weapons/textures/item/maw/{shape}.png"] = a3.png(r3.texture(shape))
-        java[f"assets/hel_weapons/models/item/maw/{shape}.json"] = dumps({"textures": {"a": tex, "particle": tex}, "elements": a3.java_elements(shape)})
+        java[f"assets/hel_weapons/models/item/maw/{shape}.json"] = dumps({"textures": {"a": tex, "particle": tex}, "elements": [{**e, "shade_direction_override": "up", "light_emission": 15} for e in a3.java_elements(shape)]})
         java[f"assets/hel_weapons/items/fx/{shape}.json"] = dumps({"model": {"type": "minecraft:model", "model": f"hel_weapons:item/maw/{shape}"}})
     geo, atlas = r3.geometry("geometry.hel_weapons.ride_bubble")
     bedrock["models/entity/hel_weapons/maw/ride_bubble.geo.json"] = dumps(geo)
