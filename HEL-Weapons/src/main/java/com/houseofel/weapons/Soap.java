@@ -59,12 +59,15 @@ public final class Soap implements Listener {
     private final Settings s;
     private final BubbleFx fx;
     private final Map<UUID, State> soaped = new HashMap<>();
+    /** The foam that is seen on them. */
+    private final Map<UUID, com.houseofel.weapons.fx.NaraFx.Suds> suds = new HashMap<>();
     private long ticks;
 
     public Soap(Plugin plugin, Settings settings, BubbleFx fx) {
         this.s = settings;
         this.fx = fx;
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 5L, 5L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::draw, 1L, 1L);
     }
 
     public Settings settings() {
@@ -156,16 +159,26 @@ public final class Soap implements Listener {
         ticks++;
         long now = System.currentTimeMillis();
         soaped.entrySet().removeIf(e -> e.getValue().until < now);
-        int markers = 0;
         for (Map.Entry<UUID, State> e : soaped.entrySet()) {
-            if (!(Bukkit.getEntity(e.getKey()) instanceof LivingEntity le) || !le.isValid()) continue;
-            if (s.slippery()) slow(le);
-            if (ticks % 3 == 0 && markers++ < s.maxMarkers()) {
-                Location c = le.getLocation().add(0, le.getHeight() * 0.55, 0);
-                // more foam per Lather stack: 2 / 4 / 6 small bubbles clinging and creeping up
-                // round 2 (Kyle 2026-12-13: "more noticeable"): more, bigger foam bubbles that hang on a little longer
-                fx.mini(le.getWorld(), c.toVector(), 2 + 3 * Math.max(1, e.getValue().stacks), le.getWidth() * 0.6, 0.25, 0.1, 0.9, 0.26);
-            }
+            if (s.slippery() && Bukkit.getEntity(e.getKey()) instanceof LivingEntity le && le.isValid()) slow(le);
         }
+    }
+
+    /** V2: the foam sits on the mob and shows how much soap it carries: feet, a ring round the waist, hat and beard. */
+    private void draw() {
+        long now = System.currentTimeMillis();
+        for (Map.Entry<UUID, State> e : soaped.entrySet()) {
+            var d = suds.get(e.getKey());
+            if (d == null && e.getValue().until >= now && suds.size() < s.maxMarkers()
+                    && Bukkit.getEntity(e.getKey()) instanceof LivingEntity le && le.isValid() && !le.isDead()) {
+                suds.put(e.getKey(), fx.nara().suds(le, e.getValue().stacks));
+            } else if (d != null) d.level(e.getValue().stacks);
+        }
+        suds.entrySet().removeIf(e -> {
+            State st = soaped.get(e.getKey());
+            if (st != null && st.until >= now && e.getValue().tick()) return false;
+            e.getValue().end();
+            return true;
+        });
     }
 }

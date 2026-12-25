@@ -66,7 +66,7 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
             if (c == null) c = new MemoryConfiguration();
             List<String> boss = c.getStringList("trap.not-trapped");
             return new Settings(c.getBoolean("enabled", true), c.getInt("max", 3),
-                    c.getDouble("circle-radius", 1.5), c.getDouble("circle-speed", 1.0), c.getDouble("bob-height", 0.25),
+                    c.getDouble("circle-radius", 4.5), c.getDouble("circle-speed", 1.0), c.getDouble("bob-height", 0.25),
                     c.getDouble("bob-seconds", 2.5), Math.round(c.getDouble("pop-delay-seconds", 1.0) * 1000), c.getBoolean("villagers", true),
                     c.getDouble("max-distance", 24), c.getBoolean("trap.enabled", true),
                     Math.round(c.getDouble("trap.seconds", 3) * 1000), Math.round(c.getDouble("trap.cooldown-seconds", 12) * 1000),
@@ -86,7 +86,11 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         double offset = Double.NaN;
         /** Which point of the bob it is at (0, 1, 2: thirds of a bob). */
         int slot;
-        BubbleFx.Orb orb;
+        /** How far out it circles and how high above her feet: less while something is in the way. */
+        double radius = Double.NaN, room, lift = 1, headroom = 1;
+        /** The last point of her way it could see (it follows her through doors). */
+        Vector crumb;
+        com.houseofel.weapons.fx.NaraFx.Hold orb;
 
         Held(LivingEntity m, UUID owner, long until, boolean trap) {
             this.mob = m.getUniqueId();
@@ -104,6 +108,8 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         double turned;
         Location at;
         Vector move = new Vector();
+        /** Her way, a point every block, newest first. */
+        final java.util.ArrayDeque<Vector> way = new java.util.ArrayDeque<>();
     }
 
     enum Hit { CAUGHT, POPPED, NOTHING }
@@ -224,7 +230,7 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         mob.addScoreboardTag(TAG);
         mob.setGravity(false);
         mob.setVelocity(new Vector(0, 0.25, 0));
-        h.orb = fx.orb(mob.getWorld(), centre(mob), shell(mob), stream.palette(mob.getWorld()), null);
+        h.orb = fx.nara().hold(mob.getWorld(), h.owner, centre(mob), shell(mob), stream.palette(mob.getWorld()), h.trap);
         mob.getWorld().playSound(mob.getLocation(), "block.bubble_column.upwards_inside", 0.7f, 1.6f);
     }
 
@@ -265,8 +271,7 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
             }
             m.setVelocity(v);
             m.setFallDistance(0);
-            Vector c = centre(m);
-            h.orb.move(c, v, shell(m), stream.palette(m.getWorld()));
+            h.orb.move(centre(m), m.getWorld(), stream.palette(m.getWorld()));
         }
     }
 
@@ -291,6 +296,8 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
             Vector moved = c.at == null || c.at.getWorld() != at.getWorld() ? new Vector() : at.toVector().subtract(c.at.toVector());
             if (moved.lengthSquared() > 16) moved = new Vector();   // a teleport, not a step
             c.at = at;
+            if (c.way.isEmpty() || c.way.peekFirst().distanceSquared(at.toVector()) > 1) c.way.addFirst(at.toVector());
+            if (c.way.size() > 32) c.way.removeLast();
             c.move = c.move.multiply(0.6).add(moved.multiply(0.4));   // smoothed: positions from a phone arrive unevenly
             double[] offsets = new double[mine.size()];
             for (int i = 0; i < offsets.length; i++) {
@@ -320,10 +327,60 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         Circle c = circles.get(h.owner);
         if (at == null || c == null || at.getWorld() != m.getWorld()
                 || at.distanceSquared(m.getLocation()) > s.maxDistance() * s.maxDistance()) return null;
-        double[] p = BubbleRules.orbitPoint(c.turned + h.offset, s.radius());
+        if (Double.isNaN(h.radius) || (ticks + h.slot) % 3 == 0) look(h, m, at, c);
+        h.radius = BubbleRules.easeRadius(h.radius, h.room);
+        h.lift = BubbleRules.easeRadius(h.lift, h.headroom);
+        double[] p = BubbleRules.orbitPoint(c.turned + h.offset, h.radius);
         double bob = BubbleRules.bob(ticks, s.bobSeconds(), h.slot / (double) Math.max(1, s.max()), s.bobHeight());
-        Vector goal = at.toVector().add(new Vector(p[0] + c.move.getX() * LEAD, 1.0 + bob, p[1] + c.move.getZ() * LEAD));
+        Vector goal = at.toVector().add(new Vector(p[0] + c.move.getX() * LEAD, h.lift + bob * h.lift, p[1] + c.move.getZ() * LEAD));
+        if (h.crumb != null) goal = h.crumb.clone().add(new Vector(0, h.lift, 0));
         return capped(goal.subtract(m.getLocation().toVector()).multiply(FOLLOW), CATCH_UP).add(c.move);
+    }
+
+    /** Never closer to her than this, and how many degrees ahead on its way it looks for walls. */
+    private static final double CLOSEST = 0.8, STEP = 0.45;
+    private static final double[] AHEAD = {0, 12, 26};
+
+    /**
+     * What is in the way of its circle (Kyle 2026-12-25: 4.5 blocks wide, but no animal may get stuck indoors, under a low ceiling or
+     * between trees): it draws in until it fits, and lower under a ceiling. Is there a wall between it and her, it takes her own way.
+     */
+    private void look(Held h, LivingEntity m, Location at, Circle c) {
+        org.bukkit.util.BoundingBox box = m.getBoundingBox();
+        double w = box.getWidthX() / 2, tall = box.getHeight(), angle = c.turned + h.offset;
+        Vector feet = at.toVector();
+        double lift = 1;
+        while (lift > 0.1 && !fits(m, feet.clone().add(new Vector(0, lift, 0)), Math.min(w, 0.3), tall + s.bobHeight())) lift -= 0.3;
+        h.headroom = Math.max(0.1, lift);
+        double room = s.radius();
+        for (double a : AHEAD) {
+            double turn = angle + Math.toRadians(a);
+            room = BubbleRules.room(r -> {
+                double[] q = BubbleRules.orbitPoint(turn, r);
+                return fits(m, feet.clone().add(new Vector(q[0], h.headroom, q[1])), w, tall);
+            }, Math.min(CLOSEST, room), room, STEP);
+        }
+        h.room = room;
+        if (Double.isNaN(h.radius)) h.radius = Math.min(room, Math.max(CLOSEST, m.getLocation().toVector().subtract(feet).setY(0).length()));
+        h.crumb = null;
+        Vector mid = centre(m);
+        if (sees(m, mid, feet.clone().add(new Vector(0, 1, 0)))) return;
+        for (Vector p : c.way) {
+            if (!sees(m, mid, p.clone().add(new Vector(0, 0.8, 0)))) continue;
+            h.crumb = p;
+            return;
+        }
+    }
+
+    private static boolean fits(LivingEntity m, Vector feet, double half, double tall) {
+        return !m.getWorld().hasCollisionsIn(new org.bukkit.util.BoundingBox(feet.getX() - half, feet.getY() + 0.02, feet.getZ() - half,
+                feet.getX() + half, feet.getY() + tall, feet.getZ() + half));
+    }
+
+    private static boolean sees(LivingEntity m, Vector from, Vector to) {
+        Vector way = to.clone().subtract(from);
+        double d = way.length();
+        return d < 0.3 || m.getWorld().rayTraceBlocks(from.toLocation(m.getWorld()), way, d, org.bukkit.FluidCollisionMode.NEVER, true) == null;
     }
 
     private static Vector capped(Vector v, double max) {
@@ -361,9 +418,8 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         if (!h.trap) pushAgain(m);
         m.removeScoreboardTag(TAG);
         m.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 60, 0, true, false, false));
-        fx.chunks(m.getWorld(), h.orb.position(), stream.palette(m.getWorld()).chunks, 12, shell(m), 3.5, 0.11, 0.33, -7);
         m.getWorld().playSound(m.getLocation(), "block.bubble_column.bubble_pop", 0.9f, 1.0f);
-        h.orb.remove();
+        h.orb.burst();
     }
 
     /** After a crash mid-carry: a tagged mob gets gravity, its AI and its collision back. */

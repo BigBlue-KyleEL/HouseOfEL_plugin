@@ -13,6 +13,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.Map;
 
 /**
@@ -85,10 +86,11 @@ public final class RideFx {
         }
         Vector mid = l.toVector().subtract(new Vector(0, DOWN, 0));
         double speed = move.length();
-        if (age % 6 == 3 && speed > 0.08) {   // small bubbles left behind on the way
-            bubbles.mini(l.getWorld(), mid.clone().subtract(move.clone().multiply(3)), 3, 0.55, 0.3, 0, 1.1, 0.2);
+        if (age % 3 == 0 && speed > 0.15) {   // small bubbles left behind on the way
+            var rnd = ThreadLocalRandom.current();
+            bubbles.nara().wake(l.getWorld(), mid.clone().subtract(move.clone().multiply(3)).add(new Vector(rnd.nextDouble(-0.4, 0.4), rnd.nextDouble(-0.5, 0.2), rnd.nextDouble(-0.4, 0.4))), age / 3);
         }
-        if (age % 22 == 9) bubbles.chunks(l.getWorld(), mid.clone().subtract(new Vector(0, RADIUS, 0)), "foam", 2, 0.3, 0.2, 0.07, 0.8, -6);   // it drips
+        if (age == 1) bubbles.nara().risefoam(mid.clone().subtract(new Vector(0, RADIUS * 0.6, 0)).toLocation(l.getWorld()));
         if (age % 50 == 25) l.getWorld().playSound(l, "block.bubble_column.upwards_ambient", 0.35f, 1.5f);
         age++;
     }
@@ -115,8 +117,7 @@ public final class RideFx {
     public void pop() {
         Location l = seat.getLocation();
         Vector mid = l.toVector().subtract(new Vector(0, DOWN, 0));
-        bubbles.chunks(l.getWorld(), mid, "foam", 26, RADIUS, 3.2, 0.12, 0.5, -7);
-        bubbles.mini(l.getWorld(), mid, 8, RADIUS, 0.8, 0, 0.9, 0.24);
+        bubbles.nara().ridepop(l.getWorld(), mid);
         l.getWorld().playSound(l, "block.bubble_column.bubble_pop", 1.2f, 0.7f);
         l.getWorld().playSound(l, "entity.player.splash", 0.4f, 1.7f);
         remove();

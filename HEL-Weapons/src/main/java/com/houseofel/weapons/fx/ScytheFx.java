@@ -34,9 +34,16 @@ public final class ScytheFx {
     private final PlatformService platforms;
     private final double viewRange;
     private final Set<Drawn> live = new HashSet<>();
+    private final String prefix;
     private ScytheFxJava java;
 
     public ScytheFx(Plugin plugin, PlatformService platforms, double viewRange) {
+        this(plugin, platforms, viewRange, "hel_weapons:v2_");
+    }
+
+    /** {@code prefix}: what the pack's entities are called before their name (Narashi's: {@link NaraFx}). */
+    public ScytheFx(Plugin plugin, PlatformService platforms, double viewRange, String prefix) {
+        this.prefix = prefix;
         this.plugin = plugin;
         this.platforms = platforms;
         this.viewRange = viewRange;
@@ -128,6 +135,15 @@ public final class ScytheFx {
             if (javaShown != null) javaShown.variant(value);
         }
 
+        public int age() {
+            return age;
+        }
+
+        /** Shows it at once to whoever may see it now (lasting ones look by themselves twice a second). */
+        public void refresh() {
+            if (!gone) show();
+        }
+
         /** Gone in {@code ticks} (a rig that plays its end first). */
         public void endIn(int ticks) {
             life = age + Math.max(1, ticks);
@@ -173,7 +189,7 @@ public final class ScytheFx {
                 e.addScoreboardTag(TAG);
                 e.addScoreboardTag(OWN);
                 // before the entity exists for anyone: the extension must know what it is when its spawn packet goes out
-                WeaponFxEvent.fire(Map.of("type", "carrier", "uuid", e.getUniqueId(), "entity", "hel_weapons:v2_" + name,
+                WeaponFxEvent.fire(Map.of("type", "carrier", "uuid", e.getUniqueId(), "entity", prefix + name,
                         "scale", scale, "variant", variant));
             });
         }

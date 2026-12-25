@@ -3,6 +3,7 @@ package com.houseofel.weapons;
 import com.houseofel.weapons.engine.BubbleRules;
 import com.houseofel.weapons.fx.BubbleFx;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.entity.Entity;
@@ -42,7 +43,7 @@ public final class BubbleShield implements Listener, BubbleStream.Hooks {
     private static final class Shield {
         double hp;
         long until;
-        BubbleFx.Orb orb;
+        com.houseofel.weapons.fx.NaraFx.Shield orb;
     }
 
     private final Plugin plugin;
@@ -76,6 +77,7 @@ public final class BubbleShield implements Listener, BubbleStream.Hooks {
         boolean fresh = !shields.containsKey(ally.getUniqueId());
         double before = shieldOf(ally);
         give(ally, System.currentTimeMillis());
+        shields.get(ally.getUniqueId()).orb.fed(shooter.getLocation().toVector().subtract(ally.getLocation().toVector()).setY(0));
         if (pose != null && before < s.max() && shieldOf(ally) >= s.max()) pose.later(shooter, "shield_ok");
         if (fresh) {
             ThreatService.record(shooter, com.houseofel.weapons.engine.SkillTag.SUPPORT, "Bubble Shield");
@@ -91,7 +93,7 @@ public final class BubbleShield implements Listener, BubbleStream.Hooks {
         if (sh == null) {
             sh = new Shield();
             shields.put(ally.getUniqueId(), sh);
-            sh.orb = fx.orb(ally.getWorld(), centre(ally), s.shellRadius(), stream.palette(ally.getWorld()), ally.getUniqueId());
+            sh.orb = fx.nara().shield(ally, centre(ally), s.shellRadius(), stream.palette(ally.getWorld()));
             ally.getWorld().playSound(ally.getLocation(), "block.bubble_column.upwards_inside", 0.8f, 1.4f);
         }
         sh.hp = BubbleRules.shieldAfterBubble(sh.hp, s.perBubble(), s.max());
@@ -113,6 +115,7 @@ public final class BubbleShield implements Listener, BubbleStream.Hooks {
         if (sh == null) return;
         if (event.getCause() == EntityDamageEvent.DamageCause.FALL && s.noFall()) {
             event.setCancelled(true);   // the bubble floats them down
+            sh.orb.landed(event.getEntity().getLocation());
             return;
         }
         double[] a = BubbleRules.absorb(sh.hp, event.getDamage());
@@ -121,17 +124,17 @@ public final class BubbleShield implements Listener, BubbleStream.Hooks {
         sh.hp = a[1];
         absorbed += Math.round(a[0]);
         LivingEntity ally = (LivingEntity) event.getEntity();
-        fx.chunks(ally.getWorld(), centre(ally), stream.palette(ally.getWorld()).chunks, 4, s.shellRadius() * 0.8, 1.5, 0.08, 0.25, -5);
+        Location from = event.getDamageSource().getSourceLocation();
+        sh.orb.hit(from == null || from.getWorld() != ally.getWorld() ? null : from.toVector().subtract(ally.getLocation().toVector()).setY(0));
         if (sh.hp <= 0) burst(ally.getUniqueId(), sh, "used up");
     }
 
     private void burst(UUID id, Shield sh, String why) {
         shields.remove(id);
-        Vector at = sh.orb.position();
         Entity e = Bukkit.getEntity(id);
-        sh.orb.remove();
+        if (e != null) sh.orb.burst();
+        else sh.orb.remove();
         if (e != null) {
-            fx.chunks(e.getWorld(), at, stream.palette(e.getWorld()).chunks, 16, s.shellRadius(), 4.5, 0.12, 0.35, -8);
             e.getWorld().playSound(e.getLocation(), "block.bubble_column.bubble_pop", 1f, 0.9f);
             plugin.getLogger().info("[bubble_shield] " + (e instanceof Player p ? p.getName() : e.getType().name()) + "'s shield popped (" + why + ")");
         }
@@ -148,7 +151,7 @@ public final class BubbleShield implements Listener, BubbleStream.Hooks {
                 continue;
             }
             Vector c = centre(le);
-            sh.orb.move(c, c.clone().subtract(sh.orb.position()), s.shellRadius(), stream.palette(le.getWorld()));
+            sh.orb.move(c, le.getWorld(), stream.palette(le.getWorld()), sh.hp / s.max());
         }
         for (UUID id : ended) {
             Shield sh = shields.get(id);

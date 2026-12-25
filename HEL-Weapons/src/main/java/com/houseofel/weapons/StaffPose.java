@@ -51,7 +51,7 @@ public final class StaffPose implements Listener {
     private final ClientChannel channel;
     private final Map<UUID, Her> hers = new HashMap<>();
     private Predicate<org.bukkit.World> sunset = w -> false;
-    private BiConsumer<Player, String> began = (p, clip) -> { };
+    private Every every = (p, clip, tick) -> { };
     private int ticks;
     /** Self-test: hears every clip as it is sent. */
     BiConsumer<Player, String> heard = (p, clip) -> { };
@@ -68,9 +68,13 @@ public final class StaffPose implements Listener {
         sunset = active;
     }
 
-    /** Hears every clip in its first tick (the effects that belong to a clip). */
-    void onBegin(BiConsumer<Player, String> listener) {
-        began = listener;
+    /** Hears every tick of every clip (the effects that belong to one). */
+    interface Every {
+        void tick(Player p, String clip, int tick);
+    }
+
+    void everyTick(Every listener) {
+        every = listener;
     }
 
     // ------------------------------------------------------------------ what the skills say
@@ -192,6 +196,7 @@ public final class StaffPose implements Listener {
             h.mind.play("sun_salute");
         } else if (!sun) h.sunset = false;
         StaffMind.Send s = h.mind.tick(new StaffMind.Now(legs, walks && !p.isInsideVehicle(), p.isSprinting()));
+        if (h.mind.current() != null) every.tick(p, h.mind.current(), h.mind.time());
         if (s == null) return;
         String clip = "nara_" + s.name();
         boolean again = clip.equals(h.shown) && !s.clip().loop();
@@ -204,7 +209,6 @@ public final class StaffPose implements Listener {
             BedrockFx.mark(p, mark(s.clip().id(), h.toggle));
         }
         channel.nara(p, clip, h.mind.sinceShot() < POINT_TICKS || s.clip().name().startsWith("big_") ? "staff_point" : "staff_idle");
-        if (h.mind.time() == 0) began.accept(p, s.clip().name());
     }
 
     /** The backup for the staff on Bedrock: the clip's number, and one bit so that the same clip again is a new number. */

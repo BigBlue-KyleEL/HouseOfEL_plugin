@@ -49,7 +49,7 @@ public final class FireFizz implements BubbleStream.Hooks {
     boolean fizz(LivingEntity ally) {
         if (ally.getFireTicks() <= 0) return false;
         ally.setFireTicks(0);
-        steam(ally.getWorld(), ally.getLocation().add(0, ally.getHeight() * 0.6, 0).toVector(), 10);
+        steam(ally.getWorld(), ally.getLocation().add(0, ally.getHeight() * 0.6, 0).toVector(), false);
         allies++;
         return true;
     }
@@ -61,7 +61,7 @@ public final class FireFizz implements BubbleStream.Hooks {
         if (!isFire(b)) b = b.getRelative(BlockFace.DOWN);
         if (!isFire(b)) return false;
         b.setType(Material.AIR);
-        steam(w, b.getLocation().add(0.5, 0.4, 0.5).toVector(), 8);
+        steam(w, b.getLocation().add(0.5, 0.4, 0.5).toVector(), true);
         fires++;
         if (pose != null) pose.fireOut(shooter);
         return true;
@@ -71,8 +71,8 @@ public final class FireFizz implements BubbleStream.Hooks {
         return b.getType() == Material.FIRE || b.getType() == Material.SOUL_FIRE;
     }
 
-    private void steam(World w, Vector at, int n) {
-        fx.chunks(w, at, "steam", n, 0.3, 1.2, 0.1, 0.35, 3.5);   // rises (positive gravity) and crumbles
+    private void steam(World w, Vector at, boolean small) {
+        fx.nara().steam(w, at, small);
         w.playSound(at.toLocation(w), "block.fire.extinguish", 0.7f, 1.4f);
     }
 }

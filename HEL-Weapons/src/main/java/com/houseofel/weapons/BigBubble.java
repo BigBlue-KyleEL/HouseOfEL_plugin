@@ -58,7 +58,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
         long launchedAt;
         boolean growing = true;
         LivingEntity target;
-        final BubbleFx.Orb orb;
+        final com.houseofel.weapons.fx.NaraFx.Big orb;
         /** Feeding (next piece): how much it was fed, when last fed, notes fed (ducky's Note Bullets). */
         double fed, notesFed;
         long lastFedAt;
@@ -76,7 +76,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
             this.world = world;
             this.pos = pos;
             this.radius = radius;
-            this.orb = fx.orb(world, pos, radius, basePal(world), null);
+            this.orb = fx.nara().big(world, owner, pos, radius, basePal(world));
         }
 
         Location location() {
@@ -95,16 +95,10 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
     final List<Bubble> live = new ArrayList<>();
     private final List<Runnable> chainQueue = new ArrayList<>();
     private long pops, chainPops;
-    private com.houseofel.weapons.fx.FlowFx flow;
-
     private StaffPose pose;
 
     void pose(StaffPose pose) {
         this.pose = pose;
-    }
-
-    void flow(com.houseofel.weapons.fx.FlowFx fx) {
-        flow = fx;
     }
 
     public BigBubble(Plugin plugin, Settings settings, Sweep sweep, Soap soap, BubbleStream stream, BubbleFx fx,
@@ -149,10 +143,10 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
             b = new Bubble(p.getUniqueId(), p.getWorld(), staffHead(p, s.startRadius()), s.startRadius());
             live.add(b);
             p.getWorld().playSound(p.getLocation(), "block.bubble_column.whirlpool_inside", 0.6f, 1.6f);
+            fx.nara().gather(b.orb);
             plugin.getLogger().info("[big_bubble] " + p.getName() + " starts a Big Bubble");
         }
-        if (flow != null && p.getTicksLived() % 3 == 0) flow.gather(b.location(), b.radius + 1.5);   // Kyle 2026-12-19
-        if (flow != null && p.getTicksLived() % 24 == 0 && p.isOnGround()) flow.wave(p.getLocation());
+        if (b.radius < s.maxRadius() && p.getTicksLived() % 20 == 0 && p.isOnGround()) fx.nara().ripple(p.getLocation());
         double before = b.radius;
         b.radius = BubbleRules.radius(grownMs, s.growMs(), s.startRadius(), s.maxRadius());
         if (b.radius > before + 0.2 || (b.radius >= s.maxRadius() && before < s.maxRadius())) {
@@ -180,6 +174,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
     private void launch(Bubble b, Player p) {
         b.growing = false;
         b.launchedAt = System.currentTimeMillis();
+        b.orb.launch();
         if (pose != null) pose.play(p, "big_send");
         b.target = stream.assistTarget(p);
         if (b.target == null) b.target = nearestEnemy(b);
@@ -193,6 +188,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
     /** Self-test / API: a floating Big Bubble at {@code at} (owner may be offline or null-like). */
     Bubble spawnFloating(UUID owner, World w, Vector at, double radius) {
         Bubble b = new Bubble(owner, w, at.clone(), radius);
+        b.orb.launch();
         b.growing = false;
         b.launchedAt = System.currentTimeMillis();
         b.target = nearestEnemy(b);
@@ -240,11 +236,11 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
         if (b.growing) {
             if (owner == null || !owner.isOnline() || owner.getWorld() != b.world || !holdsStaff(owner)) {
                 b.popped = true;   // she switched items / left mid-hold: it just bursts quietly
-                fx.hitPop(b.world, b.pos, basePal(b.world));
+                fx.nara().pop(b.world, b.pos, basePal(b.world));
                 return;
             }
             Vector to = staffHead(owner, b.radius);
-            b.orb.move(to, to.clone().subtract(b.pos), b.radius, bubblePal(b));
+            b.orb.move(to, b.radius, bubblePal(b), 0);
             b.pos = to;
             if (touchesEnemy(b)) pop(b, "touched an enemy at the staff");
             return;
@@ -255,7 +251,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
         }
         if (stagesTick(b, now)) return;
         if (b.pinned) {
-            b.orb.move(b.pos, new Vector(), b.radius, bubblePal(b));
+            b.orb.move(b.pos, b.radius, bubblePal(b), full(b));
             return;
         }
         if (b.target == null || !b.target.isValid() || b.target.isDead()) {
@@ -274,7 +270,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
             next = b.pos.clone().add(new Vector(0, v.getY() > 0 ? 0 : 0.02, 0));   // blocked: wait / slide up a little
             v = next.clone().subtract(b.pos);
         }
-        b.orb.move(next, v, b.radius, bubblePal(b));
+        b.orb.move(next, b.radius, bubblePal(b), full(b));
         b.pos = next;
         b.vel = v;
         if ((now / 50) % 4 == 0 && !b.purple) stream.hooks().decorateBig(b.world, b.pos, b.radius);   // Sunset Shimmer
@@ -292,6 +288,11 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
 
     boolean heldUp(Bubble b, long now) {
         return feeding != null && feeding.heldUp(b, now);
+    }
+
+    /** How full it is fed, 0 to 1. */
+    private double full(Bubble b) {
+        return feeding == null ? 0 : feeding.full(b);
     }
 
     BubbleFx.Pal bubblePal(Bubble b) {
@@ -375,6 +376,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
             push = (push.lengthSquared() < 1e-4 ? new Vector(0, 0, 0) : push.normalize().multiply(s.knockback())).setY(0.35);
             if (sweep.hittable(e)) {
                 hurt((LivingEntity) e, owner, s.explosionDamage());
+                fx.nara().hit(b.world, e.getLocation().add(0, e.getHeight() * 0.6, 0).toVector());
                 if (e.isValid()) e.setVelocity(e.getVelocity().add(push));
                 hit++;
             } else if (e instanceof Player pl && !pl.hasMetadata("NPC")) {
@@ -382,8 +384,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
             }
         }
         BubbleFx.Pal pal = bubblePal(b);
-        fx.chunks(b.world, b.pos, pal.chunks, 28, b.radius, 7.5, 0.16, 0.42, -9);
-        fx.chunks(b.world, b.pos, "foam", 10, b.radius * 0.6, 4.5, 0.11, 0.3, -6);
+        fx.nara().boom(b.world, b.pos, b.radius, pal, r);
         b.world.playSound(c, "entity.generic.explode", 0.7f, 1.5f);
         b.world.playSound(c, "block.bubble_column.bubble_pop", 1.2f, 0.6f);
         plugin.getLogger().info("[big_bubble] explosion hit " + hit + " enem" + (hit == 1 ? "y" : "ies"));
@@ -398,10 +399,8 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
             chainQueue.add(() -> {
                 if (!m.isValid() || m.isDead() || !soap.isSoaped(m)) return;
                 double dmg = soap.popDamage(m);
+                fx.nara().chain(m, soap.stacks(m));
                 soap.clear(m);
-                Vector at = m.getLocation().add(0, m.getHeight() * 0.55, 0).toVector();
-                fx.chunks(m.getWorld(), at, basePal(m.getWorld()).chunks, 12, Math.max(0.3, m.getWidth() * 0.6), 4, 0.11, 0.33, -8);
-                fx.chunks(m.getWorld(), at, "foam", 6, 0.3, 3, 0.09, 0.28, -6);
                 m.getWorld().playSound(m.getLocation(), "block.bubble_column.bubble_pop", 1f, 0.8f);
                 hurt(m, Bukkit.getPlayer(b.owner), dmg);
                 chainPops++;
@@ -450,6 +449,9 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
         void spread(Bubble b);
 
         boolean barrageChainPops();
+
+        /** 0 to 1. */
+        double full(Bubble b);
 
         void clear();
     }

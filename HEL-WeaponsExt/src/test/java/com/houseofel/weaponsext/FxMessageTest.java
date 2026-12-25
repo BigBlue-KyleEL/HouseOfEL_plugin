@@ -41,9 +41,18 @@ class FxMessageTest {
             }
         }
         assertNull(FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:pact_link_7")));
-        assertEquals(98 + ScytheEntities.ALL.size(), FxMessage.ENTITIES.size(), "the shared ones + the scythe's");
+        assertEquals(99 + ScytheEntities.ALL.size() + NaraEntities.ALL.size(), FxMessage.ENTITIES.size(), "the shared ones + the scythe's + Narashi's");
         assertEquals(69, ScytheEntities.ALL.size());
         assertEquals(FxMessage.ENTITIES.size(), new java.util.HashSet<>(FxMessage.ENTITIES).size());
+    }
+
+    /** What the pack has (written with it) and what may be drawn is the same list. */
+    @Test
+    void narashisEffects() throws Exception {
+        try (var in = getClass().getResourceAsStream("/nara_fx.txt")) {
+            var pack = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines().map(l -> "hel_weapons:nara_" + l.split(" ")[0]).collect(java.util.stream.Collectors.toSet());
+            assertEquals(pack, new java.util.HashSet<>(NaraEntities.ALL));
+        }
     }
 
     @Test

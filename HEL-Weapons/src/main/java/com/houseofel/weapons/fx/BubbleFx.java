@@ -67,6 +67,7 @@ public final class BubbleFx {
     /** Stream bubble and Barrage drop diameters (blocks). */
     public static final double MOTE = 0.45, DROP = 0.5;
 
+    private NaraFx nara;
     private final Plugin plugin;
     private final PlatformService platforms;
     private final double viewRange;
@@ -80,6 +81,15 @@ public final class BubbleFx {
         this.platforms = platforms;
         this.viewRange = viewRange;
         Bukkit.getScheduler().runTaskTimer(plugin, () -> tick++, 1L, 1L);
+    }
+
+    /** The Sunset Bubbler V2's own effects. */
+    public NaraFx nara() {
+        return nara;
+    }
+
+    public void nara(NaraFx fx) {
+        nara = fx;
     }
 
     public long tick() {
@@ -561,6 +571,7 @@ public final class BubbleFx {
 
     /** Everything still drawn (plugin disable). */
     public void clear() {
+        if (nara != null) nara.clear();
         for (Mote m : new ArrayList<>(motes)) m.remove();
     }
 

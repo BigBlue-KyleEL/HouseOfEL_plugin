@@ -92,7 +92,7 @@ sealed interface FxMessage {
     record Hurt(UUID target) implements FxMessage {}
 
     /** Custom entities the pack defines (Bedrock pack HEL-Weapons.mcpack, tools/weapons/port_spike_packs.py, which checks this list). */
-    List<String> ENTITIES = Stream.concat(ScytheEntities.ALL.stream(), Stream.of(
+    List<String> ENTITIES = Stream.concat(Stream.concat(ScytheEntities.ALL.stream(), NaraEntities.ALL.stream()), Stream.of(
             // Pact link marker (pack 1.0.9): 1..6 orbiting void cubes, Normal and Eclipse
             "hel_weapons:pact_link_1", "hel_weapons:pact_link_1e", "hel_weapons:pact_link_2", "hel_weapons:pact_link_2e",
             "hel_weapons:pact_link_3", "hel_weapons:pact_link_3e", "hel_weapons:pact_link_4", "hel_weapons:pact_link_4e",
@@ -100,7 +100,7 @@ sealed interface FxMessage {
             // Narashi's purple Big Bubble: 3D gold cubes orbiting it (pack 1.0.25)
             "hel_weapons:gold_dust",
             // Narashi round 2 (pack 1.0.29): 3D pixel bubbles, small and big, normal / Sunset Shimmer / gold
-            "hel_weapons:bubble3d_n", "hel_weapons:bubble3d_s", "hel_weapons:bubble3d_g",
+            "hel_weapons:bubble3d_n", "hel_weapons:bubble3d_s", "hel_weapons:bubble3d_g", "hel_weapons:bubble3d_w",
             "hel_weapons:orb3d_n", "hel_weapons:orb3d_s", "hel_weapons:orb3d_g",
             // miriyoku round 2/3 (pack 1.0.31): Veil Step zigzag void bolts (6 shapes)
             "hel_weapons:void_bolt_0", "hel_weapons:void_bolt_1", "hel_weapons:void_bolt_2", "hel_weapons:void_bolt_3",

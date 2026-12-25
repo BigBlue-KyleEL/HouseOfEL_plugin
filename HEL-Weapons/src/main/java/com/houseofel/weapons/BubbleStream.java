@@ -60,6 +60,8 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         double travelled;
         int age;
         double speed, range;
+        /** Where it is seen at first, beside its true line: the ring of the staff (looks only). */
+        Vector side;
         /** A partly-fed Big Bubble's spread bubble: it soaps and hurts like the stream, but never feeds a Big Bubble. */
         boolean spread;
         /** Its 3D look (round 2): made on its first step, removed when it ends. */
@@ -426,13 +428,14 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         right.normalize();
         Vector start = eye.toVector().add(dir.clone().multiply(0.6)).add(right.multiply(0.25)).add(new Vector(0, -0.15, 0));
         Bubble b = new Bubble(id, p.getWorld(), start, dir, target);
+        b.side = right.clone().multiply(2).add(new Vector(0, -0.15, 0));   // right is a quarter block here
         b.speed = s.speed();
         b.range = s.range();
         live.add(b);
         livePerPlayer.merge(id, 1, Integer::sum);
         if (sound) {
             p.getWorld().playSound(eye, "block.bubble_column.upwards_inside", 0.5f, 1.8f);
-            fx.droplets(p.getWorld(), start, dir, 4);   // water spraying from the wand (Kyle 2026-12-13)
+            fx.nara().shot(p, dir, palette(p.getWorld()));   // V2: a hoop of soap and drops out of the ring
         }
     }
 
@@ -532,7 +535,7 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         if (hit != null) {
             Vector at = hit.getHitPosition();
             if (hit.getHitEntity() instanceof LivingEntity le && sweep.hittable(le)) {
-                hitMob(shooter, le, now);
+                hitMob(shooter, le, now, at);
             } else if (hit.getHitEntity() instanceof Player ally) {
                 hooks.hitAlly(shooter, ally);   // Bubble Shield, Fire Fizz
             } else if (hit.getHitEntity() instanceof LivingEntity other && hooks.hitOther(shooter, other)) {
@@ -576,13 +579,14 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         return e instanceof Player p && !p.hasMetadata("NPC") && !p.isDead();
     }
 
-    private void hitMob(Player shooter, LivingEntity mob, long now) {
+    private void hitMob(Player shooter, LivingEntity mob, long now, Vector at) {
         String key = shooter.getUniqueId() + ":" + mob.getUniqueId();
         Long last = lastDamage.get(key);
         if (last == null || now - last >= s.targetHitMs()) {
             if (sweep.damage(mob, shooter, s.damage())) {
                 lastDamage.put(key, now);
                 hits++;
+                fx.nara().hit(mob.getWorld(), at);
             }
         }
         if (mob.isValid() && !mob.isDead()) {
@@ -607,13 +611,16 @@ public final class BubbleStream implements org.bukkit.event.Listener {
     // ------------------------------------------------------------- visuals (fx/BubbleFx: pack art, both platforms)
 
     private void trail(Bubble b, Vector next) {
-        if (b.mote == null) b.mote = fx.mote(b.world, next, palette(b.world), com.houseofel.weapons.fx.BubbleFx.MOTE);
-        else b.mote.move(next);
+        // V2: it is seen leaving the ring of the staff and joins its true line within three blocks (looks only)
+        double k = b.side == null ? 0 : 1 - com.houseofel.weapons.engine.BubbleRules.smooth((b.travelled + b.speed - 0.25) / 2.75);
+        Vector seen = k <= 0 ? next : next.clone().add(b.side.clone().multiply(k));
+        if (b.mote == null) b.mote = fx.mote(b.world, seen, palette(b.world), com.houseofel.weapons.fx.BubbleFx.MOTE);
+        else b.mote.move(seen);
         if (b.age % 2 == 0) hooks.decorate(b.world, next);
     }
 
     private void pop(World w, Vector at, boolean loud) {
-        fx.hitPop(w, at, palette(w));
+        fx.nara().pop(w, at, palette(w));
         if (loud) w.playSound(at.toLocation(w), "block.bubble_column.bubble_pop", 0.7f, 1.3f + ThreadLocalRandom.current().nextFloat() * 0.4f);
     }
 

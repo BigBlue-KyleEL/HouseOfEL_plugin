@@ -14,7 +14,7 @@ class Shot(V.Shot):
 
     def fx(self, pk, faces, M=None, name=''):
         for q, n, uv, tex, bright, rc, *_ in faces:
-            glass = pk.rc[rc]['materials'][0]['*'].endswith('glass') or 'ride_bubble' in name
+            glass = pk.rc[rc]['materials'][0]['*'].endswith(('glass', 'own')) or 'ride_bubble' in name
             if M is not None:
                 q, n = q * M[2] @ M[0].T + M[1], n @ M[0].T
             for i in range(len(q)):

@@ -42,6 +42,7 @@ public final class DeepBreath {
     }
 
     private StaffPose pose;
+    private long pumps;
 
     void pose(StaffPose pose) {
         this.pose = pose;
@@ -75,7 +76,8 @@ public final class DeepBreath {
             if (eye.getBlock().getType() != Material.WATER && !eye.getBlock().isLiquid()) continue;
             if (le.getRemainingAir() >= le.getMaximumAir()) continue;
             le.setRemainingAir(Math.min(le.getMaximumAir(), le.getRemainingAir() + s.airPerSecond() / 2));
-            fx.mini(le.getWorld(), eye.toVector().add(new Vector(0, 0.2, 0)), 2, 0.2, 1.2, 0.5, 0.6);
+            fx.nara().helmet(le, 14);
+            if (++pumps % 2 == 0 && eye.distanceSquared(source) > 4) fx.nara().air(source.clone().add(0, 1.6, 0), le);
             n++;
             helped++;
         }

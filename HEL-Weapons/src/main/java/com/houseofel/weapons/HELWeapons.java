@@ -189,6 +189,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         threat = new ThreatService(this, ThreatService.Settings.from(cfg.getConfigurationSection("threat")));
         pm.registerEvents(threat, this);
         bubbleFx = new com.houseofel.weapons.fx.BubbleFx(this, platforms, cfg.getDouble("narashi.effects.view-range", 64));
+        bubbleFx.nara(new com.houseofel.weapons.fx.NaraFx(this, platforms, cfg.getDouble("narashi.effects.view-range", 64), javaBubbles()));
         bubbleStream = new BubbleStream(this, cfg.getConfigurationSection("bubble-stream"), sweep, items, NARASHI_STAFF, bubbleFx);
         pm.registerEvents(bubbleStream, this);
         // Narashi's kit around the stream (2026-12-11, Claude Duet): soap (Lather + Slippery), ...
@@ -223,8 +224,6 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         bubbleLift = new BubbleLift(this, BubbleLift.Settings.from(section(nar, "lift")), bubbleFx);
         var flow = new com.houseofel.weapons.fx.FlowFx(this, new com.houseofel.weapons.fx.AnchorFx(this, platforms,
                 cfg.getDouble("narashi.effects.view-range", 64)), cfg.getDouble("narashi.effects.view-range", 64));
-        bubbleLift.flow(flow);
-        bigBubble.flow(flow);
         bubbleStream.addHooks(bubbleLift);
         bubbleRide = new BubbleRide(this, BubbleRide.Settings.from(section(nar, "lift.ride")), bubbleFx,
                 new com.houseofel.weapons.fx.AnchorFx(this, platforms, cfg.getDouble("narashi.effects.view-range", 64)), platforms, bubbleLift);
@@ -455,6 +454,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         deepBreath.pose(staffPose);
         creeperScare.pose(staffPose);
         fireFizz.pose(staffPose);
+        StaffShow staffShow = new StaffShow(bubbleFx.nara(), staffRings(), staffPose);
+        creeperScare.onBoo(staffShow::boo);
         CooldownIcon icons = new CooldownIcon(this, platforms);
         pm.registerEvents(icons, this);
         veilStep.icons(icons);
@@ -540,6 +541,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (bubbleLift != null) bubbleLift.clear();
         if (bubbleCarry != null) bubbleCarry.clear();
         if (bubbleRide != null) bubbleRide.clear();
+        if (bubbleFx != null && bubbleFx.nara() != null) bubbleFx.nara().clear();   // last: the skills' own endings draw too
         if (twinRifts != null) twinRifts.clear();
         if (scytheFx != null) scytheFx.clear();
         if (scytheHand != null) scytheHand.clear();
@@ -604,6 +606,21 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         items.refreshLooks(event.getPlayer().getEnderChest());
         int moved = items.migrateBase(event.getPlayer().getInventory()) + items.migrateBase(event.getPlayer().getEnderChest());
         if (moved > 0) getLogger().info("[items] " + event.getPlayer().getName() + ": " + moved + " weapon(s) moved to their new base item");
+    }
+
+    /** Narashi's effects for Java viewers; its list of models missing or broken = they see none of them, never an error. */
+    private com.houseofel.weapons.fx.ScytheFxJava javaBubbles() {
+        try (var in = new java.io.InputStreamReader(java.util.Objects.requireNonNull(getResource("nara_java.json")), java.nio.charset.StandardCharsets.UTF_8)) {
+            return new com.houseofel.weapons.fx.NaraDisplays(this, new com.houseofel.weapons.engine.NaraFrames(in));
+        } catch (java.io.IOException | RuntimeException e) {
+            getLogger().log(java.util.logging.Level.WARNING, "[narashi fx] no effects for Java", e);
+            return null;
+        }
+    }
+
+    private com.houseofel.weapons.engine.StaffRings staffRings() {
+        return new com.houseofel.weapons.engine.StaffRings(new java.io.InputStreamReader(
+                java.util.Objects.requireNonNull(getResource("nara_rings.txt")), java.nio.charset.StandardCharsets.UTF_8));
     }
 
     /** miriyoku's skills for Java viewers. Its list of pictures missing or broken = they see the poses only, never an error. */

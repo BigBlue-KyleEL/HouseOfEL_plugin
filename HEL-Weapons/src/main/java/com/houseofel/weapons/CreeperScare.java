@@ -42,6 +42,13 @@ public final class CreeperScare implements Listener {
     }
 
     private StaffPose pose;
+    private Location last;
+    /** Told when she says boo: she, and where a creeper stands. */
+    private java.util.function.BiConsumer<Player, Location> boo = (p, at) -> { };
+
+    void onBoo(java.util.function.BiConsumer<Player, Location> listener) {
+        boo = listener;
+    }
 
     void pose(StaffPose pose) {
         this.pose = pose;
@@ -61,7 +68,7 @@ public final class CreeperScare implements Listener {
     private void tick() {
         if (!s.enabled()) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (!p.isDead() && carriesStaff(p) && scareAround(p.getLocation()) > 0 && pose != null) pose.boo(p);
+            if (!p.isDead() && carriesStaff(p) && scareAround(p.getLocation()) > 0 && pose != null && pose.boo(p)) boo.accept(p, last);
         }
     }
 
@@ -78,6 +85,7 @@ public final class CreeperScare implements Listener {
             c.getPathfinder().moveTo(to, s.fleeSpeed());
             n++;
             scared++;
+            last = c.getLocation();
         }
         return n;
     }

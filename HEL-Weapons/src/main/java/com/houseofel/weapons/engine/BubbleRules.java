@@ -183,6 +183,31 @@ public final class BubbleRules {
         return lastHit == null || now - lastHit >= delayMs;
     }
 
+    /**
+     * How far out there is room: walks outward from {@code min} in steps of {@code step} while {@code free} says a mob fits there.
+     * Never less than {@code min}, never more than {@code max}.
+     */
+    public static double room(java.util.function.DoublePredicate free, double min, double max, double step) {
+        double r = min;
+        while (r < max - 1e-9) {
+            double next = Math.min(max, r + step);
+            if (!free.test(next)) return r;
+            r = next;
+        }
+        return max;
+    }
+
+    /** The circle draws in fast when something is in the way and opens again slowly. */
+    public static double easeRadius(double now, double want) {
+        return Math.abs(want - now) < 0.02 ? want : now + (want - now) * (want < now ? 0.3 : 0.06);
+    }
+
+    /** 0 to 1, soft at both ends. */
+    public static double smooth(double u) {
+        double q = Math.clamp(u, 0, 1);
+        return q * q * (3 - 2 * q);
+    }
+
     // ------------------------------------------------------------------ Ride bubble (creative flight, Narashi 2026-12-22)
 
     /** One tick of creative flight sideways: speed runs up and out softly, {@code want} is where it ends up. */

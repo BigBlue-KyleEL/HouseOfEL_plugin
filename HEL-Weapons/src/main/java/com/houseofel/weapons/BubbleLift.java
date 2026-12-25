@@ -71,6 +71,7 @@ public final class BubbleLift implements BubbleStream.Hooks {
         long releasedAt;
         final Set<UUID> riding = new HashSet<>();
         final List<Block> raft = new ArrayList<>();
+        com.houseofel.weapons.fx.NaraFx.Lift look;
 
         Column(UUID owner, Location base, long now, long castMs) {
             this.owner = owner;
@@ -100,7 +101,6 @@ public final class BubbleLift implements BubbleStream.Hooks {
     private final File raftFile;
     final Map<UUID, Column> columns = new HashMap<>();
     private long ticks, lifts;
-    private com.houseofel.weapons.fx.FlowFx flow;
 
     private BubbleRide ride;
 
@@ -117,10 +117,6 @@ public final class BubbleLift implements BubbleStream.Hooks {
     @Override
     public boolean lifting(UUID player) {
         return ride != null && ride.lifting(player);
-    }
-
-    void flow(com.houseofel.weapons.fx.FlowFx fx) {
-        flow = fx;
     }
 
     public BubbleLift(Plugin plugin, Settings settings, BubbleFx fx) {
@@ -158,6 +154,7 @@ public final class BubbleLift implements BubbleStream.Hooks {
         ThreatService.record(Bukkit.getPlayer(owner), com.houseofel.weapons.engine.SkillTag.UTILITY, "Bubble Lift");
         Location base = at.getBlock().getLocation().add(0.5, 0, 0.5);
         Column c = new Column(owner, base, System.currentTimeMillis(), castMs);
+        c.look = fx.nara().lift(base, s.radius(), c.top() - base.getY());
         columns.put(owner, c);
         lifts++;
         base.getWorld().playSound(base, "block.bubble_column.upwards_inside", 1f, 1f);
@@ -291,6 +288,7 @@ public final class BubbleLift implements BubbleStream.Hooks {
         c.raft.addAll(want);
         saveRafts();   // on disk BEFORE the blocks exist
         for (Block b : want) b.setType(Material.BARRIER, false);
+        c.look.cloud(s.raftRadius());
         c.world.playSound(c.base.clone().add(0, top - c.base.getY(), 0), "block.bubble_column.bubble_pop", 1f, 0.8f);
         plugin.getLogger().info("[bubble_lift] raft: " + want.size() + " blocks at y " + y + " for " + s.holdMs() / 1000.0 + " s");
     }
@@ -309,8 +307,7 @@ public final class BubbleLift implements BubbleStream.Hooks {
         for (UUID id : c.riding) {
             if (Bukkit.getEntity(id) instanceof LivingEntity le && !le.isOnGround()) slowFall(le);
         }
-        fx.chunks(c.world, c.base.toVector().add(new Vector(0, top - c.base.getY(), 0)), "foam", 16, s.raftRadius(), 2.5, 0.1, 0.35, -4);
-        fx.chunks(c.world, c.base.toVector().add(new Vector(0, 0.3, 0)), "foam", 10, s.radius(), 2.5, 0.1, 0.3, -4);
+        c.look.end(false);
     }
 
     private void removeRaft(Column c) {
@@ -323,23 +320,6 @@ public final class BubbleLift implements BubbleStream.Hooks {
     }
 
     private void draw(Column c) {
-        Vector base = c.base.toVector();
-        double h = c.top() - c.base.getY();
-        if (flow != null && ticks % 4 == 0) {   // light purple lines flowing up its edge and out above (Kyle 2026-12-19)
-            double a = ticks * 0.61, r = s.radius() * (0.75 + 0.3 * java.util.concurrent.ThreadLocalRandom.current().nextDouble());
-            flow.line(c.base.clone().add(Math.cos(a) * r, 0.1, Math.sin(a) * r), h);
-        }
-        if (ticks % 3 == 0) {   // small foam bubbles streaming up from its base (Java: real 3D bubbles too, round 3)
-            double spd = 4;
-            fx.mini(c.world, base.clone().add(new Vector(0, 0.1, 0)), 5, s.radius() * 0.9, spd, 0, h / spd);
-            fx.javaRisers(c.world, base.clone().add(new Vector(0, 0.2, 0)), s.radius() * 0.9, h, 5, (int) (h / spd * 20));
-        }
-        if (ticks % 4 == 0) fx.wind(c.world, base.clone().add(new Vector(0, 0.1, 0)), s.radius() * 0.95, h, 4);
-        // steam puffs on Bedrock only (round 5, Kyle: Java's grey smoke "feels dirty")
-        if (ticks % 10 == 0) fx.bedrockChunks(c.world, base.clone().add(new Vector(0, 0.4, 0)), "steam", 5, s.radius() * 0.7, 1.2, 0.1, 0.8, 2.5);
-        if (!c.casting() && ticks % 3 == 0) {   // the raft: a foam floor at the top
-            fx.mini(c.world, base.clone().add(new Vector(0, h + 0.05, 0)), 8, s.raftRadius(), 0.15, 0, 0.6, 0.22);
-        }
         if (ticks % 20 == 0) {
             c.world.playSound(c.base, "block.bubble_column.upwards_ambient", 0.5f, 1.2f);
             c.world.playSound(c.base, "entity.breeze.idle_ground", 0.35f, 1.4f);
@@ -401,6 +381,7 @@ public final class BubbleLift implements BubbleStream.Hooks {
                 if (b.getType() == Material.BARRIER) b.setType(Material.AIR, false);
             }
             c.raft.clear();
+            c.look.end(true);
         }
         columns.clear();
         if (raftFile.exists()) raftFile.delete();

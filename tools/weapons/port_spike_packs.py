@@ -2111,13 +2111,25 @@ def narashi_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
     import clips
     import fx
     import jballs
+    import jfx
+    import own
     import staff
     staff.build(bedrock, cache)
     faces = fx.build(bedrock, cache)
+    own.build(bedrock)
     jballs.build(bedrock, java)
+    res = Path(__file__).resolve().parents[2] / "HEL-Weapons/src/main/resources"
+    table, _ = jfx.build(bedrock, java)
+    (res / "nara_java.json").write_bytes(jfx.S.dumps(table))
     (Path(__file__).resolve().parents[2] / "HEL-Weapons/src/main/resources/nara_clips.txt").write_text(clips.table(), encoding="utf-8", newline="\n")
+    (Path(__file__).resolve().parents[2] / "HEL-Weapons/src/main/resources/nara_rings.txt").write_text(faces.pop("rings"), encoding="utf-8", newline="\n")
     problems, _ = check.run(bedrock)
     problems += check.effects(bedrock, faces)
+    # what the plugin and the Geyser extension must agree with (their unit tests read it)
+    life = {n: s[1] for n, s in fx.shots().items()}
+    for module in ("HEL-Weapons", "HEL-WeaponsExt"):
+        (Path(__file__).resolve().parents[2] / module / "src/test/resources/nara_fx.txt").write_text(
+            "".join(f"{n} {life.get(n, 0):g}\n" for n in sorted({*life, *(r.removeprefix("nara_") for r in fx.RIGS() if r.startswith("nara_"))})), encoding="utf-8", newline="\n")
     if problems:
         raise SystemExit("Sunset Bubbler V2: " + "; ".join(problems[:20]))
 

@@ -93,10 +93,13 @@ def first(pk, clip, t, w=640, h=360):
     f = staff(pk, True, [(clip, 5.)], 5 + t / 20)
     # her own view (as measured with the scythe): the file's +x is right, +y up, +z into the screen, the eye at (0, 27.4, .7);
     # the viewer keeps x mirrored, so both x and z turn round here
-    s = V.Shot([0, 25.9, 0], 0, 0, 70, w=w, h=h)
+    from fxlook import Shot
+    s = Shot([0, 25.9, 0], 0, 0, 70, w=w, h=h)
     g = [((q - C.EYE) * [-1, 1, -1], n * [-1, 1, -1], u, tx, b, *r) for q, n, u, tx, b, *r in f]
     s.cam = np.zeros(3)
-    s.draw(g, over=True)
+    own = [x for x in g if 'nara_own' in x[5]]
+    s.draw([x for x in g if 'nara_own' not in x[5]], over=True)
+    s.fx(pk, own)
     return s.image()
 
 

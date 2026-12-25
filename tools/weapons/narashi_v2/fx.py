@@ -55,8 +55,15 @@ def pop(d, pal, diam, sp, life, g, seed=0):
 
 
 def boom(pal):
-    """The Big Bubble's burst; the carrier stands on the ground under it."""
-    return lambda s, t: k3.boom(s, np.array([0, 34., 0]), t, pal)
+    """The Big Bubble's burst, round the bubble's middle; what rolls over the ground is boomfloor."""
+    return lower(lambda s, t: k3.boom(s, np.array([0, 400., 0]), t, pal), 400)
+
+
+def boomfloor(s, t):
+    """Foam rolling out over the ground to exactly where the burst still hurts."""
+    if t < 14:
+        nfx.puffring(s, O, t, 94., 11, 8.5, 14, 0, 2.5)
+        s.ring(0, 0, max(4, 94 * (1 - (1 - C1(t / 10)) ** 2.4)), 4., ('W', 'B', 'K', 'V'), keep=C1((13 - t) / 6), wob=2.)
 
 
 def feed(s, t):
@@ -226,11 +233,15 @@ def soften(s, t):
         nfx.crumbs(s, t, np.array([0, 3., 0]), 8, 4.5, 12, 'w', 2., .22, .8, 8, 2)
 
 
+def healown(s, t):
+    """Healed, in one's own view: hearts climb at the edges, the middle stays free. 0 = her eye, forward = where she looks (level)."""
+    k4.fpheal(s, t)
+
+
 def blown(s, t):
-    """The one bubble she blows for herself (idle_blow from tick 82: it has let go of the ring): floats beside her until her finger
-    pokes it at 117. 0 = her feet, turned with her."""
-    F = k1.F_()['a']
-    k1.idlebub(s, F, t + 82 + k1.TB, k1.TB)
+    """The one bubble she blows for herself (idle_blow from tick 51): it swells in the ring, lets go at 82 and floats beside her
+    until her finger pokes it at 117. 0 = her feet, turned with her."""
+    k1.idlebub(s, clips.X.solve(clips.X.ALL['idle_blow'][0](), False), t + 51, 0)
 
 
 NAMES = {}
@@ -246,7 +257,7 @@ def shots():
                                        nfx.crumbs(s, t, np.array([0, 400., 0]), 10, 5., 12, 'n', 2.2, .2, .9, 8, 5)), 400), 15),
         'burst_s': (lower(lambda s, t: (nfx.popball(s, (0, 400, 0), 33.6, 's', t, 12, 4, 1.5, 13, .2),
                                        nfx.crumbs(s, t, np.array([0, 400., 0]), 10, 5., 12, 's', 2.2, .2, .9, 8, 5)), 400), 15),
-        'boom_n': (boom('n'), 26, 104), 'boom_s': (boom('s'), 26, 104),
+        'boom_n': (boom('n'), 26), 'boom_s': (boom('s'), 26), 'boomfloor': (boomfloor, 14, 104),
         'heal': (lambda s, t: nfx.heal(s, O, t), 24, 20), 'hit': (lower(lambda s, t: nfx.hit(s, np.array([0, 400., 0]), t), 400), 10),
         'feed': (feed, 7, 0, True), 'gather': (gather, 38), 'ripple': (ripple, 14, 56), 'gold': (gold, 18), 'finale': (finale, 30),
         'splash': (splash, 9, 16), 'shieldhit': (shieldhit, 11, 0, True), 'soften': (soften, 14, 64), 'snap': (snap, 8), 'risefoam': (risefoam, 14),
@@ -255,7 +266,7 @@ def shots():
         'trail_0': (drift(4.2, 'n', .15, .30, 14, True, 2), 24), 'trail_1': (drift(5.8, 'n', -.18, .30, 18, True, 5), 28),
         'cat': (cat, k8.CLIFE + 14), 'steam': (lower(lambda s, t: k8.steam(s, np.array([0, 200., 0]), t, 9), 200), 26),
         'puff': (lower(lambda s, t: k8.steam(s, np.array([0, 200., 0]), t, 4, 3, .35), 200), 26), 'bloom': (bloom, 9.5),
-        'slam': (slam, 12, 40), 'hiccup': (lower(hiccup, 60), 40), 'blown': (blown, 49)}
+        'slam': (slam, 12, 40), 'hiccup': (lower(hiccup, 60), 40), 'blown': (blown, 81), 'healown': (healown, 24)}
     for st in (1, 2, 3):
         d[f'chain_{st}'] = (lower(lambda s, t, st=st: k3.chain_pop(s, (0, 400, 0), t, st), 400), 16)
     return d
@@ -577,16 +588,17 @@ def ball(eid, d, pal):
     r = Stay('ball', (), (), (3, 3))
     B = [nfx.ball(d, pal, f, 76, 0) for f in range(4)]
     r.part('b', [T.fade(b.tex[0], 1.3 if pal == 'w' else 1.) for b in B], FRAME)
-    q = [f'(1 + 0.05 * math.sin(v.t * 57))', f'(1 - 0.05 * math.sin(v.t * 57))', 1]
+    g = 'math.min(1, 0.42 + v.t * 0.24) * ' if d == 6 else ''
+    q = [f'{g}(1 + 0.05 * math.sin(v.t * 57))', f'{g}(1 - 0.05 * math.sin(v.t * 57))', g[:-3] or 1]
     r.model('b', 'ball', B[0], scale=q)
-    r.name = f'{eid}_{pal}'
+    r.name = eid if eid == 'nara_air' else f'{eid}_{pal}'
     return r
 
 
 def rigs():
     """identifier's last part -> rig"""
     o = [big(p, w) for p in 'nsg' for w in (False, True)] + [shield(p) for p in 'ns'] + [hold(p, w) for p in 'ns' for w in (False, True)]
-    o += [helmet(), sun(), rain(), lift(), raft(), soap()] + [ball('bubble3d', 6, p) for p in 'nsgw'] + [ball('orb3d', 16, p) for p in 'nsg']
+    o += [helmet(), sun(), rain(), lift(), raft(), soap()] + [ball('bubble3d', 6, p) for p in 'nsgw'] + [ball('orb3d', 16, p) for p in 'nsg'] + [ball('nara_air', 6, 'w')]
     return {r.name: r for r in o}
 
 
@@ -654,7 +666,7 @@ def _made(cache, workers):
     from pathlib import Path
     here = Path(__file__).resolve().parent
     h = hashlib.sha256()
-    for f in [here / 'fx.py', here / 'tape.py', *sorted((here / 'film').glob('*.py')), here.parent / 'scythe_v2/core.py', here.parent / 'scythe_v2/rig.py', here.parent / 'make_ride3d.py']:
+    for f in [here / 'fx.py', here / 'tape.py', here / 'clips.py', *sorted((here / 'film').glob('*.py')), here.parent / 'scythe_v2/core.py', here.parent / 'scythe_v2/rig.py', here.parent / 'make_ride3d.py']:
         h.update(f.read_bytes())
     p = Path(cache) / 'narashi-fx.pickle' if cache else None
     if p and p.exists():
@@ -662,6 +674,7 @@ def _made(cache, workers):
         if k == h.digest():
             return got
     new, count = {}, {}
+    new['rings'] = clips.rings().encode()
     with ProcessPoolExecutor(workers) as ex:
         for n, out, c in ex.map(_one, [*shots(), *RIGS()], chunksize=3):
             new.update(out)
@@ -677,6 +690,8 @@ def build(bedrock, cache=None, workers=8):
     for p in [p for p in bedrock if p.split('/')[-1].startswith(('bubble3d', 'orb3d')) or 'narashi_bubble3d' in p or 'narashi_orb3d' in p]:
         del bedrock[p]                                            # the old bubbles
     new, count = _made(cache, workers)
+    new = dict(new)
+    count['rings'] = new.pop('rings').decode()
     bedrock.update(new)
     share(bedrock)
     g, tex, _ = ride_bubble()

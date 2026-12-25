@@ -96,7 +96,7 @@ public final class BloomPop {
                 return false;
             }
             placed++;
-            fx.chunks(w, spot.getLocation().add(0.5, 0.3, 0.5).toVector(), "foam", 3, 0.15, 1.2, 0.07, 0.3, 1.5);
+            fx.nara().bloom(spot.getLocation().add(0.5, 0, 0.5));
             w.playSound(spot.getLocation(), "block.azalea.place", 0.6f, 1.4f);
             return true;
         }

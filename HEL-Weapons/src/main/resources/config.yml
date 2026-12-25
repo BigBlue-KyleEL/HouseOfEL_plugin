@@ -136,8 +136,8 @@ narashi:
   carry:                        # Bubble Carry: stream bubbles wrap a passive mob; it circles around her until she pops it (shoots it again)
     enabled: true
     max: 3                      # carried at once per player
-    circle-radius: 1.5          # blocks from her
-    circle-speed: 1.0           # blocks a second along the circle (one lap: about 9.4 s)
+    circle-radius: 4.5          # blocks from her (Kyle 2026-12-25, was 1.5); closer while a wall, a tree or a ceiling is in the way
+    circle-speed: 1.0           # blocks a second along the circle (one lap: about 28 s)
     bob-height: 0.25            # blocks up and down
     bob-seconds: 2.5            # one bob
     pop-delay-seconds: 1.0      # a hit pops (or catches again) only after this long without a hit on that mob

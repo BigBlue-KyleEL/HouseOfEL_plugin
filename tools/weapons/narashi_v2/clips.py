@@ -44,6 +44,21 @@ def table():
     return ''.join(f"{n} {ID[n]} {ticks(n)} {'loop' if LOOP[n] else 'once'} {'-' if n in NOUP else 'up'}\n" for n in NAMES)
 
 
+def rings():
+    """Where the lantern of her staff is, every tick of every clip: name, then x,y,z in units from her feet (x to her right, z behind
+    her), turned with her body. For the effects that come out of it."""
+    import pose
+    o = []
+    for n in NAMES:
+        F = X.solve(X.ALL[n][0](), LOOP[n])
+        p = []
+        for t in range(ticks(n) + 1):
+            b = X.at(F, t)[0]['base']
+            p.append(','.join(f'{x:.0f}' for x in b[0].T @ (pose.lantern(F, t) - b[1])))
+        o.append(f"{n} {' '.join(p)}\n")
+    return ''.join(o)
+
+
 def world(n, t):
     """{bone: (R, T)} of her body at tick t, feet at 0, not turned; 'staff' too."""
     F = X.solve(X.ALL[n][0](), LOOP[n])

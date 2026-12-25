@@ -80,7 +80,7 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
         final World world;
         final Vector pos;
         final double radius;
-        final BubbleFx.Orb orb;
+        final com.houseofel.weapons.fx.NaraFx.Big orb;
         final int ticks, total;
         int age, made;
 
@@ -182,17 +182,15 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
         Block above = b.world.getBlockAt(b.pos.toLocation(b.world).add(0, b.radius + s.risePerFeed(), 0));
         if (!above.getType().isSolid()) b.pos = b.pos.clone().add(new Vector(0, s.risePerFeed(), 0));   // rises with each feed
         Location l = at.toLocation(b.world);
-        fx.chunks(b.world, at, "foam", 3, 0.1, 1.5, 0.07, 0.25, -3);
+        b.orb.feed(at);
         float pitch = (float) (0.8 + Math.min(1.0, b.fed / s.fullAt()) * 1.0);
         b.world.playSound(l, "block.bubble_column.bubble_pop", 0.6f, pitch);
         if (!wasFull && b.fed >= s.fullAt()) {
             b.purple = true;
             b.purpleAt = now;
-            b.orb.gold(true);
             if (pose != null) pose.play(org.bukkit.Bukkit.getPlayer(b.owner), "gold_yes");
             b.world.playSound(b.location(), "block.amethyst_block.resonate", 1f, 1.6f);
             b.world.playSound(b.location(), "block.amethyst_cluster.break", 0.8f, 1.6f);
-            fx.chunks(b.world, b.pos, "gold", 10, b.radius, 2.5, 0.1, 0.3, 1);
             plugin.getLogger().info("[big_bubble] fully fed: gold (auto-burst in " + s.autoBurstMs() / 1000.0 + " s)");
         }
         onFeed.accept(b, at);
@@ -217,6 +215,11 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
     @Override
     public BubbleRules.Stage stage(BigBubble.Bubble b) {
         return BubbleRules.stage(b.fed, s.fullAt());
+    }
+
+    @Override
+    public double full(BigBubble.Bubble b) {
+        return Math.min(1, b.fed / Math.max(1e-6, s.fullAt()));
     }
 
     @Override
@@ -252,7 +255,7 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
             pose.play(owner, "rain_call");
             pose.keep(owner, "rain", 20);
         }
-        fx.chunks(b.world, b.pos, "gold", 16, b.radius, 3.5, 0.11, 0.35, -2);
+        b.orb.rain();
         b.world.playSound(c, "block.amethyst_block.resonate", 1.2f, 0.8f);
         b.world.playSound(c, "block.bubble_column.whirlpool_inside", 1f, 1.4f);
         rains.add(new Rain(b, Math.max(1, s.barrageTicks()), s.drops()));
@@ -299,7 +302,8 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
     private boolean rain(Rain r) {
         r.age++;
         Vector at = r.pos.clone().add(new Vector(0, Math.sin(r.age / 6.0) * 0.06, 0));
-        r.orb.move(at, new Vector(), r.radius, BubbleFx.Pal.G);
+        r.orb.move(at, r.radius, BubbleFx.Pal.G, 1);
+        if (r.age % 3 == 0) fx.sparks(r.world, at, 2, r.radius * 1.05);
         int due = (int) Math.min(r.total, Math.round((double) r.total * r.age / r.ticks));
         for (; r.made < due; r.made++) {
             if (drops.size() >= s.maxDrops()) continue;
@@ -313,10 +317,9 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
             pose.drop(Bukkit.getPlayer(r.owner), "rain");
             pose.play(Bukkit.getPlayer(r.owner), "rain_end");
         }
+        r.orb.finale();
         r.orb.remove();
         Location l = at.toLocation(r.world);
-        fx.chunks(r.world, at, "gold", 30, r.radius, 6.5, 0.16, 0.4, -8);
-        fx.chunks(r.world, at, "foam", 12, r.radius * 0.7, 4.5, 0.11, 0.35, -6);
         r.world.playSound(l, "block.amethyst_block.break", 1.2f, 0.8f);
         r.world.playSound(l, "block.bubble_column.bubble_pop", 1.2f, 0.5f);
         return false;
@@ -356,8 +359,11 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
         long now = System.currentTimeMillis();
         for (Entity e : d.world.getNearbyEntities(at, r, r + 0.5, r)) {
             if (sweep.hittable(e)) {
-                if (ready(d.owner, e, now)) big.hurt((LivingEntity) e, Bukkit.getPlayer(d.owner), s.dropDamage());
-                splash(d);
+                if (ready(d.owner, e, now)) {
+                    big.hurt((LivingEntity) e, Bukkit.getPlayer(d.owner), s.dropDamage());
+                    fx.nara().hit(d.world, d.pos);
+                }
+                splash(d, false);
                 dropsHit++;
                 return false;
             }
@@ -365,10 +371,10 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
                 if (ready(d.owner, e, now)) {
                     heal(ally);
                     ThreatService.record(Bukkit.getPlayer(d.owner), com.houseofel.weapons.engine.SkillTag.SUPPORT, "Barrage heal");
-                    fx.chunks(d.world, ally.getLocation().add(0, 1, 0).toVector(), "gold", 6, 0.35, 1.5, 0.08, 0.35, 2.5);
+                    fx.nara().heal(ally);
                     d.world.playSound(at, "block.amethyst_block.chime", 0.8f, 1.5f);
                 }
-                splash(d);
+                splash(d, false);
                 return false;
             }
         }
@@ -376,7 +382,7 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
         d.vel = d.vel.clone().setY(d.vel.getY() - DROP_GRAVITY);
         Block block = d.world.getBlockAt(next.toLocation(d.world));
         if (block.getType().isSolid() || block.isLiquid()) {
-            splash(d);
+            splash(d, true);
             return false;
         }
         if (d.mote == null) d.mote = fx.mote(d.world, next, BubbleFx.Pal.G, BubbleFx.DROP);
@@ -385,12 +391,15 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
         return true;
     }
 
-    private void splash(Drop d) {
-        if (d.mote != null) {
-            d.mote.pop();
-            d.mote = null;
-        } else {
-            fx.hitPop(d.world, d.pos, BubbleFx.Pal.G);
+    /** On the ground it drips and leaves a gold ring, on somebody it bursts. */
+    private void splash(Drop d, boolean ground) {
+        if (d.mote != null) d.mote.remove();
+        d.mote = null;
+        if (!ground) fx.nara().pop(d.world, d.pos, BubbleFx.Pal.G);
+        else {
+            Vector on = d.pos.clone();
+            on.setY(Math.floor(on.getY() + 0.3) + 0.02);
+            fx.nara().splash(d.world, on);
         }
     }
 
