@@ -41,6 +41,12 @@ public final class CreeperScare implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 10L, 10L);
     }
 
+    private StaffPose pose;
+
+    void pose(StaffPose pose) {
+        this.pose = pose;
+    }
+
     public Settings settings() {
         return s;
     }
@@ -55,7 +61,7 @@ public final class CreeperScare implements Listener {
     private void tick() {
         if (!s.enabled()) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (!p.isDead() && carriesStaff(p)) scareAround(p.getLocation());
+            if (!p.isDead() && carriesStaff(p) && scareAround(p.getLocation()) > 0 && pose != null) pose.boo(p);
         }
     }
 

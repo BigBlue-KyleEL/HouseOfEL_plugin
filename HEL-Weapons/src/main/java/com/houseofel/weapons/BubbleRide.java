@@ -91,6 +91,25 @@ public final class BubbleRide implements Listener {
             this.top = top;
             this.lastHeld = System.currentTimeMillis();
         }
+
+        private float yaw = Float.NaN;
+        private double turning;
+        private String look = "ride_idle";
+        private int lookFor;
+
+        /** Which of her riding clips fits how it moves now; a new one only after a few ticks, so nothing flickers. */
+        String look(Keys k) {
+            float now = rider.getYaw();
+            turning = Float.isNaN(yaw) ? 0 : turning * 0.6 + Math.IEEEremainder(now - yaw, 360) * 0.4;
+            yaw = now;
+            String want = lifting ? "ride_up" : BubbleRules.rideClip(move.getX(), move.getY(), move.getZ(), k.sprint(), turning);
+            lookFor = want.equals(look) ? 0 : lookFor + 1;
+            if (lookFor >= 4 || lifting) {
+                look = want;
+                lookFor = 0;
+            }
+            return look;
+        }
     }
 
     /** She sits this high over her feet's old place at the start; under her: the bubble; over her: her upper body. */
@@ -116,6 +135,12 @@ public final class BubbleRide implements Listener {
         this.platforms = platforms;
         this.lift = lift;
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+    }
+
+    private StaffPose pose;
+
+    void pose(StaffPose pose) {
+        this.pose = pose;
     }
 
     public boolean riding(UUID id) {
@@ -174,6 +199,7 @@ public final class BubbleRide implements Listener {
         rider.removePotionEffect(PotionEffectType.LEVITATION);
         Ride r = new Ride(rider, keys, look, at, feet.getY(), Math.max(top + SIT, y), bedrock);
         rides.put(rider.getUniqueId(), r);
+        if (pose != null) pose.play(rider, "ride_call");
         return r;
     }
 
@@ -197,6 +223,7 @@ public final class BubbleRide implements Listener {
                 }
             }
             r.fx.tick(r.at, r.move);
+            if (pose != null) pose.keep(e, r.look(k), 2);
         }
     }
 
@@ -297,6 +324,7 @@ public final class BubbleRide implements Listener {
         r.fx.pop();
         if (!r.rider.isValid() || r.rider.isDead()) return;
         r.rider.setFallDistance(0);
+        if (pose != null && !why.equals("quit") && !why.equals("plugin stop")) pose.hop(r.rider);
         r.rider.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, lift.settings().slowFallingTicks(), 0, true, false, true));
         if (r.rider instanceof Player p) plugin.getLogger().info("[bubble_ride] " + p.getName() + " got off (" + why + ")");
     }

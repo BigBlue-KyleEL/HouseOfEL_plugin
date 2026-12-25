@@ -97,6 +97,12 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
     private long pops, chainPops;
     private com.houseofel.weapons.fx.FlowFx flow;
 
+    private StaffPose pose;
+
+    void pose(StaffPose pose) {
+        this.pose = pose;
+    }
+
     void flow(com.houseofel.weapons.fx.FlowFx fx) {
         flow = fx;
     }
@@ -152,6 +158,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
         if (b.radius > before + 0.2 || (b.radius >= s.maxRadius() && before < s.maxRadius())) {
             p.getWorld().playSound(p.getLocation(), "block.bubble_column.upwards_ambient", 0.5f, 1.2f + (float) b.radius * 0.2f);
         }
+        if (pose != null) pose.keep(p, b.radius >= s.maxRadius() ? "big_hold" : "big_grow", 2);
         if (grownMs >= s.maxHoldMs()) launch(b, p);   // held too long: it goes on its own
     }
 
@@ -173,6 +180,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
     private void launch(Bubble b, Player p) {
         b.growing = false;
         b.launchedAt = System.currentTimeMillis();
+        if (pose != null) pose.play(p, "big_send");
         b.target = stream.assistTarget(p);
         if (b.target == null) b.target = nearestEnemy(b);
         // no enemy anywhere near: it drifts the way she looked
@@ -348,6 +356,7 @@ public final class BigBubble implements Listener, BubbleStream.Hooks {
         if (stage == BubbleRules.Stage.FULL) {
             feeding.barrage(b, owner);
         } else {
+            if (pose != null && owner != null && owner.getWorld() == b.world && owner.getLocation().distanceSquared(b.location()) < 16 * 16) pose.play(owner, "big_brace");
             explode(b, owner);
             if (stage == BubbleRules.Stage.PARTLY_FED) feeding.spread(b);
         }

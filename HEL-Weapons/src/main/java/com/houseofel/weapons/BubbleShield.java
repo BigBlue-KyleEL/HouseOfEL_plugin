@@ -60,6 +60,12 @@ public final class BubbleShield implements Listener, BubbleStream.Hooks {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
+    private StaffPose pose;
+
+    void pose(StaffPose pose) {
+        this.pose = pose;
+    }
+
     public Settings settings() {
         return s;
     }
@@ -68,7 +74,9 @@ public final class BubbleShield implements Listener, BubbleStream.Hooks {
     public void hitAlly(Player shooter, Player ally) {
         if (!s.enabled() || ally.equals(shooter)) return;
         boolean fresh = !shields.containsKey(ally.getUniqueId());
+        double before = shieldOf(ally);
         give(ally, System.currentTimeMillis());
+        if (pose != null && before < s.max() && shieldOf(ally) >= s.max()) pose.later(shooter, "shield_ok");
         if (fresh) {
             ThreatService.record(shooter, com.houseofel.weapons.engine.SkillTag.SUPPORT, "Bubble Shield");
             plugin.getLogger().info("[bubble_shield] " + shooter.getName() + " shields " + ally.getName());

@@ -128,6 +128,12 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         Bukkit.getWorlds().forEach(w -> w.getEntities().forEach(this::restoreLeftover));
     }
 
+    private StaffPose pose;
+
+    void pose(StaffPose pose) {
+        this.pose = pose;
+    }
+
     public Settings settings() {
         return s;
     }
@@ -144,7 +150,9 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
     public boolean hitOther(Player shooter, LivingEntity mob) {
         if (!s.enabled() || !carriable(mob)) return false;
         if (shooter == null) return true;   // the stream's ray filter asking: yes, a bubble can reach this mob
-        hit(mob, shooter.getUniqueId(), null);
+        Hit what = hit(mob, shooter.getUniqueId(), null);
+        if (pose != null && what == Hit.CAUGHT) pose.later(shooter, "carry_reel");
+        if (pose != null && what == Hit.POPPED && carriedBy(shooter.getUniqueId()).isEmpty()) pose.later(shooter, "carry_wave");
         return true;
     }
 
@@ -194,7 +202,7 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
     @Override
     public void hitEnemy(Player shooter, LivingEntity mob, int stacks) {
         if (!s.trap() || stacks < s.trapStacks()) return;
-        trap(mob, shooter.getUniqueId());
+        if (trap(mob, shooter.getUniqueId()) != null && pose != null) pose.later(shooter, "trap_laugh");
     }
 
     Held trap(LivingEntity mob, UUID owner) {
@@ -278,6 +286,7 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
             Location at = centreOf(mine.get(0));
             if (at == null) continue;
             Circle c = circles.computeIfAbsent(owner, k -> new Circle());
+            if (pose != null) pose.keep(Bukkit.getPlayer(owner), "carry_idle", 2);
             c.turned = (c.turned + BubbleRules.orbitStep(s.speed(), s.radius())) % (2 * Math.PI);
             Vector moved = c.at == null || c.at.getWorld() != at.getWorld() ? new Vector() : at.toVector().subtract(c.at.toVector());
             if (moved.lengthSquared() > 16) moved = new Vector();   // a teleport, not a step

@@ -212,4 +212,13 @@ public final class BubbleRules {
         double full = 2 * Math.PI, w = a % full;
         return w < 0 ? w + full : w;
     }
+
+    /** Narashi on her ride bubble: the clip for how it moves (blocks a tick) and turns (degrees a tick, + = right). */
+    public static String rideClip(double x, double y, double z, boolean sprint, double turning) {
+        double side = Math.hypot(x, z);
+        if (Math.abs(y) > 0.06 && Math.abs(y) > side * 0.45) return y > 0 ? "ride_climb" : "ride_dive";
+        if (side < 0.05) return "ride_idle";
+        if (Math.abs(turning) > 2) return turning > 0 ? "ride_right" : "ride_left";
+        return sprint ? "ride_fast" : "ride_fly";
+    }
 }

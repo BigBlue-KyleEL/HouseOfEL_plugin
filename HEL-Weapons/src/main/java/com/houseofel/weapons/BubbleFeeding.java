@@ -123,6 +123,12 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
         Bukkit.getScheduler().runTaskTimer(plugin, this::dropTick, 1L, 1L);
     }
 
+    private StaffPose pose;
+
+    void pose(StaffPose pose) {
+        this.pose = pose;
+    }
+
     public Settings settings() {
         return s;
     }
@@ -183,6 +189,7 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
             b.purple = true;
             b.purpleAt = now;
             b.orb.gold(true);
+            if (pose != null) pose.play(org.bukkit.Bukkit.getPlayer(b.owner), "gold_yes");
             b.world.playSound(b.location(), "block.amethyst_block.resonate", 1f, 1.6f);
             b.world.playSound(b.location(), "block.amethyst_cluster.break", 0.8f, 1.6f);
             fx.chunks(b.world, b.pos, "gold", 10, b.radius, 2.5, 0.1, 0.3, 1);
@@ -241,6 +248,10 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
         barrages++;
         Location c = b.location();
         b.orbKept = true;
+        if (near(b.owner, c)) {
+            pose.play(owner, "rain_call");
+            pose.keep(owner, "rain", 20);
+        }
         fx.chunks(b.world, b.pos, "gold", 16, b.radius, 3.5, 0.11, 0.35, -2);
         b.world.playSound(c, "block.amethyst_block.resonate", 1.2f, 0.8f);
         b.world.playSound(c, "block.bubble_column.whirlpool_inside", 1f, 1.4f);
@@ -278,6 +289,12 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
         if (drops.isEmpty()) lastDropHit.clear();
     }
 
+    /** She is there to conduct it. */
+    private boolean near(UUID owner, Location at) {
+        Player p = pose == null ? null : Bukkit.getPlayer(owner);
+        return p != null && p.getWorld() == at.getWorld() && p.getLocation().distanceSquared(at) < 40 * 40;
+    }
+
     /** One tick of a raining gold bubble: a gentle bob, its share of drops. @return false when it burst. */
     private boolean rain(Rain r) {
         r.age++;
@@ -289,7 +306,13 @@ public final class BubbleFeeding implements BigBubble.Feeding, BubbleStream.Hook
             launch(r, at);
         }
         if (r.age % 6 == 0) r.world.playSound(at.toLocation(r.world), "block.bubble_column.bubble_pop", 0.5f, 1.4f + r.age % 5 * 0.1f);
+        boolean near = near(r.owner, at.toLocation(r.world));
+        if (near) pose.keep(Bukkit.getPlayer(r.owner), "rain", 2);
         if (r.age < r.ticks) return true;
+        if (near) {
+            pose.drop(Bukkit.getPlayer(r.owner), "rain");
+            pose.play(Bukkit.getPlayer(r.owner), "rain_end");
+        }
         r.orb.remove();
         Location l = at.toLocation(r.world);
         fx.chunks(r.world, at, "gold", 30, r.radius, 6.5, 0.16, 0.4, -8);

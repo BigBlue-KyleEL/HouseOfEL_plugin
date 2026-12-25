@@ -1,75 +1,250 @@
 package com.houseofel.weapons;
 
+import com.houseofel.weapons.engine.StaffMind;
 import com.houseofel.weapons.fx.BedrockFx;
 import com.houseofel.weapons.fx.ClientChannel;
 import org.bukkit.Bukkit;
+import org.bukkit.Input;
+import org.bukkit.Location;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.potion.PotionEffectType;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.function.ToLongFunction;
 
 /**
- * How Narashi holds the Sunset Bubbler (Kyle 2026-12-19, his two pictures): across her body with both hands, and thrust
- * forward while she shoots. Body clips made in tools/weapons/make_cleave.py: animation.hel_weapons.tp.staff_* for
- * Bedrock viewers, the client mod's player animations for Java viewers (mod 0.4.0+; older mods ignore them).
+ * What everyone sees Narashi do with the Sunset Bubbler V2 (Kyle 2026-12-25): her 42 clips. {@link StaffMind} has the rules;
+ * this looks at the player and sends: animation.hel_weapons.tp.nara_* to Bedrock viewers (the staff in her hand reads the
+ * clip's number from there), the client mod's clips to Java viewers (0.4.7+; older mods keep today's two poses).
  */
 public final class StaffPose implements Listener {
-    /** She keeps pointing this long after her last shot, so tapping doesn't flicker. */
-    private static final long POINT_MS = 600, RESEND_MS = 2000;
+    /** She keeps pointing this long after her last shot (older mods). */
+    private static final long POINT_TICKS = 12;
+    private static final int BOO_AGAIN = 400;
+
+    private static final class Her {
+        final Player p;
+        final StaffMind mind = new StaffMind(ThreadLocalRandom.current());
+        String shown;
+        /** Ticks the staff is out; when a fire went out, a creeper ran; was it sunset; floating down from the ride. */
+        int held, fireAt = -100, booAt = -BOO_AGAIN, still;
+        boolean sunset, floats, toggle;
+        Location one, two;
+
+        Her(Player p) {
+            this.p = p;
+        }
+    }
 
     private final Predicate<Player> holds, otherClips;
-    private final ToLongFunction<UUID> lastShot;
     private final ClientChannel channel;
-    private final Map<UUID, String> shown = new HashMap<>();
-    private final Map<UUID, Long> sent = new HashMap<>();
-    private final Map<UUID, Integer> held = new HashMap<>();
+    private final Map<UUID, Her> hers = new HashMap<>();
+    private Predicate<org.bukkit.World> sunset = w -> false;
+    private BiConsumer<Player, String> began = (p, clip) -> { };
+    private int ticks;
+    /** Self-test: hears every clip as it is sent. */
+    BiConsumer<Player, String> heard = (p, clip) -> { };
 
     /** {@code otherClips}: holds a weapon with body clips of its own (the scythe), which replace ours by themselves. */
-    public StaffPose(Plugin plugin, Predicate<Player> holds, Predicate<Player> otherClips, ToLongFunction<UUID> lastShot, ClientChannel channel) {
+    public StaffPose(Plugin plugin, Predicate<Player> holds, Predicate<Player> otherClips, ClientChannel channel) {
         this.holds = holds;
         this.otherClips = otherClips;
-        this.lastShot = lastShot;
         this.channel = channel;
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> Bukkit.getOnlinePlayers().forEach(p -> tick(p, System.currentTimeMillis())), 2L, 1L);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> tick(), 2L, 1L);
     }
 
-    /** The clip for this moment; "off" = the game's own pose. */
-    static String clip(boolean holds, boolean busyBody, long sinceShot) {
-        return !holds || busyBody ? "off" : sinceShot < POINT_MS ? "staff_point" : "staff_idle";
+    void sunset(Predicate<org.bukkit.World> active) {
+        sunset = active;
     }
 
-    private void tick(Player p, long now) {
-        UUID id = p.getUniqueId();
-        boolean has = holds.test(p);
-        // a few ticks after she takes it out: the scythe's "off" (ThirdPerson, every 2 ticks) must not land on top
-        if (has) has = held.merge(id, 1, Integer::sum) > 4;
-        else held.remove(id);
-        String was = shown.getOrDefault(id, "off"), clip = clip(has, p.isSwimming() || p.isGliding() || p.isSleeping() || p.isDead(),
-                now - lastShot.applyAsLong(id));
-        if (clip.equals(was) && (clip.equals("off") || now - sent.getOrDefault(id, 0L) < RESEND_MS)) return;
-        if (clip.equals("off")) {
-            shown.remove(id);
-            sent.remove(id);
-            if (otherClips.test(p)) return;
-        } else {
-            shown.put(id, clip);
-            sent.put(id, now);
+    /** Hears every clip in its first tick (the effects that belong to a clip). */
+    void onBegin(BiConsumer<Player, String> listener) {
+        began = listener;
+    }
+
+    // ------------------------------------------------------------------ what the skills say
+
+    private void with(LivingEntity e, Consumer<Her> what) {
+        if (e == null) return;
+        Her h = hers.get(e.getUniqueId());
+        if (h != null) what.accept(h);
+    }
+
+    void shot(Player p, boolean high) {
+        with(p, h -> h.mind.shot(high));
+    }
+
+    void play(LivingEntity p, String clip) {
+        with(p, h -> h.mind.play(clip));
+    }
+
+    void later(LivingEntity p, String clip) {
+        with(p, h -> h.mind.later(clip, 100));
+    }
+
+    void keep(LivingEntity p, String clip, int linger) {
+        with(p, h -> h.mind.keep(clip, linger));
+    }
+
+    void drop(LivingEntity p, String clip) {
+        with(p, h -> h.mind.drop(clip));
+    }
+
+    void fireOut(Player p) {
+        with(p, h -> h.fireAt = ticks);
+    }
+
+    /** A creeper starts to flee. @return whether she says boo to it (once in 20 seconds) */
+    boolean boo(Player p) {
+        Her h = hers.get(p.getUniqueId());
+        if (h == null || h.shown == null || ticks - h.booAt < BOO_AGAIN || h.mind.shooting()) return false;
+        h.booAt = ticks;
+        h.mind.play("boo");
+        return true;
+    }
+
+    /** Off her ride bubble. */
+    void hop(LivingEntity p) {
+        with(p, h -> {
+            h.mind.play("ride_hop");
+            h.floats = true;
+        });
+    }
+
+    /** The clip she is in and its tick; null = none of ours. */
+    String current(Player p) {
+        Her h = hers.get(p.getUniqueId());
+        return h == null || h.shown == null ? null : h.mind.current();
+    }
+
+    int time(Player p) {
+        Her h = hers.get(p.getUniqueId());
+        return h == null ? 0 : h.mind.time();
+    }
+
+    // ------------------------------------------------------------------ every tick
+
+    /** Quiet poses give way to a friend's chain (HadalClip); what she does in a fight does not. */
+    static boolean quiet(String clip) {
+        String c = clip.replaceFirst("^nara_", "");
+        return c.startsWith("ready") || c.startsWith("walk") || c.startsWith("run") || c.startsWith("idle_") || c.startsWith("carry_idle") || c.startsWith("sun_salute");
+    }
+
+    static boolean flat(Player p) {
+        return p.isSwimming() || p.isGliding() || p.isSleeping() || p.isDead();
+    }
+
+    private void tick() {
+        ticks++;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Her h = hers.get(p.getUniqueId());
+            if (holds.test(p)) {
+                if (h == null || h.p != p) hers.put(p.getUniqueId(), h = new Her(p));
+                h.held++;
+                // a few ticks after she takes it out: the scythe's "off" (ThirdPerson, every 2 ticks) must not land on top
+                if (h.held > 4 && !flat(p)) tick(h);
+                else off(h);
+            } else if (h != null) {
+                hers.remove(p.getUniqueId());
+                off(h);
+            }
         }
-        BedrockFx.tpClip(p, clip);
-        channel.anim(p, clip);
+    }
+
+    private void off(Her h) {
+        if (h.shown == null) return;
+        h.shown = null;
+        heard.accept(h.p, "off");
+        if (otherClips.test(h.p)) return;
+        BedrockFx.tpClip(h.p, "off");
+        BedrockFx.mark(h.p, 0);
+        channel.anim(h.p, "off");
+    }
+
+    private void tick(Her h) {
+        Player p = h.p;
+        boolean walks = walks(h), ground = ((org.bukkit.entity.Entity) p).isOnGround();
+        boolean legs = walks || !ground || p.isSneaking() || p.isInWater() || p.isFlying() || p.isInsideVehicle();
+        h.still = legs ? 0 : h.still + 1;
+        if (h.floats) {
+            if (ground || p.isInWater() || p.isInsideVehicle()) {
+                h.floats = false;
+                h.mind.drop("ride_float");
+                if (ground) h.mind.play("ride_land");
+            } else if (p.hasPotionEffect(PotionEffectType.SLOW_FALLING)) h.mind.keep("ride_float", 2);
+            else h.floats = false;
+        }
+        if (ticks - h.fireAt == 20) h.mind.later("blow_tip", 60);
+        boolean sun = sunset.test(p.getWorld());
+        if (sun && !h.sunset && h.still > 60 && h.mind.sinceShot() > 200) {
+            h.sunset = true;
+            h.mind.play("sun_salute");
+        } else if (!sun) h.sunset = false;
+        StaffMind.Send s = h.mind.tick(new StaffMind.Now(legs, walks && !p.isInsideVehicle(), p.isSprinting()));
+        if (s == null) return;
+        String clip = "nara_" + s.name();
+        boolean again = clip.equals(h.shown) && !s.clip().loop();
+        h.shown = clip;
+        heard.accept(p, clip);
+        if (again) BedrockFx.tpClip(p, "off");              // Bedrock: the same clip again, from the start
+        BedrockFx.tpClip(p, clip, s.clip().name().startsWith("ride_") ? 0.25f : 0.12f);
+        if (!otherClips.test(p)) {
+            h.toggle = !h.toggle;
+            BedrockFx.mark(p, mark(s.clip().id(), h.toggle));
+        }
+        channel.nara(p, clip, h.mind.sinceShot() < POINT_TICKS || s.clip().name().startsWith("big_") ? "staff_point" : "staff_idle");
+        if (h.mind.time() == 0) began.accept(p, s.clip().name());
+    }
+
+    /** The backup for the staff on Bedrock: the clip's number, and one bit so that the same clip again is a new number. */
+    static int mark(int id, boolean toggle) {
+        return id + (toggle ? 8192 : 0);
+    }
+
+    /** The keys she holds, or that she really moved over the last two ticks. */
+    private static boolean walks(Her h) {
+        Location l = h.p.getLocation();
+        boolean moved = h.two != null && HadalClip.moved(h.two.getX() - l.getX(), h.two.getZ() - l.getZ(), h.two.getWorld() == l.getWorld());
+        h.two = h.one;
+        h.one = l;
+        Input keys = h.p.getCurrentInput();
+        return moved || keys.isForward() != keys.isBackward() || keys.isLeft() != keys.isRight();
+    }
+
+    /** All who are posed now (self-test). */
+    List<Player> posed() {
+        return hers.values().stream().filter(h -> h.shown != null).map(h -> h.p).toList();
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        shown.remove(event.getPlayer().getUniqueId());
-        sent.remove(event.getPlayer().getUniqueId());
-        held.remove(event.getPlayer().getUniqueId());
+        hers.remove(event.getPlayer().getUniqueId());
+    }
+
+    /** Death, another world, a long teleport: whatever she was in the middle of is over. */
+    void forget(Player p) {
+        Her h = hers.remove(p.getUniqueId());
+        if (h != null) off(h);
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+    public void onDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
+        forget(event.getEntity());
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR)
+    public void onWorld(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+        forget(event.getPlayer());
     }
 }

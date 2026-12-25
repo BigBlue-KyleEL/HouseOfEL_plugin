@@ -2108,8 +2108,10 @@ def narashi_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
     """Narashi's Sunset Bubbler V2 (Kyle 2026-12-25, narashi_v2/): the new staff in her hand and her 42 clips."""
     sys.path.insert(0, str(Path(__file__).resolve().parent / "narashi_v2"))
     import check
+    import clips
     import staff
     staff.build(bedrock, cache)
+    (Path(__file__).resolve().parents[2] / "HEL-Weapons/src/main/resources/nara_clips.txt").write_text(clips.table(), encoding="utf-8", newline="\n")
     problems, _ = check.run(bedrock)
     if problems:
         raise SystemExit("Sunset Bubbler V2: " + "; ".join(problems[:20]))

@@ -34,9 +34,15 @@ public final class FireFizz implements BubbleStream.Hooks {
         this.fx = fx;
     }
 
+    private StaffPose pose;
+
+    void pose(StaffPose pose) {
+        this.pose = pose;
+    }
+
     @Override
     public void hitAlly(Player shooter, Player ally) {
-        if (s.enabled()) fizz(ally);
+        if (s.enabled() && fizz(ally) && pose != null) pose.fireOut(shooter);
     }
 
     /** Puts a burning ally out. @return true when it was burning. */
@@ -57,6 +63,7 @@ public final class FireFizz implements BubbleStream.Hooks {
         b.setType(Material.AIR);
         steam(w, b.getLocation().add(0.5, 0.4, 0.5).toVector(), 8);
         fires++;
+        if (pose != null) pose.fireOut(shooter);
         return true;
     }
 

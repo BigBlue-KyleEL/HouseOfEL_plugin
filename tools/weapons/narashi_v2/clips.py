@@ -16,7 +16,8 @@ import export_nara as X                                       # noqa: E402  the 
 NAMES = list(X.ALL)                                           # clip number = place in this list, from 1 (the handover's table)
 ID = {n: i for i, n in enumerate(NAMES, 1)}
 LOOP = {n: bool(X.ALL[n][1]) for n in NAMES}
-NOUP, AIMED = X.NOUP, X.AIMED                                 # no version for walking; the arm follows where she looks
+NOUP = tuple(n for n in X.NOUP if n != 'ready')               # no version for walking. Resting has one: she may crouch, or sit in a boat
+AIMED = X.AIMED                                               # the arm follows where she looks
 STAFF = X.G('staff')
 HAND, P0, EYE, FS = X.HAND, X.P0, X.EYE_, X.FS
 LINK = 100                                                    # what the body tells the staff is 100 + clip number (the scythe uses 1-19)
@@ -36,6 +37,11 @@ def frames(n):
 @functools.lru_cache(None)
 def ticks(n):
     return len(frames(n)[0]) - 1
+
+
+def table():
+    """What the server needs to know (HEL-Weapons StaffMind): name, number, ticks, loop or once, up = has a version for walking."""
+    return ''.join(f"{n} {ID[n]} {ticks(n)} {'loop' if LOOP[n] else 'once'} {'-' if n in NOUP else 'up'}\n" for n in NAMES)
 
 
 def world(n, t):

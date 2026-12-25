@@ -279,7 +279,7 @@ public final class HadalClip implements Listener {
     private boolean others(Player p, String clip) {
         if (clip.startsWith("hadal_")) return true;
         UUID id = p.getUniqueId();
-        boolean quiet = clip.equals("off") || clip.contains("idle") || clip.contains("ready") || clip.contains("run") || clip.contains("sheathe");
+        boolean quiet = clip.startsWith("nara_") ? StaffPose.quiet(clip) : clip.equals("off") || clip.contains("idle") || clip.contains("ready") || clip.contains("run") || clip.contains("sheathe");
         On o = on.get(id);
         boolean mate = o != null && o.clip.name().startsWith("mate_");
         if (clip.equals("off") && !mate) under.remove(id);

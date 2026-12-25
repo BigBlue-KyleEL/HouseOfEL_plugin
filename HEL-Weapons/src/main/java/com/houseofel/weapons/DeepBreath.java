@@ -41,6 +41,12 @@ public final class DeepBreath {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 10L, 10L);
     }
 
+    private StaffPose pose;
+
+    void pose(StaffPose pose) {
+        this.pose = pose;
+    }
+
     public Settings settings() {
         return s;
     }
@@ -48,7 +54,7 @@ public final class DeepBreath {
     private void tick() {
         if (!s.enabled()) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (carriesStaff(p)) around(p.getLocation());
+            if (carriesStaff(p) && around(p.getLocation()) > 0 && pose != null) pose.keep(p, "deep_pump", 12);
         }
     }
 

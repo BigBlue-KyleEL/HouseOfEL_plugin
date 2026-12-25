@@ -36,6 +36,8 @@ public final class ClientChannel {
     public static final String SCYTHE_V2 = "houseofel:scythe_v2";
     /** Client mod 0.4.5+ registers this too: it has all of the Hadal Knell's clips. */
     public static final String HADAL_V2 = "houseofel:hadal_v2";
+    /** Client mod 0.4.7+ registers this too: it has all of Narashi's clips and her moving staff. */
+    public static final String NARA_V2 = "houseofel:nara_v2";
     public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5, OP_CAMERA = 6, OP_THUMP = 7;
 
     /** Op 7: a camera kick, strength 0..1; up to 1.27 = a long, hard shake (mod 0.4.1+; older ones stop at 1). */
@@ -58,12 +60,14 @@ public final class ClientChannel {
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, SCYTHE_V2);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, HADAL_V2);
+        plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, NARA_V2);
     }
 
     public void unregister() {
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, CHANNEL);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, SCYTHE_V2);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, HADAL_V2);
+        plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, NARA_V2);
     }
 
     public static boolean hasMod(Player p) {
@@ -93,6 +97,14 @@ public final class ClientChannel {
             if (!hasMod(viewer)) continue;
             byte[] d = viewer.getListeningPluginChannels().contains(HADAL_V2) ? data : before;
             if (d != null) viewer.sendPluginMessage(plugin, CHANNEL, d);
+        }
+    }
+
+    /** One of Narashi's clips for mods that have them; {@code old} = the pose the ones from before 0.4.7 get. */
+    public void nara(Player target, String clip, String old) {
+        byte[] data = animBytes(target.getEntityId(), clip), before = animBytes(target.getEntityId(), old);
+        for (Player viewer : plugin.getServer().getOnlinePlayers()) {
+            if (hasMod(viewer)) viewer.sendPluginMessage(plugin, CHANNEL, viewer.getListeningPluginChannels().contains(NARA_V2) ? data : before);
         }
     }
 

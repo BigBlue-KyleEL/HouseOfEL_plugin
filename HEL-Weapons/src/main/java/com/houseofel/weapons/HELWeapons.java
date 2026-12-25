@@ -442,8 +442,19 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         eclipseShroud = new EclipseShroud(this, new com.houseofel.weapons.fx.AnchorFx(this, platforms, settings.viewRange),
                 p -> !transform.changing(p) && items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE) && it.isForm("eclipse")).isPresent());
         pm.registerEvents(eclipseShroud, this);
-        pm.registerEvents(new StaffPose(this, p -> items.held(p).filter(it -> it.weapon().id().equals(NARASHI_STAFF)).isPresent(),
-                p -> hadalClip.on(p) || items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), bubbleStream::lastShot, channel), this);
+        StaffPose staffPose = new StaffPose(this, p -> items.held(p).filter(it -> it.weapon().id().equals(NARASHI_STAFF)).isPresent(),
+                p -> hadalClip.on(p) || items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), channel);
+        pm.registerEvents(staffPose, this);
+        staffPose.sunset(shimmer::active);
+        bubbleStream.pose(staffPose);
+        bigBubble.pose(staffPose);
+        bubbleFeeding.pose(staffPose);
+        bubbleShield.pose(staffPose);
+        bubbleRide.pose(staffPose);
+        bubbleCarry.pose(staffPose);
+        deepBreath.pose(staffPose);
+        creeperScare.pose(staffPose);
+        fireFizz.pose(staffPose);
         CooldownIcon icons = new CooldownIcon(this, platforms);
         pm.registerEvents(icons, this);
         veilStep.icons(icons);

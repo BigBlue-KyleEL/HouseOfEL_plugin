@@ -241,6 +241,12 @@ public final class BubbleStream implements org.bukkit.event.Listener {
     }
 
     private Controls controls = new Controls(1500, 250, 350);
+    private StaffPose pose;
+
+    void pose(StaffPose pose) {
+        this.pose = pose;
+    }
+
     /** Per player: when the current hold began (0 = not holding) and the last hold-type input. */
     private final Map<UUID, long[]> holds = new HashMap<>();
 
@@ -390,6 +396,7 @@ public final class BubbleStream implements org.bukkit.event.Listener {
         lastTap.put(p.getUniqueId(), now);
         int n = s.minBubbles() + ThreadLocalRandom.current().nextInt(Math.max(1, s.maxBubbles() - s.minBubbles() + 1));
         LivingEntity target = assistTarget(p);
+        if (pose != null) pose.shot(p, target != null ? steep(p, target) : p.getPitch() < -45);
         for (int i = 0; i < n; i++) {
             long delay = (long) i * s.releaseGapTicks();
             if (delay == 0) release(p, target, i == 0);
@@ -399,6 +406,12 @@ public final class BubbleStream implements org.bukkit.event.Listener {
             plugin.getLogger().info("[bubble_stream] " + p.getName() + " tap: " + n + " bubbles"
                     + (target != null ? ", aim help on " + target.getType() : "") + "; " + taps + " taps, " + hits + " hits so far");
         }
+    }
+
+    /** Somebody high above her: more than 35 degrees up. */
+    private static boolean steep(Player p, LivingEntity target) {
+        Vector to = target.getEyeLocation().toVector().subtract(p.getEyeLocation().toVector());
+        return to.getY() > 0.7 * Math.hypot(to.getX(), to.getZ()) && to.getY() > 3;
     }
 
     private void release(Player p, LivingEntity target, boolean sound) {
