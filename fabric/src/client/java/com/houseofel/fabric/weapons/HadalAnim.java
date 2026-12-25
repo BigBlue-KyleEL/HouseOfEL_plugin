@@ -46,7 +46,7 @@ public final class HadalAnim implements IAnimation {
     /** Runs on into the next one by itself (the server's HadalMoves.THEN): no ping between them. */
     private static final java.util.Map<String, String> THEN = java.util.Map.of("heave", "heave_hold", "haul_start", "haul_fly",
             "perch_land", "perch_idle", "tow_tumble", "tow_ski", "bell_plant", "bell_vigil", "maw_open", "maw_haul", "maw_slam", "maw_rise",
-            "boat_land", "boat_sail");
+            "boat_land", "boat_rest");
     /** The last pose waits this long for the next clip. */
     private static final java.util.Map<String, Integer> LINGER = java.util.Map.of("swing", 10, "tear_loose", 12);
 
@@ -150,7 +150,7 @@ public final class HadalAnim implements IAnimation {
             case "heavy_bash", "heavy_bash_walk", "catch", "maw_slam" -> 2;
             case "spin_up", "great_throw" -> 2;
             case "swing_coast" -> was != null && was.name.equals("swing") ? 1 : 3;
-            case "strain_walk", "mate_hold", "mate_fly", "mate_carry", "mate_rest" -> 5;
+            case "boat_rest", "boat_sail", "boat_back", "strain_walk", "mate_hold", "mate_fly", "mate_carry", "mate_rest" -> 5;
             default -> to.name.startsWith("tow_") ? 4 : 3;
         };
     }
