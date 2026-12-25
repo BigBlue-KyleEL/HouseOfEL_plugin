@@ -41,7 +41,7 @@ class FxMessageTest {
             }
         }
         assertNull(FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:pact_link_7")));
-        assertEquals(99 + ScytheEntities.ALL.size() + NaraEntities.ALL.size(), FxMessage.ENTITIES.size(), "the shared ones + the scythe's + Narashi's");
+        assertEquals(90 + ScytheEntities.ALL.size() + NaraEntities.ALL.size() + LeekEntities.ALL.size(), FxMessage.ENTITIES.size(), "the shared ones + the scythe's + Narashi's + the leek's");
         assertEquals(69, ScytheEntities.ALL.size());
         assertEquals(FxMessage.ENTITIES.size(), new java.util.HashSet<>(FxMessage.ENTITIES).size());
     }

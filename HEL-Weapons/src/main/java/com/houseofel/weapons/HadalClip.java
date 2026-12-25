@@ -99,6 +99,8 @@ public final class HadalClip implements Listener {
     private int ticks;
     /** Self-test: hears every clip and "off" as it is sent. */
     BiConsumer<Player, String> heard = (p, clip) -> { };
+    /** He is in the middle of a skill of his own weapon (ducky's leek): no friend's pose on the chain over that. */
+    Predicate<Player> skill = p -> false;
 
     /** {@code otherClips}: now holds a weapon whose own clip replaces ours (the scythe). */
     public HadalClip(Plugin plugin, Predicate<Player> holds, Predicate<Player> inHand, Predicate<Player> otherClips, ClientChannel channel) {
@@ -184,7 +186,7 @@ public final class HadalClip implements Listener {
     private boolean may(Player p, String name) {
         if (flat(p)) return false;                           // these are standing poses
         if (!name.startsWith("mate_")) return holds.test(p);
-        return ticks - busy.getOrDefault(p.getUniqueId(), -100) > 30;
+        return !skill.test(p) && ticks - busy.getOrDefault(p.getUniqueId(), -100) > 30;
     }
 
     // ------------------------------------------------------------------ sending
@@ -286,10 +288,10 @@ public final class HadalClip implements Listener {
     private boolean others(Player p, String clip) {
         if (clip.startsWith("hadal_")) return true;
         UUID id = p.getUniqueId();
-        boolean quiet = clip.startsWith("nara_") ? StaffPose.quiet(clip) : clip.equals("off") || clip.contains("idle") || clip.contains("ready") || clip.contains("run") || clip.contains("sheathe");
+        boolean quiet = clip.startsWith("nara_") ? StaffPose.quiet(clip) : clip.equals("off") || clip.equals("ducky_off") || clip.startsWith("ducky_") && clip.contains("_walk") || clip.contains("idle") || clip.contains("ready") || clip.contains("run") || clip.contains("sheathe");
         On o = on.get(id);
         boolean mate = o != null && o.clip.name().startsWith("mate_");
-        if (clip.equals("off") && !mate) under.remove(id);
+        if ((clip.equals("off") || clip.equals("ducky_off")) && !mate) under.remove(id);
         else if (quiet && !holds.test(p)) under.put(id, clip);
         if (!quiet) {
             busy.put(id, ticks);

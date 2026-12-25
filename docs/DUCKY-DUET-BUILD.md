@@ -1,5 +1,9 @@
 # ducky's Electric Angel's Blessing: the Duet build (2026-12-12)
 
+> **2026-12-25: this is the first build, kept for the rules, numbers and Kyle's test notes. How the leek LOOKS now is the V2**
+> (branch `ducky-v2`, pack 1.0.64, client mod 0.4.8): real 3D leek, Quaver, hologram, body clips and new effects for every skill, on Java and
+> Bedrock. See `tools/weapons/leek_v2/PROGRESS.md`. The placeholder leek and `fx/DuckyFx` are gone. The item is an amethyst shard, not a stick.
+
 **Branch `ducky-duet`**, stacked on `miriyoku-duet` (which is stacked on `narashi-duet`), so dev keeps all three untested
 builds at once. Worktree `D:\Projects\House of EL\Plugin-Source-Ducky`. Not merged, not pushed; dev server only.
 Kyle's queue (2026-12-11): Narashi → miriyoku → ducky → Hadal Knell. **Merge order:** narashi, miriyoku, then ducky.
@@ -168,3 +172,10 @@ Bedrock viewers see the giant leek for the first time (`leek_rise`, `leek_slam`,
 - Bedrock's leek lay flat: the sprite's quarter turn had the wrong sign (+45 -> -45).
 
 2026-12-16: Chop damage radius 3.9 -> 6 (Kyle), to match the 9-block impact look.
+
+## Leek V2 (2026-12-24 / 25) - pack 1.0.64, client mod 0.4.8
+Look only, with one change of rules, Kyle's decision 6: **Return to 39 s Ago ends the Chop**, in the stance and in the swing. No slam, the damage taken is
+forgotten, and if the slam had not landed yet no cooldown is spent. Before, he was still rooted after the teleport and slammed at the new place.
+New setting `chop.leek`: `hands` (default, the giant leek follows his hands) or `fixed` (0.45 blocks ahead of him). Look only.
+Also fixed: a server stop in the middle of a Chop ended HEL-Weapons' shutdown with an error, so KyutiCorgi's and miriyoku's progress since the last save
+was not written.

@@ -22,10 +22,12 @@ public final class LeekPearl {
     }
 
     private final Settings s;
+    private final PearlLook fx;
     private final Map<UUID, Long> cooldown = new HashMap<>();
 
-    public LeekPearl(Settings settings, DuckyLeek leek) {
+    public LeekPearl(Settings settings, DuckyLeek leek, PearlLook look) {
         this.s = settings;
+        this.fx = look;
         leek.on(DuckyLeek.LEEK, "use", (p, sneaking) -> {
             if (sneaking) leek.leek(p).ifPresent(h -> toss(p, h.stack()));
         });
@@ -37,8 +39,13 @@ public final class LeekPearl {
         Long cd = cooldown.get(p.getUniqueId());
         if (cd != null && now < cd) return;
         cooldown.put(p.getUniqueId(), now + s.cooldownMs());
+        launch(p, look);
+    }
+
+    void launch(Player p, org.bukkit.inventory.ItemStack look) {
         EnderPearl pearl = p.launchProjectile(EnderPearl.class, p.getEyeLocation().getDirection().multiply(s.speed()));
-        pearl.setItem(look.clone());   // it flies as his leek
+        pearl.setItem(look.clone());   // the V2 look flies in its place, see PearlLook
+        fx.thrown(p, pearl);
         p.getWorld().playSound(p.getLocation(), "entity.ender_pearl.throw", 0.8f, 1.39f);
     }
 }

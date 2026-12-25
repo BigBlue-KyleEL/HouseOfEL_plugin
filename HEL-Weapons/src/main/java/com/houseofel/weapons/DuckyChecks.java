@@ -16,10 +16,10 @@ final class DuckyChecks {
         var held = items.read(stack).orElse(null);
         ctx.check(held != null && held.isForm(DuckyLeek.LEEK), "new leek starts in Leek Mode");
         ctx.check(stack.hasData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE), "hold-to-use (for the Chop's hold)");
-        ctx.check(String.valueOf(stack.getItemMeta().getItemModel()).equals("hel_weapons:ducky_leek"), "model hel_weapons:ducky_leek");
+        ctx.check(String.valueOf(stack.getItemMeta().getItemModel()).equals("hel_weapons:ducky_leek_v2"), "model hel_weapons:ducky_leek_v2");
         items.setForm(stack, def.form(DuckyLeek.AURA).orElseThrow());
         ctx.check(items.read(stack).map(h -> h.isForm(DuckyLeek.AURA)).orElse(false)
-                && String.valueOf(stack.getItemMeta().getItemModel()).equals("hel_weapons:ducky_aura"), "Aura form + its model");
+                && String.valueOf(stack.getItemMeta().getItemModel()).equals("hel_weapons:ducky_aura_v2"), "Aura form + its model");
     }
 
     /** Notes x Big Bubble: a note segment reaching a Big Bubble feeds it (counted as notes). */
@@ -64,6 +64,133 @@ final class DuckyChecks {
         int n = chop.slamAt(ctx.at, null, 12);
         ctx.check(n == 1 && hp - a.getHealth() >= 11.9, "12 taken in the stance -> 12 to the husk in range (" + (hp - a.getHealth()) + ")");
         ctx.check(far.getHealth() == far.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue(), "the far one untouched");
+    }
+
+    /**
+     * Return to 39 s Ago during the Chop (Kyle 2026-12-24, decision 6), with three test players at once: the killing hit comes in the
+     * stance, in the swing before the slam, and after the slam. He is himself again, nothing lands afterwards, and only a slam
+     * that has landed costs its cooldown.
+     */
+    static void chopReturn(NarashiTest.Ctx ctx, AllMightChop chop, ReturnTo39 back, WeaponRegistry weapons, WeaponItems items, ChopLook look) {
+        int[] kill = {20, 25 + 10, 25 + com.houseofel.weapons.engine.ChopSwing.IMPACT + 4};
+        String[] when = {"in the stance", "in the swing before the slam", "after the slam"};
+        for (int i = 0; i < 3; i++) {
+            org.bukkit.entity.Player p = org.bukkit.Bukkit.getPlayerExact("HelTest" + (i + 1));
+            if (p == null) {
+                ctx.fail("needs the test players: /heltest spawn 3 (dev only)");
+                return;
+            }
+            boolean landed = i == 2;
+            String w = when[i];
+            int at = kill[i], used = back.usedToday(p);
+            var def = weapons.get(HELWeapons.DUCKY_LEEK).orElseThrow();
+            var stack = items.create(def, def.form(DuckyLeek.AURA).orElseThrow());
+            var held = p.getInventory().getItemInMainHand().clone();
+            var speed = p.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED);
+            var jump = p.getAttribute(org.bukkit.attribute.Attribute.JUMP_STRENGTH);
+            p.getInventory().setItemInMainHand(stack);
+            p.setGameMode(org.bukkit.GameMode.SURVIVAL);
+            p.setInvulnerable(false);                         // the test players are, as they come
+            p.setHealth(20);
+            back.setUsed(p, 0);
+            org.bukkit.Location home = p.getLocation(), there = home.clone().add(6 + 20 * i, 0, 0);   // apart: the third one's slam is a real one
+            there.setY(there.getWorld().getHighestBlockYAt(there) + 1);
+            double[] was = new double[3];
+            org.bukkit.entity.LivingEntity[] husk = new org.bukkit.entity.LivingEntity[1];
+            ctx.later(45, () -> {                             // he has been here for two seconds: a place to return to
+                p.teleport(there);
+                was[0] = speed.getValue();
+                was[1] = jump.getValue();
+                ctx.check(chop.begin(p, 25) && speed.getValue() == 0 && jump.getValue() == 0, w + ": he is in it, rooted");
+                org.bukkit.util.Vector ahead = there.getDirection().setY(0).normalize().multiply(3);
+                husk[0] = (org.bukkit.entity.LivingEntity) there.getWorld().spawnEntity(there.clone().add(ahead), org.bukkit.entity.EntityType.HUSK);
+                husk[0].setAI(false);
+                husk[0].setSilent(true);
+                husk[0].setPersistent(false);
+            });
+            ctx.later(55, () -> p.damage(6));
+            ctx.later(45 + at, () -> {
+                was[2] = husk[0].getHealth();
+                ctx.check(landed ? was[2] < 20 && chop.cooling(p) : was[2] == 20 && chop.taken(p) >= 6, w + ": before the killing hit (husk " + was[2] + ")");
+                p.setNoDamageTicks(0);
+                p.damage(1000);
+                ctx.check(!p.isDead() && p.getLocation().distance(home) < 1, w + ": he returned");
+                ctx.check(!chop.in(p) && speed.getValue() == was[0] && jump.getValue() == was[1], w + ": out of the Chop, walks and jumps");
+                ctx.check(chop.cooling(p) == landed, w + (landed ? ": the slam that landed keeps its cooldown" : ": no cooldown spent"));
+            });
+            ctx.later(45 + at + 50, () -> {
+                ctx.check(husk[0].getHealth() == was[2], w + ": nothing lands afterwards");
+                ctx.check(!chop.in(p) && speed.getValue() == was[0], w + ": still free");
+                husk[0].remove();
+                back.setUsed(p, used);
+                p.setInvulnerable(true);
+                p.getInventory().setItemInMainHand(held);
+                p.setHealth(20);
+                p.teleport(home);
+            });
+        }
+        java.util.function.Supplier<java.util.List<String>> pieces = () -> org.bukkit.Bukkit.getPlayerExact("HelTest1").getWorld()
+                .getEntitiesByClass(org.bukkit.entity.ItemDisplay.class).stream().map(d -> d.getItemStack().getItemMeta())
+                .map(m -> m == null || !m.hasItemModel() ? "" : m.getItemModel().getKey())
+                .filter(m -> m.matches(".*leek_(giant|rider|fed\\d|stage.*|slam.*|after|hit)")).toList();
+        ctx.later(88, () -> ctx.check(!pieces.get().isEmpty(), "while one of them slams: " + pieces.get().size() + " pieces are up"));
+        ctx.later(140, () -> ctx.check(look.count() == 0 && pieces.get().isEmpty(), "no piece of a giant leek left " + pieces.get() + " " + look.count()));
+    }
+
+    /** The looks of skills 6 and 7 on three test players: each begins, ends by itself or with whoever has it, and nothing stays. */
+    static void looks(NarashiTest.Ctx ctx, WeaponRegistry weapons, WeaponItems items, LeekPose pose, ReturnLook back, LeekPearl pearl, PearlLook flights,
+                      EncoreLook encore, com.houseofel.weapons.fx.ScytheFx fx) {
+        org.bukkit.entity.Player[] p = new org.bukkit.entity.Player[3];
+        org.bukkit.inventory.ItemStack[] held = new org.bukkit.inventory.ItemStack[3];
+        org.bukkit.Location[] home = new org.bukkit.Location[3];
+        var def = weapons.get(HELWeapons.DUCKY_LEEK).orElseThrow();
+        for (int i = 0; i < 3; i++) {
+            p[i] = org.bukkit.Bukkit.getPlayerExact("HelTest" + (i + 1));
+            if (p[i] == null) {
+                ctx.fail("needs the test players: /heltest spawn 3 (dev only)");
+                return;
+            }
+            held[i] = p[i].getInventory().getItemInMainHand().clone();
+            home[i] = p[i].getLocation();
+            p[i].getInventory().setItemInMainHand(items.create(def, def.form(i == 0 ? DuckyLeek.AURA : DuckyLeek.LEEK).orElseThrow()));
+        }
+        ctx.later(20, () -> {
+            back.back(p[0], p[0].getLocation());
+            ctx.check(pose.playing(p[0]) == com.houseofel.weapons.engine.LeekClip.RETURN_39 && back.count() == 1, "return: he un-falls, one echo is up");
+            org.bukkit.Location up = home[1].clone();
+            up.setPitch(-35);
+            p[1].teleport(up);
+            pearl.launch(p[1], p[1].getInventory().getItemInMainHand());
+            ctx.check(pose.playing(p[1]) == com.houseofel.weapons.engine.LeekClip.PEARL_THROW && flights.count() == 1, "pearl: it flies, his hand is empty");
+        });
+        ctx.later(30, () -> {
+            var mob = ctx.mob(org.bukkit.entity.EntityType.HUSK, 2, 0, 0);
+            encore.stage(p[2]);
+            encore.freeze(mob, 60);
+            ctx.check(pose.playing(p[2]) == com.houseofel.weapons.engine.LeekClip.ENCORE && encore.count() == 1, "encore: he poses, one husk has a sign");
+            ctx.later(20, () -> {
+                mob.remove();
+                ctx.later(3, () -> ctx.check(encore.count() == 0, "the husk is gone, its sign too"));
+            });
+        });
+        ctx.later(62, () -> ctx.check(back.count() == 0, "return: the echo is over"));
+        boolean[] pulled = new boolean[1];
+        for (int t = 22; t < 128; t += 2) ctx.later(t, () -> pulled[0] |= pose.playing(p[1]) == com.houseofel.weapons.engine.LeekClip.PEARL_LAND);
+        ctx.later(130, () -> {
+            ctx.check(pulled[0], "pearl: he pulled it out of the ground");
+            ctx.check(flights.count() == 0 && pose.playing(p[1]) == null && p[1].getLocation().distance(home[1]) > 3, "pearl: landed " + Math.round(p[1].getLocation().distance(home[1])) + " blocks on, the leek is back");
+            ctx.check(pose.playing(p[0]) == null && pose.playing(p[2]) == null, "both others are done, too");
+            // thrown, and then he puts it away: nothing flies on
+            pearl.launch(p[1], p[1].getInventory().getItemInMainHand());
+            p[1].getInventory().setItemInMainHand(null);
+        });
+        ctx.later(280, () -> {                                // the last landing's marks fade for 54 ticks
+            for (int i = 1; i < 3; i++) ctx.check(flights.count() == 0 && pose.playing(p[i]) == null && fx.count(p[i].getUniqueId()) == 0, "nothing of it left on " + p[i].getName() + " (" + fx.count(p[i].getUniqueId()) + ")");
+            for (int i = 0; i < 3; i++) {
+                p[i].getInventory().setItemInMainHand(held[i]);
+                p[i].teleport(home[i]);
+            }
+        });
     }
 
     /** Concert: a note bullet on a note block plays it (handled); on stone it isn't. */

@@ -30,7 +30,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 63]   # 1.0.63 (Kyle 2026-12-25): Narashi's Sunset Bubbler V2: new staff, 42 body clips, all effects anew; 1.0.62 (Kyle 2026-12-24): the anchor boat ridden anew (lands, rests, sails, backs); 1.0.61 (Kyle 2026-12-24): Hadal Knell, all moves as body clips; 1.0.60: hit 1 spins while walking, clips end where the next begins; 1.0.59 (Kyle 2026-12-24; 1.0.57 only ever ran on dev): miriyoku's scythe V2, all six skills and the one-two; 1.0.58 (Kyle 2026-12-24): Hadal Knell Heavy Bash as a real body clip; 1.0.56: the "how to get off" text on the ride bubble; 1.0.55 (Kyle 2026-12-22): Narashi's ride bubble; the Kraken's whip lands on Bedrock again; 1.0.54 (Kyle 2026-12-22): Kraken's Maw with 8 tentacles spread evenly, goo hauls at 3/4 of its first speed; 1.0.53 (Kyle 2026-12-22): Kraken's Maw twice as wide, built from more (whirl of 8 arms, 6 long outer tentacles, longer goo arms), slower haul; 1.0.52 (Kyle 2026-12-22): Kraken's Maw goo as 3D arms that grab and haul every mob, the flat goo is gone; 1.0.51 (Kyle 2026-12-19, for 12-22): Kraken's Maw goo creeping out of the anchor + strands on every enemy; 1.0.50 (Kyle 2026-12-19, fifth round): all of miriyoku's cooldowns as potion effects, the bell's wave half as high and more see-through; 1.0.49 (Kyle 2026-12-19, fourth round): scythe swings back to Kyle's own clips on Bedrock, Veil Step cooldown as a potion effect (Oozing redrawn), breaking waves; 1.0.48 (Kyle 2026-12-19, third round): our arm poses replace the game's own instead of adding to them, Veil Step icon inside the skill bar panel, anchor + chain bound to the hand, Sunset Bubbler held lower, heavier Maw slam; 1.0.47 (Kyle 2026-12-19, second round): Sunset Bubbler really bound to the hand (geometry format 1.16.0), steady scythe clips, first person = the same cleave, Veil Step cooldown icon top right, ghost Ship's Bell, lower see-through Maw water, Bubble Lift light lines, Big Bubble water waves; 1.0.46 (Kyle 2026-12-19): Kraken tentacles + swirl, Eclipse souls + void ring, Veil Step button gone (double tap), own scythe cleave both ways, Sunset Bubbler held across the body / pointed forward, one staff model only; 1.0.45: Sunset Bubbler + Hadal Knell: other players' held weapons no longer drawn as first person (Kyle 2026-12-18); 1.0.44: Sunset Bubbler head cleaned up (Kyle 2026-12-17); 1.0.43: Sunset Bubbler first person bound to the body like the scythe's; 1.0.42: Sunset Bubbler icon 64 px (56 px kept it from showing on Bedrock?), Java model inside its size limit; 1.0.41: Narashi's Sunset Bubbler as a chunky voxel staff (make_staff3d.py; Kyle 2026-12-17); 1.0.40: no Bedrock change but the number (Java: Hadal Knell charge marks font); 1.0.39: miriyoku's scythe also as a chunky voxel model (miriyoku_scythe_*_v, make_scythe3d.py; Kyle 2026-12-16); 1.0.38: + KyutiCorgi's wind staff (her branch called it 1.0.34): pinwheel icon, gust / ring / kite particles, wind_cubes + pinwheel entities, wind / mint / leaf chunks, Wind Gauge bar + her skill buttons; 1.0.37: Hadal Knell round 2 (Kyle 2026-12-15): Breakwater dome + leviathan, 3D chain pieces by angle (the flat particle chain lay crosswise), chain loops, thrown anchor at any angle; 1.0.36: Chop leek upright on Bedrock, fuller chop_ring for the wider impact (Kyle 2026-12-15); 1.0.35: Hadal Knell as a real 3D rusted anchor (held: attachable; thrown: anchor3d_* entities; rusted chain; rust chunks) + ducky's giant Chop leek for Bedrock (leek_rise / leek_slam) (Kyle 2026-12-14/15); 1.0.34: ducky aura rings flatter (foot to waist, Kyle 2026-12-14); 1.0.33: ducky round 2 (Kyle 2026-12-14): Aura Mode aura (ducky_aura: 3D notes + cubes on spinning rings), electric teal bolts (ducky_bolt_0..5), animated Aura leek; 1.0.32: Veil Step bolts longer, stay twice as long (Kyle 2026-12-13); 1.0.31: miriyoku round 3: Veil Step zigzag void bolts (void_bolt_0..5), slash/smear/crescent drawn cut-out (didn't clear water), skill buttons as see-through as the game's own; Narashi round 4: white foam bubbles on Java's lift; 1.0.30: miriyoku round 2 (Kyle 2026-12-13): Veil Step void streaks + Twin Rifts diamond tear as 3D entities (void_streak*, rift_tear*); Narashi round 3: gold glitter on Sunset Shimmer bubbles; 1.0.29: Narashi round 2 (Kyle 2026-12-13): 3D pixel bubbles (bubble3d_* / orb3d_* entities, gold glitter full feed), wand water droplets, Bubble Lift wind, bigger foam; 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 65]   # 1.0.65 (Kyle 2026-12-25): the leek V2 and the Bubbler V2 together; 1.0.64 (Kyle 2026-12-24): ducky's leek V2 as a real 3D leek with Quaver, body clips and new effects; 1.0.63 (Kyle 2026-12-25): Narashi's Sunset Bubbler V2: new staff, 42 body clips, all effects anew; 1.0.62 (Kyle 2026-12-24): the anchor boat ridden anew (lands, rests, sails, backs); 1.0.61 (Kyle 2026-12-24): Hadal Knell, all moves as body clips; 1.0.60: hit 1 spins while walking, clips end where the next begins; 1.0.59 (Kyle 2026-12-24; 1.0.57 only ever ran on dev): miriyoku's scythe V2, all six skills and the one-two; 1.0.58 (Kyle 2026-12-24): Hadal Knell Heavy Bash as a real body clip; 1.0.56: the "how to get off" text on the ride bubble; 1.0.55 (Kyle 2026-12-22): Narashi's ride bubble; the Kraken's whip lands on Bedrock again; 1.0.54 (Kyle 2026-12-22): Kraken's Maw with 8 tentacles spread evenly, goo hauls at 3/4 of its first speed; 1.0.53 (Kyle 2026-12-22): Kraken's Maw twice as wide, built from more (whirl of 8 arms, 6 long outer tentacles, longer goo arms), slower haul; 1.0.52 (Kyle 2026-12-22): Kraken's Maw goo as 3D arms that grab and haul every mob, the flat goo is gone; 1.0.51 (Kyle 2026-12-19, for 12-22): Kraken's Maw goo creeping out of the anchor + strands on every enemy; 1.0.50 (Kyle 2026-12-19, fifth round): all of miriyoku's cooldowns as potion effects, the bell's wave half as high and more see-through; 1.0.49 (Kyle 2026-12-19, fourth round): scythe swings back to Kyle's own clips on Bedrock, Veil Step cooldown as a potion effect (Oozing redrawn), breaking waves; 1.0.48 (Kyle 2026-12-19, third round): our arm poses replace the game's own instead of adding to them, Veil Step icon inside the skill bar panel, anchor + chain bound to the hand, Sunset Bubbler held lower, heavier Maw slam; 1.0.47 (Kyle 2026-12-19, second round): Sunset Bubbler really bound to the hand (geometry format 1.16.0), steady scythe clips, first person = the same cleave, Veil Step cooldown icon top right, ghost Ship's Bell, lower see-through Maw water, Bubble Lift light lines, Big Bubble water waves; 1.0.46 (Kyle 2026-12-19): Kraken tentacles + swirl, Eclipse souls + void ring, Veil Step button gone (double tap), own scythe cleave both ways, Sunset Bubbler held across the body / pointed forward, one staff model only; 1.0.45: Sunset Bubbler + Hadal Knell: other players' held weapons no longer drawn as first person (Kyle 2026-12-18); 1.0.44: Sunset Bubbler head cleaned up (Kyle 2026-12-17); 1.0.43: Sunset Bubbler first person bound to the body like the scythe's; 1.0.42: Sunset Bubbler icon 64 px (56 px kept it from showing on Bedrock?), Java model inside its size limit; 1.0.41: Narashi's Sunset Bubbler as a chunky voxel staff (make_staff3d.py; Kyle 2026-12-17); 1.0.40: no Bedrock change but the number (Java: Hadal Knell charge marks font); 1.0.39: miriyoku's scythe also as a chunky voxel model (miriyoku_scythe_*_v, make_scythe3d.py; Kyle 2026-12-16); 1.0.38: + KyutiCorgi's wind staff (her branch called it 1.0.34): pinwheel icon, gust / ring / kite particles, wind_cubes + pinwheel entities, wind / mint / leaf chunks, Wind Gauge bar + her skill buttons; 1.0.37: Hadal Knell round 2 (Kyle 2026-12-15): Breakwater dome + leviathan, 3D chain pieces by angle (the flat particle chain lay crosswise), chain loops, thrown anchor at any angle; 1.0.36: Chop leek upright on Bedrock, fuller chop_ring for the wider impact (Kyle 2026-12-15); 1.0.35: Hadal Knell as a real 3D rusted anchor (held: attachable; thrown: anchor3d_* entities; rusted chain; rust chunks) + ducky's giant Chop leek for Bedrock (leek_rise / leek_slam) (Kyle 2026-12-14/15); 1.0.34: ducky aura rings flatter (foot to waist, Kyle 2026-12-14); 1.0.33: ducky round 2 (Kyle 2026-12-14): Aura Mode aura (ducky_aura: 3D notes + cubes on spinning rings), electric teal bolts (ducky_bolt_0..5), animated Aura leek; 1.0.32: Veil Step bolts longer, stay twice as long (Kyle 2026-12-13); 1.0.31: miriyoku round 3: Veil Step zigzag void bolts (void_bolt_0..5), slash/smear/crescent drawn cut-out (didn't clear water), skill buttons as see-through as the game's own; Narashi round 4: white foam bubbles on Java's lift; 1.0.30: miriyoku round 2 (Kyle 2026-12-13): Veil Step void streaks + Twin Rifts diamond tear as 3D entities (void_streak*, rift_tear*); Narashi round 3: gold glitter on Sunset Shimmer bubbles; 1.0.29: Narashi round 2 (Kyle 2026-12-13): 3D pixel bubbles (bubble3d_* / orb3d_* entities, gold glitter full feed), wand water droplets, Bubble Lift wind, bigger foam; 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -1324,56 +1324,6 @@ def cutout_effect_entities(bedrock: dict[str, bytes]):
         bedrock[path] = dumps(d)
 
 
-# ducky round 2 (Kyle 2026-12-14): Aura Mode's aura and electric bolts in the standard style (make_ducky_fx.py).
-def ducky3d_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
-    import make_ducky_fx as dfx
-    import make_void_fx as vf
-    bedrock["textures/entity/hel_weapons/ducky/aura.png"] = dfx.png(dfx.aura_texture())
-    bedrock["models/entity/hel_weapons/ducky/aura.geo.json"] = dumps(dfx.aura_geometry("geometry.hel_weapons.ducky_aura"))
-    bedrock["animations/hel_weapons_ducky_aura.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
-        "animation.hel_weapons.ducky_aura": dfx.aura_animation()}})
-    bedrock["render_controllers/hel_weapons_ducky_aura.render_controllers.json"] = dumps({"format_version": "1.8.0",
-        "render_controllers": {"controller.render.hel_weapons.ducky_aura": {
-            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"],
-            "ignore_lighting": True}}})
-    bedrock["entity/hel_weapons/ducky_aura.entity.json"] = dumps({"format_version": "1.10.0", "minecraft:client_entity": {
-        "description": {"identifier": "hel_weapons:ducky_aura", "materials": {"default": "entity_alphatest"},
-                        "textures": {"default": "textures/entity/hel_weapons/ducky/aura"},
-                        "geometry": {"default": "geometry.hel_weapons.ducky_aura"},
-                        "animations": {"spin": "animation.hel_weapons.ducky_aura"}, "scripts": {"animate": ["spin"]},
-                        "render_controllers": ["controller.render.hel_weapons.ducky_aura"]}}})
-    java["assets/hel_weapons/textures/item/fx/ducky_aura.png"] = dfx.png(dfx.aura_texture())
-    java["assets/hel_weapons/models/item/fx/ducky_aura.json"] = dumps(
-        {"textures": {"a": "hel_weapons:item/fx/ducky_aura", "particle": "hel_weapons:item/fx/ducky_aura"},
-         "elements": dfx.aura_java_elements()})
-    java["assets/hel_weapons/items/fx/ducky_aura.json"] = dumps(
-        {"model": {"type": "minecraft:model", "model": "hel_weapons:item/fx/ducky_aura"}})
-    # bolts: the void bolt shapes (their geometry is already in the pack) with teal textures; 2 ticks a crumble stage
-    rc = "controller.render.hel_weapons.ducky_bolt"
-    bedrock["render_controllers/hel_weapons_ducky_bolt.render_controllers.json"] = dumps({"format_version": "1.8.0",
-        "render_controllers": {rc: {
-            "arrays": {"textures": {"Array.stages": [f"Texture.{st}" for st in vf.STAGES]}},
-            "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
-            "textures": ["Array.stages[math.min(3, math.floor(q.life_time * 10))]"], "ignore_lighting": True}}})
-    for st in vf.STAGES:
-        im = dfx.png(dfx.bolt_texture(st))
-        bedrock[f"textures/entity/hel_weapons/ducky/bolt_{st}.png"] = im
-        java[f"assets/hel_weapons/textures/item/fx/ducky_bolt_{st}.png"] = im
-    for v in range(vf.BOLT_VARIANTS):
-        bedrock[f"entity/hel_weapons/ducky_bolt_{v}.entity.json"] = dumps({"format_version": "1.10.0",
-            "minecraft:client_entity": {"description": {
-                "identifier": f"hel_weapons:ducky_bolt_{v}", "materials": {"default": "entity_alphatest"},
-                "textures": {st: f"textures/entity/hel_weapons/ducky/bolt_{st}" for st in vf.STAGES},
-                "geometry": {"default": f"geometry.hel_weapons.void_bolt_{v}"}, "render_controllers": [rc]}}})
-        for st in vf.STAGES:
-            name = f"ducky_bolt_{v}_{st}"
-            tex = f"hel_weapons:item/fx/ducky_bolt_{st}"
-            java[f"assets/hel_weapons/models/item/fx/{name}.json"] = dumps(
-                {"textures": {"s": tex, "particle": tex}, "elements": vf.bolt_java_elements(v)})
-            java[f"assets/hel_weapons/items/fx/{name}.json"] = dumps(
-                {"model": {"type": "minecraft:model", "model": f"hel_weapons:item/fx/{name}"}})
-
-
 # ducky's Electric Angel's Blessing (pack 1.0.27, Claude Duet 2026-12-11). PLACEHOLDER leek art (make_leek_fx.py) until a
 # real model exists: a 16 x 16 icon on Bedrock and Java (Leek Mode / Aura Mode), the Note Bullet sprite (Bedrock
 # particle hel_weapons:note, moving like the bubbles, size = variable.size), the All Might Chop shockwave ring
@@ -1406,17 +1356,6 @@ def ducky_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
         "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz",
             "uv": {"texture_width": 8, "texture_height": 8, "uv": [0, 0], "uv_size": [8, 8]}}})
     step = "math.floor(v.particle_age/v.particle_lifetime*3)/3"
-    bedrock["particles/hel_weapons/chop_ring.particle.json"] = _bb_particle("chop_ring", "textures/particle/hel_weapons_pix", {
-        "minecraft:emitter_rate_instant": {"num_particles": "math.clamp(variable.r * 10, 36, 96)"},
-        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
-        "minecraft:emitter_shape_disc": {"radius": 0.4, "plane_normal": [0, 1, 0], "surface_only": True, "direction": "outwards"},
-        "minecraft:particle_lifetime_expression": {"max_lifetime": 0.35},
-        "minecraft:particle_initial_speed": "variable.r / 0.35",
-        "minecraft:particle_motion_dynamic": {},
-        "minecraft:particle_appearance_billboard": {"size": [f"(0.1+variable.r*0.016)*(1-{step}*0.5)", f"(0.1+variable.r*0.016)*(1-{step}*0.5)"], "facing_camera_mode": "rotate_xyz",
-            "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
-        "minecraft:particle_appearance_tinting": {"color": {"interpolant": step, "gradient": {
-            "0.0": [0.98, 1, 1, 1], "0.34": [0.53, 0.93, 0.89, 1], "0.67": [0.22, 0.77, 0.73, 1], "1.0": [0.07, 0.47, 0.47, 1]}}}})
     # round 2 (Kyle 2026-12-14: the Aura Mode leek "looks bland, just a white border"): an animated Aura leek on Java
     # (electric pixels crawl round it, sparkles, glowing leaves); Bedrock's icon is its first frame
     import make_ducky_fx as dfx
@@ -1436,7 +1375,7 @@ def ducky_mapping():
          "bedrock_options": {"icon": f"hel_weapons.ducky_{f}", "display_handheld": True, "allow_offhand": False},
          "components": {"minecraft:consumable": {"consume_seconds": 3600, "animation": "none"},
                         "minecraft:use_effects": {"speed_multiplier": 1.0}, "minecraft:max_stack_size": 1}}
-        for f in DUCKY_FORMS]}}
+        for f in ("leek", "aura", "leek_v2", "aura_v2")]}}   # the first two: leeks that lie in a chest since before 1.0.61
 
 
 # Kyle's Hadal Knell (pack 1.0.28, Claude Duet 2026-12-12). PLACEHOLDER anchor art (make_anchor_fx.py) until a real model
@@ -1574,48 +1513,6 @@ def hadal3d_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
     entity("breakwater3d", "geometry.hel_weapons.breakwater3d", frames, {"dome": {"scale": [f"2 * {up}", f"0.1 + 1.9 * {up}", f"2 * {up}"]}}, "breakwater")
     entity("leviathan3d", "geometry.hel_weapons.leviathan3d", "textures/entity/hel_weapons/hadal/leviathan",
            {"body": {"rotation": [0, "q.life_time * 40", 0], "position": [0, "3 + 1.5 * math.sin(q.life_time * 70)", 0], "scale": f"2 * {up}"}})
-
-
-def leek_giant_fx(bedrock: dict[str, bytes]):
-    """ducky's All Might Chop for Bedrock viewers (Java sees the item display HEL-Weapons drives, the same timing:
-    engine/ChopSwing). leek_rise grows upright over the stance; leek_slam rears back, hangs, crashes down forward, bounces."""
-    import make_leek_fx as art
-    import make_ducky_fx as dfx
-    im = dfx.aura_leek_frames()[0]
-    bedrock["textures/entity/hel_weapons/ducky/leek.png"] = art.png(im)
-    # the sprite's diagonal turned upright (-45: +45 lay flat on Kyle's tablet, 2026-12-15), bulb end at the entity's origin, 1.5 px thick
-    half = 16 * math.sqrt(2) / 2
-    uv = {"uv": [0, 0], "uv_size": [16, 16]}
-    bedrock["models/entity/hel_weapons/ducky/leek.geo.json"] = dumps({"format_version": "1.12.0", "minecraft:geometry": [{
-        "description": {"identifier": "geometry.hel_weapons.ducky_leek", "texture_width": 16, "texture_height": 16,
-                        "visible_bounds_width": 20, "visible_bounds_height": 20, "visible_bounds_offset": [0, 4, 0]},
-        "bones": [{"name": "leek", "pivot": [0, 0, 0]},
-                  {"name": "blade", "parent": "leek", "pivot": [0, half - 2, 0],
-                   "rotation": [0, 0, -45], "cubes": [
-                      {"origin": [-8, half - 10, z], "size": [16, 16, 0], "uv": {"north": uv, "south": {"uv": [16, 0], "uv_size": [-16, 16]}}}
-                      for z in (-0.75, -0.25, 0.25, 0.75)]}]}]})
-    t = "q.life_time * 20"
-    back, hold, down, rest = CHOP_SWING
-    k = lambda a, b: f"math.clamp(({t} - {a}) / {b - a}, 0, 1)"
-    ang = (f"{-CHOP_BACK} * math.sin(90 * {k(0, back)}) + {CHOP_BACK + CHOP_DOWN} * math.pow({k(back + hold, back + hold + down)}, 3)"
-           f" - 9 * math.sin(180 * {k(back + hold + down, back + hold + down + 6)})")
-    anims = {"rise": {"leek": {"scale": f"2 + 4 * math.min(1, q.life_time / 3.9)"}},
-             # Bedrock: positive x rotation tips the top forward (+y -> -z)
-             "slam": {"leek": {"rotation": [ang, 0, 0], "scale": f"1 - {k(back + hold + down + rest, back + hold + down + rest + 5)}"}}}
-    bedrock["animations/hel_weapons_ducky_leek.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
-        f"animation.hel_weapons.leek_{n}": {"loop": True, "bones": b} for n, b in anims.items()}})
-    for n in anims:
-        bedrock[f"entity/hel_weapons/leek_{n}.entity.json"] = dumps({"format_version": "1.10.0", "minecraft:client_entity": {
-            "description": {"identifier": f"hel_weapons:leek_{n}", "materials": {"default": "entity_alphatest"},
-                            "textures": {"default": "textures/entity/hel_weapons/ducky/leek"},
-                            "geometry": {"default": "geometry.hel_weapons.ducky_leek"},
-                            "animations": {"move": f"animation.hel_weapons.leek_{n}"}, "scripts": {"animate": ["move"]},
-                            "render_controllers": ["controller.render.hel_weapons.solid"]}}})
-
-
-# Must match engine/ChopSwing.java: ticks to rear back, hang, crash down, rest; degrees back and down.
-CHOP_SWING = (10, 4, 5, 12)
-CHOP_BACK, CHOP_DOWN = 42, 88
 
 
 def hadal_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
@@ -2401,6 +2298,56 @@ def scythe_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
     f.write_text(json.dumps(baked[2], separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
 
 
+def leek_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
+    """ducky's leek V2 (Kyle + ducky 2026-12-24, leek_v2/): held leek, Quaver, hologram, body clips and effects. Both halves are
+    built in processes of their own (their modules have the scythe's names) and kept while nothing they are made from changes."""
+    import pickle
+    import subprocess
+    root = Path(__file__).resolve().parents[2]
+    here, scythe = Path(__file__).resolve().parent / "leek_v2", Path(__file__).resolve().parent / "scythe_v2"
+    cache.mkdir(parents=True, exist_ok=True)
+
+    def kept(name, script, args, sources):
+        key, f, mark = sha1(b"".join(p.read_bytes() for p in sources)), cache / f"{name}.pickle", cache / f"{name}.key"
+        if not (f.exists() and mark.exists() and mark.read_text() == key):
+            mark.unlink(missing_ok=True)
+            subprocess.run([sys.executable, str(here / script), *map(str, args), str(f)], check=True)
+            mark.write_text(key)
+        return f
+    made_of = sorted(p for p in here.rglob("*") if p.is_file() and "__pycache__" not in p.parts and p.suffix in (".py", ".json", ".csv", ".png", ".bbmodel")
+                     and p.name not in ("leek_java.py", "leek_hand.py", "client_data.py", "look.py"))
+    b = kept("leek-v2", "leek_build.py", [], made_of)
+    j = kept("leek-java", "leek_java.py", [b], [b, here / "leek_java.py", here / "leek_hand.py", *(scythe / f for f in ("java_bake.py", "view.py", "view_rig.py", "molang.py", "core.py"))])
+    made = pickle.loads(b.read_bytes())
+    for p, body in made["bedrock"].items():
+        if p in bedrock:                                         # the shared list of body clips
+            d = json.loads(bedrock[p])
+            d["animations"].update(json.loads(body)["animations"])
+            body = dumps(d)
+        bedrock[p] = body
+    it = json.loads(bedrock["textures/item_texture.json"])
+    for f in ("leek", "aura"):
+        for name in (f, f + "_v2"):
+            it["texture_data"][f"hel_weapons.ducky_{name}"] = {"textures": f"textures/items/hel_weapons/ducky/{f}_v2"}
+        del bedrock[f"textures/items/hel_weapons/ducky/{f}.png"]
+        for p in [p for p in java if p.startswith((f"assets/hel_weapons/textures/item/ducky/{f}.", f"assets/hel_weapons/models/item/ducky/{f}."))]:
+            del java[p]
+    bedrock["textures/item_texture.json"] = dumps(it)
+    files, table, _ = pickle.loads(j.read_bytes())
+    java.update(files)
+    for f in ("leek", "aura"):
+        java[f"assets/hel_weapons/items/ducky_{f}.json"] = java[f"assets/hel_weapons/items/ducky_{f}_v2.json"]
+    f = root / "HEL-Weapons" / "src" / "main" / "resources" / "leek_java.json"
+    f.write_text(json.dumps(table, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+    for module in ("HEL-Weapons", "HEL-WeaponsExt"):
+        f = root / module / "src" / "test" / "resources" / "leek_fx.txt"
+        f.write_text("".join(f"{n} {'-' if t is None else format(t, 'g')}\n" for n, t in sorted(made["life"].items())), encoding="utf-8", newline="\n")
+    f = root / "HEL-Weapons" / "src" / "main" / "resources" / "chop_path.txt"
+    f.write_text(made["path"], encoding="utf-8", newline="\n")
+    f = root / "HEL-Weapons" / "src" / "test" / "resources" / "leek_clips.txt"
+    f.write_text("".join(" ".join(map(str, c)) + "\n" for c in made["clips"]), encoding="utf-8", newline="\n")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--bedrock-src", type=Path, default=SPIKE / "tf-streaks" / "HEL-Spike.mcpack")
@@ -2434,9 +2381,7 @@ def main(argv=None):
     void_fx(bedrock, java)
     rift_fx(bedrock)
     ducky_fx(bedrock, java)
-    ducky3d_fx(bedrock, java)
     hadal_fx(bedrock, java)
-    leek_giant_fx(bedrock)
     cutout_effect_entities(bedrock)
     kyuti_fx(bedrock, java)
     kyuti_hud(bedrock)
@@ -2445,6 +2390,7 @@ def main(argv=None):
     body_clips(bedrock)
     scythe_v2(bedrock, java, a.out)
     narashi_v2(bedrock, java, a.out)
+    leek_v2(bedrock, java, a.out)
     hadal_charge_font(java)
     b_problems, defined = validate_bedrock(bedrock)
     j_problems = validate_java(java)

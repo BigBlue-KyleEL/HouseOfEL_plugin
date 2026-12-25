@@ -92,7 +92,7 @@ sealed interface FxMessage {
     record Hurt(UUID target) implements FxMessage {}
 
     /** Custom entities the pack defines (Bedrock pack HEL-Weapons.mcpack, tools/weapons/port_spike_packs.py, which checks this list). */
-    List<String> ENTITIES = Stream.concat(Stream.concat(ScytheEntities.ALL.stream(), NaraEntities.ALL.stream()), Stream.of(
+    List<String> ENTITIES = Stream.concat(Stream.concat(Stream.concat(ScytheEntities.ALL.stream(), NaraEntities.ALL.stream()), LeekEntities.ALL.stream()), Stream.of(
             // Pact link marker (pack 1.0.9): 1..6 orbiting void cubes, Normal and Eclipse
             "hel_weapons:pact_link_1", "hel_weapons:pact_link_1e", "hel_weapons:pact_link_2", "hel_weapons:pact_link_2e",
             "hel_weapons:pact_link_3", "hel_weapons:pact_link_3e", "hel_weapons:pact_link_4", "hel_weapons:pact_link_4e",
@@ -106,12 +106,8 @@ sealed interface FxMessage {
             "hel_weapons:void_bolt_0", "hel_weapons:void_bolt_1", "hel_weapons:void_bolt_2", "hel_weapons:void_bolt_3",
             "hel_weapons:void_bolt_4", "hel_weapons:void_bolt_5", "hel_weapons:void_bolt_0_e", "hel_weapons:void_bolt_1_e",
             "hel_weapons:void_bolt_2_e", "hel_weapons:void_bolt_3_e", "hel_weapons:void_bolt_4_e", "hel_weapons:void_bolt_5_e",
-            // ducky round 2 (pack 1.0.33): Aura Mode aura + electric teal bolts
-            "hel_weapons:ducky_aura", "hel_weapons:ducky_bolt_0", "hel_weapons:ducky_bolt_1", "hel_weapons:ducky_bolt_2",
-            "hel_weapons:ducky_bolt_3", "hel_weapons:ducky_bolt_4", "hel_weapons:ducky_bolt_5",
-            // Hadal Knell thrown (flying / stuck / lying), ducky's giant Chop leek (pack 1.0.35)
+            // Hadal Knell thrown (flying / stuck / lying) (pack 1.0.35)
             "hel_weapons:anchor3d_lie",
-            "hel_weapons:leek_rise", "hel_weapons:leek_slam",
             // Hadal Knell round 2 (pack 1.0.37): thrown anchor by pitch, 3D chain by pitch + loop, Breakwater dome
             "hel_weapons:anchor3d_p0", "hel_weapons:anchor3d_p1", "hel_weapons:anchor3d_p2", "hel_weapons:anchor3d_p3",
             "hel_weapons:anchor3d_p4", "hel_weapons:anchor3d_p5", "hel_weapons:anchor3d_p6",

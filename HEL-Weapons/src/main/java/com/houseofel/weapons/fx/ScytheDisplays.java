@@ -35,7 +35,7 @@ public final class ScytheDisplays implements ScytheFxJava {
     }
 
     /** Frame {@code n} of the item {@code hel_weapons:fx/v2/<sheet>}, on {@code base} (its other data stays). */
-    static ItemStack picture(ItemStack base, String sheet, int n) {
+    public static ItemStack picture(ItemStack base, String sheet, int n) {
         ItemStack s = base.clone();
         ItemMeta meta = s.getItemMeta();
         meta.setItemModel(new NamespacedKey("hel_weapons", "fx/v2/" + sheet));
@@ -93,14 +93,30 @@ public final class ScytheDisplays implements ScytheFxJava {
                 e.setShadowRadius(0);
                 e.setViewRange(2);
                 e.setTeleportDuration(1);
-                e.setBillboard(name.equals("sun_o") ? Display.Billboard.VERTICAL : name.equals("sun_h") ? Display.Billboard.CENTER : Display.Billboard.FIXED);
+                e.setBillboard(name.equals("sun_o") ? Display.Billboard.VERTICAL : name.equals("sun_h") || LeekFx.sign(name) ? Display.Billboard.CENTER : Display.Billboard.FIXED);
                 e.addScoreboardTag(ScytheFx.TAG);
                 e.addScoreboardTag(ScytheFx.OWN);
             });
             update();
         }
 
+        /** ducky's aura rings: a tilted model that the client turns by itself, a new goal every ten ticks. */
+        private boolean ring() {
+            if (!name.startsWith("leek_ring")) return false;
+            boolean first = name.endsWith("0");
+            if (frame == 0 && age % 10 != 0) return true;
+            if (frame != 0) d.setItemStack(stack(sheet, frame = 0));
+            Quaternionf tilt = first ? new Quaternionf().rotateX((float) Math.toRadians(6))
+                    : new Quaternionf().rotateZ((float) Math.toRadians(-8)).rotateX((float) Math.toRadians(-8));
+            float turned = (float) Math.toRadians((first ? 5 : -7) * (double) ((age / 10 + (age == 0 ? 0 : 1)) * 10 % 360));
+            d.setInterpolationDelay(0);
+            d.setInterpolationDuration(age == 0 ? 0 : 10);
+            d.setTransformation(new Transformation(new Vector3f(), tilt.rotateY(turned), new Vector3f((float) size, (float) size, (float) size), new Quaternionf()));
+            return true;
+        }
+
         private void update() {
+            if (ring()) return;
             ScytheFrames.Look l = frames.look(name, variant, age, age - changed, joined);
             if (l.frame() != frame) d.setItemStack(stack(sheet, frame = l.frame()));
             boolean aims = !name.startsWith("line_");           // a dash line's number is only a length
@@ -113,9 +129,10 @@ public final class ScytheDisplays implements ScytheFxJava {
             pitch = p;
             double a = Math.toRadians(p), way = along * scale / 16;
             d.setInterpolationDelay(0);
-            d.setInterpolationDuration(first ? 0 : 1);
+            d.setInterpolationDuration(first || age == 2 && name.equals("leek_note") ? 0 : 1);   // a note's first two models stand where it is
             d.setTransformation(new Transformation(new Vector3f(0, (float) (-Math.sin(a) * way), (float) (Math.cos(a) * way)),
-                    new Quaternionf().rotationX((float) a), new Vector3f((float) size, (float) size, (float) (size * stretch)), new Quaternionf()));
+                    LeekFx.sign(name) ? new Quaternionf().rotationY((float) Math.PI) : new Quaternionf().rotationX((float) a),   // one that turns with the camera has its back to it
+                    new Vector3f((float) size, (float) size, (float) (size * stretch)), new Quaternionf()));
         }
 
         @Override

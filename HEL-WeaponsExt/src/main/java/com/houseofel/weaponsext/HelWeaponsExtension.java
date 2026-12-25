@@ -89,7 +89,7 @@ public class HelWeaponsExtension implements Extension {
             event.register(def);
             defs.put(id, def);
         }
-        logger().info("Registered " + defs.size() + " custom entities, " + ScytheEntities.ALL.size() + " of them the scythe's");
+        logger().info("Registered " + defs.size() + " custom entities, " + ScytheEntities.ALL.size() + " of them the scythe's, " + LeekEntities.ALL.size() + " the leek's");
     }
 
     /** Input diagnostics (InputTap): off unless dataFolder/input-tap exists. */

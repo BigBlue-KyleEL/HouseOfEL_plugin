@@ -30,6 +30,13 @@ public final class BedrockFx {
                 "stop", off ? "query.any_animation_finished" : "0", "blend", fade));
     }
 
+    /** A clip on top of the one he is in (its angles are added): under a controller of its own, gone when it is over. */
+    public static void tpLayer(Player target, String clip) {
+        WeaponFxEvent.fire(Map.of("type", "animate", "target", target.getUniqueId(),
+                "animation", "animation.hel_weapons.tp." + clip, "controller", RUNTIME_CONTROLLER + "_layer",
+                "stop", "query.any_animation_finished", "blend", 0f));
+    }
+
     /** A cooldown as a potion effect's icon on the player's own Bedrock screen ({@code effect} = Geyser's name); 0 = take it away. */
     public static void cooldownEffect(Player target, String effect, int ticks) {
         WeaponFxEvent.fire(Map.of("type", "effect", "target", target.getUniqueId(), "effect", effect, "ticks", ticks));

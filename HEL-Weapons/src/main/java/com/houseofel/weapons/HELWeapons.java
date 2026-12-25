@@ -64,6 +64,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleShield bubbleShield;
     private BubbleLift bubbleLift;
     private DuckyAura duckyAura;
+    private LeekPose leekPose;
+    private NoteLook noteLook;
+    private SonicLook sonicLook;
+    private LeekPlain leekPlain;
+    private com.houseofel.weapons.fx.LeekFx leekFx;
     private BubbleCarry bubbleCarry;
     private BubbleRide bubbleRide;
 
@@ -85,6 +90,12 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private NoteBullets noteBullets;
     private SonicSpeed sonicSpeed;
     private AllMightChop allMightChop;
+    private ChopLook chopLook;
+    private ReturnLook returnLook;
+    private PearlLook pearlLook;
+    private EncoreLook encoreLook;
+    /** What Java's effect pictures are called; null = the list is missing. */
+    private com.houseofel.weapons.engine.ScytheFrames javaFrames;
     private Kyuti kyuti;
     private KyutiWhirl kyutiWhirl;
     private KyutiPost kyutiPost;
@@ -143,7 +154,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 cfg.getString(d + "tagline", "Mi-Ku: thirty-nine, always."),
                 // not STICK (Kyle 2026-12-13): a stick is Litematica's tool item, its overlay took every click
                 cfg.getString(d + "base-item", "AMETHYST_SHARD"),
-                List.of(new WeaponForm(DuckyLeek.LEEK, "hel_weapons:ducky_leek"), new WeaponForm(DuckyLeek.AURA, "hel_weapons:ducky_aura")),
+                List.of(new WeaponForm(DuckyLeek.LEEK, "hel_weapons:ducky_leek_v2"), new WeaponForm(DuckyLeek.AURA, "hel_weapons:ducky_aura_v2")),
                 List.of(DuckyLeek.DEFINITION.id())));
         // Kyle's Hadal Knell (Claude Duet 2026-12-12): placeholder pixel anchor
         String h = "weapons." + HADAL_KNELL + ".";
@@ -168,6 +179,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         thirdPerson = new ThirdPerson(settings, channel, this::state, getLogger());
         Sweep sweep = new Sweep(settings);
         scytheFx = new com.houseofel.weapons.fx.ScytheFx(this, platforms, settings.viewRange);
+        leekFx = new com.houseofel.weapons.fx.LeekFx(this, scytheFx, platforms);
         javaScythe();
         java.util.function.Predicate<Player> holdsScythe = p -> scythe(p).isPresent();
         StandStill still = standStill = new StandStill(this, platforms, holdsScythe);
@@ -281,33 +293,54 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         // [miriyoku hidden features end]
         // ducky's kit (Claude Duet 2026-12-11; docs/DUCKY-DUET-BUILD.md)
         var duc = cfg.getConfigurationSection("ducky");
-        com.houseofel.weapons.fx.DuckyFx duckyFx = new com.houseofel.weapons.fx.DuckyFx(this, platforms, bubbleFx, settings.viewRange);
-        duckyLeek = new DuckyLeek(this, DuckyLeek.Settings.from(section(duc, "modes")), items, duckyFx, DUCKY_LEEK);
-        duckyAura = new DuckyAura(this, duckyLeek, duckyFx);
-        pm.registerEvents(duckyAura, this);
+        java.util.function.Function<Player, Boolean> leekForm = p -> items.held(p).filter(it -> it.weapon().id().equals(DUCKY_LEEK))
+                .map(it -> it.isForm(DuckyLeek.AURA)).orElse(null);
+        leekPose = new LeekPose(this, leekForm, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF).contains(it.weapon().id())).isPresent(), channel);
+        pm.registerEvents(leekPose, this);
+        duckyLeek = new DuckyLeek(this, DuckyLeek.Settings.from(section(duc, "modes")), items, leekFx, leekPose, DUCKY_LEEK);
+        duckyAura = new DuckyAura(this, duckyLeek, leekFx);
+        leekPlain = new LeekPlain(this, platforms, p -> ChopLook.rides(leekPose, p) || ReturnLook.alone(leekPose, p) || leekPose.playing(p) == com.houseofel.weapons.engine.LeekClip.PEARL_THROW ? null : leekForm.apply(p), settings.viewRange);
+        WeaponCommand.leekShow = new LeekShow(this, items, duckyLeek);
         pm.registerEvents(duckyLeek, this);
         narashiTest.add("ducky-item", ctx -> DuckyChecks.item(ctx, weapons, items));
-        noteBullets = new NoteBullets(this, NoteBullets.Settings.from(section(duc, "note-bullets")), sweep, duckyFx, duckyLeek,
+        noteBullets = new NoteBullets(this, NoteBullets.Settings.from(section(duc, "note-bullets")), sweep, noteLook = new NoteLook(this, leekFx, leekPose), duckyLeek,
                 () -> bubbleFeeding);
         narashiTest.add("note-bullets", ctx -> DuckyChecks.noteFeed(ctx, bigBubble, bubbleFeeding));
-        ReturnTo39 return39 = new ReturnTo39(this, ReturnTo39.Settings.from(section(duc, "return-39")), duckyLeek, duckyFx);
+        WeaponCommand.leekShow.notes(noteBullets);
+        ReturnTo39 return39 = new ReturnTo39(this, ReturnTo39.Settings.from(section(duc, "return-39")), duckyLeek,
+                returnLook = new ReturnLook(this, leekFx, leekPose));
         pm.registerEvents(return39, this);
         narashiTest.add("return-39", ctx -> DuckyChecks.return39(ctx));
-        sonicSpeed = new SonicSpeed(this, SonicSpeed.Settings.from(section(duc, "sonic-speed")), duckyLeek, sweep, duckyFx);
+        sonicSpeed = new SonicSpeed(this, SonicSpeed.Settings.from(section(duc, "sonic-speed")), duckyLeek, sweep, sonicLook = new SonicLook(leekFx, leekPose));
         pm.registerEvents(sonicSpeed, this);
+        WeaponCommand.leekShow.sonic(sonicLook, sonicSpeed.settings());
         narashiTest.add("sonic-speed", ctx -> DuckyChecks.molotov(ctx, sonicSpeed));
-        allMightChop = new AllMightChop(this, AllMightChop.Settings.from(section(duc, "chop")), duckyLeek, sweep, duckyFx,
-                platforms, settings.viewRange);
+        allMightChop = new AllMightChop(this, AllMightChop.Settings.from(section(duc, "chop")), duckyLeek, sweep,
+                chopLook = new ChopLook(this, leekFx, leekPose, settings.viewRange));
         pm.registerEvents(allMightChop, this);
+        chopLook.frames(javaFrames);
+        return39.before = allMightChop::cancel;
+        pm.registerEvents(new org.bukkit.event.Listener() {        // while his mod can still be told: camera back, giant leek gone
+            @org.bukkit.event.EventHandler
+            public void onDisable(org.bukkit.event.server.PluginDisableEvent event) {
+                if (event.getPlugin() == HELWeapons.this) allMightChop.clear();
+            }
+        }, this);
+        WeaponCommand.leekShow.chop(chopLook, allMightChop.settings().fixed());
         allMightChop.thump = this::thump;
         allMightChop.camera = (p, third) -> channel.send(p, ClientChannel.cameraBytes(third));
         narashiTest.add("chop", ctx -> DuckyChecks.chop(ctx, allMightChop));
-        new LeekPearl(LeekPearl.Settings.from(section(duc, "leek-pearl")), duckyLeek);
+        narashiTest.addAlone("chop-return", ctx -> DuckyChecks.chopReturn(ctx, allMightChop, return39, weapons, items, chopLook));
+        pearlLook = new PearlLook(this, leekFx, leekPose);
+        pm.registerEvents(pearlLook, this);
+        LeekPearl leekPearl = new LeekPearl(LeekPearl.Settings.from(section(duc, "leek-pearl")), duckyLeek, pearlLook);
         Concert concert = new Concert(duc == null || duc.getBoolean("concert.enabled", true));
         noteBullets.listen(concert);
         narashiTest.add("concert", ctx -> DuckyChecks.concert(ctx, concert));
-        Encore encore = new Encore(this, Encore.Settings.from(section(duc, "encore")), sweep, duckyFx);
+        Encore encore = new Encore(this, Encore.Settings.from(section(duc, "encore")), sweep, encoreLook = new EncoreLook(this, leekFx, leekPose, noteLook));
         noteBullets.listen(encore);
+        narashiTest.addAlone("leek-looks", ctx -> DuckyChecks.looks(ctx, weapons, items, leekPose, returnLook, leekPearl, pearlLook, encoreLook, scytheFx));
+        WeaponCommand.leekShow.hidden(returnLook, leekPearl, encoreLook);
         narashiTest.add("encore", ctx -> DuckyChecks.encore(ctx, encore));
         pm.registerEvents(new GlowingElytra(this, duc == null || duc.getBoolean("glowing-elytra.enabled", true), duckyLeek), this);
         narashiTest.add("glowing-elytra", ctx -> DuckyChecks.elytra(ctx));
@@ -323,9 +356,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal), this);
         HadalMelee hadalMelee = new HadalMelee(this, HadalMelee.Settings.from(section(had, "melee")), hadal, sweep, bubbleFx);
         pm.registerEvents(hadalMelee, this);
-        HadalClip hadalClip = new HadalClip(this, hadal::holdsWeapon, hadal::inHand, p -> items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), channel);
+        HadalClip hadalClip = new HadalClip(this, hadal::holdsWeapon, hadal::inHand, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, DUCKY_LEEK).contains(it.weapon().id())).isPresent(), channel);
+        hadalClip.skill = p -> leekPose != null && leekPose.playing(p) != null;
         hadal.clips = hadalClip;
-        thirdPerson.replaced = hadalClip::on;
+        thirdPerson.replaced = p -> hadalClip.on(p) || leekPose.on(p);
         pm.registerEvents(hadalClip, this);
         narashiTest.add("hadal-clip", ctx -> HadalSim.clip(ctx, hadal, hadalMelee, hadalClip, items, weapons.get(HADAL_KNELL).orElseThrow()));
         narashiTest.add("hadal-pull", ctx -> HadalSim.pull(ctx, hadal));
@@ -443,7 +477,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 p -> !transform.changing(p) && items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE) && it.isForm("eclipse")).isPresent());
         pm.registerEvents(eclipseShroud, this);
         StaffPose staffPose = new StaffPose(this, p -> items.held(p).filter(it -> it.weapon().id().equals(NARASHI_STAFF)).isPresent(),
-                p -> hadalClip.on(p) || items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE)).isPresent(), channel);
+                p -> hadalClip.on(p) || items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, DUCKY_LEEK).contains(it.weapon().id())).isPresent(), channel);
         pm.registerEvents(staffPose, this);
         staffPose.sunset(shimmer::active);
         staffPose.effects(bubbleFx.nara());
@@ -558,6 +592,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (sonicSpeed != null) sonicSpeed.clear();
         if (allMightChop != null) allMightChop.clear();
         if (duckyAura != null) duckyAura.clear();
+        if (pearlLook != null) pearlLook.clear();
+        if (leekPlain != null) leekPlain.clear();
+        if (noteLook != null) noteLook.clear();
+        if (leekPose != null) leekPose.clear();
         if (kyuti != null) kyuti.saveAll();
         if (kyutiWhirl != null) kyutiWhirl.clear();
         if (kyutiPost != null) kyutiPost.clear();
@@ -632,6 +670,11 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private void javaScythe() {
         try (var in = new java.io.InputStreamReader(java.util.Objects.requireNonNull(getResource("scythe_java.json")), java.nio.charset.StandardCharsets.UTF_8)) {
             var frames = new com.houseofel.weapons.engine.ScytheFrames(in);
+            try (var leek = new java.io.InputStreamReader(java.util.Objects.requireNonNull(getResource("leek_java.json")), java.nio.charset.StandardCharsets.UTF_8)) {
+                frames.add(leek);
+            }
+            leekFx.frames(frames);
+            javaFrames = frames;
             scytheFx.java(new com.houseofel.weapons.fx.ScytheDisplays(this, frames));
             scytheHand = new com.houseofel.weapons.fx.ScytheHand(platforms, frames, channel, settings.viewRange);
             thirdPerson.onItemShown(scytheHand::again);
@@ -653,6 +696,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         umbraSent.remove(event.getPlayer().getUniqueId());
         bedrockHiddenAt.remove(event.getPlayer().getUniqueId());
         thirdPerson.forget(event.getPlayer().getUniqueId());
+        if (duckyLeek != null) duckyLeek.forget(event.getPlayer().getUniqueId());
+        if (duckyAura != null) duckyAura.forget(event.getPlayer().getUniqueId());
+        if (leekPlain != null) leekPlain.forget(event.getPlayer().getUniqueId());
         if (scytheHand != null) scytheHand.forget(event.getPlayer().getUniqueId());
         heldLastTick.remove(event.getPlayer().getUniqueId());
         pactMenu.forget(event.getPlayer().getUniqueId());

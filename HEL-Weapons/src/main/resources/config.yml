@@ -260,9 +260,10 @@ ducky:
     damage-cap: 39              # the Chop deals what he took in the stance (no base damage), at most this
     radius: 6                   # damage area (was 3.9; Kyle 2026-12-16, to match the wide impact)
     slam-distance: 3            # impact point in front of him
-    impact-width: 9             # how far the shockwave's dirt and ring roll out (look only, 2026-12-15; damage = radius)
+    impact-width: 9             # how big the slam looks: its ring, dirt and jumping blocks reach this far (look only; damage = radius)
     knockback: 0.9
     cooldown-ms: 9000
+    leek: hands                 # the giant leek (look only): hands = it follows his hands, fixed = it stays 0.45 blocks ahead of him
   # ---- hidden features (kit 2026-10-11) ----
   leek-pearl:                   # sneak + right click in Leek Mode: throw the leek like an Ender Pearl
     enabled: true

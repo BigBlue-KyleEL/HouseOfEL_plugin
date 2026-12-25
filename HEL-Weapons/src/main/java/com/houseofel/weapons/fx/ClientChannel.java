@@ -38,6 +38,8 @@ public final class ClientChannel {
     public static final String HADAL_V2 = "houseofel:hadal_v2";
     /** Client mod 0.4.7+ registers this too: it has all of Narashi's clips and her moving staff. */
     public static final String NARA_V2 = "houseofel:nara_v2";
+    /** Client mod 0.4.8+: ducky's leek V2. op 1 = VarInt entity id, String skill clip ("" = none), VarInt ticks it has run. */
+    public static final String LEEK_V2 = "houseofel:leek_v2";
     public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5, OP_CAMERA = 6, OP_THUMP = 7;
 
     /** Op 7: a camera kick, strength 0..1; up to 1.27 = a long, hard shake (mod 0.4.1+; older ones stop at 1). */
@@ -59,6 +61,7 @@ public final class ClientChannel {
     public void register() {
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, SCYTHE_V2);
+        plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, LEEK_V2);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, HADAL_V2);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, NARA_V2);
     }
@@ -66,6 +69,7 @@ public final class ClientChannel {
     public void unregister() {
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, CHANNEL);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, SCYTHE_V2);
+        plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, LEEK_V2);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, HADAL_V2);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, NARA_V2);
     }
@@ -84,7 +88,7 @@ public final class ClientChannel {
             if (!hasMod(viewer)) continue;
             byte[] d = clip.startsWith("v2_") && !viewer.getListeningPluginChannels().contains(SCYTHE_V2) ? oldData : data;
             if (d == null) continue;
-            viewer.sendPluginMessage(plugin, CHANNEL, d);
+            tell(viewer, CHANNEL, d);
             sent++;
         }
         return sent;
@@ -96,7 +100,7 @@ public final class ClientChannel {
         for (Player viewer : plugin.getServer().getOnlinePlayers()) {
             if (!hasMod(viewer)) continue;
             byte[] d = viewer.getListeningPluginChannels().contains(HADAL_V2) ? data : before;
-            if (d != null) viewer.sendPluginMessage(plugin, CHANNEL, d);
+            if (d != null) tell(viewer, CHANNEL, d);
         }
     }
 
@@ -104,14 +108,37 @@ public final class ClientChannel {
     public void nara(Player target, String clip, String old) {
         byte[] data = animBytes(target.getEntityId(), clip), before = animBytes(target.getEntityId(), old);
         for (Player viewer : plugin.getServer().getOnlinePlayers()) {
-            if (hasMod(viewer)) viewer.sendPluginMessage(plugin, CHANNEL, viewer.getListeningPluginChannels().contains(NARA_V2) ? data : before);
+            if (hasMod(viewer)) tell(viewer, CHANNEL, viewer.getListeningPluginChannels().contains(NARA_V2) ? data : before);
         }
     }
 
     /** Her own scythe while a skill runs, for herself seen from outside (0.4.3+): a frame of hel_weapons:fx/v2/hand, -1 = the real one. */
     public void hand(Player p, int frame) {
         if (!p.getListeningPluginChannels().contains(SCYTHE_V2)) return;
-        p.sendPluginMessage(plugin, SCYTHE_V2, ByteBuffer.allocate(5).put((byte) 1).putInt(frame).array());
+        tell(p, SCYTHE_V2, ByteBuffer.allocate(5).put((byte) 1).putInt(frame).array());
+    }
+
+    /** ducky's skill clip for everyone near who can draw it. @return clients reached */
+    public int leek(Player target, String clip, int late) {
+        byte[] data = leekBytes(target.getEntityId(), clip, late);
+        int sent = 0;
+        for (Player v : target.getWorld().getPlayers()) {
+            if (!v.getListeningPluginChannels().contains(LEEK_V2)) continue;
+            tell(v, LEEK_V2, data);
+            sent++;
+        }
+        return sent;
+    }
+
+    static byte[] leekBytes(int entityId, String clip, int late) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(1);
+        writeVarInt(out, entityId);
+        byte[] s = clip.getBytes(StandardCharsets.UTF_8);
+        writeVarInt(out, s.length);
+        out.writeBytes(s);
+        writeVarInt(out, late);
+        return out.toByteArray();
     }
 
     /** What a mod from before 0.4.3 plays instead of a V2 clip; null = nothing (it keeps its pose). */
@@ -128,18 +155,23 @@ public final class ClientChannel {
         byte[] data = sparkBytes((float) at.getX(), (float) at.getY(), (float) at.getZ(), eclipse);
         double r2 = range * range;
         for (Player viewer : at.getWorld().getPlayers()) {
-            if (hasMod(viewer) && viewer.getLocation().distanceSquared(at) <= r2) viewer.sendPluginMessage(plugin, CHANNEL, data);
+            if (hasMod(viewer) && viewer.getLocation().distanceSquared(at) <= r2) tell(viewer, CHANNEL, data);
         }
     }
 
     /** The player's own Umbra bar (max 0 = hide). */
     public void umbra(Player p, double value, double max, boolean eclipse) {
-        p.sendPluginMessage(plugin, CHANNEL, umbraBytes((float) value, (float) max, eclipse));
+        tell(p, CHANNEL, umbraBytes((float) value, (float) max, eclipse));
+    }
+
+    /** The server refuses messages from a plugin that is shutting down, with an error that would stop the rest of the shutdown. */
+    private void tell(Player p, String channel, byte[] data) {
+        if (plugin.isEnabled()) p.sendPluginMessage(plugin, channel, data);
     }
 
     /** Sends raw bytes to one modded viewer. */
     public void send(Player viewer, byte[] data) {
-        if (hasMod(viewer)) viewer.sendPluginMessage(plugin, CHANNEL, data);
+        if (hasMod(viewer)) tell(viewer, CHANNEL, data);
     }
 
     public static byte[] pactLinkBytes(int entityId, int cubes, boolean eclipse) {

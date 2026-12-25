@@ -1,7 +1,6 @@
 package com.houseofel.weapons;
 
 import com.houseofel.weapons.engine.DuckyRules;
-import com.houseofel.weapons.fx.DuckyFx;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -53,15 +52,17 @@ public final class ReturnTo39 implements Listener {
     private final Plugin plugin;
     private final Settings s;
     private final DuckyLeek leek;
-    private final DuckyFx fx;
+    private final ReturnLook look;
     private final Map<UUID, Deque<Snap>> history = new HashMap<>();
     private long returns;
+    /** Ends the skill he is in, before he is put back; set by HELWeapons. */
+    java.util.function.Consumer<Player> before = p -> { };
 
-    public ReturnTo39(Plugin plugin, Settings settings, DuckyLeek leek, DuckyFx fx) {
+    public ReturnTo39(Plugin plugin, Settings settings, DuckyLeek leek, ReturnLook look) {
         this.plugin = plugin;
         this.s = settings;
         this.leek = leek;
-        this.fx = fx;
+        this.look = look;
         Bukkit.getScheduler().runTaskTimer(plugin, this::record, 20L, 20L);
     }
 
@@ -97,6 +98,7 @@ public final class ReturnTo39 implements Listener {
             return;
         }
         event.setCancelled(true);
+        before.accept(p);
         Location from = p.getLocation();
         setUsed(p, used + 1);
         var max = p.getAttribute(Attribute.MAX_HEALTH);
@@ -107,8 +109,7 @@ public final class ReturnTo39 implements Listener {
         p.setVelocity(new org.bukkit.util.Vector());
         h.clear();   // a fresh 39 s from here
         returns++;
-        fx.chunks(from.getWorld(), from.clone().add(0, 1, 0).toVector(), 20, 0.6, 3, 0.1, 0.4, 2);
-        fx.noteBurst(p.getWorld(), p.getLocation().add(0, 1.2, 0).toVector(), 9, 1.5);
+        look.back(p, from);
         p.getWorld().playSound(p.getLocation(), "block.respawn_anchor.deplete", 1f, 1.4f);
         p.getWorld().playSound(p.getLocation(), "block.note_block.chime", 1f, 1.2f);
         p.sendActionBar(net.kyori.adventure.text.Component.text("Return to 39 s Ago - "
@@ -146,7 +147,7 @@ public final class ReturnTo39 implements Listener {
                 || p.getInventory().getItemInOffHand().getType() == Material.TOTEM_OF_UNDYING;
     }
 
-    private int usedToday(Player p) {
+    int usedToday(Player p) {
         var pdc = p.getPersistentDataContainer();
         String today = LocalDate.now().toString();
         if (!today.equals(pdc.get(DAY, PersistentDataType.STRING))) return 0;
@@ -154,7 +155,7 @@ public final class ReturnTo39 implements Listener {
         return u == null ? 0 : u;
     }
 
-    private void setUsed(Player p, int used) {
+    void setUsed(Player p, int used) {
         var pdc = p.getPersistentDataContainer();
         pdc.set(DAY, PersistentDataType.STRING, LocalDate.now().toString());
         pdc.set(USED, PersistentDataType.INTEGER, used);
