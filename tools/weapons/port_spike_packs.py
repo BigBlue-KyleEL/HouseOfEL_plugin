@@ -2109,10 +2109,15 @@ def narashi_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
     sys.path.insert(0, str(Path(__file__).resolve().parent / "narashi_v2"))
     import check
     import clips
+    import fx
+    import jballs
     import staff
     staff.build(bedrock, cache)
+    faces = fx.build(bedrock, cache)
+    jballs.build(bedrock, java)
     (Path(__file__).resolve().parents[2] / "HEL-Weapons/src/main/resources/nara_clips.txt").write_text(clips.table(), encoding="utf-8", newline="\n")
     problems, _ = check.run(bedrock)
+    problems += check.effects(bedrock, faces)
     if problems:
         raise SystemExit("Sunset Bubbler V2: " + "; ".join(problems[:20]))
 

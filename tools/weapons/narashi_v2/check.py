@@ -145,6 +145,34 @@ def run(files):
     return bad, wh
 
 
+def effects(files, count):
+    """Every effect played in our own reader of the game's formulas: a typo there fails without a word on a tablet. -> problems"""
+    from view_rig import play
+    pk, bad = V.Pack({p: b for p, b in files.items() if 'nara' in p or 'bubble3d_' in p or 'orb3d_' in p}), []
+    env = {'camera_rotation': lambda i: (10., 20.)[int(i)]}
+    for i, d in pk.ent.items():
+        n = i.split(':')[1]
+        if n not in count:
+            continue
+        life = count[n][2]
+        for t in (.02, life * .4, life * .8) if life else (.02, 8, 31):
+            for v in (lambda x: 0, lambda x: 1 if x < 5 else 28213) if not life else (lambda x: 0,):
+                try:
+                    o = play(pk, n, v, t, fps=10, env=env)
+                    if any(not np.isfinite(x[0]).all() for x in o):
+                        bad.append(f'{n} at {t:g}: a point that is no number')
+                except Exception as e:                            # noqa: BLE001 - any failure here is a broken effect
+                    bad.append(f'{n} at {t:g}: {e!r}')
+        names = [b for g in d['geometry'].values() for b in pk.geo.get(g, ())]
+        bad += [f'{n}: no geometry {g}' for g in d['geometry'].values() if g not in pk.geo]
+        if len(names) != len(set(names)):
+            bad.append(f'{n}: two bones with one name (the game would move both)')
+        for p in d['textures'].values():
+            if p + '.png' not in files:
+                bad.append(f'{n}: no picture {p}')
+    return bad
+
+
 if __name__ == '__main__':
     import sys
     bad, wh = run(look.load(sys.argv[1]))

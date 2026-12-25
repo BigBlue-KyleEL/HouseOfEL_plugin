@@ -266,8 +266,11 @@ class Entity:
                         d['items'].setdefault(i, []).append((t, c, m, np.array([w, h, 1.]), 0))
                         d['uv'][i] = uv
                     d['tex'][t] = g.img
-        missing = set(self.data) - set(self.parts)
+        missing = {p for p in self.data if p not in self.parts}
         assert not missing, (self.name, missing)
+
+    def root_of(self, p):
+        return self.root
 
     # ---- Bedrock
     def write(self, out, folder='v2'):
@@ -278,9 +281,10 @@ class Entity:
         for p, d in self.data.items():
             cfg = self.parts[p]
             bones, an, vis = self.part_bones(p, d, cfg)
-            if self.root:
+            root = self.root_of(p)
+            if root:
                 bones = [{'name': f'{p}_root', 'pivot': [0, 0, 0]}] + [{**x, 'parent': f'{p}_root'} for x in bones]
-                an[f'{p}_root'] = self.root
+                an[f'{p}_root'] = root
             for i, when in self.hide.get(p, {}).items():
                 vis += [{x['name']: when} for x in bones if x['name'].endswith(f'_{i}')]
             ticks = [t for v in d['items'].values() for t in (v[0][0], v[-1][0])]
