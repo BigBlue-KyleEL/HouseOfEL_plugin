@@ -246,7 +246,7 @@ public final class HadalKnell implements Listener {
     private final Settings s;
     private final WeaponItems items;
     private final Sweep sweep;
-    private final PlatformService platforms;
+    final PlatformService platforms;
     private final BubbleFx chunks;
     private final String weaponId;
     private final double viewRange;

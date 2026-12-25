@@ -70,6 +70,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     /** Called by HEL-WeaponsExt (reflection): a Bedrock player pressed "leave" on what they sit on. */
     public void bedrockLeave(java.util.UUID player) {
         if (bubbleRide != null) bubbleRide.leave(player);
+        if (anchorBoat != null) anchorBoat.leave(player);
     }
     private TwinRifts twinRifts;
     private com.houseofel.weapons.fx.ScytheFx scytheFx;

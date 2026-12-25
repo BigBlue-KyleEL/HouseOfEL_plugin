@@ -59,6 +59,9 @@ public final class HadalClip implements Listener {
         String asked;
         /** Began in, last asked for in (-1 = nobody has to ask), last sent in: ticks. */
         int since, fed, sent;
+        /** Java: last sent in, and the direction that was in it. */
+        int told;
+        long toldWay;
         double way, tilt;
         boolean upright;
 
@@ -150,7 +153,8 @@ public final class HadalClip implements Listener {
 
     void keep(Player p, String name, double way, double tilt) {
         On o = on.get(p.getUniqueId());
-        if (o != null && o.asked.equals(name)) {
+        if (o != null && (o.asked.equals(name) || o.clip.name().equals(name))) {   // also what it has run on into by itself
+            o.asked = name;
             o.fed = ticks;
             steer(o, way, tilt);
         } else if (may(p, name) && !(name.startsWith("strain") && o != null && !idle(p) && idle(p, FIRST))) {
@@ -211,6 +215,8 @@ public final class HadalClip implements Listener {
     }
 
     private void java(On o, boolean oldBash) {
+        o.told = ticks;
+        o.toldWay = Math.round(o.way);
         String name = "hadal_" + o.clip.name(), full = name;
         if (o.clip.faces() && !Double.isNaN(o.way)) {
             full += "@" + Math.round(o.way);
@@ -257,10 +263,11 @@ public final class HadalClip implements Listener {
     private void steer(On o, double way, double tilt) {
         if (Double.isNaN(way) || !o.clip.faces()) return;
         double was = o.way, lean = o.tilt;
-        o.way = Double.isNaN(was) ? way : HadalMoves.wrap(was + Math.clamp(HadalMoves.wrap(way - was), -20, 20));
+        boolean boat = o.clip.name().startsWith("boat_");    // he turns with the anchor he sits on, and that turns as fast as he looks
+        o.way = Double.isNaN(was) ? way : HadalMoves.wrap(was + Math.clamp(HadalMoves.wrap(way - was), boat ? -70 : -20, boat ? 70 : 20));
         o.tilt = lean + Math.clamp(tilt - lean, -10, 10);
-        if (mark(o.way, o.tilt) == mark(was, lean)) return;
-        mark(o);
+        if (mark(o.way, o.tilt) != mark(was, lean)) mark(o);
+        else if (!boat || Math.round(o.way) == o.toldWay) return;   // his legs lie along the shank: Java gets every degree
         java(o, false);
     }
 
@@ -405,8 +412,8 @@ public final class HadalClip implements Listener {
             o.sent = ticks;
             BedrockFx.tpClip(o.p, "hadal_" + c.name(), c.fade());
             java(o, false);
-        } else if (c.plays() == HadalMoves.HOLD) {
-            o.sent = ticks;
+        } else if (c.plays() == HadalMoves.HOLD || ticks - o.told >= AGAIN) {   // a long loop too: the mod lets go of one it hears nothing of for 100 ticks
+            if (c.plays() == HadalMoves.HOLD) o.sent = ticks;
             java(o, false);
         }
         return true;

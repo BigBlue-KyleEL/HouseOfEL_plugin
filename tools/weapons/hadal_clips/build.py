@@ -15,7 +15,7 @@ from rot import Rx, Ry, Rz, ease, euler, mat, quat, slerp, zyx
 
 HERE = Path(__file__).parent
 REPO = HERE.parents[2]
-MOD = REPO.parent / "Plugin-Source-Fabric-Hadal-Moves" / "fabric/src/client/resources/assets/houseofel/hadal_clips.bin"
+MOD = REPO.parent / REPO.name.replace("Plugin-Source-", "Plugin-Source-Fabric-") / "fabric/src/client/resources/assets/houseofel/hadal_clips.bin"
 
 HIP, NECK = np.array([0, 12., 0]), np.array([0, 24., 0])
 RARM, LARM, RLEG, LLEG = np.array([5., 22, 0]), np.array([-5., 22, 0]), np.array([1.9, 12, 0]), np.array([-1.9, 12, 0])
@@ -51,7 +51,8 @@ TABLE = {
     "bell_call": (ONCE, FACE, STILL, 20, .15),
     "maw_open": (ONCE, FACE, STILL, 19, .15), "maw_haul": (LOOP, FACE, STILL, 0, .15), "maw_slam": (ONCE, FACE, STILL, 46, .15),
     "maw_rise": (ONCE, FACE, STILL, 0, .15),
-    "boat_jump": (HOLD, STAND, ALWAYS, -1, .15), "boat_land": (ONCE, STAND, ALWAYS, -1, .15), "boat_sail": (HOLD, STAND, ALWAYS, -1, .15),
+    "boat_jump": (HOLD, STAND, ALWAYS, -1, .15), "boat_land": (ONCE, FACE, ALWAYS, -1, .15),
+    "boat_rest": (LOOP, FACE, ALWAYS, -1, .25), "boat_sail": (LOOP, FACE, ALWAYS, -1, .25), "boat_back": (LOOP, FACE, ALWAYS, -1, .25),
     "lightning": (ONCE, STAND, STILL, 12, .15),
     "mate_hold": (LOOP, STAND, ALWAYS, -1, .15), "mate_fly": (LOOP, FACE, ALWAYS, -1, .15),
     "mate_carry": (LOOP, STAND, ALWAYS, -1, .15), "mate_rest": (LOOP, STAND, ALWAYS, -1, .15),
@@ -282,6 +283,8 @@ BUSY = "math.clamp(q.modified_move_speed * 3 + q.is_sneaking + q.is_riding, 0, 1
 LEGS = {ALWAYS: "", STILL: f" * (1 - {BUSY})", GAIT: " * (1 - math.clamp(q.is_sneaking + q.is_riding, 0, 1))"}
 GRIP = Rx(-113.) @ Ry(-90.)                                  # how the pack's attachable holds it (port_spike_packs: hadal_knell)
 GRIP_AT = ITEM + GRIP @ (np.array([0, 10, 2.5]) - [0, 24., 0]) * .8
+# Bedrock seats a player 0.35 blocks under a display, Java 0.6 (Geyser 2.x, EntityUtils.updateMountOffset): lowered to the same place
+SEATED, SINK = {"boat_land", "boat_rest", "boat_sail", "boat_back"}, .25 * 16 / .9375
 WAY = "math.mod(q.mark_variant - 1, 72) * 5"                 # HadalClip.mark: 1 + direction / 5 + 72 * (tilt / 5 + 12)
 TILT = "(q.mark_variant ? (math.floor((q.mark_variant - 1) / 72) - 12) * 5 : 0)"
 OFF = f"(q.mark_variant ? math.min_angle({WAY} - q.body_y_rotation) : 0)"
@@ -385,6 +388,8 @@ def write_bedrock(C):
                 B["root"]["position"] = [FP + f"{CHEST:g} * math.sin({TILT}) * math.sin({OFF})",
                                          FP + f"{CHEST:g} * (1 - math.cos({TILT}))",
                                          FP + f"{CHEST:g} * math.sin({TILT}) * math.cos({OFF})"]
+        if c.name in SEATED:
+            B["root"]["position"] = [0, FP + str(num(-SINK)), 0]
         # hips: under the body only, so his own legs can keep walking
         hip = [place(p.hip - HIP) for p in P]
         if c.legs != GAME and max(np.abs(a).max() for a, _ in hip) > .02:
