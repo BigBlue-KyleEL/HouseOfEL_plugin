@@ -108,7 +108,7 @@ New Geyser mapping `custom_mappings/hadal_knell.json`. Uses ducky's `CombatListe
 - **Pendulum swing** (parked by Kyle) — not built.
 - The chain wraps on blocks only, not trees as special shapes; at most 6 bends.
 - A boat that someone is steering ignores the tow (its driver's client moves it).
-- Anchor Boat: Bedrock viewers see him sitting on nothing but the anchor sprite (the seat is invisible).
+- Anchor Boat: until pack 1.0.62 the seat was an item display, which Bedrock doesn't know: nobody was really seated there (see the last section).
 - Real anchor model, animations, item rules: out of scope.
 
 ## Round 1 (2026-12-15, Kyle's ideas of 2026-12-14 + 2 reference images) - pack 1.0.35, client mod 0.3.5
@@ -272,3 +272,22 @@ Self-tests: `hadal-moves` (by name). Known: for onlookers the chain ends 1-1.5 b
 A friend can catch the anchor in the air or lift it when it lies loose, not when it sticks in the ground. Throwing it on needs
 something in the friend's hand (the game sends no right click on air with an empty one).
 Left out, Kyle has not decided: Tolly, the bigger held anchor, moving the real bell anchor, the Maw opening ahead of him, a darker sky.
+
+## The anchor boat ridden anew, 2026-12-24/25 - pack 1.0.62, client mod 0.4.6
+Kyle: "I'm not fond of the animation when I'm riding the Anchor, his legs are too wide open". Film: `Skill 8b - Anchor Boat ride V2.mp4`.
+Branches `hadal-ride` / `fabric-hadal-ride`, from what is live (`e9f182f` / `2fb243f`). Controls, speed, first person and sneak are unchanged.
+
+| What | How |
+|---|---|
+| Poses | `tools/weapons/hadal_clips/boat_poses.npz` replaces every `boat_*` key; `take.py` merges it, so the old ones can't come back. 55 clips. |
+| Which clip | `AnchorBoat.Sitting`: `boat_land` for 20 ticks, then by the boat's real speed `boat_sail` / `boat_back` / `boat_rest`. Starts above 0.05 blocks a tick, stops below 0.025, and only after 3 ticks. Fades 5 ticks. At the shore he rests, even with W held. |
+| Direction | Always the anchor's (`a.face`), up to 70 degrees a tick, so body and anchor turn together. |
+| Long loops | The client mod drops a loop after 100 ticks without word; `boat_rest` is 120 long. Loops are repeated to Java every 40 ticks. |
+| Seat | A **text display** (was: item display, unknown to Geyser: no Bedrock rider was ever seated). On Bedrock it is `hel_weapons:ride_bubble` with variant 1 = drawn as nothing. |
+| Height | Java: feet 0.65 under the anchor's middle. Bedrock seats a player 0.25 higher (`SEAT_OFFSET` 1.27 = 0.35 under the seat + 1.62): `build.py` lowers the four sitting clips by that (`SINK`). |
+| In step | The seat goes where the anchor is drawn this tick; before, he sat 0.25 blocks ahead at full speed. For a Bedrock rider it is moved by `setPos`: a teleport reaches his own screen twice and Geyser adds the two up. |
+| Getting off | Bedrock's own "leave" button works too (`HELWeapons.bedrockLeave`). |
+
+Everyone needs mod 0.4.6: 0.4.5 doesn't know `boat_rest` and `boat_back`. The hint on Bedrock is now "Sneak to get off", for Narashi's bubble too
+(same entity). Measured on a test server with two Java clients and a scripted Bedrock client (Geyser's own protocol library): height and
+place exact on every tick, on the rider's and an onlooker's screen. How a phone draws it was not seen.

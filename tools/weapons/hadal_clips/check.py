@@ -117,6 +117,8 @@ if __name__ == "__main__":
                     off = -env["v_hk_left"]
                 W = turned(p.world(), off * g + c.turn[i], tilt)
                 G = bedrock(a, i / 20, env)
+                if n in B.SEATED:                            # the Bedrock seat is that much higher
+                    G = {k: (R, t + [0, B.SINK, 0]) for k, (R, t) in G.items()}
                 if c.legs == B.GAME:
                     G.update({k: W[k] for k in ("rightLeg", "leftLeg")})
                 for k in W:

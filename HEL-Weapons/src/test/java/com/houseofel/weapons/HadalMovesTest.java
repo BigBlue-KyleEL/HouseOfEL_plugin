@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HadalMovesTest {
     @Test
     void everyClipIsThere() {
-        assertEquals(53, HadalMoves.all().size());
+        assertEquals(55, HadalMoves.all().size());
         HadalMoves.THEN.forEach((a, b) -> assertTrue(HadalMoves.get(a).ticks() > 0 && HadalMoves.get(b).ticks() > 0));
         for (HadalMoves.Clip c : HadalMoves.all().values()) {
             assertEquals(c.ticks() + 1, c.fist().length, c.name());
@@ -64,5 +64,33 @@ class HadalMovesTest {
     void theRideAlongTheGround() {
         HadalRide r = new HadalRide();
         for (int t = 0; t < 60; t++) assertEquals("tow_tumble", r.next(0, 0, t % 20 < 2 ? 1.5 : 0));   // small bumps change nothing
+    }
+
+    @Test
+    void theBoatRideFollowsItsRealSpeed() {
+        AnchorBoat.Sitting s = new AnchorBoat.Sitting();
+        for (int i = 0; i < 20; i++) assertEquals("boat_land", s.next(0));
+        assertEquals("boat_rest", s.next(0));
+        assertEquals("boat_rest", HadalMoves.THEN.get("boat_land"));
+        for (int i = 0; i < 2; i++) assertEquals("boat_rest", s.next(0.06));   // not for a moment
+        assertEquals("boat_sail", s.next(0.06));
+        for (int i = 0; i < 50; i++) assertEquals("boat_sail", s.next(0.03));  // running out
+        for (int i = 0; i < 9; i++) s.next(0.01);
+        assertEquals("boat_rest", s.next(0.03));
+        assertEquals("boat_rest", s.next(0.045));
+        String last = "boat_sail";
+        s = new AnchorBoat.Sitting();
+        double way = 0.32;
+        for (int i = 0; i < 30; i++) s.next(way);
+        int changes = 0;
+        for (int i = 0; i < 60; i++) {                       // from full ahead to full astern: straight over, no rest between
+            way += (-0.19 - way) * 0.18;
+            String now = s.next(way);
+            if (!now.equals(last)) changes++;
+            last = now;
+        }
+        assertEquals("boat_back", last);
+        assertEquals(1, changes);
+        for (int i = 0; i < 40; i++) assertEquals("boat_back", s.next(i % 2 == 0 ? 0 : -0.06));   // bumping along the shore
     }
 }

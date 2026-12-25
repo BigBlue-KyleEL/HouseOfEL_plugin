@@ -229,7 +229,7 @@ def geometry(ident: str):
 def animation() -> dict:
     """It swells up, breathes like jelly (its top, her seat, stays put), and turns; the small bubbles bob round it."""
     t = "q.life_time"
-    grow = f"math.min(1, 0.15 + {t} / {GROW})"
+    grow = f"(q.variant == 1 ? 0 : math.min(1, 0.15 + {t} / {GROW}))"    # variant 1: only a seat (AnchorBoat)
     b = f"(0.035 * math.sin({t} * 210) + 0.015 * math.sin({t} * 470))"
     return {"root": {"scale": [f"{grow} * (1 + {b})", f"{grow} * (1 - {b})", f"{grow} * (1 + {b})"],
                      "rotation": [f"2.5 * math.sin({t} * 120)", 0, f"2.5 * math.cos({t} * 95)"]},

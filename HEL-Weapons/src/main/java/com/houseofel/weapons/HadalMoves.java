@@ -19,7 +19,7 @@ final class HadalMoves {
     static final int ALWAYS = 0, STILL = 1, GAME = 2, GAIT = 3;
     /** Runs on into the next one by itself (the client mod knows the same list, so a ping never shows between them). */
     static final Map<String, String> THEN = Map.of("heave", "heave_hold", "haul_start", "haul_fly", "perch_land", "perch_idle",
-            "tow_tumble", "tow_ski", "bell_plant", "bell_vigil", "maw_open", "maw_haul", "maw_slam", "maw_rise", "boat_land", "boat_sail");
+            "tow_tumble", "tow_ski", "bell_plant", "bell_vigil", "maw_open", "maw_haul", "maw_slam", "maw_rise", "boat_land", "boat_rest");
     /** The whole man tilts about his chest. */
     private static final double CHEST = 20 * 0.9375 / 16;
 

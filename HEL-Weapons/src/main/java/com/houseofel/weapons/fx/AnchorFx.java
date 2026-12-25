@@ -404,7 +404,7 @@ public final class AnchorFx {
         });
     }
 
-    static void endCarrier(Entity carrier) {
+    public static void endCarrier(Entity carrier) {
         carrier.remove();
         WeaponFxEvent.fire(Map.of("type", "carrier_end", "uuid", carrier.getUniqueId()));
     }
