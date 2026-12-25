@@ -8,6 +8,7 @@ import com.houseofel.fabric.base.ClipLegs;
 import com.zigythebird.playeranim.animation.PlayerAnimationController;
 import com.zigythebird.playeranimcore.animation.Animation;
 import com.zigythebird.playeranimcore.animation.AnimationData;
+import com.zigythebird.playeranimcore.animation.RawAnimation;
 import com.zigythebird.playeranimcore.animation.layered.modifier.AbstractFadeModifier;
 import com.zigythebird.playeranimcore.bones.PlayerAnimBone;
 import com.zigythebird.playeranimcore.easing.EasingType;
@@ -42,6 +43,7 @@ public class ClipController extends PlayerAnimationController {
 
     private Clip clip, before;
     private float age, fade, out = -1, outLength, left, partial;
+    private boolean changing;
     private Vector3f waistBefore = new Vector3f(0, (float) HIP, 0);
 
     public ClipController(Avatar avatar, AnimationStateHandler handler) {
@@ -57,6 +59,7 @@ public class ClipController extends PlayerAnimationController {
     /** Into this clip over {@code ticks}. */
     boolean fadeTo(Identifier id, int ticks) {
         Animation a = BaseMovement.clip(id);
+        if (!isActive()) clip = null;                        // a played out clip holds him no more: he comes from our own pose
         if (a != null) waistBefore = waist();
         if (a == null || !replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(ticks, EasingType.EASE_IN_OUT_SINE), id, true)) return false;
         started(id, a, ticks);
@@ -105,9 +108,18 @@ public class ClipController extends PlayerAnimationController {
         outLength = ticks;
     }
 
+    /** The library stops the old clip before it starts the next: what that one sat on has to be remembered for the fade. */
+    @Override
+    public void triggerAnimation(RawAnimation next, float at) {
+        changing = true;
+        super.triggerAnimation(next, at);
+        changing = false;
+    }
+
     @Override
     public void stop() {
         super.stop();
+        if (changing) return;
         clip = before = null;
         out = -1;
         left = 0;
