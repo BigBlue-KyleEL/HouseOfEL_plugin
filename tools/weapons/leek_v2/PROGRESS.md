@@ -5,13 +5,13 @@
 Sonic Speed, All Might Chop with Kyle's decisions 5 and 6. Branches `ducky-v2` and `ducky-v2-client`. Nothing pushed, nothing on live.
 **Not built:** skill 6's own look (Return; only "it ends the Chop" is in), 7 (Leek Pearl, Encore), DUCKY-DUET-BUILD.md, Daily Summary, bundle.
 
-**Before it can go live: merge and new numbers (state 2026-12-25).** The built files still say pack 1.0.61 / mod 0.4.5; live has exactly those,
-with the Hadal Knell moves (`hadal-moves` e9f182f, `fabric-hadal-moves` 2fb243f, the scythe's later fixes included). 1.0.62 / 0.4.6 belong to the
-Hadal boat ride (`hadal-ride` af1f3d7, `fabric-hadal-ride` 71c70ab: made from live, waits for Kyle's go). Pack 1.0.63 belongs to
-Narashi's Sunset Bubbler V2 (`narashi-v2` a289678), which will want a mod number too. **The leek takes 1.0.64 / 0.4.8**; check all branches again right
-before the merge, several sessions are taking numbers.
-Whichever goes live second must contain the other. Then build and test everything again. Places to look at when merging: `port_spike_packs.py`
-(version line, ride hint), `HELWeapons.java`, `AnchorFx.java`, `HadalClip/HadalMoves/AnchorBoat.java`, `make_ride3d.py`, the mod's `build.gradle`.
+**Before it can go live: merge and new numbers (state 2026-12-25, after 11:16).** The built files still say pack 1.0.61 / mod 0.4.5. Live has
+1.0.62 / 0.4.6, the Hadal boat ride: `hadal-ride` af1f3d7 and `fabric-hadal-ride` 71c70ab, which contain the Hadal moves and the scythe's later fixes.
+Merge those two in. Pack 1.0.63 belongs to Narashi's Sunset Bubbler V2 (`narashi-v2`, being built), which will want a mod number too.
+**The leek takes 1.0.64 / 0.4.8**; check all branches again right before the merge. If the Bubbler goes live first, the leek must contain it as well.
+Then build and test everything again. Places to look at when merging: `port_spike_packs.py` (version line, ride hint), `HELWeapons.java`,
+`AnchorFx.java`, `HadalClip/HadalMoves/AnchorBoat.java`, `make_ride3d.py`, the mod's `build.gradle`.
+The Hadal session got a scripted Bedrock client to join a private test server (its `docs/HADAL-DUET-BUILD.md`): try it for the leek.
 
 ## How it is made
 | File | What |
