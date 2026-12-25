@@ -48,12 +48,12 @@ public abstract class CrouchedClipMixin {
             m.head.yRot = y;
             m.head.zRot = z;
         }
-        if (WeaponClient.hadalPosing(state.id)) {            // these place the head too, and some of them the legs
+        if (WeaponClient.wholeBody(state.id)) {              // these place the head too, and some of them the legs
             Vector3f neck = new Vector3f(m.head.x, m.head.y, m.head.z).rotateX(BEND);
             m.head.x = neck.x;
             m.head.y = neck.y + DOWN + 1;
             m.head.z = neck.z;
-            if (WeaponClient.hadalPosesLegs(state.id)) {
+            if (WeaponClient.wholeBodyLegs(state.id)) {
                 m.rightLeg.z += 4;
                 m.leftLeg.z += 4;
             }

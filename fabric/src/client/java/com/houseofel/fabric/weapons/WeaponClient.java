@@ -199,6 +199,7 @@ public final class WeaponClient {
         });
         ScytheV2.init();
         HadalAnim.init();
+        NaraAnim.init();
         PayloadTypeRegistry.clientboundPlay().register(HadalMoves.TYPE, HadalMoves.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(HadalMoves.TYPE, (p, ctx) -> { });
         PackModels.init();
@@ -221,6 +222,7 @@ public final class WeaponClient {
             SPIKE_SIDE.clear();
             ScytheV2.clear();
             HadalAnim.clear();
+            NaraAnim.clear();
             UmbraHud.clear();
             WindHud.clear();
             PactLinks.clear();
@@ -250,14 +252,14 @@ public final class WeaponClient {
 
     /** One of our own clips holds this player's arms (all but the put-away hold). */
     public static boolean posesArms(int entityId) {
-        if (HadalAnim.posing(entityId)) return true;
+        if (HadalAnim.posing(entityId) || NaraAnim.posing(entityId)) return true;
         String clip = CURRENT.get(entityId);
         return clip != null && (!betterCombat || clip.startsWith("staff_") || ScytheV2.clip(clip) || clip.startsWith(HADAL)) && !clip.equals("idle_relaxed") && !clip.equals("none") && !clip.equals("pose");
     }
 
     /** ... and the body too. */
     public static boolean posesBody(int entityId) {
-        return HadalAnim.posing(entityId) || posesArms(entityId) && (CURRENT.get(entityId).startsWith("swing_") || CURRENT.get(entityId).startsWith("staff_") || CURRENT.get(entityId).startsWith(HADAL) || ScytheV2.clip(CURRENT.get(entityId)));
+        return HadalAnim.posing(entityId) || NaraAnim.posing(entityId) || posesArms(entityId) && (CURRENT.get(entityId).startsWith("swing_") || CURRENT.get(entityId).startsWith("staff_") || CURRENT.get(entityId).startsWith(HADAL) || ScytheV2.clip(CURRENT.get(entityId)));
     }
 
     /** The clip on this player now, null = none. */
@@ -283,6 +285,15 @@ public final class WeaponClient {
     public static boolean hadalPosesLegs(int entityId) {
         if (HadalAnim.posing(entityId)) return HadalAnim.posesLegs(entityId);
         return hadalPosing(entityId) && !CURRENT.get(entityId).endsWith("_walk");
+    }
+
+    /** A clip of the Hadal Knell or of Narashi has all of this player: head and arms too, some also the legs. */
+    public static boolean wholeBody(int entityId) {
+        return hadalPosing(entityId) || NaraAnim.posing(entityId);
+    }
+
+    public static boolean wholeBodyLegs(int entityId) {
+        return hadalPosing(entityId) ? hadalPosesLegs(entityId) : NaraAnim.posesLegs(entityId);
     }
 
     /** This server plays the bash as a clip: the mod's own heave on the click would only show for the length of the ping. */
@@ -328,6 +339,11 @@ public final class WeaponClient {
             if (CURRENT.containsKey(entityId)) play(entityId, "off_other");   // another weapon's clip underneath
             return;
         }
+        if (clip.startsWith(NaraAnim.PREFIX)) {
+            if (e instanceof Avatar a && NaraAnim.play(a, clip) && CURRENT.containsKey(entityId)) play(entityId, "off_other");
+            return;
+        }
+        if (clip.equals("off") && e instanceof Avatar a) NaraAnim.off(a);
         if (clip.equals("off_other") || clip.equals("hadal_off")) clip = "off";
         if (clip.indexOf('@') >= 0) clip = clip.substring(0, clip.indexOf('@'));   // a direction is no part of a clip's id (it threw him out)
         HADAL_LEFT.remove(entityId);                         // whatever comes now replaces it

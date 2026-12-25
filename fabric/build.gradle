@@ -26,7 +26,8 @@ base {
 // 0.4.4: hit 1 spins while walking, clips end where the next one begins, head and sneak pose no longer applied twice on the skin (Entity Model Features)
 // 0.4.3: miriyoku's scythe V2: whole-body clips for ready, run, attacks and all six skills (ScytheV2)
 // 0.4.5: all of the Hadal Knell's moves are whole-body clips, and the mod carries the anchor by his own steps (HadalAnim)
-version = "0.4.5"
+// 0.4.7: Narashi's Sunset Bubbler V2: all 42 whole-body clips, the staff's moving parts, and the staff in her own view (NaraAnim)
+version = "0.4.7"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }
