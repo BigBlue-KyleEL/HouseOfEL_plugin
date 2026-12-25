@@ -93,7 +93,8 @@ final class DuckyChecks {
             p.setInvulnerable(false);                         // the test players are, as they come
             p.setHealth(20);
             back.setUsed(p, 0);
-            org.bukkit.Location home = p.getLocation(), there = home.clone().add(6, 0, 0);
+            org.bukkit.Location home = p.getLocation(), there = home.clone().add(6 + 20 * i, 0, 0);   // apart: the third one's slam is a real one
+            there.setY(there.getWorld().getHighestBlockYAt(there) + 1);
             double[] was = new double[3];
             org.bukkit.entity.LivingEntity[] husk = new org.bukkit.entity.LivingEntity[1];
             ctx.later(45, () -> {                             // he has been here for two seconds: a place to return to
