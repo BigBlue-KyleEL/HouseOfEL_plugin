@@ -22,7 +22,7 @@ import java.util.function.Predicate;
 /**
  * How ducky carries and swings the leek (V2, Kyle + ducky 2026-12-24).
  * <ul>
- *   <li>Java: the client mod (0.4.5+) chooses standing, walking and running by itself and draws leek, Quaver and hologram;
+ *   <li>Java: the client mod (0.4.8+) chooses standing, walking and running by itself and draws leek, Quaver and hologram;
  *       it only hears about skills ({@link ClientChannel#leek}). Without it: {@link LeekPlain}.</li>
  *   <li>Bedrock: everything from here, animation.hel_weapons.tp.ducky_*. "_up" leaves his legs to the game, "_go" is the
  *       same but goes on from where the clip is. The held leek follows the clip, or the number on his player.</li>

@@ -123,6 +123,26 @@ public final class KrakensMaw implements Listener {
         start(p.getUniqueId(), at);
         if (out) hadal.recall(a, p);   // it opened the Maw; now he has it back (Kyle 2026-12-22)
         else if (a.state == HadalKnell.State.CARRIED) hadal.home(a, p, null);
+        hadal.clips.play(p, "maw_open", toward(p, at));
+    }
+
+    /** The yaw from him to the Maw; where he looks if he stands in it. */
+    private static double toward(Player p, Location maw) {
+        Vector d = maw.toVector().subtract(p.getLocation().toVector()).setY(0);
+        return d.lengthSquared() < 2.25 ? p.getLocation().getYaw() : HadalMoves.yaw(d);
+    }
+
+    /** He hauls at the deep as long as he stands there, and tears it all up into the slam. Heaves at 26, 54, 82, 110. */
+    private void haul(UUID owner, Maw m) {
+        Player p = hadal.player(owner);
+        if (p == null || p.getWorld() != m.at.getWorld()) return;
+        int slam = (int) (s.ms() / 50) - 30;
+        if (m.t == slam) {
+            if (hadal.inHand(p) && hadal.clips.idle(p, "maw_haul") && hadal.clips.still(p) >= 8) hadal.clips.play(p, "maw_slam", toward(p, m.at));
+            else if ("maw_haul".equals(hadal.clips.current(p))) hadal.clips.off(p);
+        } else if (m.t > 19 && m.t < slam - 20 && (m.t - 19) % 28 == 0 && hadal.inHand(p) && hadal.clips.still(p) >= 8) {
+            hadal.clips.rest(p, "maw_haul", toward(p, m.at));
+        }
     }
 
     Maw start(UUID owner, Location at) {
@@ -154,6 +174,7 @@ public final class KrakensMaw implements Listener {
                 continue;
             }
             m.goo.tick();
+            haul(e.getKey(), m);
             if (m.t % 6 == 0) BedrockFx.particleVars(m.at.clone().add(0, 0.2, 0), "hel_weapons:maw_swirl", viewRange, Map.of("r", s.radius()));
         }
         for (var it = pressure.entrySet().iterator(); it.hasNext(); ) {   // drain when idle

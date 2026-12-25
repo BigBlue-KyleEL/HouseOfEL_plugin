@@ -14,11 +14,20 @@ public final class BedrockFx {
 
     /** Kyle's third-person clip animation.hel_weapons.tp.&lt;clip&gt; on {@code target}, for every Bedrock viewer. */
     public static void tpClip(Player target, String clip) {
+        tpClip(target, clip, 0.15f);
+    }
+
+    /** Asked before every clip: may it play on this player now? (HadalClip: friends on the chain) */
+    public static java.util.function.BiPredicate<Player, String> clipGate = (p, clip) -> true;
+
+    /** ... {@code fade}: seconds this clip takes to fade out when the next one replaces it. */
+    public static void tpClip(Player target, String clip, float fade) {
+        if (!clipGate.test(target, clip)) return;
         boolean off = clip.equals("off");
         // stop "0": the once-clips hold their last frame until the next clip replaces them
         WeaponFxEvent.fire(Map.of("type", "animate", "target", target.getUniqueId(),
                 "animation", "animation.hel_weapons.tp." + clip, "controller", RUNTIME_CONTROLLER,
-                "stop", off ? "query.any_animation_finished" : "0", "blend", 0.15f));
+                "stop", off ? "query.any_animation_finished" : "0", "blend", fade));
     }
 
     /** A clip on top of the one he is in (its angles are added): under a controller of its own, gone when it is over. */

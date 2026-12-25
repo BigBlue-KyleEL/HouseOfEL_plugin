@@ -42,8 +42,14 @@ public final class HadalTeam implements Listener {
         }
     }
 
+    /** The chain last pulled him along then, that way. */
+    private record Dragged(long at, double way) {
+    }
+
     private final Settings s;
     private final HadalKnell hadal;
+    private final Map<UUID, Dragged> dragged = new HashMap<>();
+    private long now;
     /** Kyle -> who holds his chain. */
     final Map<UUID, Set<UUID>> holders = new HashMap<>();
 
@@ -55,6 +61,7 @@ public final class HadalTeam implements Listener {
     }
 
     private void tick() {
+        now++;
         if (!s.enabled()) return;
         for (HadalKnell.Anchor a : List.copyOf(hadal.anchors.values())) {
             Player kyle = Bukkit.getPlayer(a.owner);
@@ -95,6 +102,13 @@ public final class HadalTeam implements Listener {
                     }
                 }
             }
+            for (UUID id : held) {
+                Player h = Bukkit.getPlayer(id);
+                Dragged d = dragged.get(id);
+                if (h == null) continue;
+                if (d != null && now - d.at() < 4) hadal.clips.keep(h, "mate_fly", d.way(), 0);
+                else hadal.clips.keep(h, "mate_hold");
+            }
             if (a.state == HadalKnell.State.CARRIED) carry(a, kyle);
         }
     }
@@ -106,6 +120,7 @@ public final class HadalTeam implements Listener {
             a.state = HadalKnell.State.LYING;
             return;
         }
+        hadal.clips.keep(carrier, hadal.clips.still(carrier) < 6 ? "mate_carry" : "mate_rest");
         a.pos = carrier.getLocation().add(carrier.getLocation().getDirection().setY(0).normalize().multiply(0.4)).add(0, 0.9, 0).toVector();
         if (kyle.isHandRaised() && hadal.holdsWeapon(kyle)) {   // tug-of-war: the carrier comes to Kyle
             Vector to = kyle.getLocation().toVector().subtract(carrier.getLocation().toVector());
@@ -148,6 +163,7 @@ public final class HadalTeam implements Listener {
             if (gap < 1) h.setVelocity(v);
             else hadal.tug(h, behind, Math.min(2.9, v.length() + gap * 0.12));
             hadal.safe(h);
+            dragged.put(id, new Dragged(now, HadalMoves.yaw(behind.subtract(h.getLocation().toVector()))));
         }
     }
 }

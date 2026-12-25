@@ -38,7 +38,7 @@ final class HadalPerch {
 
     /** Puts {@code p} on top of the anchor. @return false when there is no room to stand there. */
     boolean stand(HadalKnell.Anchor a, Player p) {
-        Vector top = AnchorFx.perch(a.pos, a.face);
+        Vector top = AnchorFx.perch(a.seen(), a.seenFace());
         Location feet = top.toLocation(a.world);
         for (double dy : new double[]{0.05, 1, 1.75}) if (!feet.clone().add(0, dy, 0).getBlock().isPassable()) return false;
         remove(a.owner);

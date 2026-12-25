@@ -69,6 +69,7 @@ final class ScytheChecks {
         t.addAlone("scythe-burst", ctx -> with(ctx, 1, false, p -> burst(ctx, p, false)));
         t.addAlone("scythe-burst-eclipse", ctx -> with(ctx, 2, true, p -> burst(ctx, p, true)));
         t.addAlone("scythe-hook", ctx -> with(ctx, 3, true, p -> claw(ctx, p)));
+        t.addAlone("scythe-land", ctx -> with(ctx, 3, false, p -> land(ctx, p)));
         t.addAlone("scythe-transform", ctx -> with(ctx, 4, true, p -> change(ctx, p)));
         t.addAlone("scythe-letgo", ctx -> with(ctx, 5, true, p -> letGo(ctx, p)));
         t.addAlone("scythe-logout", ctx -> with(ctx, 6, true, p -> logout(ctx, p)));
@@ -163,6 +164,23 @@ final class ScytheChecks {
             hook.release(p, "test");
         });
         ctx.later(40, () -> clean(ctx, p));
+    }
+
+    /** The ledge flip gives her legs back when she is down and walks; standing still it plays to its end. */
+    private void land(NarashiTest.Ctx ctx, Player p) {
+        body.skill(p, ScytheSkill.HOOK_FLIP);
+        ctx.later(18, () -> ctx.check(body.playing(p) == ScytheSkill.HOOK_FLIP, "stands still: the landing plays on (" + body.playing(p) + ")"));
+        ctx.later(26, () -> ctx.check(body.playing(p) == null, "over after " + ScytheSkill.HOOK_FLIP.lasts + " ticks"));
+        ctx.later(30, () -> {
+            body.skill(p, ScytheSkill.HOOK_FLIP);
+            Bukkit.getScheduler().runTaskTimer(plugin, task -> {           // slides along, no keys
+                if (body.playing(p) == null || body.skillTicks(p) > 40) task.cancel();
+                else p.teleport(p.getLocation().add(0, 0, 0.12));
+            }, 1, 1);
+        });
+        ctx.later(30 + 12, () -> ctx.check(body.playing(p) == ScytheSkill.HOOK_FLIP, "still turning over"));
+        ctx.later(30 + 19, () -> ctx.check(body.playing(p) == null, "down and moving: her legs are free (" + body.playing(p) + ")"));
+        ctx.later(60, () -> clean(ctx, p));
     }
 
     private boolean looks(Player p, String form) {

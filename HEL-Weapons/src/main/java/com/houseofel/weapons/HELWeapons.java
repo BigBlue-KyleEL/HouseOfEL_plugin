@@ -75,6 +75,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     /** Called by HEL-WeaponsExt (reflection): a Bedrock player pressed "leave" on what they sit on. */
     public void bedrockLeave(java.util.UUID player) {
         if (bubbleRide != null) bubbleRide.leave(player);
+        if (anchorBoat != null) anchorBoat.leave(player);
     }
     private TwinRifts twinRifts;
     private com.houseofel.weapons.fx.ScytheFx scytheFx;
@@ -349,9 +350,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal), this);
         HadalMelee hadalMelee = new HadalMelee(this, HadalMelee.Settings.from(section(had, "melee")), hadal, sweep, bubbleFx);
         pm.registerEvents(hadalMelee, this);
-        HadalClip hadalClip = new HadalClip(this, hadal::inHand, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, DUCKY_LEEK).contains(it.weapon().id())).isPresent(), channel);
-        hadalMelee.clip = hadalClip::play;
-        hadal.charging = hadalClip::off;
+        HadalClip hadalClip = new HadalClip(this, hadal::holdsWeapon, hadal::inHand, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, DUCKY_LEEK).contains(it.weapon().id())).isPresent(), channel);
+        hadalClip.skill = p -> leekPose != null && leekPose.playing(p) != null;
+        hadal.clips = hadalClip;
         thirdPerson.replaced = p -> hadalClip.on(p) || leekPose.on(p);
         pm.registerEvents(hadalClip, this);
         narashiTest.add("hadal-clip", ctx -> HadalSim.clip(ctx, hadal, hadalMelee, hadalClip, items, weapons.get(HADAL_KNELL).orElseThrow()));
@@ -380,6 +381,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         krakensMaw = new KrakensMaw(this, KrakensMaw.Settings.from(section(had, "krakens-maw")), hadal, hadalShield, sweep,
                 bubbleFx, platforms, settings.viewRange);
         krakensMaw.slam = this::slam;
+        narashiTest.addAlone("hadal-moves", ctx -> HadalSim.moves(ctx, hadal, hadalMelee, hadalShield, krakensMaw, hadalClip, items, weapons.get(HADAL_KNELL).orElseThrow()));
         narashiTest.addAlone("hadal-maw-recall", ctx -> HadalSim.mawRecall(ctx, hadal, krakensMaw));
         pm.registerEvents(krakensMaw, this);
         narashiTest.addAlone("krakens-maw", ctx -> HadalChecks.maw(ctx, krakensMaw, hadal));

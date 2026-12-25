@@ -5,12 +5,20 @@
 Sonic Speed, All Might Chop with Kyle's decisions 5 and 6. Branches `ducky-v2` and `ducky-v2-client`. Nothing pushed, nothing on live.
 **Not built:** skill 6's own look (Return; only "it ends the Chop" is in), 7 (Leek Pearl, Encore), DUCKY-DUET-BUILD.md, Daily Summary, bundle.
 
-**Before it can go live: merge and new numbers (state 2026-12-25, after 11:16).** The built files still say pack 1.0.61 / mod 0.4.5. Live has
-1.0.62 / 0.4.6, the Hadal boat ride: `hadal-ride` af1f3d7 and `fabric-hadal-ride` 71c70ab, which contain the Hadal moves and the scythe's later fixes.
-Merge those two in. Pack 1.0.63 belongs to Narashi's Sunset Bubbler V2 (`narashi-v2`, being built), which will want a mod number too.
-**The leek takes 1.0.64 / 0.4.8**; check all branches again right before the merge. If the Bubbler goes live first, the leek must contain it as well.
-Then build and test everything again. Places to look at when merging: `port_spike_packs.py` (version line, ride hint), `HELWeapons.java`,
-`AnchorFx.java`, `HadalClip/HadalMoves/AnchorBoat.java`, `make_ride3d.py`, the mod's `build.gradle`.
+**Merged 2026-12-25 (Kyle's go):** `hadal-ride` and `fabric-hadal-ride` (= live, 1.0.62 / 0.4.6) are in. Now **pack 1.0.64 / mod 0.4.8**;
+1.0.63 / 0.4.7 are Narashi's Sunset Bubbler V2, not live yet. If the Bubbler goes live first, the leek must contain it as well.
+Everything builds, the unit tests pass. **The merged version has not run on a server or in a game yet.**
+
+**Next, in this order:**
+1. Whip-back at the end of clips (found 2026-12-25, not fixed; the scythe had it on live). `sonic_flip` ends a whole turn on (torso 384 degrees, the
+   next clip starts at 24), so the blend turns him back all the way; the arms of the hops, `sonic_stop`, `chop_stance` and `chop_swing` do it in part.
+   Fix in `client_data.body_clip`: at the very end change to the other spelling of the same turn (minus 360, or x+180 / 180-y / z+180) that lies
+   next to the following clip's first key; hop ends then equal the next hop's start exactly. `held.body` (Bedrock) builds its angles the same way:
+   check and fix there too. See `scythe_v2/body.py turns` and `scythe_build.py back`.
+2. Recheck skills 1-5 and the other weapons on the merged build. New meeting points: a friend on the Hadal chain who holds the leek
+   (`HadalClip.skill`, quiet `ducky_` clips), sneaking and head turn with Entity Model Features (`FinishedPose` covers the leek now).
+3. Skill 6, then skill 7, each looked at against its film first.
+
 The Hadal session got a scripted Bedrock client to join a private test server (its `docs/HADAL-DUET-BUILD.md`): try it for the leek.
 
 ## How it is made
