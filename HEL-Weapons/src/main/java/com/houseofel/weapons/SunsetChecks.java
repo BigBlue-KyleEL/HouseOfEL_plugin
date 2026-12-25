@@ -41,7 +41,8 @@ import java.util.function.IntPredicate;
  */
 final class SunsetChecks {
     record Kit(Plugin plugin, WeaponItems items, WeaponDefinition staff, BubbleStream stream, BigBubble big, BubbleFeeding feeding,
-               BubbleShield shield, BubbleLift lift, BubbleRide ride, BubbleCarry carry, Soap soap, StaffPose pose, NaraFx fx) {
+               BubbleShield shield, BubbleLift lift, BubbleRide ride, BubbleCarry carry, Soap soap, StaffPose pose, NaraFx fx,
+               WeaponDefinition leek, LeekPose leekPose) {
     }
 
     private static final int APART = 28;
@@ -61,6 +62,7 @@ final class SunsetChecks {
             t.addAlone("nara-play-" + n, ctx -> play(ctx, n));
         }
         t.addAlone("nara-ways", this::ways);
+        t.addAlone("nara-leek", ctx -> swaps(ctx, 0));
         t.addAlone("nara-rides", this::rides);
         t.addAlone("nara-rooms", this::rooms);
         t.addAlone("nara-peak", this::peak);
@@ -430,6 +432,95 @@ final class SunsetChecks {
         long there = Bukkit.getWorlds().stream().flatMap(w -> w.getEntitiesByClass(Display.class).stream())
                 .filter(e -> e.isValid() && e.getScoreboardTags().contains(ScytheFx.OWN)).count();
         ctx.check(on.isEmpty() && there <= k.fx.entities(), after + ": nothing left in the world " + on + " (" + there + " entities, " + k.fx.entities() + " known)");
+    }
+
+    // ------------------------------------------------------------------ from the staff to ducky's leek and back
+
+    /** Hears what Bedrock is told about each player: clips and the number the held item reads. */
+    private static final class Told implements org.bukkit.event.Listener {
+        private final Map<UUID, List<Object[]>> clips = new HashMap<>();
+        private final Map<UUID, Integer> mark = new HashMap<>();
+
+        @org.bukkit.event.EventHandler
+        public void on(com.houseofel.weapons.fx.WeaponFxEvent e) {
+            Map<String, Object> d = e.get();
+            if ("mark".equals(d.get("type"))) mark.put((UUID) d.get("target"), (Integer) d.get("value"));
+            if (!"animate".equals(d.get("type")) || !com.houseofel.weapons.fx.BedrockFx.RUNTIME_CONTROLLER.equals(d.get("controller"))) return;
+            clips.computeIfAbsent((UUID) d.get("target"), x -> new ArrayList<>())
+                    .add(new Object[]{Bukkit.getCurrentTick(), String.valueOf(d.get("animation")).replace("animation.hel_weapons.tp.", "")});
+        }
+    }
+
+    private static final int[] FROM_STAFF = {0, 1, 2, 5, 6, 7};
+    private static final String[] FROM_LEEK = {"chop", "tap", "return", "pearl", "encore", "to-aura", "solo", "jet", "sonic", "to-leek", "chop-early", "chop"};
+
+    /** Each of six takes the other weapon in the middle of a skill, there and back: only the one in the hand may pose him from then on. */
+    private void swaps(NarashiTest.Ctx ctx, int round) {
+        if (!six(ctx)) return;
+        Told told = new Told();
+        Bukkit.getPluginManager().registerEvents(told, k.plugin);
+        List<Block> stone = new ArrayList<>();
+        List<Skill> skills = new ArrayList<>();
+        int[] at = new int[6];
+        for (int i = 0; i < 6; i++) {
+            stone.addAll(floor(spot(ctx, i)));
+            ready(her(i + 1), spot(ctx, i), i % 2 == 1);
+        }
+        set(stone, Material.STONE);
+        for (int i = 0; i < 6; i++) {
+            Player p = her(i + 1);
+            Skill s = skill(FROM_STAFF[i], p, spot(ctx, i));
+            skills.add(s);
+            String back = FROM_LEEK[(i + round * 6) % FROM_LEEK.length];
+            each(t -> {
+                int u = t - 10 - s.before;
+                if (t > 10 && u < 0) s.casts.accept(t - 10);
+                if (u == 0) hand(told, p, at, k.items.create(k.leek, k.leek.defaultForm()));
+                if (u == 1) p.setSneaking(false);
+                if (u == 40) posed(ctx, told, p, at[p.getName().charAt(7) - '1'], "ducky_", s.name + " -> leek");
+                if (u == 45) WeaponCommand.leekShow.play(p, back);
+                if (u == 72) hand(told, p, at, k.items.create(k.staff, k.staff.defaultForm()));
+                if (u == 112) posed(ctx, told, p, at[p.getName().charAt(7) - '1'], "nara_", back + " -> staff");
+                if (u >= 115 && u < 142) hand(told, p, at, u % 6 < 3 ? k.items.create(k.leek, k.leek.defaultForm()) : k.items.create(k.staff, k.staff.defaultForm()));   // wildly to and fro
+                if (u == 185) posed(ctx, told, p, at[p.getName().charAt(7) - '1'], "nara_", "to and fro, then the staff");
+                if (u == 190) {
+                    BubbleRide.Ride r = k.ride.rides.get(p.getUniqueId());
+                    if (r != null) k.ride.getOff(r, "test");
+                    k.carry.releaseAll(p.getUniqueId());
+                    hand(told, p, at, null);
+                }
+                if (u == 230) {
+                    List<Object[]> all = told.clips.getOrDefault(p.getUniqueId(), List.of());
+                    String last = all.isEmpty() ? "nothing" : String.valueOf(all.get(all.size() - 1)[1]);
+                    ctx.check(last.equals("off") && told.mark.getOrDefault(p.getUniqueId(), -1) == 0 && !k.leekPose.on(p), "empty hand after both: his own pose again (" + last + ")");
+                }
+                return u < 230;
+            });
+        }
+        ctx.later(620, () -> {
+            clean(ctx, "both weapons");
+            org.bukkit.event.HandlerList.unregisterAll(told);
+            skills.forEach(s -> s.mobs.forEach(Entity::remove));
+            set(stone, Material.AIR);
+            if (round == 0) ctx.later(6, () -> swaps(ctx, 1));
+            else ctx.ok("over");
+        });
+    }
+
+    private static void hand(Told told, Player p, int[] at, org.bukkit.inventory.ItemStack item) {
+        at[p.getName().charAt(7) - '1'] = Bukkit.getCurrentTick();
+        p.getInventory().setItemInMainHand(item);
+    }
+
+    /** From eight ticks after the change on, every clip he gets is {@code whose}, he has one, and the item's number is set. */
+    private void posed(NarashiTest.Ctx ctx, Told told, Player p, int since, String whose, String what) {
+        List<Object[]> after = told.clips.getOrDefault(p.getUniqueId(), List.of()).stream().filter(x -> (int) x[0] >= since).toList();
+        List<String> late = after.stream().filter(x -> (int) x[0] > since + 8).map(x -> x[1] + "@" + ((int) x[0] - since)).toList();
+        String last = after.isEmpty() ? "nothing" : String.valueOf(after.get(after.size() - 1)[1]);
+        boolean strange = late.stream().anyMatch(x -> !x.startsWith(whose) && !x.startsWith("off@") || x.startsWith("ducky_off"));
+        boolean mine = whose.equals("nara_") ? k.pose.current(p) != null && !k.leekPose.on(p) : k.leekPose.on(p) && k.pose.current(p) == null;
+        ctx.check(last.startsWith(whose) && !last.equals("ducky_off") && !strange && mine && told.mark.getOrDefault(p.getUniqueId(), 0) != 0,
+                what + ": posed by what is in the hand (" + last + ", number " + told.mark.get(p.getUniqueId()) + (strange ? ", strange: " + late : "") + ")");
     }
 
     // ------------------------------------------------------------------ on and off the ride
