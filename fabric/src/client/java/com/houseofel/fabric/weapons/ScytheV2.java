@@ -73,6 +73,7 @@ public final class ScytheV2 {
         frame = -1;
         seen = false;
         SINCE.clear();
+        FinishedPose.clear();
     }
 
     static boolean clip(String name) {

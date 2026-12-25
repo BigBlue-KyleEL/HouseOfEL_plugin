@@ -129,6 +129,20 @@ public final class WeaponClient {
         }
     }
 
+    /** houseofel:hadal_v2 carries nothing: registering it tells the server that this mod has all the Hadal Knell's moves. */
+    public record HadalMoves() implements CustomPacketPayload {
+        public static final Type<HadalMoves> TYPE = new Type<>(Identifier.fromNamespaceAndPath("houseofel", "hadal_v2"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, HadalMoves> CODEC = StreamCodec.of((buf, p) -> { }, buf -> {
+            buf.skipBytes(buf.readableBytes());
+            return new HadalMoves();
+        });
+
+        @Override
+        public Type<HadalMoves> type() {
+            return TYPE;
+        }
+    }
+
     /** our layer on every player; 1500+ = important gameplay animation (PAL docs) */
     private static final Identifier LAYER = Identifier.fromNamespaceAndPath("houseofel", "weapon");
     private static final Set<String> LOOPS = Set.of("idle_ready", "idle_relaxed", "staff_idle", "staff_point", "v2_ready", "v2_ready_up", "v2_run");
@@ -185,6 +199,10 @@ public final class WeaponClient {
         });
         ScytheV2.init();
         LeekV2.init();
+        HadalAnim.init();
+        PayloadTypeRegistry.clientboundPlay().register(HadalMoves.TYPE, HadalMoves.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(HadalMoves.TYPE, (p, ctx) -> { });
+        PackModels.init();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             for (Integer id : HADAL_LEFT.isEmpty() ? java.util.List.<Integer>of() : java.util.List.copyOf(HADAL_LEFT.keySet())) {
                 if (HADAL_LEFT.merge(id, -1, Integer::sum) <= 0) play(id, "off");
@@ -204,6 +222,7 @@ public final class WeaponClient {
             SPIKE_SIDE.clear();
             ScytheV2.clear();
             LeekV2.clear();
+            HadalAnim.clear();
             UmbraHud.clear();
             WindHud.clear();
             PactLinks.clear();
@@ -233,13 +252,14 @@ public final class WeaponClient {
 
     /** One of our own clips holds this player's arms (all but the put-away hold). */
     public static boolean posesArms(int entityId) {
+        if (HadalAnim.posing(entityId)) return true;
         String clip = CURRENT.get(entityId);
         return clip != null && (!betterCombat || clip.startsWith("staff_") || ScytheV2.clip(clip) || clip.startsWith(HADAL)) && !clip.equals("idle_relaxed") && !clip.equals("none") && !clip.equals("pose");
     }
 
     /** ... and the body too. */
     public static boolean posesBody(int entityId) {
-        return posesArms(entityId) && (CURRENT.get(entityId).startsWith("swing_") || CURRENT.get(entityId).startsWith("staff_") || CURRENT.get(entityId).startsWith(HADAL) || ScytheV2.clip(CURRENT.get(entityId)));
+        return HadalAnim.posing(entityId) || posesArms(entityId) && (CURRENT.get(entityId).startsWith("swing_") || CURRENT.get(entityId).startsWith("staff_") || CURRENT.get(entityId).startsWith(HADAL) || ScytheV2.clip(CURRENT.get(entityId)));
     }
 
     /** The clip on this player now, null = none. */
@@ -254,6 +274,7 @@ public final class WeaponClient {
 
     /** A Hadal Knell clip is really running on this player: it places his arms and the anchor, HadalHold must not. */
     public static boolean hadalPosing(int entityId) {
+        if (HadalAnim.posing(entityId)) return true;
         if (!hadalOn(entityId)) return false;
         var level = Minecraft.getInstance().level;           // asked per frame, but only for who holds the anchor
         return level != null && level.getEntity(entityId) instanceof Avatar avatar
@@ -262,6 +283,7 @@ public final class WeaponClient {
 
     /** ... and it stands him on legs of its own (the clips named _walk leave them to the game). */
     public static boolean hadalPosesLegs(int entityId) {
+        if (HadalAnim.posing(entityId)) return HadalAnim.posesLegs(entityId);
         return hadalPosing(entityId) && !CURRENT.get(entityId).endsWith("_walk");
     }
 
@@ -296,10 +318,21 @@ public final class WeaponClient {
         if (clip.startsWith(HADAL)) {
             hadalServer = true;
             if (clip.equals("hadal_ready")) return;
+            if (clip.equals("hadal_carry")) {                // sent right after it by a server that plays all the moves (0.4.5)
+                HadalAnim.hello();
+                return;
+            }
+            if (!clip.startsWith("hadal_heavy_bash")) HadalAnim.hello();   // only such a server sends any other: the greeting got lost
         }
-        HADAL_LEFT.remove(entityId);                         // whatever comes now replaces it
         var level = Minecraft.getInstance().level;
         Entity e = level == null ? null : level.getEntity(entityId);
+        if (e instanceof Avatar a && HadalAnim.play(a, clip) && clip.startsWith(HADAL)) {
+            if (CURRENT.containsKey(entityId)) play(entityId, "off_other");   // another weapon's clip underneath
+            return;
+        }
+        if (clip.equals("off_other") || clip.equals("hadal_off")) clip = "off";
+        if (clip.indexOf('@') >= 0) clip = clip.substring(0, clip.indexOf('@'));   // a direction is no part of a clip's id (it threw him out)
+        HADAL_LEFT.remove(entityId);                         // whatever comes now replaces it
         if (clip.equals("off") && !(e instanceof Avatar)) CURRENT.remove(entityId);
         if (!(e instanceof Avatar avatar)) return;          // not loaded here; held idles are re-sent every 2 s
         if (!(PlayerAnimationAccess.getPlayerAnimationLayer(avatar, LAYER) instanceof PlayerAnimationController c)) return;

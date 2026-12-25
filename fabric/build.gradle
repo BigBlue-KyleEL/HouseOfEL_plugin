@@ -23,9 +23,12 @@ base {
 //        bettercombat; Narashi's staff held across the body / pointed forward
 // 0.4.1: sneaking with the scythe / staff poses bends the upper body too; staff held lower; long camera shake (Maw)
 // 0.4.2: Hadal Knell: the Heavy Bash is a real body clip (hadal_knell.json), played when the server says so
+// 0.4.4: hit 1 spins while walking, clips end where the next one begins, head and sneak pose no longer applied twice on the skin (Entity Model Features)
 // 0.4.3: miriyoku's scythe V2: whole-body clips for ready, run, attacks and all six skills (ScytheV2)
-// 0.4.5: ducky's leek V2: the leek with moving leaves, its hologram and Quaver drawn part by part (LeekV2). 0.4.4 is Hadal Knell's
-version = "0.4.5"
+// 0.4.5: all of the Hadal Knell's moves are whole-body clips, and the mod carries the anchor by his own steps (HadalAnim)
+// 0.4.6: the anchor boat ridden anew: he lands, rests, sails and backs, turned the way the anchor points
+// 0.4.8: ducky's leek V2: the leek with moving leaves, its hologram and Quaver drawn part by part (LeekV2). 0.4.7 is Narashi's
+version = "0.4.8"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }

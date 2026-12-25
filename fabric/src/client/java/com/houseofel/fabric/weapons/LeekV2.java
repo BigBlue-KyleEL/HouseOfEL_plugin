@@ -40,7 +40,7 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * ducky's leek V2 (0.4.5): the leek with leaves that move, its see-through hologram in Aura Mode, and Quaver, drawn part
+ * ducky's leek V2 (0.4.8): the leek with leaves that move, its see-through hologram in Aura Mode, and Quaver, drawn part
  * by part from the clips of the approved films. An item model cannot do that, so whoever holds one of the two item models
  * below gets ours instead of it; everything else about the item stays the game's.
  * <p>
@@ -271,13 +271,12 @@ public final class LeekV2 {
     /** One of these clips holds his arms and body now. */
     public static boolean poses(int entityId) {
         Holder h = HOLDERS.get(entityId);
-        return h != null && !h.body.isEmpty();
+        return h != null && !h.body.isEmpty() && !HadalAnim.posing(entityId);   // on a friend's chain the Hadal Knell has his body
     }
 
     /** ... and stands him on legs of its own. */
     public static boolean upright(int entityId) {
-        Holder h = HOLDERS.get(entityId);
-        return h != null && !h.body.isEmpty() && !h.body.endsWith("_up");
+        return poses(entityId) && !HOLDERS.get(entityId).body.endsWith("_up");
     }
 
     /** The clips turn his head with his body; where he looks comes on top. */
