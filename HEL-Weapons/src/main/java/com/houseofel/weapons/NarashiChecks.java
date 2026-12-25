@@ -349,11 +349,12 @@ final class NarashiChecks {
         double[] startAngle = {0};
         ctx.later(90, () -> {
             startAngle[0] = angle(a, anchor);
-            circle(ctx, "standing", cows, anchor, 0.3);
+            circle(ctx, "standing", cows, anchor, carry.settings().radius(), 0.3);
         });
         ctx.later(100, () -> {
             double turned = Math.toDegrees(Math.IEEEremainder(angle(a, anchor) - startAngle[0], 2 * Math.PI));
-            ctx.check(turned > 12 && turned < 27, "goes round: " + BigBubble.round(turned) + " degrees in half a second (19 wanted)");
+            double want = Math.toDegrees(carry.settings().speed() / 2 / carry.settings().radius());
+            ctx.check(Math.abs(turned - want) < want * 0.4, "goes round: " + BigBubble.round(turned) + " degrees in half a second (" + BigBubble.round(want) + " wanted)");
         });
         for (int i = 101; i <= 140; i++) ctx.later(i, () -> anchor.add(0, 0, 0.28));   // she sprints for 2 s
         ctx.later(140, () -> {
@@ -379,7 +380,7 @@ final class NarashiChecks {
         ctx.later(222, () -> {
             ctx.check(popped[0] == 0 && carry.held.containsKey(a.getUniqueId()), "11 s of nonstop hits never popped it (" + popped[0] + ")");
             ctx.check(carry.held.containsKey(b.getUniqueId()) && !b.hasGravity(), "a cow hit only once is still carried after 11 s");
-            circle(ctx, "after 11 s", cows, anchor, 0.3);
+            circle(ctx, "after 11 s", cows, anchor, carry.settings().radius(), 0.3);
         });
         ctx.later(246, () -> {   // 1.3 s after the last hit
             ctx.check(carry.hit(a, her, anchor) == BubbleCarry.Hit.POPPED, "a hit after a 1 s pause pops it");
@@ -420,8 +421,8 @@ final class NarashiChecks {
     }
 
     /** All on the circle, evenly spaced, at about 1 block up. */
-    private static void circle(NarashiTest.Ctx ctx, String when, java.util.List<LivingEntity> mobs, org.bukkit.Location centre, double slack) {
-        double r = 1.5, worst = 0, gap = 360, high = 0;
+    private static void circle(NarashiTest.Ctx ctx, String when, java.util.List<LivingEntity> mobs, org.bukkit.Location centre, double radius, double slack) {
+        double r = radius, worst = 0, gap = 360, high = 0;
         for (LivingEntity m : mobs) {
             double dx = m.getLocation().getX() - centre.getX(), dz = m.getLocation().getZ() - centre.getZ();
             worst = Math.max(worst, Math.abs(Math.hypot(dx, dz) - r));

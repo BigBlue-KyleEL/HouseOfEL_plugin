@@ -246,6 +246,11 @@ public final class ScytheFx {
         return live.stream().mapToInt(d -> (d.carrier == null ? 0 : 1) + (d.javaShown == null ? 0 : d.javaShown.entities())).sum();
     }
 
+    /** What {@code viewer} (null = anybody) has on screen: "name age variant scale" each (self-tests). */
+    public List<String> playing(Player viewer) {
+        return live.stream().filter(d -> viewer == null || d.who.test(viewer)).map(d -> d.name + " " + d.age + " " + d.variant + " " + d.scale).toList();
+    }
+
     public long count(UUID owner) {
         return live.stream().filter(d -> owner.equals(d.owner)).count();
     }

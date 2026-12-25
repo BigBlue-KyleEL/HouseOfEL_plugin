@@ -458,6 +458,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         fireFizz.pose(staffPose);
         StaffShow staffShow = new StaffShow(bubbleFx.nara(), staffRings(), staffPose);
         creeperScare.onBoo(staffShow::boo);
+        new SunsetChecks(new SunsetChecks.Kit(this, items, weapons.get(NARASHI_STAFF).orElseThrow(), bubbleStream, bigBubble, bubbleFeeding,
+                bubbleShield, bubbleLift, bubbleRide, bubbleCarry, soap, staffPose, bubbleFx.nara())).addTo(narashiTest);
         CooldownIcon icons = new CooldownIcon(this, platforms);
         pm.registerEvents(icons, this);
         veilStep.icons(icons);

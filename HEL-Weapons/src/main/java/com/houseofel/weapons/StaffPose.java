@@ -112,7 +112,7 @@ public final class StaffPose implements Listener {
             nara.test(name.substring(3), p.getEyeLocation().add(p.getLocation().getDirection().multiply(2.5)), 1, 0, 60);
             return p.getName() + ": " + name;
         }
-        StaffMind.Clip c = StaffMind.get(name);
+        StaffMind.Clip c = StaffMind.CLIPS.get(name);
         if (c == null || !hers.containsKey(p.getUniqueId())) return c == null ? "No such clip." : p.getName() + " isn't holding the Sunset Bubbler.";
         if (c.loop()) keep(p, name, 100);
         else play(p, name);

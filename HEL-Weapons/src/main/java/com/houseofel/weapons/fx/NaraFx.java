@@ -610,6 +610,11 @@ public final class NaraFx {
         return fx.count();
     }
 
+    /** See {@link ScytheFx#playing}. */
+    public List<String> playing(Player viewer) {
+        return fx.playing(viewer);
+    }
+
     /** Entities in the world for what is on screen now. */
     public int entities() {
         return fx.entities();
