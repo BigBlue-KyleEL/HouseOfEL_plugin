@@ -5,9 +5,11 @@
 Sonic Speed, All Might Chop with Kyle's decisions 5 and 6. Branches `ducky-v2` and `ducky-v2-client`. Nothing pushed, nothing on live.
 **Not built:** skill 6's own look (Return; only "it ends the Chop" is in), 7 (Leek Pearl, Encore), DUCKY-DUET-BUILD.md, Daily Summary, bundle.
 
-**Before it can go live: new numbers.** The built files say pack 1.0.61 / mod 0.4.5, and `hadal-moves` (2fb243f, 64fdbde) went live with
-exactly those. Merge `hadal-moves` and `fabric-hadal-moves` in, take higher numbers (1.0.62 / 0.4.6 if still free), build and test again.
-The scythe's later fixes (`scythe-v2` 2e50b61, `scythe-v2-client` b1121e2) are needed too; the Hadal session says it merges them into its branches.
+**Before it can go live: merge and new numbers (state 2026-12-25).** The built files still say pack 1.0.61 / mod 0.4.5; live has exactly those,
+with the Hadal Knell moves (`hadal-moves` e9f182f, `fabric-hadal-moves` 2fb243f, the scythe's later fixes included). 1.0.62 / 0.4.6 belong to the
+Hadal boat ride (`hadal-ride` af1f3d7, `fabric-hadal-ride` 71c70ab: made from live, waits for Kyle's go). **The leek takes 1.0.63 / 0.4.7.**
+Whichever goes live second must contain the other. Then build and test everything again. Places to look at when merging: `port_spike_packs.py`
+(version line, ride hint), `HELWeapons.java`, `AnchorFx.java`, `HadalClip/HadalMoves/AnchorBoat.java`, `make_ride3d.py`, the mod's `build.gradle`.
 
 ## How it is made
 | File | What |
