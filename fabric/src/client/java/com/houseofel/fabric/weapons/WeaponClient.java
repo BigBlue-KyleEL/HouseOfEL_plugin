@@ -198,6 +198,7 @@ public final class WeaponClient {
             else if (p.op() == 7) Thump.kick(p.a());
         });
         ScytheV2.init();
+        LeekV2.init();
         HadalAnim.init();
         NaraAnim.init();
         PayloadTypeRegistry.clientboundPlay().register(HadalMoves.TYPE, HadalMoves.CODEC);
@@ -221,6 +222,7 @@ public final class WeaponClient {
             hadalServer = false;
             SPIKE_SIDE.clear();
             ScytheV2.clear();
+            LeekV2.clear();
             HadalAnim.clear();
             NaraAnim.clear();
             UmbraHud.clear();

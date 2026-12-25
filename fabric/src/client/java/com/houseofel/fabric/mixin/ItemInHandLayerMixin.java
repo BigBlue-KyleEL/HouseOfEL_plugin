@@ -33,6 +33,14 @@ public abstract class ItemInHandLayerMixin {
     @Unique private Matrix4f houseofel$back;
     @Unique private Matrix4f houseofel$model;
 
+    /** ducky's leek V2 is drawn part by part instead of as an item. */
+    @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
+    private void houseofel$leek(ArmedEntityRenderState state, ItemStackRenderState item, ItemStack stack, HumanoidArm arm,
+                                PoseStack poseStack, SubmitNodeCollector collector, int light, CallbackInfo ci) {
+        if (state instanceof AvatarRenderState a && ((RenderLayer<?, ?>) (Object) this).getParentModel() instanceof PlayerModel model
+                && com.houseofel.fabric.weapons.LeekV2.outside(a, stack, arm, model, poseStack, collector, light)) ci.cancel();
+    }
+
     @Inject(method = "submitArmWithItem", at = @At("HEAD"))
     private void houseofel$measure(ArmedEntityRenderState state, ItemStackRenderState item, ItemStack stack, HumanoidArm arm,
                                 PoseStack poseStack, SubmitNodeCollector collector, int light, CallbackInfo ci) {

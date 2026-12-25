@@ -19,6 +19,6 @@ public abstract class AvatarRendererMixin {
     private void houseofel$freeHand(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci) {
         if (Grip.onBack(state.id)) state.rightArmPose = HumanoidModel.ArmPose.EMPTY;
         if (com.houseofel.fabric.weapons.ScytheV2.upright(state.id) || com.houseofel.fabric.weapons.HadalAnim.upright(state.id)
-                || com.houseofel.fabric.weapons.NaraAnim.upright(state.id)) state.isCrouching = false;
+                || com.houseofel.fabric.weapons.NaraAnim.upright(state.id) || com.houseofel.fabric.weapons.LeekV2.upright(state.id)) state.isCrouching = false;
     }
 }
