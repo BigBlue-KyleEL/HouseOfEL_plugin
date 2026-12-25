@@ -1,25 +1,11 @@
 # Leek V2 (Electric Angel's Blessing): progress
 
-## State, 2026-12-24
-**Skills 1-5 are built on both platforms**: carry (both modes, Quaver, hologram), mode switch, Note Bullets + jetpack + wall push,
-Sonic Speed, All Might Chop with Kyle's decisions 5 and 6. Branches `ducky-v2` and `ducky-v2-client`. Nothing pushed, nothing on live.
-**Not built:** skill 6's own look (Return; only "it ends the Chop" is in), 7 (Leek Pearl, Encore), DUCKY-DUET-BUILD.md, Daily Summary, bundle.
+## State, 2026-12-25
+**All seven skills are built on both platforms**, plus Kyle's decisions 1-6. Branches `ducky-v2` and `ducky-v2-client`, **pack 1.0.64 / mod 0.4.8**.
+Nothing pushed, nothing published, nothing on live. Bundle: `Live Backups/deploy-bundle/round-20261225-leek-v2` (read its README first).
+`hadal-ride` + `fabric-hadal-ride` (= live, 1.0.62 / 0.4.6) are merged in with Kyle's go.
 
-**Merged 2026-12-25 (Kyle's go):** `hadal-ride` and `fabric-hadal-ride` (= live, 1.0.62 / 0.4.6) are in. Now **pack 1.0.64 / mod 0.4.8**;
-1.0.63 / 0.4.7 are Narashi's Sunset Bubbler V2, not live yet. If the Bubbler goes live first, the leek must contain it as well.
-Everything builds, the unit tests pass. **The merged version has not run on a server or in a game yet.**
-
-**Next, in this order:**
-1. Whip-back at the end of clips (found 2026-12-25, not fixed; the scythe had it on live). `sonic_flip` ends a whole turn on (torso 384 degrees, the
-   next clip starts at 24), so the blend turns him back all the way; the arms of the hops, `sonic_stop`, `chop_stance` and `chop_swing` do it in part.
-   Fix in `client_data.body_clip`: at the very end change to the other spelling of the same turn (minus 360, or x+180 / 180-y / z+180) that lies
-   next to the following clip's first key; hop ends then equal the next hop's start exactly. `held.body` (Bedrock) builds its angles the same way:
-   check and fix there too. See `scythe_v2/body.py turns` and `scythe_build.py back`.
-2. Recheck skills 1-5 and the other weapons on the merged build. New meeting points: a friend on the Hadal chain who holds the leek
-   (`HadalClip.skill`, quiet `ducky_` clips), sneaking and head turn with Entity Model Features (`FinishedPose` covers the leek now).
-3. Skill 6, then skill 7, each looked at against its film first.
-
-The Hadal session got a scripted Bedrock client to join a private test server (its `docs/HADAL-DUET-BUILD.md`): try it for the leek.
+**Not in here:** Narashi's Sunset Bubbler V2 (`narashi-v2`, 1.0.63 / 0.4.7). Whichever of the two goes to live second must contain the first.
 
 ## How it is made
 | File | What |
@@ -28,15 +14,18 @@ The Hadal session got a scripted Bedrock client to join a private test server (i
 | `clips.py` | the film's clips as tables: body, leek, Quaver. Checked against the approved .bbmodel files |
 | `held.py` | Bedrock's held item: both forms, Quaver, hologram, body clips; `layer()` = a hit on top of the stance |
 | `client_data.py <mod folder>` | body clips and tracks for the Java client mod |
-| `fx_aura / fx_switch / fx_note / fx_sonic / fx_chop.py` | the effects; `leek_build.py` puts them in the Bedrock pack, `leek_java.py` in the Java pack |
+| `fx_aura / fx_switch / fx_note / fx_sonic / fx_chop / fx_return / fx_encore.py` | the effects; `leek_build.py` puts them in the Bedrock pack, `leek_java.py` in the Java pack |
+| `look.py <leek-v2.pickle> <png> <cols> [--cam= --fx=effect@tick] clip:tick[:f]` | draws the finished Bedrock files offline, to lay next to the film |
 | `leek_hand.py` | the plain items for Java players without the mod |
 | `chop_path.txt` (plugin resource) | the giant leek's path, written by `fx_chop.table()` from the film's solver, checked against Kyle's CSV |
 
-Plugin: `LeekPose` (which clip), `LeekFx` (effects), `LeekPlain` (without the mod), `NoteLook`, `SonicLook`, `ChopLook` + `ChopPath` + `ChopBlocks`.
+Plugin: `LeekPose` (which clip), `LeekFx` (effects), `LeekPlain` (without the mod), `NoteLook`, `SonicLook`, `ChopLook` + `ChopPath` + `ChopBlocks`,
+`ReturnLook` + `EchoPath` (where he really walked), `PearlLook`, `EncoreLook`.
 Mod: `LeekV2` (state, clips, hologram strength), `LeekArt`, `LeekDraw`. Build all packs: `python tools/weapons/port_spike_packs.py` (about 2-4 min).
 
-- Commands: `/hel weapon leek-show <player> <part>` (to-aura, to-leek, tap, solo, jet, sonic, chop, chop-early, chop-cut).
-  `duet-test all`, and by name `duet-test chop-return` (needs `/heltest spawn 3`).
+- Commands: `/hel weapon leek-show <player> <part>` (to-aura, to-leek, tap, solo, jet, sonic, chop, chop-early, chop-cut, return, pearl, encore).
+  `duet-test all`, and by name `duet-test chop-return` and `leek-looks` (need `/heltest spawn 3`).
+  Don't start the next by-name check on "done": `hadal-land` reports about 5 s later, and `hadal-bell` fails ("24 blocks to 90") if it runs into it.
 - Config `ducky.chop.leek`: `hands` (default) or `fixed`. Look only.
 
 ## The Chop
@@ -48,6 +37,16 @@ Mod: `LeekV2` (state, clips, hologram strength), `LeekArt`, `LeekDraw`. Build al
 - Return: `ReturnTo39.before` -> `AllMightChop.cancel`. The old fault (rooted after the teleport, the killing hit counted, slam at the new place) was
   reproduced first: "took 66 in the stance". A slam that has landed keeps its cooldown, an earlier one spends none.
 
+## Return, Pearl, Encore
+- **Return:** the echo runs back along his real last 80 ticks (`EchoPath`), stops at teleports; if he stood still there is one copy beside him.
+  The echo is a plain player shape in five flat colours on both platforms, not his skin. Quaver comes back at tick 30.
+- **Pearl:** the real pearl is hidden, a javelin leek with Quaver flies in its place. He sees it himself only once it is 2.2 blocks away, and the
+  lightning beside it from 6 blocks on, so nothing covers his aim. Without the mod the leek item stays in the hand while the copy flies.
+- **Encore:** 37 and 38 count up over him, 39 stands over the stage. At most 12 frozen mobs get a pause sign. If he is still firing the poses wait up to
+  10 ticks for him to let go; if he goes on firing there are none (the next shot would cut them off).
+- Numbers turn to each viewer (`LeekFx.number`), otherwise people behind him read them mirrored.
+- Both clips and the item end by themselves on death, quit, item switch, drop, world change and mode switch.
+
 ## Checked, on a private test server with a hidden real Java client (not the shared dev server)
 - All skills in his own view and for onlookers; armour, helmet, worn elytra, invisible, horse, off hand, sneaking, swimming, gliding; without the mod.
 - Sodium alone, and Iris with Complementary Reimagined: carry, switch, hologram and Chop.
@@ -56,21 +55,29 @@ Mod: `LeekV2` (state, clips, hologram strength), `LeekArt`, `LeekDraw`. Build al
 - Return in the middle of a mode switch and of Sonic Speed: nothing left (his speed fades by its own rule, 4 s after the last landing).
 - Server stop in mid-Chop. It used to end `onDisable` with an error ("Plugin must be enabled to send messages"), so everything after it was
   skipped, `kyuti.saveAll` and the Umbra save too. The old code has the same line, so live has it until this goes out. Fixed in `ClientChannel.tell`.
-- Unit tests pass in both builds. `duet-test all` + `chop-return`: 235 OK; 16 Hadal parts could not run (no Citizens there).
+- Skills 6 and 7: for onlookers, in his own view, and without the mod; a real killing hit after running, a real throw, a real 39-hit streak (held and tapped).
+- Letting go of the pearl in flight: item switch, item gone, death, Nether, mode switch: nothing left. Server stop during Return + pearl + Encore: clean.
+- Merged build: Entity Model Features + Fresh Animations + its player pack, in armour: standing, sneaking, looking aside, firing, Aura Mode, Return.
+  A friend with the leek on the Hadal chain, also playing there. The flip runs into the next hop without turning back (the whip-back fix).
+- An old leek (item model of live) turns into the new one within 1.6 s in the hand.
+- Unit tests: 151 + 12. `duet-test all` 255 OK, 0 FAIL; by name chop-return 23, leek-looks 10, all hadal-*, krakens-maw and all scythe-* 0 FAIL,
+  with someone holding the leek.
+- Tick cost of six at once: Return 2.9 ms on average (99% under 12), Pearl 2.6 (15), Encore 2.0 (6); empty server 2.5.
 - Tick cost: six Chops at once 2.2 ms on average, worst tick 31 ms (161 ms the very first time after a start); one Chop, worst tick 2 ms.
-- Geyser 2.12.2-b1333 loads the extension: 216 entities, 58 the leek's. **No Bedrock client has shown any of it.** It was drawn with `scythe_v2/view.py`.
+- Geyser 2.12.2-b1333 loads the extension: 234 entities, 76 the leek's. **No Bedrock client has shown any of it.** It was drawn with `scythe_v2/view.py`.
 
 ## Load on Bedrock (faces; the scythe V2's worst moment is 1264)
 - Chop: effects at most about 665 at once. The giant leek and Quaver (about 1490) stand in for the held ones, which are hidden.
 - Mode switch flash: 1131 for him, 1422 for onlookers, wings 99 more. Over the scythe's for a moment; confetti for onlookers is already halved.
+- Return: 536 for onlookers, 331 for him; at the place of death at most about 1050 for a moment. Pearl 1317, but the held leek and Quaver (about 1490)
+  are hidden meanwhile. Landing 193. Encore 354, plus 16 for each frozen mob.
 - Sound barrier: boom3 1023 + barrier 516 on one landing, once per run.
 
 ## Open
 - The hit on top of the stance runs under a second animation controller on Bedrock: not proven there. If it fails, only his body misses the jolt.
 - Bedrock's own camera stays where he has it; a third-person camera through Geyser would be possible (suggestion).
 - Without the mod: no hologram (as an item the game draws it solid, seen in game) and no body clips in the Chop, so his arms hang.
-- `leek-show sonic` now and then skips the brake (teleports, not steps). In real running it played 3 of 3.
-- Not tested: Return during Note Bullets, a stop in mid-skill other than the Chop, several real players at once.
-- The servers' `channel-seconds` must be 2.0 (tick 40 = the flash). Check live's config.
-- Base item is AMETHYST_SHARD; DUCKY-DUET-BUILD.md still says stick in places.
-- `Encore.stun-ticks` defaults to 39, notes say 117. A server stop during its stun may leave mobs without their mind.
+- `leek-show sonic` on a test player cuts the hops short (it counts as standing on the ground). In real running all hops, flip and brake play.
+- Not tested: any Bedrock client, several real players at once. (Return during Note Bullets can't happen: one needs Aura Mode, the other Leek Mode.)
+- `channel-seconds` must be 2.0 (tick 40 = the flash). Live has 2.0, and `stun-ticks` 117.
+- Suggestion, not built: a server stop during the Encore's stun may leave those mobs without their mind for good (`setAware(false)` is saved).
