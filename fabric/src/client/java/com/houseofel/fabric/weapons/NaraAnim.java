@@ -9,6 +9,7 @@ import com.zigythebird.playeranim.api.PlayerAnimationFactory;
 import com.zigythebird.playeranimcore.animation.AnimationData;
 import com.zigythebird.playeranimcore.animation.layered.IAnimation;
 import com.zigythebird.playeranimcore.bones.PlayerAnimBone;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.client.Minecraft;
@@ -93,6 +94,18 @@ public final class NaraAnim implements IAnimation {
         PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER, 1550, NaraAnim::new);
         PayloadTypeRegistry.clientboundPlay().register(Hello.TYPE, Hello.CODEC);
         ClientPlayNetworking.registerGlobalReceiver(Hello.TYPE, (p, ctx) -> { });
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (!server || mc.level == null || mc.isPaused()) return;
+            for (var player : mc.level.players()) {
+                NaraAnim n = of(player);
+                if (n != null && n.clip != null && n.clip.aimed && n.isActive()) n.face();
+            }
+        });
+    }
+
+    /** The game lets a body trail up to 50 degrees behind the eyes; while she aims, her staff has to point where her bubbles go. */
+    private void face() {
+        if (!avatar.isPassenger()) avatar.yBodyRot += Mth.wrapDegrees(avatar.getYRot() - avatar.yBodyRot) * 0.5f;
     }
 
     static void clear() {
