@@ -184,6 +184,10 @@ public final class TestPlayers extends JavaPlugin implements Listener {
                         if (mine(p)) ((CraftPlayer) p).getHandle().setLastClientInput(new Input(on, false, false, false, false, false, false));
                     }
                 }
+                case "sneak" -> {   // one of them crouches: /heltest sneak <player> <on|off>
+                    Player p = Bukkit.getPlayerExact(args[1]);
+                    if (p != null) p.setSneaking(args[2].equals("on"));
+                }
                 case "hook" -> {   // Reaper's Hook for someone without the Bedrock button (a Java client that films it)
                     var weapons = Bukkit.getPluginManager().getPlugin("HEL-Weapons");
                     var f = weapons.getClass().getDeclaredField("reapersHook");
@@ -198,7 +202,7 @@ public final class TestPlayers extends JavaPlugin implements Listener {
                     asked = sender;
                     SENT.clear();
                 }
-                default -> sender.sendMessage("/heltest spawn <n> | remove | walk <on|off> | hook <player> | ticks <n>");
+                default -> sender.sendMessage("/heltest spawn <n> | remove | walk <on|off> | hook <player> | sneak <player> <on|off> | ticks <n>");
             }
         } catch (Exception e) {
             getLogger().log(java.util.logging.Level.SEVERE, "failed", e);
