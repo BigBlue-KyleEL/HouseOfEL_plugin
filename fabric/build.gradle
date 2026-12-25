@@ -27,7 +27,9 @@ base {
 // 0.4.3: miriyoku's scythe V2: whole-body clips for ready, run, attacks and all six skills (ScytheV2)
 // 0.4.5: all of the Hadal Knell's moves are whole-body clips, and the mod carries the anchor by his own steps (HadalAnim)
 // 0.4.6: the anchor boat ridden anew: he lands, rests, sails and backs, turned the way the anchor points
-version = "0.4.6"
+// 0.5.0: the base movement for every player (standing, walking, running, jumping, sneaking, swimming, ladders, riding, rowing,
+//        eating, the bow) and knees for all weapon clips; needs Bendable Cuboids 2.1.0+26.3; /hoel movement off = as in 0.4.6
+version = "0.5.0"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }

@@ -25,9 +25,14 @@
         {
             "config": "houseofel.mixins.json",
             "environment": "client"
+        },
+        {
+            "config": "houseofel.knees.mixins.json",
+            "environment": "client"
         }
     ],
     "recommends": {
-        "bettercombat": ">=3.2.2"
+        "bettercombat": ">=3.2.2",
+        "bendable_cuboids": ">=2.1.0"
     }
 }

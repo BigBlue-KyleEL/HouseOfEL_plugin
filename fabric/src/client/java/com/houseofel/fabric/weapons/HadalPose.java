@@ -21,6 +21,8 @@ final class HadalPose {
     float yaw, tilt, look = 1;
     /** 1 = the legs are the clip's, 0 = the game's. */
     float legs = 1;
+    /** How far the clip's knees are bent, degrees (0 = the leg is straight, back is negative like in the leg file). */
+    float rightBend, leftBend;
 
     HadalPose set(HadalPose o) {
         body.set(o.body);
@@ -41,6 +43,8 @@ final class HadalPose {
         tilt = o.tilt;
         look = o.look;
         legs = o.legs;
+        rightBend = o.rightBend;
+        leftBend = o.leftBend;
         return this;
     }
 
@@ -81,5 +85,7 @@ final class HadalPose {
         hip.lerp(to.hip, k);
         rightHip.lerp(to.rightHip, k);
         leftHip.lerp(to.leftHip, k);
+        rightBend += (to.rightBend - rightBend) * k;
+        leftBend += (to.leftBend - leftBend) * k;
     }
 }

@@ -1,5 +1,7 @@
 package com.houseofel.fabric.weapons;
 
+import com.houseofel.fabric.base.BaseLayer;
+import com.houseofel.fabric.base.BaseMovement;
 import com.zigythebird.playeranim.animation.PlayerAnimResources;
 import com.zigythebird.playeranim.animation.PlayerAnimationController;
 import com.zigythebird.playeranim.animation.PlayerRawAnimationBuilder;
@@ -147,6 +149,11 @@ public final class WeaponClient {
     private static final Identifier LAYER = Identifier.fromNamespaceAndPath("houseofel", "weapon");
     private static final Set<String> LOOPS = Set.of("idle_ready", "idle_relaxed", "staff_idle", "staff_point", "v2_ready", "v2_ready_up", "v2_run");
     private static final int FADE_TICKS = 3;     // Bedrock's runtime blend is 0.15 s
+    /** On the base movement (Kyle's part 3): between standing, walking, running and drawing; from a hit back; the weapon put away. */
+    private static final int SOFT_TICKS = 5, BACK_TICKS = 4, OFF_TICKS = 4;
+    /** The server ends her run the moment she leaves the ground: through a sprint jump it goes on this long. Player -> ticks so far. */
+    private static final int LEAP_TICKS = 16, LANDED_TICKS = 6;
+    private static final Map<Integer, int[]> LEAPS = new HashMap<>();
     private static final Map<Integer, String> CURRENT = new HashMap<>();
 
     /**
@@ -175,8 +182,9 @@ public final class WeaponClient {
     }
 
     public static void init() {
+        BaseMovement.init();
         PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER, 1500, avatar -> {
-            PlayerAnimationController c = new PlayerAnimationController(avatar, (controller, state, setter) -> PlayState.STOP);
+            ClipController c = new ClipController(avatar, (controller, state, setter) -> PlayState.STOP);
             AdjustmentModifier grip = new AdjustmentModifier(name -> betterCombat && !hadalOn(avatar.getId()) && !ScytheV2.clip(CURRENT.get(avatar.getId())) && name.equals("right_item")
                     ? Grip.modifier() : Optional.empty());
             grip.fadeIn = false;                             // BC slashes have a 9-tick beginTick: keep the grip fixed
@@ -206,6 +214,7 @@ public final class WeaponClient {
             for (Integer id : HADAL_LEFT.isEmpty() ? java.util.List.<Integer>of() : java.util.List.copyOf(HADAL_LEFT.keySet())) {
                 if (HADAL_LEFT.merge(id, -1, Integer::sum) <= 0) play(id, "off");
             }
+            leaps(mc);
         });
         ChopCamera.init();
         HadalInput.init();
@@ -217,6 +226,7 @@ public final class WeaponClient {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             CURRENT.clear();
             HADAL_LEFT.clear();
+            LEAPS.clear();
             hadalServer = false;
             SPIKE_SIDE.clear();
             ScytheV2.clear();
@@ -229,6 +239,7 @@ public final class WeaponClient {
                 ClientCommands.literal("hoel").then(ClientCommands.literal("style")
                                 .then(ClientCommands.literal("house").executes(s -> style(s.getSource(), false)))
                                 .then(ClientCommands.literal("bettercombat").executes(s -> style(s.getSource(), true))))
+                        .then(BaseMovement.command())
                         .then(Grip.command())));
         EclipseTransform.init();
         UmbraHud.init();
@@ -312,7 +323,26 @@ public final class WeaponClient {
         return 2;
     }
 
+    /** A sprint jump keeps the run going: only when she stays up, stops sprinting or stands on the ground without a new word is it over. */
+    private static void leaps(Minecraft mc) {
+        if (LEAPS.isEmpty()) return;
+        for (Integer id : java.util.List.copyOf(LEAPS.keySet())) {
+            int[] n = LEAPS.get(id);                         // {in the air, back on the ground}
+            Entity e = mc.level == null ? null : mc.level.getEntity(id);
+            BaseLayer base = e instanceof Avatar a ? BaseLayer.on(a) : null;
+            boolean air = base != null && base.mover().flying();
+            n[air ? 0 : 1]++;
+            if (base != null && e.isSprinting() && n[0] < LEAP_TICKS && n[1] < LANDED_TICKS) continue;
+            LEAPS.remove(id);
+            play(id, "v2_ready_up", true);
+        }
+    }
+
     private static void play(int entityId, String clip) {
+        play(entityId, clip, false);
+    }
+
+    private static void play(int entityId, String clip, boolean leapt) {
         if (clip.startsWith(HADAL)) {
             hadalServer = true;
             if (clip.equals("hadal_ready")) return;
@@ -336,10 +366,17 @@ public final class WeaponClient {
         if (!(PlayerAnimationAccess.getPlayerAnimationLayer(avatar, LAYER) instanceof PlayerAnimationController c)) return;
         String was = CURRENT.get(entityId);
         boolean running = was != null && c.isActive();
+        ClipController own = c instanceof ClipController k && BaseLayer.on(avatar) != null ? k : null;
+        if (own != null && !leapt && running && clip.equals("v2_ready_up") && "v2_run".equals(was) && avatar.isSprinting()) {
+            LEAPS.putIfAbsent(entityId, new int[2]);
+            return;
+        }
+        LEAPS.remove(entityId);
         if (clip.equals("off")) {
             CURRENT.remove(entityId);
             ScytheV2.started(entityId, false);
-            if (running) c.stop();                           // the weapon has left the hand: no blend needed
+            if (running && own != null) own.fadeOut(OFF_TICKS);
+            else if (running) c.stop();                      // the weapon has left the hand: no blend needed
             return;
         }
         if (clip.startsWith(HADAL)) {
@@ -361,7 +398,8 @@ public final class WeaponClient {
         // a forehand (the swing before it may still be on its way back) and between the staff's two holds.
         boolean chained = running && !ScytheV2.clip(house) && !ScytheV2.clip(was) && !house.startsWith("staff_") && !house.startsWith("swing_right") && !house.equals("idle_ready")
                 && !(was != null && (was.startsWith("staff_") || was.startsWith(HADAL)));
-        boolean ok = chained ? c.triggerAnimation(id)
+        int soft = !ScytheV2.clip(house) || !LOOPS.contains(house) ? FADE_TICKS : was == null || LOOPS.contains(was) ? SOFT_TICKS : BACK_TICKS;
+        boolean ok = chained ? c.triggerAnimation(id) : own != null ? own.fadeTo(id, soft)
                 : c.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(FADE_TICKS, EasingType.EASE_IN_OUT_SINE), id, true);
         if (ok) {
             CURRENT.put(entityId, house);
@@ -372,6 +410,7 @@ public final class WeaponClient {
     /** BC has a held pose and slashes only: draw -> pose, swing -> that slash then pose, sheathe -> back to vanilla. */
     private static void playBetterCombat(int entityId, String clip, PlayerAnimationController c, String was, boolean running) {
         AbstractFadeModifier fade = AbstractFadeModifier.standardFadeIn(FADE_TICKS, EasingType.EASE_IN_OUT_SINE);
+        if (c instanceof ClipController own) own.others(BC_POSE, FADE_TICKS);
         switch (clip) {
             case "unsheathe", "idle_ready" -> {
                 if (running && "pose".equals(was)) return;   // already posed, or a slash that ends in the pose
