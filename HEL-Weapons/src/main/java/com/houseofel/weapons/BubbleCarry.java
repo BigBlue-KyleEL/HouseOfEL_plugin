@@ -367,12 +367,24 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         if (clear(m, feet.clone().add(new Vector(q[0], h.headroom, q[1])), w, tall)) return;
         for (Vector p : c.way) {
             Vector stop = stop(m, p, w, tall);
-            if (stop == null || !clear(m, stop, w, tall)) continue;
+            if (stop == null) continue;
+            if (!clear(m, stop, w, tall)) stop = lineUp(m, stop, w, tall);
+            if (stop == null) continue;
             h.crumb = stop;
             return;
         }
         if (ticks / 3 % 3 == 0) h.aside = aside(m, c, w, tall);
         h.crumb = h.aside;
+    }
+
+    /** A doorway as narrow as the animal, and it stands a little beside it: first in line with it, then through. null = not that either. */
+    private static Vector lineUp(LivingEntity m, Vector stop, double w, double tall) {
+        Vector from = m.getLocation().toVector();
+        if (from.distanceSquared(stop) > 16) return null;
+        for (Vector corner : new Vector[]{new Vector(stop.getX(), stop.getY(), from.getZ()), new Vector(from.getX(), stop.getY(), stop.getZ())}) {
+            if (clear(from, m, corner, w, tall) && clear(corner, m, stop, w, tall)) return corner;
+        }
+        return null;
     }
 
     /** Pressed against a trunk or a corner, no point of her way in a straight line: a step to the side from where there is one. */
@@ -403,7 +415,7 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         return null;
     }
 
-    /** It can fly there in a straight line, its whole body. */
+    /** It can fly there in a straight line, its whole body. As strict as the game itself: 2 cm of door frame are enough to hold it. */
     private static boolean clear(LivingEntity m, Vector to, double w, double tall) {
         return clear(m.getLocation().toVector(), m, to, w, tall);
     }
@@ -412,7 +424,7 @@ public final class BubbleCarry implements Listener, BubbleStream.Hooks {
         Vector way = to.clone().subtract(from);
         int n = (int) Math.ceil(way.length() / 0.4);
         for (int i = 1; i <= n; i++) {
-            if (!fits(m, from.clone().add(way.clone().multiply(i / (double) n)), w - 0.03, tall - 0.03)) return false;
+            if (!fits(m, from.clone().add(way.clone().multiply(i / (double) n)), w - 1e-4, tall - 1e-4)) return false;
         }
         return true;
     }

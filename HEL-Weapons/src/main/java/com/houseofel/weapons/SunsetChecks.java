@@ -478,7 +478,7 @@ final class SunsetChecks {
 
     private void rooms(NarashiTest.Ctx ctx) {
         Location a = spot(ctx, 0), b = spot(ctx, 1), c = spot(ctx, 2), d = spot(ctx, 3), e = spot(ctx, 4);
-        for (int x = -2; x <= 9; x++) for (int z = -2; z <= 3; z++) {      // awake although nobody stands there
+        for (int x = -2; x <= 19; x++) for (int z = -2; z <= 3; z++) {     // awake although nobody stands there
             ctx.at.getWorld().addPluginChunkTicket((ctx.at.getBlockX() >> 4) + x, (ctx.at.getBlockZ() >> 4) + z, k.plugin);
         }
         List<Block> stone = new ArrayList<>();
@@ -500,13 +500,26 @@ final class SunsetChecks {
         List<Block> house = shell(e, -4, -1, -4, 4, 3, 4);
         house.removeAll(box(e, 0, 0, 4, 0, 1, 4));
         stone.addAll(house);
+        // the same house again: whether they get through hangs on where in the doorway she walks and where her steps fall
+        double[][] doors = {{0.2, 0.25, 0.2}, {-0.2, 0.5, 0.28}, {0.12, 0.75, 0.13}, {-0.07, 0.9, 0.2}, {0.2, 0.6, 0.28}};
+        for (int i = 0; i < doors.length; i++) {
+            Location f = spot(ctx, 5 + i);
+            stone.addAll(box(f, -9, -1, -5, 9, -1, 24));
+            List<Block> next = shell(f, -4, -1, -4, 4, 3, 4);
+            next.removeAll(box(f, 0, 0, 4, 0, 1, 4));
+            stone.addAll(next);
+            double pace = doors[i][2];
+            boolean back = i == 4;
+            room(ctx, "door " + (i + 1) + (back ? ", out and in again" : ""), f.clone().add(doors[i][0], 0, doors[i][1]), 1.5,
+                    t -> t > 60 && t < 120 ? pace : back && t > 180 && t < 240 ? -pace : 0, back ? 380 : 300);
+        }
         set(stone, Material.STONE);
         room(ctx, "low ceiling", a, 1.0, t -> 0, 260);
         room(ctx, "closet", b, 0.6, t -> 0, 260);
         room(ctx, "corridor", c.clone().add(-0.5, 0, 0), 0.4, t -> t > 40 && t < 140 ? 0.2 : 0, 260);
         room(ctx, "between trees", d.clone().add(1, 0, 0), 0.6, t -> t > 40 && t < 140 ? 0.2 : 0, 260);
         room(ctx, "out through a door", e.clone().add(0.2, 0, 0), 1.5, t -> t > 60 && t < 140 ? 0.2 : 0, 300);
-        ctx.later(320, () -> {
+        ctx.later(400, () -> {
             set(stone, Material.AIR);
             ctx.ok("over");
         });
