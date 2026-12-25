@@ -1,6 +1,9 @@
 package com.houseofel.fabric.weapons;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.houseofel.fabric.base.BaseLayer;
+import com.houseofel.fabric.base.BaseTables;
+import com.houseofel.fabric.base.BaseTables.Gait;
 import com.zigythebird.playeranim.animation.PlayerAnimationController;
 import com.zigythebird.playeranim.api.PlayerAnimationAccess;
 import com.zigythebird.playeranim.api.PlayerAnimationFactory;
@@ -77,6 +80,8 @@ public final class LeekV2 {
     private static final Identifier AURA = Identifier.fromNamespaceAndPath("hel_weapons", "ducky_aura_v2");
     /** Ticks: blending one clip into the next, standing still before he starts to play about, holding a finished skill. */
     private static final int FADE = 4, BORED = 200, HOLD = 20, AIRBORNE = 240;
+    /** On the base movement he keeps running through a sprint jump, this many ticks in the air at most (as the scythe does). */
+    private static final int LEAP = 16;
     /** Speeds (blocks a second) the walk and the run were made for. */
     private static final float WALK = 4.317f, RUN = 5.612f;
     private static final Vector3f NECK = new Vector3f(0, 24, 0);
@@ -108,7 +113,7 @@ public final class LeekV2 {
     static void init() {
         LeekArt.load();
         PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER, 1501, avatar -> {
-            PlayerAnimationController c = new PlayerAnimationController(avatar, (controller, state, setter) -> PlayState.STOP);
+            PlayerAnimationController c = new ClipController(avatar, (controller, state, setter) -> PlayState.STOP);
             c.addModifierLast(new SpeedModifier(1));
             return c;
         });
@@ -190,6 +195,18 @@ public final class LeekV2 {
         h.speed = 1;
     }
 
+    /** The stride a walking or running clip goes by while the base movement has his legs, else null. */
+    private static Gait gait(LeekArt.Clip c) {
+        return c == null ? null : BaseTables.gait("leek", "ducky_" + c.name());
+    }
+
+    /** The clip's tick now: on the base movement walking and running are where his own legs are. */
+    private static float time(int entityId, Holder h, float partial) {
+        Gait g = gait(h.clip);
+        BaseLayer b = g == null ? null : BaseLayer.on(entityId);
+        return b == null ? h.time + partial * h.speed : (float) Math.min(g.tick(b.mover().clock(partial)), g.ticks() - .001);
+    }
+
     private static void tick(Minecraft mc) {
         if (mc.level == null || mc.isPaused()) return;
         ticks++;
@@ -210,13 +227,14 @@ public final class LeekV2 {
         h.seen = ticks;
         h.aura = form == 2;
         h.time += h.speed;
+        BaseLayer base = BaseLayer.on(p);
         if (h.fade > 0 && --h.fade <= 0) h.was = null;
         double dx = p.getX() - p.xo, dz = p.getZ() - p.zo, yaw = Math.toRadians(p.yBodyRot);
         h.pace += (Math.min(1.2, Math.sqrt(dx * dx + dz * dz)) - h.pace) * .4;
         boolean ahead = -Math.sin(yaw) * dx + Math.cos(yaw) * dz > .5 * Math.sqrt(dx * dx + dz * dz), moving = h.pace > .03;
         h.still = moving || !p.onGround() ? 0 : h.still + 1;
         h.air = p.onGround() ? 0 : h.air + 1;
-        boolean loose = p.isPassenger() || p.isCrouching() || h.air > 3 || p.onClimbable() || p.isInWater();   // his legs are the game's
+        boolean loose = p.isPassenger() || p.isCrouching() || h.air > (base != null && p.isSprinting() && h.skill == null && h.clip != null && h.clip.name().endsWith("_run") ? LEAP : 3) || p.onClimbable() || p.isInWater();   // his legs are the game's
         boolean away = p.isVisuallySwimming() || p.isFallFlying() || p.isAutoSpinAttack() || p.isSleeping()
                 || p.isUsingItem() && p.getUsedItemHand() == InteractionHand.OFF_HAND;                           // all of him is
         if (h.skill != null && !h.clip.loop() && h.time >= h.clip.length() && (++h.held > (h.skill.equals("pearl_throw") ? AIRBORNE : HOLD) || !holds(h.skill))) h.skill = null;
@@ -224,7 +242,10 @@ public final class LeekV2 {
             String name = (h.aura ? "aura_" : "leek_") + (loose || away || moving && !ahead ? "ready" : moving ? p.isSprinting() ? "run" : "walk" : h.still > BORED ? "idle" : "ready");
             LeekArt.Clip c = LeekArt.outside(name);
             if (h.clip != c) start(h, c, 0);
-            h.speed = name.endsWith("_walk") ? pace(h, WALK) : name.endsWith("_run") ? pace(h, RUN) : 1;
+            if (base != null && gait(c) != null) {
+                h.speed = 1;
+                h.time = time(p.getId(), h, 0);
+            } else h.speed = name.endsWith("_walk") ? pace(h, WALK) : name.endsWith("_run") ? pace(h, RUN) : 1;
         }
         // in a skill his body faces where he looks, as the game does it when somebody hits: that is where the effects are, too
         else if (!away) p.yBodyRot += net.minecraft.util.Mth.wrapDegrees(p.getYHeadRot() - p.yBodyRot) * .45f;
@@ -257,15 +278,25 @@ public final class LeekV2 {
         if (same && h.speed == h.bodySpeed) return;
         if (level == null || !(level.getEntity(entityId) instanceof Avatar avatar)) return;
         if (!(PlayerAnimationAccess.getPlayerAnimationLayer(avatar, LAYER) instanceof PlayerAnimationController c)) return;
+        if (h.speed == 1) {                                  // a new one: the old may be in the middle of a tick
+            c.removeModifierIf(m -> m instanceof SpeedModifier);
+            c.addModifierLast(new SpeedModifier(1));
+        }
         for (var m : c.getModifiers()) if (m instanceof SpeedModifier pacer) pacer.speed = h.speed;
         h.bodySpeed = h.speed;
         if (same) return;
         h.body = clip == null ? "" : clip;
+        ClipController own = c instanceof ClipController k && BaseLayer.on(avatar) != null ? k : null;
         if (clip == null) {
-            c.stop();
+            if (own != null) own.fadeOut(FADE);
+            else c.stop();
             return;
         }
         Identifier id = Identifier.fromNamespaceAndPath("houseofel", "ducky_" + clip);
+        if (own != null) {
+            own.fadeTo(id, FADE, at);
+            return;
+        }
         c.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(FADE, EasingType.EASE_IN_OUT_SINE), id, true);
         if (at >= 1) c.triggerAnimation(id, at);              // the fade starts it at 0: go on from where he is
     }
@@ -345,7 +376,7 @@ public final class LeekV2 {
         Holder h = HOLDERS.get(state.id);
         int form = form(stack);
         if (form == 0 || arm != HumanoidArm.RIGHT || state.mainArm != HumanoidArm.RIGHT || h == null || h.clip == null || state.isBaby) return false;
-        float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), time = h.time + partial * h.speed;
+        float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), time = time(state.id, h, partial);
         float w = h.was == null ? 1 : Math.clamp(1 - (h.fade - partial) / FADE, 0, 1);
         boolean aura = aura(h, time, form);
         LeekArt.Model shape = LeekArt.MODELS.get("aura");
@@ -562,7 +593,7 @@ public final class LeekV2 {
         if (form == 0 || hand != InteractionHand.MAIN_HAND || h == null || h.clip == null || Minecraft.getInstance().player.getMainArm() != HumanoidArm.RIGHT) return false;
         LeekArt.Clip c = LeekArt.own(own(h.clip.name()));
         if (c == null) return false;
-        float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), time = h.time + partial * h.speed;
+        float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), time = time(entityId, h, partial);
         if (giant(h, time)) return true;                      // up there, and Quaver with it
         float w = h.was == null ? 1 : Math.clamp(1 - (h.fade - partial) / FADE, 0, 1);
         boolean aura = aura(h, time, form);

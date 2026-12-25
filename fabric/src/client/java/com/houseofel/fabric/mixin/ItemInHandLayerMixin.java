@@ -79,6 +79,9 @@ public abstract class ItemInHandLayerMixin {
             target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"))
     private void houseofel$place(ArmedEntityRenderState state, ItemStackRenderState item, ItemStack stack, HumanoidArm arm,
                               PoseStack poseStack, SubmitNodeCollector collector, int light, CallbackInfo ci) {
+        if (state instanceof AvatarRenderState b && com.houseofel.fabric.base.BaseLayer.bow(b, arm) instanceof Matrix4f bow) {
+            poseStack.mulPose(bow);
+        }
         if (houseofel$model != null && arm == HumanoidArm.RIGHT && state instanceof AvatarRenderState a
                 && ((RenderLayer<?, ?>) (Object) this).getParentModel() instanceof PlayerModel pm) {
             if (com.houseofel.fabric.weapons.NaraAnim.places(a)) com.houseofel.fabric.weapons.NaraAnim.placeStaff(a, item, poseStack.last(), houseofel$model, pm.rightArm);

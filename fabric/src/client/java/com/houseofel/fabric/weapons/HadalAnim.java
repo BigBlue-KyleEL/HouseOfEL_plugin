@@ -1,5 +1,8 @@
 package com.houseofel.fabric.weapons;
 
+import com.houseofel.fabric.base.BaseLayer;
+import com.houseofel.fabric.base.BaseTables;
+import com.houseofel.fabric.base.BaseTables.Gait;
 import com.houseofel.fabric.weapons.HadalClips.Clip;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.zigythebird.playeranim.api.PlayerAnimationAccess;
@@ -51,6 +54,11 @@ public final class HadalAnim implements IAnimation {
     private static final java.util.Map<String, Integer> LINGER = java.util.Map.of("swing", 10, "tear_loose", 12);
 
     private static boolean server;
+
+    /** The base movement under this clip (0.5.0), null while that is switched off: then everything is as in 0.4.6. */
+    private BaseLayer base;
+    /** What a walking clip takes off our hips' height. */
+    private float sink;
 
     private final Avatar avatar;
     private Clip clip;
@@ -177,6 +185,17 @@ public final class HadalAnim implements IAnimation {
         carry = null;
     }
 
+    /** He has the anchor or its chain in his hand, or drags a mate: his steps are the heavy ones. */
+    public static boolean carries(Avatar a) {
+        if (!(PlayerAnimationAccess.getPlayerAnimationLayer(a, LAYER) instanceof HadalAnim h)) return false;
+        Identifier m = h.held();
+        return ANCHOR.equals(m) || CHAIN.equals(m) || server && h.clip != null && gait(h.clip) != null;
+    }
+
+    private static Gait gait(Clip c) {
+        return BaseTables.gait("hadal", c.name);
+    }
+
     private Identifier held() {
         return avatar.getMainArm() == HumanoidArm.RIGHT ? avatar.getMainHandItem().get(DataComponents.ITEM_MODEL) : null;
     }
@@ -203,6 +222,9 @@ public final class HadalAnim implements IAnimation {
             dt = 1;
         }
         last = t;
+        base = BaseLayer.on(avatar);
+        float sank = sink;
+        sink = 0;
         float speed = avatar.walkAnimation.speed(data.getPartialTick());
         moving = speed > 0.12f || avatar.isPassenger() && clip == null;
         if (clip != null && clip.plays != HadalClips.LOOP && t - since >= clip.ticks && THEN.containsKey(clip.name)) {
@@ -227,10 +249,12 @@ public final class HadalAnim implements IAnimation {
         else move(t, dt, data.getPartialTick());
         if (rest && own != restCarried) change(5);
         restCarried = rest && own;
+        dragged = Math.clamp(dragged + (own ? dt : -dt) / 4, 0, 1);
         // the legs
         int policy = own ? HadalClips.GAIT : clip.legs;
         boolean bent = avatar.isCrouching() || avatar.isPassenger() || avatar.isInWater();
-        float want = switch (policy) {
+        float want = switch (base != null && policy == HadalClips.GAIT ? -1 : policy) {
+            case -1 -> bent || !own && gait(clip) != null ? 0 : own ? (float) base.mover().stand(base.partial()) : 1;   // our legs walk, the clip's stand
             case HadalClips.ALWAYS -> 1;
             case HadalClips.STILL -> moving || bent ? 0 : 1;
             case HadalClips.GAIT -> bent ? 0 : 1;
@@ -238,6 +262,7 @@ public final class HadalAnim implements IAnimation {
         };
         legs = shown ? legs + Math.clamp(want - legs, -dt / 3, dt / 3) : want;
         aim.legs = legs;
+        sink = shown ? sank + Math.clamp(sink - sank, -dt, dt) : sink;
         if (policy == HadalClips.STILL) aim.yaw *= legs;
         // out of what was shown before
         float k = fade <= 0 ? 1 : Math.clamp((t - fadeSince) / fade, 0, 1);
@@ -259,7 +284,9 @@ public final class HadalAnim implements IAnimation {
     /** The clip from the server. */
     private void move(float t, float dt, float partial) {
         float x = t - since;
-        clip.at(x, aim);
+        Gait g = base == null ? null : gait(clip);
+        clip.at(g == null ? x : ClipController.clipTick(g, base), aim);
+        if (g != null) sink = (float) g.sink();
         float body = Mth.rotLerp(partial, avatar.yBodyRotO, avatar.yBodyRot), gain = clip.gain(x), own = clip.own(x), to = 0;
         float k = Math.min(1, dt * 0.35f);
         shownWay += Mth.wrapDegrees(way - shownWay) * k;
@@ -300,16 +327,16 @@ public final class HadalAnim implements IAnimation {
             HadalClips.get("idle").at(t - movedAt - SETTLE, tmp);
             aim.toward(tmp, lean * lean * (3 - 2 * lean));
         }
-        float gait = Math.clamp(speed / 0.4f, 0, 1);
+        float gait = base != null ? (float) base.mover().walk(base.partial()) : Math.clamp(speed / 0.4f, 0, 1);
         if (avatar.isPassenger()) gait = 0;
         // vanilla swings the legs with cos(position * 0.6662); the clips begin with the right foot ahead, half a stride on
         double stride = (avatar.walkAnimation.position(partial) * 0.6662 - Math.PI) / (2 * Math.PI);
         if (gait > 0) {
-            step.at((float) Mth.positiveModulo(stride * 12, step.ticks), tmp);
-            running = Math.clamp(running + (avatar.isSprinting() ? dt : -dt) / 5, 0, 1);
+            step.at(base != null ? ClipController.clipTick(gait(step), base) : (float) Mth.positiveModulo(stride * 12, step.ticks), tmp);
+            running = base != null ? (float) base.mover().sprint(base.partial()) : Math.clamp(running + (avatar.isSprinting() ? dt : -dt) / 5, 0, 1);
             if (running > 0 && anchor) {
                 Clip run = HadalClips.get("run");
-                run.at((float) Mth.positiveModulo(stride * 10, run.ticks), tmp2);
+                run.at(base != null ? ClipController.clipTick(gait(run), base) : (float) Mth.positiveModulo(stride * 10, run.ticks), tmp2);
                 tmp.toward(tmp2, running);
             }
             aim.toward(tmp, gait);
@@ -329,6 +356,7 @@ public final class HadalAnim implements IAnimation {
     private final Vector3f v = new Vector3f(), hip = new Vector3f(), e = new Vector3f();
 
     @Override
+    @SuppressWarnings("removal")
     public void get3DTransform(PlayerAnimBone bone) {
         switch (bone.name) {
             case "torso", "head", "right_arm", "left_arm", "right_leg", "left_leg" -> {
@@ -340,27 +368,35 @@ public final class HadalAnim implements IAnimation {
         HadalPose p = now;
         all.identity().rotateY((float) Math.toRadians(-p.yaw)).rotateX((float) Math.toRadians(-p.tilt));
         hip.set(p.hip).sub(HadalPose.HIP).mul(p.legs).add(HadalPose.HIP);
+        if (base != null) seat(p);
         bodyNow.set(all).mul(p.body);
         switch (bone.name) {
             case "torso" -> put(bone, bodyNow, onBody(HadalPose.NECK), HadalPose.NECK);
             case "head" -> {
                 // the clip turns the head with the body, where he looks comes on top
                 was.rotationZYX(bone.rotation.z, bone.rotation.y, bone.rotation.x);
+                if (base != null) flip(was.setFromNormalized(matrix(base.look())));      // only that, not our own head's sway
                 if (p.look < 1) was.slerp(new Quaternionf(), 1 - p.look);
-                q.set(bodyNow).mul(p.head);
+                q.set(base != null ? turned : bodyNow);
+                if (base != null) q.mul(p.body);             // a sneaking back does not tip the head
+                q.mul(p.head);
                 flip(q).mul(was);
                 flip(q);
                 put(bone, q, onBody(HadalPose.NECK), HadalPose.NECK);
             }
-            case "right_arm" -> put(bone, q.set(bodyNow).mul(p.rightArm), onBody(HadalPose.RIGHT_ARM), HadalPose.RIGHT_ARM);
+            case "right_arm" -> put(bone, upright(p, q.set(bodyNow).mul(p.rightArm)), onBody(HadalPose.RIGHT_ARM), HadalPose.RIGHT_ARM);
             case "left_arm" -> put(bone, q.set(bodyNow).mul(p.leftArm), onBody(HadalPose.LEFT_ARM), HadalPose.LEFT_ARM);
             default -> {
                 if (p.legs <= 0) return;
+                if (base != null) all.set(turned);
                 boolean right = bone.name.equals("right_leg");
                 Vector3f rest = right ? HadalPose.RIGHT_LEG : HadalPose.LEFT_LEG;
                 q.set(all).mul(right ? p.rightLeg : p.leftLeg);
                 v.set(right ? p.rightHip : p.leftHip);
                 whole(v);
+                if (base != null) v.add(0, (float) base.lift(), (float) base.away());
+                float knee = right ? p.rightBend : p.leftBend;
+                bone.bend += ((float) Math.toRadians(-knee) - bone.bend) * p.legs;
                 if (p.legs < 1) {
                     was.rotationZYX(bone.rotation.z, bone.rotation.y, bone.rotation.x);
                     flip(was).slerp(q, p.legs);
@@ -378,8 +414,35 @@ public final class HadalAnim implements IAnimation {
     private Vector3f onBody(Vector3f joint) {
         v.set(joint).sub(HadalPose.HIP);
         now.body.transform(v);
+        if (base != null) return all.transform(v).add(waist);
         v.add(hip);
         return whole(v);
+    }
+
+    private final Vector3f waist = new Vector3f();
+    private final Quaternionf turned = new Quaternionf();
+    /** How much of the sneak's bend the arm with the anchor takes back (the rest makes up for the lower shoulder). */
+    private static final float DOWN = 0.7f;
+    /** 1 = he only carries it, 0 = a move. */
+    private float dragged;
+
+    /** On the base movement: the clip's body sits on our hips as far as our legs carry it, and bends over with our sneak. */
+    private void seat(HadalPose p) {
+        double[] h = sink > 0 || p.legs < 1 ? base.waist() : base.hips();
+        waist.set(p.hip);
+        whole(waist).add(0, (float) base.lift(), (float) base.away());
+        waist.lerp(e.set((float) h[0], (float) h[1] - sink, (float) h[2]), 1 - p.legs);
+        turned.set(all);
+        all.premul(was.rotationX((float) Math.toRadians(-base.lean() * (1 - p.legs))));
+    }
+
+    /** A sneaking back would swing the carried anchor up into the air behind him: his arm lets it down to the ground again. */
+    private Quaternionf upright(HadalPose p, Quaternionf arm) {
+        return base == null || dragged <= 0 ? arm : arm.premul(was.rotationX((float) Math.toRadians(base.lean() * (1 - p.legs) * dragged * DOWN)));
+    }
+
+    private static Matrix3f matrix(double[] m) {
+        return new Matrix3f((float) m[0], (float) m[3], (float) m[6], (float) m[1], (float) m[4], (float) m[7], (float) m[2], (float) m[5], (float) m[8]);
     }
 
     private Vector3f whole(Vector3f at) {
@@ -395,6 +458,7 @@ public final class HadalAnim implements IAnimation {
     }
 
     private void put(PlayerAnimBone bone, Quaternionf turn, Vector3f at, Vector3f rest) {
+        if (!bone.name.endsWith("_leg")) bone.bend = 0;
         e.set(at).sub(rest);
         bone.position.set(-e.x, e.y, e.z);
         flip(was.set(turn)).normalize().getEulerAnglesZYX(e);

@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "package": "com.houseofel.fabric.mixin.knees",
+  "plugin": "com.houseofel.fabric.mixin.knees.KneesPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["KneesMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

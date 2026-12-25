@@ -1,5 +1,7 @@
 package com.houseofel.fabric.weapons;
 
+import com.houseofel.fabric.base.BaseMovement;
+import com.houseofel.fabric.base.BaseTables;
 import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -29,6 +31,8 @@ final class HadalClips {
         int ticks, plays, turn, legs, free;
         boolean held;
         HadalPose[] poses;
+        /** The same with Kyle's knees (0.5.0, weapon-legs.json): only the legs differ. Null: this clip has none. */
+        HadalPose[] knees;
         /** Per tick: how much of the way to the given direction, and the clip's own turn (degrees to the right). */
         float[] gain, own;
 
@@ -36,7 +40,8 @@ final class HadalClips {
         void at(float t, HadalPose out) {
             float x = clamp(t);
             int i = Math.min((int) x, ticks - 1);
-            out.set(poses[i]).toward(poses[i + 1], x - i);
+            HadalPose[] p = knees != null && BaseMovement.on() ? knees : poses;
+            out.set(p[i]).toward(p[i + 1], x - i);
         }
 
         float clamp(float t) {
@@ -69,10 +74,35 @@ final class HadalClips {
     static void load() {
         try (InputStream in = HadalClips.class.getResourceAsStream("/assets/houseofel/hadal_clips.bin")) {
             read(new DataInputStream(new BufferedInputStream(in)));
+            if (BaseMovement.ready()) for (Clip c : CLIPS.values()) knees(c);
         } catch (IOException | RuntimeException e) {         // then the poses from before 0.4.5 stay
             CLIPS.clear();
             org.slf4j.LoggerFactory.getLogger("houseofel").error("Hadal Knell clips not loaded", e);
         }
+    }
+
+    /** Merges the legs from Kyle's leg file; the clip file stays as it is. */
+    private static void knees(Clip c) {
+        if (c.legs == GAME || BaseTables.gait("hadal", c.name) != null) return;     // these stand on our own legs
+        float[] v = BaseTables.legs("hadal", c.name);
+        if (v == null || BaseTables.legTicks("hadal", c.name) != c.ticks) {
+            BaseMovement.missing("hadal_" + c.name);
+            return;
+        }
+        c.knees = new HadalPose[c.ticks + 1];
+        for (int t = 0, i = 0; t <= c.ticks; t++, i += 14) {
+            HadalPose p = c.knees[t] = new HadalPose().set(c.poses[t]);
+            p.rightHip.set(HadalPose.RIGHT_LEG).add(v[i], v[i + 1], v[i + 2]);
+            turn(p.rightLeg, v, i + 3);
+            p.rightBend = v[i + 6];
+            p.leftHip.set(HadalPose.LEFT_LEG).add(v[i + 7], v[i + 8], v[i + 9]);
+            turn(p.leftLeg, v, i + 10);
+            p.leftBend = v[i + 13];
+        }
+    }
+
+    private static void turn(Quaternionf q, float[] v, int i) {
+        q.rotationZYX((float) Math.toRadians(v[i + 2]), (float) Math.toRadians(v[i + 1]), (float) Math.toRadians(v[i]));
     }
 
     static Clip get(String name) {

@@ -1,5 +1,7 @@
 package com.houseofel.fabric.weapons;
 
+import com.houseofel.fabric.base.BaseMovement;
+import com.houseofel.fabric.base.BaseTables;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -27,15 +29,25 @@ final class NaraClips {
     static final class Pose {
         final Quaternionf[] turn = new Quaternionf[TURNS];
         final Vector3f[] at = new Vector3f[PLACES];
+        /** How far her knees are bent, degrees (back is negative, as in the leg file). */
+        float rightBend, leftBend;
 
         Pose() {
             for (int i = 0; i < TURNS; i++) turn[i] = new Quaternionf();
             for (int i = 0; i < PLACES; i++) at[i] = new Vector3f();
         }
 
+        /** Made of the very same turns and places: only for poses that nobody writes to. */
+        private Pose(Pose o) {
+            System.arraycopy(o.turn, 0, turn, 0, TURNS);
+            System.arraycopy(o.at, 0, at, 0, PLACES);
+        }
+
         Pose set(Pose o) {
             for (int i = 0; i < TURNS; i++) turn[i].set(o.turn[i]);
             for (int i = 0; i < PLACES; i++) at[i].set(o.at[i]);
+            rightBend = o.rightBend;
+            leftBend = o.leftBend;
             return this;
         }
 
@@ -45,6 +57,8 @@ final class NaraClips {
             if (k >= 1) return set(to);
             for (int i = 0; i < TURNS; i++) turn[i].slerp(to.turn[i], k);
             for (int i = 0; i < PLACES; i++) at[i].lerp(to.at[i], k);
+            rightBend += (to.rightBend - rightBend) * k;
+            leftBend += (to.leftBend - leftBend) * k;
             return this;
         }
     }
@@ -57,11 +71,14 @@ final class NaraClips {
         /** Ticks it takes to come in over the last one. */
         float soft;
         Pose[] poses;
+        /** The same with knees (0.5.1, the leg file of the base movement): only the legs differ. Null: this clip has none. */
+        Pose[] knees;
 
         void at(float t, Pose out) {
             float x = loop ? ((t % ticks) + ticks) % ticks : Math.clamp(t, 0, ticks);
             int i = Math.min((int) x, ticks - 1);
-            out.set(poses[i]).toward(poses[i + 1], x - i);
+            Pose[] p = knees != null && BaseMovement.on() ? knees : poses;
+            out.set(p[i]).toward(p[i + 1], x - i);
         }
     }
 
@@ -80,10 +97,35 @@ final class NaraClips {
     static void load() {
         try (InputStream in = NaraClips.class.getResourceAsStream("/assets/houseofel/nara_clips.bin")) {
             read(new DataInputStream(new BufferedInputStream(in, 1 << 16)));
+            if (BaseMovement.ready()) for (Clip c : CLIPS.values()) knees(c);
         } catch (IOException | RuntimeException e) {         // then the server's older poses stay
             CLIPS.clear();
             org.slf4j.LoggerFactory.getLogger("houseofel").error("Sunset Bubbler clips not loaded", e);
         }
+    }
+
+    /** The legs from the leg file; the clip file stays as it is. Turns and joints that do not change are shared. */
+    private static void knees(Clip c) {
+        if (BaseTables.gait("bubbler", c.name) != null) return;     // these stand on our own legs
+        float[] v = BaseTables.legs("bubbler", c.name);
+        if (v == null || BaseTables.legTicks("bubbler", c.name) != c.ticks) {
+            BaseMovement.missing("nara_" + c.name);
+            return;
+        }
+        c.knees = new Pose[c.ticks + 1];
+        for (int t = 0, i = 0; t <= c.ticks; t++, i += 14) {
+            Pose p = c.knees[t] = new Pose(c.poses[t]);
+            p.turn[RIGHT_LEG] = turn(v, i + 3);
+            p.at[RIGHT_HIP] = new Vector3f(HadalPose.RIGHT_LEG).add(v[i], v[i + 1], v[i + 2]);
+            p.rightBend = v[i + 6];
+            p.turn[LEFT_LEG] = turn(v, i + 10);
+            p.at[LEFT_HIP] = new Vector3f(HadalPose.LEFT_LEG).add(v[i + 7], v[i + 8], v[i + 9]);
+            p.leftBend = v[i + 13];
+        }
+    }
+
+    private static Quaternionf turn(float[] v, int i) {
+        return new Quaternionf().rotationZYX((float) Math.toRadians(v[i + 2]), (float) Math.toRadians(v[i + 1]), (float) Math.toRadians(v[i]));
     }
 
     static Clip get(String name) {
