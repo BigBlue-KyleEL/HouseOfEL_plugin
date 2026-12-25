@@ -76,7 +76,7 @@ public final class LeekV2 {
     private static final Identifier LEEK = Identifier.fromNamespaceAndPath("hel_weapons", "ducky_leek_v2");
     private static final Identifier AURA = Identifier.fromNamespaceAndPath("hel_weapons", "ducky_aura_v2");
     /** Ticks: blending one clip into the next, standing still before he starts to play about, holding a finished skill. */
-    private static final int FADE = 4, BORED = 200, HOLD = 20;
+    private static final int FADE = 4, BORED = 200, HOLD = 20, AIRBORNE = 240;
     /** Speeds (blocks a second) the walk and the run were made for. */
     private static final float WALK = 4.317f, RUN = 5.612f;
     private static final Vector3f NECK = new Vector3f(0, 24, 0);
@@ -183,6 +183,7 @@ public final class LeekV2 {
             h.was = h.clip;
             h.wasTime = h.time;
         }
+        if (h.clip != null && h.clip.name().equals("pearl_throw")) h.was = null;     // it was not in his hand: it does not come from there
         h.fade = h.was == null ? 0 : FADE;
         h.clip = c;
         h.time = at;
@@ -218,7 +219,7 @@ public final class LeekV2 {
         boolean loose = p.isPassenger() || p.isCrouching() || h.air > 3 || p.onClimbable() || p.isInWater();   // his legs are the game's
         boolean away = p.isVisuallySwimming() || p.isFallFlying() || p.isAutoSpinAttack() || p.isSleeping()
                 || p.isUsingItem() && p.getUsedItemHand() == InteractionHand.OFF_HAND;                           // all of him is
-        if (h.skill != null && !h.clip.loop() && h.time >= h.clip.length() && (++h.held > HOLD || !holds(h.skill))) h.skill = null;
+        if (h.skill != null && !h.clip.loop() && h.time >= h.clip.length() && (++h.held > (h.skill.equals("pearl_throw") ? AIRBORNE : HOLD) || !holds(h.skill))) h.skill = null;
         if (h.skill == null) {
             String name = (h.aura ? "aura_" : "leek_") + (loose || away || moving && !ahead ? "ready" : moving ? p.isSprinting() ? "run" : "walk" : h.still > BORED ? "idle" : "ready");
             LeekArt.Clip c = LeekArt.outside(name);
@@ -238,13 +239,14 @@ public final class LeekV2 {
 
     /** Skill clips that wait on their last frame for the server's next one. */
     private static boolean holds(String clip) {
-        return clip.equals("chop_stance") || clip.equals("note_solo_in") || clip.equals("note_jet_in") || clip.startsWith("sonic_") && !clip.equals("sonic_stop");
+        return clip.equals("chop_stance") || clip.equals("pearl_throw") || clip.equals("note_solo_in") || clip.equals("note_jet_in") || clip.startsWith("sonic_") && !clip.equals("sonic_stop");
     }
 
     /** Clips that also come without legs (client_data.py, UP). */
     private static boolean free(String clip) {
         return switch (clip) {
-            case "leek_ready", "aura_ready", "to_aura", "to_leek", "note_tap_a", "note_tap_b", "note_solo_in", "note_solo", "note_solo_out", "chop_swing" -> true;
+            case "leek_ready", "aura_ready", "to_aura", "to_leek", "note_tap_a", "note_tap_b", "note_solo_in", "note_solo", "note_solo_out", "chop_swing",
+                 "return_39", "pearl_throw", "pearl_land", "encore" -> true;
             default -> false;
         };
     }
@@ -500,9 +502,9 @@ public final class LeekV2 {
     /** The tick of the Chop's swing on which the giant leek has shrunk back to the one in his hand. */
     private static final int OWN_AGAIN = 36;
 
-    /** He holds the giant leek (the server's), so not this one. */
+    /** He holds the giant leek (the server's), or his own is in the air: not this one. */
     private static boolean giant(Holder h, float time) {
-        return h.clip.name().equals("chop_stance") || h.clip.name().equals("chop_swing") && time < OWN_AGAIN;
+        return h.clip.name().equals("chop_stance") || h.clip.name().equals("pearl_throw") || h.clip.name().equals("chop_swing") && time < OWN_AGAIN;
     }
 
     /** Which form he holds: during the switch the clip decides, not the item, which comes when the server says so. */
@@ -587,7 +589,7 @@ public final class LeekV2 {
             case "note_tap_a", "note_tap_b" -> "note_tap";
             case "note_solo_in", "note_push" -> "note_solo";
             case "note_jet_in" -> "note_jet";
-            case "note_solo_out", "note_jet_out", "note_jet_fall", "note_jet_land" -> "leek_ready";
+            case "note_solo_out", "note_jet_out", "note_jet_fall", "note_jet_land", "pearl_throw" -> "leek_ready";
             case "sonic_hop1_r", "sonic_hop1_l" -> "sonic_hop1";
             case "sonic_hop2_r", "sonic_hop2_l" -> "sonic_hop2";
             case "sonic_hop3_r", "sonic_hop3_l" -> "sonic_hop3";
