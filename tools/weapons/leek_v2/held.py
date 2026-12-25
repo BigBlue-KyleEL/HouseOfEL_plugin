@@ -11,6 +11,7 @@ import numpy as np
 from clips import BIG, BIG_FP, BODY, FS, HERE, LEEK, PARENT, PIVOT, SC, inv, mul, outside, own  # first: it sets the paths
 import art
 import s2
+import spell
 
 cube, dumps, euler, near, png, r3, rot, thin, tkey = SC.cube, SC.dumps, SC.euler, SC.near, SC.png, SC.r3, SC.rot, SC.thin, SC.tkey
 TP, GID, AID, RID = 'animation.hel_weapons.tp.ducky_', 'geometry.hel_weapons.leek.', 'animation.hel_weapons.leek.', 'controller.render.hel_weapons.leek.'
@@ -555,6 +556,7 @@ def build(out):
             if not c.loop:                                        # he starts to walk in the middle of it: the same clip goes on without legs
                 go = d['animations'][TP + n + '_go'] = {k: v for k, v in up.items() if k != 'timeline'}
                 go['anim_time_update'] = f'math.min(q.life_time - v.fp_melee_spear_attack_attachable_rotation_z, {num(c.n / 20, 4)})'
+    spell.files(d['animations'], TP, False)
     d['animations'][TP + 'off'] = {'loop': False, 'animation_length': .05, 'timeline': timeline(0)}
     out[p] = dumps(d)
     return geos

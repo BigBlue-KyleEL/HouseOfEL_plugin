@@ -14,6 +14,7 @@ import numpy as np
 from clips import BIG, FS, SC, inv, mul, outside, own  # first: it sets the paths of the film's scripts
 import art
 import pose
+import spell
 
 S = np.diag([-1., -1., 1.])                          # model space: x and y the other way round
 NECK = np.array([0, 24., 0])
@@ -210,6 +211,7 @@ def main(root):
         clips[f'ducky_{c.name}'] = layer_clip(c, outside()['chop_stance'].body[20]) if c.name.startswith('chop_hurt') else body_clip(c, False)
         if c.name in UP:
             clips[f'ducky_{c.name}_up'] = body_clip(c, True)
+    spell.files(clips, 'ducky_', True)
     f = base / 'player_animations/ducky_leek.json'
     f.write_text(json.dumps({'format_version': '1.8.0', 'animations': clips}, separators=(',', ':')), encoding='utf-8', newline='\n')
     print(len(clips), 'body clips', f.stat().st_size // 1024, 'KB')
