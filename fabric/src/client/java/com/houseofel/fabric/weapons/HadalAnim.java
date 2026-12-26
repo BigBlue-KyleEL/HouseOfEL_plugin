@@ -33,7 +33,7 @@ import org.joml.Vector3f;
  *       steps without waiting for the server. Only on a server that said it plays these ({@link #server}).</li>
  *   <li>While he walks, most moves leave the legs to the game; the walk clips step at his real pace.</li>
  * </ul>
- * Its own layer above the other weapons'; first person is left as it is.
+ * Its own layer above the other weapons'. The same moves from his own eyes: {@link HadalFirst}.
  */
 public final class HadalAnim implements IAnimation {
     static final Identifier LAYER = Identifier.fromNamespaceAndPath("houseofel", "hadal");
@@ -73,12 +73,17 @@ public final class HadalAnim implements IAnimation {
     private float carrySince, movedAt, lean, tipSince = -100, running, legs = 1, last = -1;
     private boolean moving;
 
+    /** The same in his own view; only his own game has one. */
+    final HadalFirst first;
+
     HadalAnim(Avatar avatar) {
         this.avatar = avatar;
+        first = avatar instanceof net.minecraft.client.player.LocalPlayer ? new HadalFirst() : null;
     }
 
     static void init() {
         HadalClips.load();
+        HadalFirst.load();
         PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER, 1600, HadalAnim::new);
     }
 
@@ -169,6 +174,7 @@ public final class HadalAnim implements IAnimation {
 
     private void change(float ticks) {
         from.set(now);
+        if (first != null) first.change();
         fade = shown ? ticks : 0;
         fadeSince = Math.max(last, 0);
     }
@@ -213,9 +219,55 @@ public final class HadalAnim implements IAnimation {
         return his || clip != null;
     }
 
+    // ------------------------------------------------------------------------------------------ in his own view (HadalFirst)
+
+    static HadalAnim own(net.minecraft.client.player.LocalPlayer p) {
+        return server && PlayerAnimationAccess.getPlayerAnimationLayer(p, LAYER) instanceof HadalAnim h && h.first != null ? h : null;
+    }
+
+    /** To this moment. @return whether the anchor, its chain or one of its moves is in front of his eye */
+    boolean see(float partial) {
+        Identifier m = held();
+        boolean his = ANCHOR.equals(m) || CHAIN.equals(m);
+        if (clip != null && clip.name.startsWith("mate_") || !his) return false;         // the friend who carries it keeps his own hands
+        if (isActive()) advance(partial);
+        else {                                               // swimming, gliding: he just holds on to it
+            float t = time(partial), dt = last < 0 ? 1 : Math.clamp(t - last, 0, 5);
+            boolean fresh = last < 0 || t - last > 10 || t < last;
+            last = t;
+            first.carry(ANCHOR.equals(m), t, 0, 0, 0, 0, 0, 0, -1);
+            first.finish((net.minecraft.client.player.LocalPlayer) avatar, t, dt, 1, !fresh, true);
+        }
+        return true;
+    }
+
+    boolean anchor() {
+        return ANCHOR.equals(held());
+    }
+
+    boolean chain() {
+        return CHAIN.equals(held());
+    }
+
+    /** Where the clip has the anchor, blocks from his feet, as he stands (x right, y up, z behind him). */
+    Matrix4f standing() {
+        HadalPose p = now;
+        all.identity().rotateY((float) Math.toRadians(-p.yaw)).rotateX((float) Math.toRadians(-p.tilt));
+        hip.set(p.hip);
+        base = null;
+        bodyNow.set(all).mul(p.body).mul(p.rightArm);
+        Vector3f at = new Vector3f(onBody(HadalPose.RIGHT_ARM)).add(bodyNow.transform(new Vector3f(p.anchorAt)));
+        return new Matrix4f().scale(0.9375f / 16).translate(at).rotate(bodyNow).rotate(p.anchor).scale(0.8f * 16);
+    }
+
     @Override
     public void setupAnim(AnimationData data) {
-        float t = time(data.getPartialTick()), dt = last < 0 ? 1 : Math.clamp(t - last, 0, 5);
+        advance(data.getPartialTick());
+    }
+
+    /** To this moment; asking twice for the same one changes nothing. */
+    private void advance(float partial) {
+        float t = time(partial), dt = last < 0 ? 1 : Math.clamp(t - last, 0, 5);
         if (last < 0 || t - last > 10 || t < last) {         // not drawn for a while: no blending from back then
             shown = false;
             carry = null;
@@ -225,7 +277,7 @@ public final class HadalAnim implements IAnimation {
         base = BaseLayer.on(avatar);
         float sank = sink;
         sink = 0;
-        float speed = avatar.walkAnimation.speed(data.getPartialTick());
+        float speed = avatar.walkAnimation.speed(partial);
         moving = speed > 0.12f || avatar.isPassenger() && clip == null;
         if (clip != null && clip.plays != HadalClips.LOOP && t - since >= clip.ticks && THEN.containsKey(clip.name)) {
             Clip next = HadalClips.get(THEN.get(clip.name));
@@ -245,8 +297,8 @@ public final class HadalAnim implements IAnimation {
         }
         boolean rest = clip != null && clip.plays == HadalClips.LOOP && clip.free == 0;   // bell and Maw: only while he stands there
         boolean own = clip == null || rest && moving;
-        if (own) carry(t, dt, speed, data.getPartialTick());
-        else move(t, dt, data.getPartialTick());
+        if (own) carry(t, dt, speed, partial);
+        else move(t, dt, partial);
         if (rest && own != restCarried) change(5);
         restCarried = rest && own;
         dragged = Math.clamp(dragged + (own ? dt : -dt) / 4, 0, 1);
@@ -275,6 +327,7 @@ public final class HadalAnim implements IAnimation {
             now.held = held;
             now.legs = leg;
         } else now.set(aim);
+        if (first != null) first.finish((net.minecraft.client.player.LocalPlayer) avatar, t, dt, k, shown, own);
         if (!shown) change(0);
         shown = true;
     }
@@ -286,6 +339,7 @@ public final class HadalAnim implements IAnimation {
         float x = t - since;
         Gait g = base == null ? null : gait(clip);
         clip.at(g == null ? x : ClipController.clipTick(g, base), aim);
+        if (first != null) first.clip(clip, g == null ? x : ClipController.clipTick(g, base));
         if (g != null) sink = (float) g.sink();
         float body = Mth.rotLerp(partial, avatar.yBodyRotO, avatar.yBodyRot), gain = clip.gain(x), own = clip.own(x), to = 0;
         float k = Math.min(1, dt * 0.35f);
@@ -331,12 +385,14 @@ public final class HadalAnim implements IAnimation {
         if (avatar.isPassenger()) gait = 0;
         // vanilla swings the legs with cos(position * 0.6662); the clips begin with the right foot ahead, half a stride on
         double stride = (avatar.walkAnimation.position(partial) * 0.6662 - Math.PI) / (2 * Math.PI);
+        float stepped = base != null ? ClipController.clipTick(gait(step), base) : (float) Mth.positiveModulo(stride * 12, step.ticks), ran = 0;
         if (gait > 0) {
-            step.at(base != null ? ClipController.clipTick(gait(step), base) : (float) Mth.positiveModulo(stride * 12, step.ticks), tmp);
+            step.at(stepped, tmp);
             running = base != null ? (float) base.mover().sprint(base.partial()) : Math.clamp(running + (avatar.isSprinting() ? dt : -dt) / 5, 0, 1);
             if (running > 0 && anchor) {
                 Clip run = HadalClips.get("run");
-                run.at(base != null ? ClipController.clipTick(gait(run), base) : (float) Mth.positiveModulo(stride * 10, run.ticks), tmp2);
+                ran = base != null ? ClipController.clipTick(gait(run), base) : (float) Mth.positiveModulo(stride * 10, run.ticks);
+                run.at(ran, tmp2);
                 tmp.toward(tmp2, running);
             }
             aim.toward(tmp, gait);
@@ -346,6 +402,7 @@ public final class HadalAnim implements IAnimation {
             HadalClips.get("tip").at(tip, tmp);
             aim.upper(tmp, Math.min(1, (24 - tip) / 6));
         }
+        if (first != null) first.carry(anchor, t - carrySince, lean, t - movedAt - SETTLE, gait, stepped, running, ran, tip);
         aim.yaw = aim.tilt = 0;
         aim.look = 1;
     }
