@@ -291,3 +291,35 @@ Branches `hadal-ride` / `fabric-hadal-ride`, from what is live (`e9f182f` / `2fb
 Everyone needs mod 0.4.6: 0.4.5 doesn't know `boat_rest` and `boat_back`. The hint on Bedrock is now "Sneak to get off", for Narashi's bubble too
 (same entity). Measured on a test server with two Java clients and a scripted Bedrock client (Geyser's own protocol library): height and
 place exact on every tick, on the rider's and an onlooker's screen. How a phone draws it was not seen.
+
+## In his own view, 2026-12-26 - pack 1.0.70, client mod 0.5.6
+Kyle: "On first person, this is still how I hold Hadal Knell. Hmmm". Branches `hadal-first-person` / `fabric-hadal-first-person`, from what is
+live (`caf718d` / `3508e96`), with the Bubbler's jitter fix (1.0.68 / 0.5.4) merged in. Kyuti V2 is 1.0.69 / 0.5.5: whichever goes live second must contain the other.
+
+| What | How |
+|---|---|
+| Poses | `tools/weapons/hadal_clips/build_first.py`: 51 clips for both hands, anchor and chain, in eye space. Writes `hadal_first.bin` (client mod); `bedrock_first.py` makes the Bedrock files from the same poses; `check_first.py <mcpack>` compares the two at every tick. |
+| Java | `HadalFirst`: his own arms and skin, the anchor low on the right, heavy sway, a dip on landing. Links of the world's chain nearer than 2.7 blocks are drawn from his fist instead. A friend who holds it keeps the game's own view. |
+| Bedrock | Second geometry on the held item, bound to the body. A pack cannot reach his skin: everybody gets diver's gloves with a brass cuff and dark oilskin sleeves. The clip on the body tells the hands which move it is (`v.fp_melee_spear_*`). The world's chain still ends at his body's fist. |
+| No mod | Better fixed hold only (`make_anchor3d.py`), the place the mod calls "ready". That is why the Java pack changes. |
+| Rust flakes of the heave | Now fall behind him; above his eyes one fell through his own view as a big square. |
+
+## Bell Brawl, 2026-12-26 - same version
+Kyle: "When a friend holds the anchor and I use Ship's Bell, all taunted mobs would immediately attack the one holding the anchor."
+
+| What | How |
+|---|---|
+| Who | `HadalTaunt.Goal.holder`: a friend who carries it while the bell rings, also when picked up later. Not creative, not spectator. Wither, Warden and Dragon come but never hit. Mobs on Kyle's chain stay there and hit only in reach. |
+| The hit | Ours, never the game's: target stays null, about once a second, starts spread. `ships-bell.min-hit-damage: 3`, `hit-seconds: 1`; the mob's own attack damage if higher. Inside the half second of immunity after a hit they only swing, or the Chop would count hits that do nothing. |
+| No shove | Our hits do not push whoever carries the anchor: 80 mobs walked a friend forty blocks away. |
+| Creepers | Cannot be lit or blow up while called (`onIgnite`, `onPrime`). One that was swelling remembers its victim without a target: `HadalTaunt.calm` turns the swelling round for six ticks. Afterwards a creeper is a creeper. |
+| Bell and protection | Follow the friend (`HadalShield.follow`, `GhostBell.moveTo`). The zone round Kyle stays. |
+| Ducky's click | Aura leek in hand while it tolls = Chop, he keeps the anchor. Otherwise the click throws it, and never does both. |
+| A click on a mob | Throws too (`onCarrierThrowAt`). Before, a friend with empty hands and a mob in front of him could not throw. Empty hands towards open air still send nothing. |
+| In the Chop | The anchor stands crown down beside his left foot, then goes back in his arms. If the bell still rings: one deep toll and one big ring (`GhostBell.crash`). Return to 39 s Ago drops the anchor where he was. |
+
+Self-test `hadal-brawl` (by name). Trap when testing by hand: the bell has 30 s cooldown; without a "rings the Ship's Bell" line in the log
+you are watching ordinary mobs.
+
+Not tested: a Bedrock player carrying the anchor in the brawl, or anything of this on a Bedrock screen; mobs on Kyle's chain with a friend in their
+reach, and Return to 39 s Ago in the middle of a Chop, only by self-test and never with a real client.

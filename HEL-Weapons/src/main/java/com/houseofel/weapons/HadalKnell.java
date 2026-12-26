@@ -469,7 +469,9 @@ public final class HadalKnell implements Listener {
                 marks.show(p, HadalRules.marks(now - start, s.mediumMs(), s.farMs()));
                 if (ticks % 12 == 0 && now - start < s.farMs()) {
                     p.getWorld().playSound(p.getLocation(), "block.chain.step", 0.5f, 0.5f);   // it creaks up
-                    chunks.chunks(p.getWorld(), p.getEyeLocation().add(0, 0.6, 0).toVector(), "rust", 3, 0.5, 0.4, 0.06, 0.6, -5);
+                    Location eye = p.getEyeLocation();   // from the anchor over his shoulder: above his eyes a flake fell right through his own view
+                    Vector back = new Vector(0, 0, 1).rotateAroundY(-Math.toRadians(eye.getYaw())).multiply(-0.8);
+                    chunks.chunks(p.getWorld(), eye.add(back).add(0, 0.6, 0).toVector(), "rust", 3, 0.4, 0.4, 0.06, 0.6, -5);
                 }
             }
             heft(p, holds && chargeStart.containsKey(id));
