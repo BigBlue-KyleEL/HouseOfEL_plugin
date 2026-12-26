@@ -13,12 +13,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Narashi's staff in her own view moves with her clips ({@link NaraAnim#first}) instead of the game's swing. */
+/** Narashi's staff and KyutiCorgi's in her own view move with her clips ({@link NaraAnim#first}) instead of the game's swing. */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class FirstPersonStaffMixin {
     @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
     private void houseofel$staff(PlayerRenderState player, FirstPersonHandsAndItemsRenderState hands, float partialTick, float xRot, InteractionHand hand,
                                  float swing, ItemStack stack, float low, PoseStack poseStack, SubmitNodeCollector collector, int light, CallbackInfo ci) {
-        if (hand == InteractionHand.MAIN_HAND && !hands.isScoping && NaraAnim.first(stack, partialTick, poseStack, collector, light)) ci.cancel();
+        if (hand == InteractionHand.MAIN_HAND && !hands.isScoping && (NaraAnim.first(stack, partialTick, poseStack, collector, light)
+                || com.houseofel.fabric.weapons.WindAnim.first(stack, partialTick, poseStack, collector, light))) ci.cancel();
     }
 }

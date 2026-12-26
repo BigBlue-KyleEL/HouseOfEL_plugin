@@ -47,7 +47,7 @@ public abstract class ItemInHandLayerMixin {
         houseofel$right = houseofel$left = houseofel$back = houseofel$model = null;
         if (arm != HumanoidArm.RIGHT || !(state instanceof AvatarRenderState a)) return;
         if (com.houseofel.fabric.weapons.HadalAnim.places(a) || com.houseofel.fabric.weapons.HadalAnim.hangs(a)
-                || com.houseofel.fabric.weapons.NaraAnim.places(a)) {
+                || com.houseofel.fabric.weapons.NaraAnim.places(a) || com.houseofel.fabric.weapons.WindAnim.places(a)) {
             houseofel$model = new Matrix4f(poseStack.last().pose());
             return;
         }
@@ -85,6 +85,7 @@ public abstract class ItemInHandLayerMixin {
         if (houseofel$model != null && arm == HumanoidArm.RIGHT && state instanceof AvatarRenderState a
                 && ((RenderLayer<?, ?>) (Object) this).getParentModel() instanceof PlayerModel pm) {
             if (com.houseofel.fabric.weapons.NaraAnim.places(a)) com.houseofel.fabric.weapons.NaraAnim.placeStaff(a, item, poseStack.last(), houseofel$model, pm.rightArm);
+            else if (com.houseofel.fabric.weapons.WindAnim.places(a)) com.houseofel.fabric.weapons.WindAnim.placeStaff(a, item, poseStack.last(), houseofel$model, pm.rightArm);
             else if (com.houseofel.fabric.weapons.HadalAnim.hangs(a)) com.houseofel.fabric.weapons.HadalAnim.hangChain(a, poseStack.last(), houseofel$model, pm.rightArm, pm.body);
             else com.houseofel.fabric.weapons.HadalAnim.placeAnchor(a, poseStack.last(), houseofel$model, pm.rightArm);
             houseofel$model = null;
