@@ -449,11 +449,23 @@ public final class HadalFirst {
     /** These links of the world's chain are in his hand now: not drawn there for him. */
     public static boolean hides(Entity e) {
         if (!(e instanceof Display.ItemDisplay d) || !looking()) return false;
+        if (inside(d)) return true;
         LocalPlayer p = Minecraft.getInstance().player;
         HadalAnim h = p == null ? null : HadalAnim.own(p);
         if (h == null || !h.chain()) return false;
         Vector3f[] l = ends(d, Minecraft.getInstance().gameRenderer.mainCamera().position(), Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true));
         return l != null && Math.min(l[0].length(), l[1].length()) < HANDED;
+    }
+
+    /** His eye is in the middle of the world's anchor (he drops through it when he leaves the boat): not a look at its insides. */
+    private static boolean inside(Display.ItemDisplay d) {
+        var item = d.itemRenderState();
+        var state = d.renderState();
+        if (item == null || state == null || !MODEL.equals(item.itemStack().get(DataComponents.ITEM_MODEL))) return false;
+        float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        Vec3 at = d.getPosition(partial).subtract(Minecraft.getInstance().gameRenderer.mainCamera().position());
+        Vector3f mid = new Matrix4f(state.transformation().get(d.calculateInterpolationProgress(partial)).getMatrix()).transformPosition(new Vector3f());
+        return mid.add((float) at.x, (float) at.y, (float) at.z).length() < 0.7f;   // riding it, his eye is 0.97 above the middle
     }
 
     private static boolean looking() {
