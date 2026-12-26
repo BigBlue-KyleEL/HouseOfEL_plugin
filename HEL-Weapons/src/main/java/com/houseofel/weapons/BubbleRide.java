@@ -191,7 +191,7 @@ public final class BubbleRide implements Listener {
         Location at = feet.clone().add(0, SIT, 0);
         double x = at.getX(), z = at.getZ(), y = at.getY();
         if (blocked(w, new BoundingBox(x - 0.3, feet.getY() + 0.05, z - 0.3, x + 0.3, feet.getY() + UNDER + SIT + OVER, z + 0.3))) return null;
-        RideFx look = new RideFx(fx, bubbles, plugin, at);
+        RideFx look = new RideFx(fx, bubbles, plugin, at, bedrock);
         if (!look.seat().addPassenger(rider)) {
             look.remove();
             return null;

@@ -4,7 +4,7 @@ import k3
 SKYR=dict(KR,two=0,ls=8.,yaw=0,twist=0,side=0,lean=-3,hy=0,hp=-16,hr=0,hx=0,ra=(10,164),la=(30,96),phi=0,el=24,roll=0,sl=8.5,bg=1,up=-.4,fr=(3.6,1.4,0),fl=(-3.4,-1.4,0))
 def gold_yes(n=32):
     """the bubble turns gold: she drops everything and jumps, fists in the air"""
-    a=pin(keys(n,{0:dict(KR,bg=1),2:dict(up=-3.4,lean=13,hp=4,ra=(-8,30),bs=.5),6:dict(two=0,up=7.,air=1,lean=-9,hp=-26,ra=(28,158),la=(28,158),phi=20,el=84,roll=0,sl=2,bs=1.7,fr=(3.4,5.6,0),fl=(-3.4,4.6,0),cr=0),10:dict(up=8,air=1,cr=200),14:dict(up=-3.,air=0,lean=9,hp=-6,fr=(4.2,1.4,0),fl=(-4.,-1.4,0),bs=.9,ra=(26,120),la=(30,120)),18:dict(up=-.6,lean=0,hp=-14,la=(16,140),ra=(26,104),cr=360),21:dict(la=(20,96),up=-1.4,lean=5),24:dict(la=(14,146),up=.4,lean=-3,hp=-14),28:dict(la=(20,70),ra=(4,60),phi=-60,el=62,up=0)}),ready(),ready(),k0=1); a['bg'][:]=1; return a
+    a=pin(keys(n,{0:dict(KR,bg=1),2:dict(up=-3.4,lean=13,hp=4,ra=(-8,30),bs=.5),6:dict(two=0,up=7.,air=1,lean=-9,hp=-26,ra=(28,158),la=(28,158),phi=20,el=84,roll=0,sl=2,bs=1.7,fr=(3.4,5.6,0),fl=(-3.4,4.6,0),cr=0),10:dict(up=8,air=1),14:dict(up=-3.,air=0,lean=9,hp=-6,fr=(4.2,1.4,0),fl=(-4.,-1.4,0),bs=.9,ra=(26,120),la=(30,120)),18:dict(up=-.6,lean=0,hp=-14,la=(16,140),ra=(26,104)),21:dict(la=(20,96),up=-1.4,lean=5),24:dict(cr=360,la=(14,146),up=.4,lean=-3,hp=-14),28:dict(la=(20,70),ra=(4,60),phi=-60,el=62,up=0)}),ready(),ready(),k0=1); a['bg'][:]=1; return a
 def rain_call(n=16):
     """tick 0: it rains. Foot of the staff on the ground, then the whole staff goes up like a baton"""
     a=keys(n,{0:dict(KR,bg=1,two=0,ra=(24,96),phi=30,el=80,up=1.2,lean=-5,hp=-10,sl=5,la=(20,60)),2.5:dict(ra=(30,58),el=88,phi=40,up=-3.4,lean=12,hp=8,la=(48,40),sl=3,bs=.5,fr=(4.4,1.,0),fl=(-4.2,-1.4,0)),5:dict(up=-2.6,lean=8,hp=-6,bs=1.5),10:dict(ra=(14,150),la=(24,130),up=1.6,lean=-8,hp=-24,phi=-60,el=60,sl=7,bs=1.2),16:SKYR}); a['bg'][:]=1; return pin(a,None,rain())
@@ -20,7 +20,7 @@ def rain_end(n=48):
 CL=dict(gold_yes=(gold_yes,0),rain_call=(rain_call,0),rain=(rain,1),rain_end=(rain_end,0))
 FR_=dict(g=(24,-8,-35),rx=-14,rz=-8,ry=152,bg=1,bs=1.1)
 def bg1(c,f=None): c['bg']=np.ones_like(c['bg']) if f is None else f; return c
-def fyes(n=32): return bg1(fppin(fpkeys(n,{0:{},2:dict(g=(24,-26,-32),bs=.5),7:dict(g=(24,-5,-34),rx=-14,bs=1.7,cr=0),14:dict(g=(24,-15,-34),bs=.9),18:dict(cr=360),24:dict(g=(24,-12,-34)),32:{}}),True,True,k0=1))
+def fyes(n=32): return bg1(fppin(fpkeys(n,{0:{},2:dict(g=(24,-26,-32),bs=.5),7:dict(g=(24,-5,-34),rx=-14,bs=1.7,cr=0),14:dict(g=(24,-15,-34),bs=.9),24:dict(cr=360,g=(24,-12,-34)),32:{}}),True,True,k0=1))
 def frcall(n=16): return bg1(fpkeys(n,{0:dict(g=(24,-10,-33),rx=-4),2.5:dict(g=(24,-27,-32),rx=2,bs=.5),5:dict(g=(24,-26,-32),bs=1.5),12:dict(g=(24,-7,-35),rx=-16),16:FR_}))
 def frain(n=40): c=fpkeys(n,{0:FR_}); t=T(n); w=2*np.pi*t/20; c['g'][:,0]+=1.5*np.sin(w); c['g'][:,1]+=1.2*np.cos(w); c['rz']-=8*np.sin(w-.3); c['rx']+=6*np.cos(w-.3); c['bs']=1.1+.22*np.cos(2*w-.5); c['cr']=360*t/40; return bg1(c)
 def frend(n=48): c=fpkeys(n,{0:FR_,2:dict(g=(27,-24,-30),rz=-24,bs=.45),7:dict(g=(27,-23,-30),bs=1.5),13:dict(g=(24,-8,-34),rz=-6,ry=152),21:dict(ry=512,g=(24,-14,-34)),28:dict(g=(24,-19,-33),bs=1.),48:dict(ry=512)}); return bg1(fppin(c,False,True,k1=10,base=dict(ry=512.)),(T(n)<30)*1.)

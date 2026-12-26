@@ -37,6 +37,8 @@ public final class StaffMind {
     static final Set<String> QUIET = Set.of("idle_blow", "idle_twirl", "idle_shake", "sun_salute");
     /** Rapid tapping (at most every 5 ticks) and holding are this close together; the stream has stopped after GUN_OFF. */
     static final int GUN_ON = 9, GUN_OFF = 8;
+    /** One tap on a phone often sends two bursts this close together: still one shot. Three within GUN_THREE are a stream. */
+    static final int SAME_TAP = 6, GUN_THREE = 11;
     /** A step ends a clip that was made for standing from this tick on: her feet must not slide. */
     static final int STEP_ENDS = 12;
 
@@ -54,7 +56,7 @@ public final class StaffMind {
     private final Random random;
     private final Map<String, Long> kept = new HashMap<>();
     private final Map<String, Long> later = new java.util.LinkedHashMap<>();
-    private long tick, since, lastShot = -1000, gunUntil = -1, idleAt;
+    private long tick, since, lastShot = -1000, shotBefore = -2000, gunUntil = -1, idleAt;
     private Clip clip;
     private boolean up, fresh;
     private int shots, legsFor;
@@ -101,12 +103,15 @@ public final class StaffMind {
     /** Bubbles left the staff. {@code high}: at somebody high above her. */
     public void shot(boolean high) {
         long gap = tick - lastShot;
+        boolean stream = gap <= GUN_ON && (is("gun") || tick - shotBefore <= GUN_THREE);
+        shotBefore = lastShot;
         lastShot = tick;
         rested();
-        if (gap <= GUN_ON) {                                 // the second quick one, or a hold
+        if (stream) {                                        // the third quick one, or a hold
             gunUntil = tick + GUN_OFF;
             return;
         }
+        if (gap <= SAME_TAP) return;
         if (firm() || big()) return;
         if (high && gap > 40) start("look_up");
         else start("shot_" + SHOTS.charAt(shots++ % SHOTS.length()));

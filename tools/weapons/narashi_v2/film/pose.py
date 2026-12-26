@@ -22,9 +22,11 @@ def keys(n,K,base=None):
 def lag(x,hz=2.6,z=.55,loop=False):
     x=np.asarray(x,float); w=2*math.pi*hz/20/SR; p=x[0]*1.; v=p*0; o=np.empty_like(x)
     for r in range(3 if loop else 1):
-        for i in range(len(x)):
+        if r: p=p-(x[-1]-x[0])                                  # a loop that ends whole turns further on (the crescent) goes on, it does not run back
+        for i in range(len(x)-loop):                            # the last one of a loop IS the first one
             for _ in range(4): a=(x[i]-p)*w*w-2*z*w*v; v=v+a/4; p=p+v/4
             o[i]=p
+    if loop: o[-1]=o[0]+(x[-1]-x[0])
     return o
 def pin(c,start=None,end=None,k0=4,k1=6):
     """a one-shot begins and ends exactly on its neighbours"""
@@ -78,6 +80,17 @@ def solve(c,loop=False):
 def orth(R):
     x=R[...,0]; x=x/np.linalg.norm(x,axis=-1,keepdims=True); y=R[...,1]; y=y-x*(x*y).sum(-1,keepdims=True); y/=np.linalg.norm(y,axis=-1,keepdims=True); return np.stack([x,y,np.cross(x,y)],-1)
 def soft(x,lo,hi): return np.where(x>0,hi*np.tanh(x/hi),-lo*np.tanh(-x/lo))
+SWING=15.                                                       # degrees a tick: faster than this a hanging thing no longer swings, it flickers
+def calm(x,loop,hz=4.,top=SWING):
+    """follows x closely, but never faster than top: where the staff goes over the top the cord used to jump from one side to the other within one tick"""
+    w=2*math.pi*hz/20/SR/4; m=top/SR/4; p=x[0]*1.; v=p*0; o=np.empty_like(x)
+    for r in range(4 if loop else 1):
+        for i in range(len(x)-loop):
+            for _ in range(4):
+                v=v+(x[i]-p)*w*w-2*w*v; k=np.linalg.norm(v); v=v*min(1.,m/max(k,1e-9)); p=p+v
+            o[i]=p
+    if loop: o[-1]=o[0]
+    return o
 def pend(R,root,ln,hz,z,loop,lim,wind=0.,kick=None):
     """a weight on a cord: hangs down in the world, follows late. Returns angles about the staff's own X and Z"""
     n=len(R); tg=root+np.array([0,-1.,0])*ln; w=2*math.pi*hz/20/SR; p=tg[0].copy(); v=np.zeros(3); q=np.zeros((n,3))
@@ -91,7 +104,8 @@ def pend(R,root,ln,hz,z,loop,lim,wind=0.,kick=None):
     return np.stack([soft(a,lim[0],lim[1]),soft(b,lim[2],lim[3])],1)
 def lagging(Gs,loop,kick):
     R,t=Gs; m=G('staff'); o={}; at_=lambda b:mv(R,m.bones[b][1])+t
-    o['lan']=pend(R,at_('lantern'),6.,1.55,.13,loop,(76,76,24,24),kick=kick); o['t0']=pend(R,at_('tas0'),4.,1.9,.16,loop,(80,62,62,20)); T1=pend(R,at_('tas0'),8.,1.15,.12,loop,(88,70,70,24)); o['t1']=np.clip((T1-o['t0'])*1.25,-60,60); return o
+    o['lan']=pend(R,at_('lantern'),6.,1.55,.13,loop,(76,76,24,24),kick=kick); o['t0']=pend(R,at_('tas0'),4.,1.9,.16,loop,(80,62,62,20)); T1=pend(R,at_('tas0'),8.,1.15,.12,loop,(88,70,70,24)); o['t1']=np.clip((T1-o['t0'])*1.25,-60,60)
+    return {k:calm(v,loop) for k,v in o.items()}
 def local(F,i0,f,t):
     g=lambda v:v[i0]*(1-f)+v[min(i0+1,len(v)-1)]*f; Z=np.zeros(3); I=np.eye(3); a,b=g(F['lag']['lan']); L={'lantern':(Rx(a)@Rz(b),Z)}; a,b=g(F['lag']['t0']); L['tas0']=(Rx(a)@Rz(b),Z); a,b=g(F['lag']['t1']); L['tas1']=(Rx(a)@Rz(b),Z)
     k=max(.12,float(g(F['bs']))); sq=np.diag([k**.86,k**1.14,k**.86]); gd=F['bg'][i0]>.5; L['bub']=(sq if not gd else I*1e-3,Z); L['bubg']=(sq if gd else I*1e-3,Z); L['crescent']=(Rz(-float(g(F['cr']))),Z); return L
