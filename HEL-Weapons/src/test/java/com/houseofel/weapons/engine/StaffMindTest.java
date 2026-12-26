@@ -72,6 +72,19 @@ class StaffMindTest {
         assertEquals(List.of("shot_d", "gun", "gun_end", "ready"), sent);
     }
 
+    /** A phone's tap sends two bursts: the clip must not go shot, stream, end of stream within half a second. */
+    @Test
+    void aPhonesTapIsOneShot() {
+        for (int i = 0; i < 4; i++) {
+            m.shot(false);
+            run(i == 2 ? 4 : 5, STAND);
+            m.shot(false);
+            run(9, STAND);
+        }
+        run(30, STAND);
+        assertEquals(List.of("shot_a", "shot_b", "shot_c", "shot_a", "ready"), sent);
+    }
+
     @Test
     void shootingOnTheMove() {
         run(10, RUN);

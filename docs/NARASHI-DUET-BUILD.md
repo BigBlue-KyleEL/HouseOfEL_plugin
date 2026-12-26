@@ -334,3 +334,15 @@ counts as crouched again right after the lock ends, so crouch never went quiet a
 crouch for "leave" is invisible on top of a held crouch, and after 1 s Geyser re-seats a client the server still has seated.
 Replaced: on Bedrock crouch means nothing on the bubble; `InputTap` sees the client's own `InteractPacket LEAVE_VEHICLE` and calls
 `HELWeapons#bedrockLeave` (reflection). Only leaves within 1 s of the lift are ignored. Pack 1.0.56 has the hint text.
+
+## 2026-12-26 - Bedrock jitter and missing run bubbles (pack 1.0.68, mod 0.5.4)
+Kyle on live: the staff jitters in every animation on Bedrock, worst on the ride; no bubbles when sprinting.
+
+- `film/pose.py`: the cord's swing (`pend`) flipped from limit to limit when the staff went over the top; `calm` now caps it at
+  `SWING` = 15 degrees a tick. `lag` treated 0 -> 360 as "go back": loops now go on (crescent). `check.py swings` looks at every part, 60
+  pictures a second, and fails the build above 8 degrees a picture (crescent 10).
+- `staff.py`: all part clips are `hold_on_last_frame` with our own clock (`math.mod` for loops), like the scythe's; `v.wl` fades what hangs
+  on the staff over 5 ticks, strikes included; a fading short loop can't write its number back any more.
+- `RideFx`: Bedrock riders' seat moves with `AnchorBoat.slide` (setPos). A teleport reached the rider twice a tick.
+- `StaffMind`: a phone's tap is two bursts 5 ticks apart. "gun" now needs three within 11 ticks.
+- `NaraFx.clip`: her own Bedrock screen gets a copy with variant 1, hidden while the camera is within 2.2 blocks (first person: `own.py`).

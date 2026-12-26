@@ -36,7 +36,7 @@ def fppin(c,start=True,end=True,k0=2,k1=5,base=None):
     for on,w,i in((start,1-S1(t/k0),0),(end,S1((t-(n-1)/SR+k1)/k1),-1)):
         if on:
             for q in c:
-                if q!='bg': c[q]=c[q]+w.reshape(-1,*[1]*(c[q].ndim-1))*(np.asarray(b[q],float)-c[q][i])
+                if q!='bg': d=np.asarray(b[q],float)-c[q][i]; c[q]=c[q]+w.reshape(-1,*[1]*(c[q].ndim-1))*(d-360*np.round(d/360) if q=='cr' else d)   # a whole turn is not turned back
     return c
 def fpdraw(s,F,t,shift=(0,0,0),arm=True,left=None):
     W,L=at(F,t); R,p=W['staff']; p=p*FS+np.asarray(shift,float); g=staffgeo(s,L,(R*FS,p)); s.fp.append(g); s.staffn=len(g[0]); m=G('staff'); X=m.world(L,(R*FS,p)); s.lanp=X['lantern'][0]@m.bones['bub'][1]+X['lantern'][1]

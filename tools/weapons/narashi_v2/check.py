@@ -120,6 +120,9 @@ def link(pk):
     want('a loop', run(15, 17, 111, 15), 'gun')
     want('the loop, sent again', run(17, 19, 111, 17), 'gun')
     want('a loop nobody sends any more', run(19, 22.5, 111, 17), 'ready')
+    want('fast flight', run(24, 24.5, 127, 24, mark=27), 'ride_fast')
+    want('the dive after it', run(24.5, 24.7, 130, 24.5, mark=30), 'ride_dive')
+    want('... while the fading loop writes its number again', run(24.7, 25.5, 127, 24.7, mark=30), 'ride_dive')
     want('the number on the player alone', run(30, 30.2, 0, 0, mark=8 + 64 * 1), 'shot_b')
     want('... the same clip again', run(30.3, 30.4, 0, 0, mark=8 + 64 * 1 + 8192), 'shot_b')
     if v['t'] > .2:
@@ -128,9 +131,32 @@ def link(pk):
     return bad
 
 
+def swings(pk, most=8.):
+    """How far each hanging or turning part of the staff goes in one picture (1/60 s), with the loop's own seam. Kyle 2026-12-25: they
+    jumped from one side to the other within a tick, which looks like a broken weapon."""
+    env, bad, top = {'v': {}, 'q': {}, 'c': {}, 't': {}, 'this': 0.}, [], (0, '')
+    for v in 'tf':
+        for n in C.NAMES:
+            a = pk.anim[f'animation.hel_weapons.v2.nara_staff.{v}.{n}']
+            L = a['animation_length']
+            t = np.minimum(np.arange(int(round(L * 60)) + 1) / 60, L - 1e-7)
+            for b, c in a['bones'].items():
+                if b == 'f_staff' or not isinstance(c.get('rotation'), dict):
+                    continue
+                R = rots([V.channel(c['rotation'], x, env) for x in t])
+                w = float(angle(R[1:], R[:-1]).max())
+                if C.LOOP[n]:
+                    w = max(w, float(angle(R[0], R[-1])))
+                top = max(top, (w, f'{b} in {n}'))
+                if w > most + 2 * b.endswith('crescent'):          # its one turn in the gold cheer and the sunset greeting is meant
+                    bad.append(f'{b} in {n} jumps {w:.0f} degrees within one picture')
+    print(f'  lantern, tassels, crescent: at most {top[0]:.1f} degrees a picture ({top[1]})')
+    return bad
+
+
 def run(files):
     pk = V.Pack(files)
-    bad = link(pk)
+    bad = link(pk) + swings(pk)
     w = {n: clip_errors(pk, n) for n in C.NAMES}
     for i, (what, most) in enumerate((('body', .35), ('staff in her hand', .6), ('her own view', .15))):
         n = max(w, key=lambda k: w[k][i])

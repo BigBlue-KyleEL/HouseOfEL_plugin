@@ -39,21 +39,21 @@ final class StaffShow {
     private void tick(Player p, String clip, int t) {
         switch (clip) {
             case "run" -> {
-                if (t % 5 == 0) fx.clip("trail_" + t / 5 % 2, lantern(p, clip, t), 24, p, ScytheFx.except(p), () -> true);
+                if (t % 5 == 0) fx.clip("trail_" + t / 5 % 2, lantern(p, clip, t), 24, p, () -> true);
             }
             case "idle_twirl" -> {
                 if (t != 53) return;
-                fx.clip("slam", body(p), 12, p, ScytheFx.except(p), () -> true);
-                fx.clip("hiccup", lantern(p, clip, t), 40, p, ScytheFx.except(p), () -> true);
+                fx.clip("slam", body(p), 12, p, () -> true);
+                fx.clip("hiccup", lantern(p, clip, t), 40, p, () -> true);
             }
             case "idle_blow" -> {
-                if (t == 51) fx.clip("blown", body(p), 81, p, ScytheFx.except(p), () -> clip.equals(pose.current(p)));
+                if (t == 51) fx.clip("blown", body(p), 81, p, () -> clip.equals(pose.current(p)));
             }
             case "gun_end" -> {
-                if (t == 7) fx.clip("trail_0", lantern(p, clip, t), 24, p, ScytheFx.except(p), () -> true);
+                if (t == 7) fx.clip("trail_0", lantern(p, clip, t), 24, p, () -> true);
             }
             case "blow_tip" -> {
-                if (t == 11) fx.clip("puff", lantern(p, clip, t), 26, p, ScytheFx.except(p), () -> true);
+                if (t == 11) fx.clip("puff", lantern(p, clip, t), 26, p, () -> true);
             }
             default -> {
             }

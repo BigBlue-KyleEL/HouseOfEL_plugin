@@ -34,9 +34,12 @@ public final class RideFx {
     private final Plugin plugin;
     private final TextDisplay seat;
     private final ItemDisplay[] parts = new ItemDisplay[PARTS.length];
+    /** Her own screen is Bedrock's: see {@link com.houseofel.weapons.AnchorBoat#slide}. */
+    private final boolean bedrock;
     private int age;
 
-    public RideFx(AnchorFx fx, BubbleFx bubbles, Plugin plugin, Location at) {
+    public RideFx(AnchorFx fx, BubbleFx bubbles, Plugin plugin, Location at, boolean bedrock) {
+        this.bedrock = bedrock;
         this.fx = fx;
         this.bubbles = bubbles;
         this.plugin = plugin;
@@ -66,7 +69,7 @@ public final class RideFx {
     /** Next tick: she sits at {@code at}, moving {@code move} a tick. */
     public void tick(Location at, Vector move) {
         Location l = flat(at);
-        if (l.distanceSquared(seat.getLocation()) > 1e-7) {
+        if (l.distanceSquared(seat.getLocation()) > 1e-7 && !(bedrock && com.houseofel.weapons.AnchorBoat.slide(seat, l))) {
             seat.teleport(l, io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS);
         }
         List<Player> java = fx.viewers(l, false);

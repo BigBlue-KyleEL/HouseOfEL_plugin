@@ -335,6 +335,17 @@ class Effect(S.Entity):
         return self
 
 
+def not_in_her_eyes(out, name, near=2.2):
+    """The one that is sent to her alone (q.variant 1) is not drawn while the camera is this close: then she looks through her own eyes."""
+    import json
+    f = f'entity/hel_weapons/{name}.entity.json'
+    e = json.loads(out[f])
+    d = e['minecraft:client_entity']['description']
+    far = f'(q.variant != 1 || q.distance_from_camera > {near})'
+    d['render_controllers'] = [{k: f'{far} && ({w})' for k, w in x.items()} if isinstance(x, dict) else {x: far} for x in d['render_controllers']]
+    out[f] = S.dumps(e)
+
+
 class _Parts(dict):
     def __missing__(self, p):
         self[p] = S.Part(COL, lit=False, tol=(.12, 1.5, .02), cross=False, groups=3)

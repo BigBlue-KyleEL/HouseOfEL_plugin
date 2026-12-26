@@ -106,8 +106,11 @@ def part_clip(n, view):
         A, pre = turn('f', 'f_staff', n)
         out['f_staff'] = {'rotation': channel(A, .08, fmt, pre),
                           'position': channel(np.array([p for _, p in fp]) * SG_P, .02, fmt)}
-    return {'loop': True if C.LOOP[n] else 'hold_on_last_frame', 'animation_length': r3(C.ticks(n) / 20, 4),
-            'anim_time_update': f'v.n == {C.ID[n]} ? v.t : v.ot', 'bones': out}
+    # as the scythe's (seen in the game): the clock is all ours, loops too. "loop" together with a clock of one's own is nowhere proven
+    L = r3(C.ticks(n) / 20, 4)
+    now = f'(v.n == {C.ID[n]} ? v.t : v.ot)'
+    return {'loop': 'hold_on_last_frame', 'animation_length': L,
+            'anim_time_update': f'math.mod({now}, {L:g})' if C.LOOP[n] else f'math.min({now}, {L - .001:g})', 'bones': out}
 
 
 MODEL = {'t': X.D(C.STAFF, off=C.P0, pre='t_'), 'f': X.D(C.STAFF, K=(-1, 1, -1), sc=C.FS, off=C.P0, pre='f_')}
@@ -152,16 +155,19 @@ def scripts():
         'v.mk = c.owning_entity->q.mark_variant ?? 0;',
         '(v.mk != v.mp) ? { v.mp = v.mk; v.i2 = math.mod(v.mk, 64); v.s2 = v.now - math.mod(math.floor(v.mk / 64), 128) / 20; };',
         '(v.i1 < 1 || v.i1 > %d || v.s1 > v.now + 0.1 || (v.i2 > 0 && v.s2 > v.s1 + 0.6)) ? { v.i1 = v.i2; v.s1 = v.s2; };' % len(C.NAMES),
+        # a short loop that is fading out may start over and write its number once more: the player's own number is right then
+        '(v.i2 > 0 && v.i1 != v.i2 && v.s1 > v.s2 + 0.15) ? { v.i1 = v.i2; v.s1 = v.s2; };',
         # a loop is sent again every two seconds; one that is not has been forgotten
         f"v.len = {table('v.i1', ln, '4.5')};",
         '(v.i1 < 1 || v.now - v.s1 > v.len + 0.4) ? { v.i1 = 1; v.s1 = 0; };',
-        '(v.i1 != v.n || (v.s1 > v.ss + 0.05 && v.len < 4.5)) ? { v.o = v.n; v.os = v.ss; v.n = v.i1; v.w = v.o == v.n ? 1 : 0; };',
+        '(v.i1 != v.n || (v.s1 > v.ss + 0.05 && v.len < 4.5)) ? { v.o = v.n; v.os = v.ss; v.n = v.i1; v.w = v.o == v.n ? 1 : 0; v.wl = v.w; };',
         'v.ss = v.s1; v.t = math.max(0, v.now - v.ss); v.ot = math.max(0, v.now - v.os);',
         f"v.w = math.min(1, v.w + q.delta_time * 20 / {table('v.n', {C.ID[n]: f'{s:g}' for n, s in SOFT.items() if s != 5}, '5')});",
+        'v.wl = math.min(1, v.wl + q.delta_time * 4);',          # what hangs on the staff others see never snaps, strike or not
     ]
 
 
-INIT = 'v.n = 1; v.o = 1; v.ss = 0; v.os = 0; v.w = 1; v.mp = -1; v.i2 = 0; v.s2 = -99;'
+INIT = 'v.n = 1; v.o = 1; v.ss = 0; v.os = 0; v.w = 1; v.wl = 1; v.mp = -1; v.i2 = 0; v.s2 = -99;'
 
 
 def build(out, cache=None):
@@ -187,8 +193,9 @@ def build(out, cache=None):
     for n in C.NAMES:
         file['animations'].update(body_clip(n))
         i = C.ID[n]
-        w = f'v.n == {i} ? v.w : (v.o == {i} ? 1 - v.w : 0)'
         for v in 'tf':
+            k = 'v.wl' if v == 't' else 'v.w'
+            w = f'v.n == {i} ? {k} : (v.o == {i} ? 1 - {k} : 0)'
             anims[f'{AID}nara_staff.{v}.{n}'] = part_clip(n, v)
             use[f'{v}_{n}'] = f'{AID}nara_staff.{v}.{n}'
             play.append({f'{v}_{n}': f'{"!" if v == "t" else ""}v.fp ? ({w}) : 0'})
