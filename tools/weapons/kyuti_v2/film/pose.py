@@ -92,6 +92,18 @@ def solve(c,loop=False):
 def orth(R):
     x=R[...,0]; x=x/np.linalg.norm(x,axis=-1,keepdims=True); y=R[...,1]; y=y-x*(x*y).sum(-1,keepdims=True); y/=np.linalg.norm(y,axis=-1,keepdims=True); return np.stack([x,y,np.cross(x,y)],-1)
 TB=[((8.2,33.0,1.9),20.,2.4),((7.0,30.6,2.2),17.,2.9),((9.0,34.2,2.6),13.5,2.0)]
+SWING=15.                                                       # degrees a tick: faster than this a hanging thing no longer swings, it flickers
+def calm(x,loop,hz=4.,top=SWING):
+    """only where x is too fast (the staff going over the top in idle_twirl): follows it closely, but never faster than top. As on Narashi's lantern"""
+    if np.linalg.norm(np.diff(x,axis=0),axis=1).max()*SR<=top*1.2: return x
+    w=2*math.pi*hz/20/SR/4; m=top/SR/4; p=x[0]*1.; v=p*0; o=np.empty_like(x)
+    for r in range(4 if loop else 1):
+        for i in range(len(x)-loop):
+            for _ in range(4):
+                v=v+(x[i]-p)*w*w-2*w*v; k=np.linalg.norm(v); v=v*min(1.,m/max(k,1e-9)); p=p+v
+            o[i]=p
+    if loop: o[-1]=o[0]
+    return o
 def lagging(G,base,wind,loop):
     """plumes and feathers follow late: small masses on springs. For each plume (root pitch, root roll, tip pitch, tip roll) in the staff's own frame; for the wing a small flex"""
     R,t=G; n=len(R); Rb=base[0]; o={}; back=np.einsum('nij,j->ni',Rb,np.array([0,0,1.])); dt=1/SR
@@ -101,18 +113,20 @@ def lagging(G,base,wind,loop):
             w=2*math.pi*f/20/SR; z=.34; p=tg[0].copy(); v=np.zeros(3); q=np.zeros((n,3))
             for rep in range(3 if loop else 1):
                 if rep: p=p-(tg[-1]-tg[0])
-                for i in range(n):
+                for i in range(n-loop):                          # the last one of a loop IS the first one
                     if i and np.linalg.norm(tg[i]-tg[i-1])>30: p=p+tg[i]-tg[i-1]
                     v+=(tg[i]-p)*w*w-2*z*w*v; p=p+v; q[i]=p
+            if loop: q[-1]=q[0]+tg[-1]-tg[0]
             d=np.einsum('nji,nj->ni',R,q-root); d/=np.linalg.norm(d,axis=1)[:,None]+1e-6; ax=np.degrees(np.unwrap(np.arctan2(-d[:,2],-d[:,1]))); bz=np.degrees(np.arcsin(np.clip(d[:,0],-1,1))); A.append((ax,bz))
         o['t%d'%k]=np.stack([A[0][0],A[0][1],np.clip(A[1][0]-A[0][0],-70,70),np.clip(A[1][1]-A[0][1],-50,50)],1)
     tip=mv(R,np.array([14.,58,0]))+t; w=2*math.pi*3.4/20/SR; p=tip[0].copy(); v=np.zeros(3); q=np.zeros((n,2))
     for rep in range(3 if loop else 1):
         if rep: p=p-(tip[-1]-tip[0])
-        for i in range(n):
+        for i in range(n-loop):
             if i and np.linalg.norm(tip[i]-tip[i-1])>40: p=p+tip[i]-tip[i-1]
             v+=(tip[i]-p)*w*w-2*.3*w*v; p=p+v; e=R[i].T@(p-tip[i]); q[i]=(np.clip(e[2]*1.6,-22,22),np.clip(-e[0]*1.6,-22,22))
-    o['w']=q; return o
+    if loop: q[-1]=q[0]
+    o['w']=q; return {k:calm(v,loop) for k,v in o.items()}
 WV=2*math.pi/20
 def local(F,i0,f,t):
     """staff bones at sample i0+f"""

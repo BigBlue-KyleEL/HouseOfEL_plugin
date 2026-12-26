@@ -68,8 +68,12 @@ public final class KyutiFx {
         return LIFE.keySet();
     }
 
+    private static final int HERS = 1_000_000;
+    private final PlatformService platforms;
+
     public KyutiFx(Plugin plugin, PlatformService platforms, double viewRange, ScytheFxJava java) {
         this.plugin = plugin;
+        this.platforms = platforms;
         fx = new ScytheFx(plugin, platforms, viewRange, "hel_weapons:kyuti_");
         fx.java(java);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
@@ -418,9 +422,14 @@ public final class KyutiFx {
         once(name, flat(at));
     }
 
-    /** ... for everyone but her (what she sees of it is part of the staff in her hand). */
+    /**
+     * ... that comes out of her staff by itself. In her own view the staff in her hand has it; on her own Bedrock screen it is one of
+     * its own ({@link #HERS} on top of its number), which the pack hides while she looks through her own eyes.
+     */
     public void others(String name, Location at, Player her) {
-        draw(name, flat(at), ScytheFx.except(her), her);
+        Location l = flat(at);
+        draw(name, l, ScytheFx.except(her), her);
+        if (platforms.isBedrock(her)) fx.draw(name, l, 1, HERS + KyutiRules.aim(0, l.getYaw()), ScytheFx.only(her), LIFE.get(name), her);
     }
 
     /** A loop that stays with {@code e} and turns with it, for as long as {@code on} says so. */

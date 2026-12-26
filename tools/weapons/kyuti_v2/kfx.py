@@ -730,6 +730,21 @@ def rigs():
 
 # ---------------------------------------------------------------- all of them
 
+# what comes out of her staff by itself: on her own screen only from outside; in her own view the staff in her hand has it
+HERS = ('idle_blow', 'idle_twirl', 'herd')
+
+
+def not_in_her_eyes(out, name, near=2.2):
+    """The one sent to her alone (its number is a million higher) is not drawn while the camera is this close: then she looks through her own eyes."""
+    import json
+    f = next(p for p in out if p.startswith('entity/') and p.endswith(f'{name}.entity.json'))
+    e = json.loads(out[f])
+    d = e['minecraft:client_entity']['description']
+    far = f'(q.variant < 1000000 || q.distance_from_camera > {near})'
+    d['render_controllers'] = [{k: f'{far} && ({w})' for k, w in x.items()} if isinstance(x, dict) else {x: far} for x in d['render_controllers']]
+    out[f] = S.dumps(e)
+
+
 def _one(n, cross=False):
     out = {}
     if n in rigs():
@@ -740,6 +755,8 @@ def _one(n, cross=False):
         e = Effect(n, fn, life, cross=cross, **o).write(out)
     except Exception as x:
         raise RuntimeError(f'effect {n}: {x!r}') from x
+    if n in HERS and not cross:
+        not_in_her_eyes(out, n)
     return n, out, (max(e.drawn(t) for t in np.arange(0, life, .5)), e.bones, life)
 
 

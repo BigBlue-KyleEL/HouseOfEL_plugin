@@ -184,3 +184,8 @@ entity list and `WeaponClient` (op 6 vs 7).
 ## Merged + deployed (2026-12-16)
 Merged into `narashi-round2` (pack **1.0.38**); her client-mod bar moved from op 7 to **op 8** (7 is the camera kick) and
 is in client mod 0.3.6 (branch `fabric-chop-camera`). Dev backup `plugin-backups/kyuti-20261216/`.
+
+## 2026-12-26 - Wind Staff V2 (branch `kyuti-v2`, pack 1.0.69, mod 0.5.5)
+New staff, 24 body clips, all effects anew, five rule changes (Kyle 2026-12-24). How it is made, commands and what to watch:
+`tools/weapons/kyuti_v2/PROGRESS.md`. Rules: Whirl is ONE whirlwind 5 blocks in front that stays; the Eye carries enemies round her; Clearing Wind works
+4 ticks after the press; Garden Breath only saplings and planted crops; the kite high in front of her on a line. Without the client mod: plain staff, same effects.

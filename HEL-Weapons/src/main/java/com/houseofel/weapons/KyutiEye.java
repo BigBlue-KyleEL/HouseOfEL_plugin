@@ -22,7 +22,6 @@ import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -145,22 +144,23 @@ public final class KyutiEye implements Listener {
     private void tick() {
         ticks++;
         if (ticks % 10 == 0 && s.enabled()) autoTrigger();
-        for (Iterator<Map.Entry<UUID, Storm>> it = storms.entrySet().iterator(); it.hasNext(); ) {
-            Storm st = it.next().getValue();
+        // a copy: an enemy with thorns can kill her while the wind hurts it, and her death takes the storm away
+        for (Storm st : List.copyOf(storms.values())) {
+            if (storms.get(st.owner) != st) continue;
             Player owner = Bukkit.getPlayer(st.owner);
             if (owner != null) {
                 if (owner.isDead() || owner.getWorld() != st.center.getWorld()) {
+                    storms.remove(st.owner);
                     st.remove();
-                    it.remove();
                     continue;
                 }
                 st.center = owner.getLocation();
             }
             st.age++;
             step(st, owner);
-            if (st.age >= s.ticks()) {
-                finish(st, owner);
-                it.remove();
+            if (st.age >= s.ticks() && storms.get(st.owner) == st) {
+                finish(st, owner);                                   // still hers: the toss doesn't fill the gauge
+                storms.remove(st.owner, st);
             }
         }
     }
@@ -200,7 +200,7 @@ public final class KyutiEye implements Listener {
             }
             if (hitNow && !st.carried.containsKey(le.getUniqueId()) && kit.damage(le, owner, s.edgeDamage())) st.hits++;
         }
-        st.carried.values().removeIf(c -> {
+        for (Caught c : List.copyOf(st.carried.values())) {
             KyutiRules.Ride at = KyutiRules.eye(c.number, ++c.age, c.angle, c.distance);
             double[] o = at.offset();
             Location goal = st.center.clone().add(o[0], o[1], o[2]);
@@ -209,9 +209,12 @@ public final class KyutiEye implements Listener {
                 if (kit.damage(c.rider.mob, owner, s.edgeDamage())) st.hits++;
                 on = c.rider.mob.isValid() && !c.rider.mob.isDead();
             }
-            if (!on) c.rider.letGo();
-            return !on;
-        });
+            if (!on) {
+                c.rider.letGo();
+                st.carried.remove(c.rider.mob.getUniqueId());
+            }
+        }
+        if (storms.get(st.owner) != st) return;                       // she died of it: all is over already
         st.look.move(st.center);
         if (owner != null && st.age < s.ticks() - THROW) kit.pose().keep(owner, "eye", 3);
         if (owner != null && hers && st.age == s.ticks() - THROW) kit.pose().play(owner, "eye_throw");

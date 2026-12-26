@@ -162,7 +162,7 @@ public final class KyutiWhirl implements Listener {
                 continue;
             }
             step(w, owner);
-            if (w.caught.isEmpty()) end(w, w.age < s.ticks() - 2);
+            if (w.caught.isEmpty() && winds.contains(w)) end(w, w.age < s.ticks() - 2);
         }
     }
 
@@ -170,6 +170,7 @@ public final class KyutiWhirl implements Listener {
     private void step(Wind w, Player owner) {
         boolean hurts = w.age % s.damageEveryTicks() == 0;
         w.caught.removeIf(c -> {
+            if (!winds.contains(w)) return false;                    // she died of an enemy's thorns: all are let go already
             boolean on = c.mob.isValid() && !c.mob.isDead();
             if (on && c.rider != null) {
                 KyutiRules.Ride at = KyutiRules.whirl(c.slot, w.riders, w.age, c.angle, c.distance, s.ticks());

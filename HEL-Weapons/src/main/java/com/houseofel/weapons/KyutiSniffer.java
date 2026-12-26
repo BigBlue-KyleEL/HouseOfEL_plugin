@@ -72,10 +72,15 @@ public final class KyutiSniffer implements Kyuti.Hooks {
         kit.pose().later(her, "peek");
         Location hole = nose(sniffer);
         boolean[] digging = {true};
-        // it was only told to look as if it digs: its own mind would walk on
+        float way = sniffer.getLocation().getYaw();
+        // it was only told to look as if it digs: its own mind would walk on and look about
         Bukkit.getScheduler().runTaskTimer(kit.plugin(), task -> {
             if (!digging[0] || !sniffer.isValid()) task.cancel();
-            else sniffer.getPathfinder().stopPathfinding();
+            else {
+                sniffer.getPathfinder().stopPathfinding();
+                sniffer.setRotation(way, 0);
+                sniffer.setBodyYaw(way);
+            }
         }, 1L, 1L);
         Bukkit.getScheduler().runTaskLater(kit.plugin(), () -> kit.fx().wind("digwind", null, hole, () -> digging[0] && sniffer.isValid()), 14L);
         for (int t = 30; t < s.digTicks() - 8; t += 14) {

@@ -24,7 +24,7 @@ def staff_pose(pk, view, clip, t, wheel=0.):
     a = pk.anim[f'animation.hel_weapons.v2.kyuti_staff.{view}.{clip}']
     geo = pk.geo[f'geometry.hel_weapons.v2.kyuti_staff.{view}']
     L, W = a['animation_length'], {}
-    s = t / 20 % L if a['loop'] is True else min(t / 20, L)
+    s = t / 20 % L if C.LOOP[clip] else min(t / 20, L)
     env = {'q': {}, 'v': {}, 'c': {}, 't': {}, 'this': 0.}
     for b, (_, _, _, pv, r0, par, _) in geo.items():
         c = a['bones'].get(b, {}) if not b.endswith('_wheel') else {'rotation': [0, 0, -wheel]}
@@ -143,14 +143,37 @@ def link(pk):
     want('... the same clip again', run(30.3, 30.4, 0, 0, mark=7 + 8192), 'gust_b')
     if v['t'] > .2:
         bad.append('link: the same clip again did not start over')
+    want('a short loop ends and writes its number again', (run(35, 35.5, 210, 35, mark=10), run(35.5, 35.6, 201, 35.5, mark=1), run(35.6, 36, 210, 35.9, mark=1))[-1], C.NAMES[0])
     want('all 24 numbers', ' '.join(run(40 + 6 * i, 40.1 + 6 * i, 201 + i, 40 + 6 * i) for i in range(24)), ' '.join(C.NAMES))
+    return bad
+
+
+def swings(pk, most=8.):
+    """How far each feather and plume goes in one picture (1/60 s), with the loop's own seam: a jump there is what jittered on Narashi's staff."""
+    env, bad, top = {'v': {}, 'q': {}, 'c': {}, 't': {}, 'this': 0.}, [], (0, '')
+    for v in 'tf':
+        for n in C.NAMES:
+            a = pk.anim[f'animation.hel_weapons.v2.kyuti_staff.{v}.{n}']
+            L = a['animation_length']
+            t = np.minimum(np.arange(int(round(L * 60)) + 1) / 60, L - 1e-7)
+            for b, c in a['bones'].items():
+                if b == 'f_staff' or not isinstance(c.get('rotation'), dict):
+                    continue
+                R = rots(np.array([V.channel(c['rotation'], x, env) for x in t]))
+                w = float(angle(R[1:], R[:-1]).max())
+                if C.LOOP[n]:
+                    w = max(w, float(angle(R[0], R[-1])))
+                top = max(top, (w, f'{b} in {n}'))
+                if w > (12. if b.endswith('_wing2') else most):         # the second wing unfolds: one planned half turn, not a thing that hangs
+                    bad.append(f'{b} in {n} jumps {w:.0f} degrees within one picture')
+    print(f'  feathers and plumes: at most {top[0]:.1f} degrees a picture ({top[1]})')
     return bad
 
 
 def run(files):
     from concurrent.futures import ProcessPoolExecutor
     pk = V.Pack(files)
-    bad = link(pk)
+    bad = link(pk) + swings(pk)
     with ProcessPoolExecutor(6) as ex:
         w = dict(zip(C.NAMES, ex.map(clip_errors, [pk] * len(C.NAMES), C.NAMES)))
     for i, (what, most) in enumerate((('body', .35), ('staff in her hand', .8), ('her own view', .15))):
