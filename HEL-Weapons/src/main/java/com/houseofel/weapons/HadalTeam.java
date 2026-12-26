@@ -167,20 +167,44 @@ public final class HadalTeam implements Listener {
     @EventHandler
     public void onCarrierThrow(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND || (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK)) return;
-        Player p = event.getPlayer();
-        for (HadalKnell.Anchor a : hadal.anchors.values()) {
-            if (a.state != HadalKnell.State.CARRIED || !p.getUniqueId().equals(a.carrier) || !throwsOn(p)) continue;
-            a.carrier = null;
-            a.state = HadalKnell.State.FLYING;
-            a.returning = false;
-            a.charge = 0.5;
-            a.fallFrom = a.pos.getY();
-            a.vel = p.getEyeLocation().getDirection().normalize().multiply(s.carrierThrow());
-            a.struck.clear();
-            p.getWorld().playSound(p.getLocation(), "entity.player.attack.sweep", 0.8f, 0.7f);
-            event.setCancelled(true);
-            return;
-        }
+        if (throwOn(event.getPlayer()) || justThrew(event.getPlayer())) event.setCancelled(true);
+    }
+
+    /**
+     * ... also when there is somebody in front of him: in a crowd every click lands on a mob, and with empty hands the game
+     * tells of nothing else (found 2026-12-26). With something in hand the same click arrives a second time as the one above.
+     */
+    @EventHandler
+    public void onCarrierThrowAt(org.bukkit.event.player.PlayerInteractEntityEvent event) {
+        if (event.getHand() == EquipmentSlot.HAND && throwOn(event.getPlayer())) event.setCancelled(true);
+    }
+
+    private final Map<UUID, Integer> thrown = new HashMap<>();
+
+    /** His click has just thrown the anchor on: it is not for anything else as well. */
+    private boolean justThrew(Player p) {
+        Integer at = thrown.get(p.getUniqueId());
+        return at != null && Bukkit.getCurrentTick() - at <= 2;
+    }
+
+    /** This click is the anchor's, not the Chop's. */
+    boolean takes(Player p) {
+        return throwsOn(p) || justThrew(p);
+    }
+
+    boolean throwOn(Player p) {
+        if (!throwsOn(p)) return false;
+        HadalKnell.Anchor a = carries(p);
+        a.carrier = null;
+        a.state = HadalKnell.State.FLYING;
+        a.returning = false;
+        a.charge = 0.5;
+        a.fallFrom = a.pos.getY();
+        a.vel = p.getEyeLocation().getDirection().normalize().multiply(s.carrierThrow());
+        a.struck.clear();
+        p.getWorld().playSound(p.getLocation(), "entity.player.attack.sweep", 0.8f, 0.7f);
+        thrown.put(p.getUniqueId(), Bukkit.getCurrentTick());
+        return true;
     }
 
     /** Kyle was dragged / hauled: holders come along. */

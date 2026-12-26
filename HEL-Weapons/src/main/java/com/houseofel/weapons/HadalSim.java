@@ -376,13 +376,12 @@ final class HadalSim {
             }
             // what the game says it would have done to them, before anybody's protection, without what the last hit has already taken
             double[] raw = {0};
-            double[] shove = {0, 0};   // (the stand-in itself is no measure: the game lets a crowd push it about, a real player's own game decides that)
+            double[] shove = {0};   // (the stand-in itself is no measure: the game lets a crowd push it about, a real player's own game decides that)
             var ears = new org.bukkit.event.Listener() {
                 @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
                 public void onShove(io.papermc.paper.event.entity.EntityKnockbackEvent e) {
                     if (!e.getEntity().equals(f)) return;
                     shove[0]++;
-                    shove[1] = Math.max(shove[1], e.getKnockback().clone().setY(0).length());
                 }
 
                 @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.LOWEST, ignoreCancelled = true)
@@ -425,9 +424,7 @@ final class HadalSim {
                 ctx.check(b[0] >= 3 && b[1] > 3, "in 4 s the five did " + (int) b[0] + " hits, " + BigBubble.round(b[1]) + " damage after the protection");
                 ctx.check(near[0] && near[1] && near[2] && near[3] && near[4], "all five got to the friend " + java.util.Arrays.toString(near) + mobs.stream().map(m -> " " + m.getType() + " " + BigBubble.round(m.getLocation().distance(f.getLocation()))).toList());
                 ctx.check(chop.begin(f, 78), "the Chop starts with the anchor in the arms");
-                ctx.check(shove[1] > 0 && shove[1] < 0.2, "a hit shoves whoever carries it only a little (at most " + BigBubble.round(shove[1]) + ")");
-                shove[0] = 0;
-                ctx.later(75, () -> ctx.check(shove[0] == 0, "in the Chop no hit shoves the friend at all"));
+                ctx.later(75, () -> ctx.check(shove[0] == 0, "no hit has shoved the friend, before the Chop or in it"));
                 ctx.later(76, () -> {
                     double[] d = shield.brawl(kyle);
                     double taken = chop.taken(f), after = d[1] - b[1];
@@ -449,12 +446,13 @@ final class HadalSim {
                 s.a.pos = to.clone();
             });
             double[] hits = {0};
-            java.util.function.DoubleSupplier off = () -> mobs.stream().filter(m -> m.isValid() && !(m instanceof org.bukkit.entity.Enderman))
+            java.util.function.DoubleSupplier off = () -> mobs.stream().filter(m -> m.isValid() && !(m instanceof org.bukkit.entity.Enderman)
+                            && Math.abs(m.getLocation().getY() - ctx.at.getY()) < 20)   // the Chop can throw one off the test platform
                     .mapToDouble(m -> m.getLocation().toVector().distance(to)).max().orElse(99);
             ctx.later(263, () -> hits[0] = shield.brawl(kyle)[0]);
             ctx.later(318, () -> {
                 ctx.check(shield.brawl(kyle)[0] == hits[0], "thrown on: not one more hit on the friend");
-                ctx.check(off.getAsDouble() < 4.5, "they ran to the anchor again (the last one " + BigBubble.round(off.getAsDouble()) + " blocks off)");
+                ctx.check(off.getAsDouble() < 4.5, "they ran to the anchor again (the last one " + BigBubble.round(off.getAsDouble()) + " blocks off)" + mobs.stream().map(m -> " " + m.getType() + " " + m.getLocation().toVector().subtract(to).toBlockVector()).toList());
                 hadal.home(s.a, s.p, null);
             });
             ctx.later(334, () -> {

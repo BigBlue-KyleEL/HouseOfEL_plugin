@@ -360,7 +360,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         hadalTeam.auraLeek = p -> Boolean.TRUE.equals(leekForm.apply(p));
         hadalTeam.chopping = allMightChop::in;
         hadal.chopping = allMightChop::in;
-        allMightChop.taken = hadalTeam::throwsOn;
+        allMightChop.taken = hadalTeam::takes;
         allMightChop.landed = (p, at) -> hadalShield.chopLanded(p, at);
         return39.before = p -> {
             allMightChop.cancel(p);

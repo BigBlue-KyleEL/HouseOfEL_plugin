@@ -302,14 +302,12 @@ public final class HadalShield implements Listener {
     }
 
     /**
-     * Whoever has the anchor in the arms is heavy: a crowd's hits would shove them forty blocks across the land while the bell
-     * tolls (2026-12-26). In the Chop they stand like a rock.
+     * Whoever has the anchor in the arms is too heavy to be shoved: a crowd's hits would walk them forty blocks across the land
+     * while the bell tolls (seen 2026-12-26 with 80 mobs).
      */
     @EventHandler(ignoreCancelled = true)
     public void onShove(io.papermc.paper.event.entity.EntityKnockbackEvent event) {
-        if (taunt.hitting == null || !event.getEntity().equals(taunt.hitting)) return;
-        if (hadal.chopping.test(taunt.hitting)) event.setCancelled(true);
-        else event.setKnockback(event.getKnockback().multiply(0.25));
+        if (taunt.hitting != null && event.getEntity().equals(taunt.hitting)) event.setCancelled(true);
     }
 
     /** ... and no creeper blows up on its way there or while it brawls, flint and steel or not. */

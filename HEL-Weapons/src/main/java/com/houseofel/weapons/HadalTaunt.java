@@ -174,7 +174,10 @@ final class HadalTaunt {
             Player holder = giant(c.mob) ? null : c.goal.holder;
             boolean reach = holder != null && holder.getWorld() == c.mob.getWorld() && reaches(c.mob, holder);
             if (holder == null) c.next = -1;
-            else if (reach) brawl(c, holder);
+            else if (reach) {
+                if (c.mob.getPathfinder().hasPath()) c.mob.getPathfinder().stopPathfinding();   // not on into the friend: a crowd walks a player away
+                brawl(c, holder);
+            }
             arms(c, holder != null);
             // a tenth of them each tick; those near a friend who may be running from them look twice as often
             boolean close = holder != null && c.mob.getLocation().distanceSquared(holder.getLocation()) < 36;
