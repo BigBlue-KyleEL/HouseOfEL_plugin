@@ -34,6 +34,7 @@ public final class NaraFx {
     private static final double ZOMBIE_WIDE = 0.6, ZOMBIE_TALL = 1.95;
 
     private final Plugin plugin;
+    private final PlatformService platforms;
     private final ScytheFx fx;
     private final Set<Runner> runners = new HashSet<>();
     private final Map<UUID, Helmet> helmets = new HashMap<>();
@@ -46,6 +47,7 @@ public final class NaraFx {
 
     public NaraFx(Plugin plugin, PlatformService platforms, double viewRange, ScytheFxJava java) {
         this.plugin = plugin;
+        this.platforms = platforms;
         fx = new ScytheFx(plugin, platforms, viewRange, "hel_weapons:nara_");
         fx.java(java);
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
@@ -596,9 +598,17 @@ public final class NaraFx {
         fx.draw("cat", l, 1, 0, ScytheFx.ALL, 29, her);
     }
 
-    /** Draws an effect that belongs to one of her clips; it ends when {@code on} says so. */
-    public void clip(String name, Location at, int life, Player her, Predicate<Player> who, java.util.function.BooleanSupplier on) {
-        ScytheFx.Drawn d = fx.draw(name, at, 1, 0, who, life, her);
+    /**
+     * Draws an effect that belongs to one of her clips; it ends when {@code on} says so. On her own Bedrock screen it is one of its
+     * own (variant 1), which the pack hides while she looks through her own eyes: there her staff draws it.
+     */
+    public void clip(String name, Location at, int life, Player her, java.util.function.BooleanSupplier on) {
+        clip(name, at, life, her, 0, ScytheFx.except(her), on);
+        if (platforms.isBedrock(her)) clip(name, at, life, her, 1, ScytheFx.only(her), on);
+    }
+
+    private void clip(String name, Location at, int life, Player her, int variant, Predicate<Player> who, java.util.function.BooleanSupplier on) {
+        ScytheFx.Drawn d = fx.draw(name, at, 1, variant, who, life, her);
         runners.add(() -> {
             if (!d.gone() && !on.getAsBoolean()) d.end();
             return !d.gone();

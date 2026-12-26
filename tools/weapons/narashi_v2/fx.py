@@ -639,6 +639,10 @@ def share(out):
         del out[p + '.png']
 
 
+# what comes out of her staff by itself: on her own screen only from outside; in her own view own.py draws it
+HERS = ('trail_0', 'trail_1', 'slam', 'hiccup', 'puff', 'blown')
+
+
 def _one(n):
     out = {}
     if n in RIGS():
@@ -646,6 +650,8 @@ def _one(n):
         return n, out, (sum(r.faces(p) for p in r.parts), sum(len(p['bones']) for p in r.parts.values()), 0)
     fn, life, floor, pitch = (tuple(shots()[n]) + (0, False))[:4]
     e = Effect(n, fn, life, floor, pitch=pitch, bounds=(18, 14) if floor > 60 else (6, 6)).write(out)
+    if n in HERS:
+        T.not_in_her_eyes(out, e.name)
     return n, out, (max(e.drawn(t) for t in np.arange(0, life, .5)), e.bones, life)
 
 

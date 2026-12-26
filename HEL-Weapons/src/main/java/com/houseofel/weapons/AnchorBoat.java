@@ -173,7 +173,7 @@ public final class AnchorBoat implements Listener {
      * Moves the seat like anything that moves by itself. A teleport tells its rider the new place at once and again with the next
      * update; Geyser adds the two up, and on his own screen a Bedrock rider sat a step (0.25 blocks at full speed) before the anchor.
      */
-    private static boolean slide(TextDisplay seat, Location to) {
+    public static boolean slide(TextDisplay seat, Location to) {
         try {
             Object e = seat.getClass().getMethod("getHandle").invoke(seat);
             e.getClass().getMethod("setPos", double.class, double.class, double.class).invoke(e, to.getX(), to.getY(), to.getZ());
