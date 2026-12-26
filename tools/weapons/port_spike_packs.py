@@ -30,7 +30,7 @@ SPIKE = Path(r"D:/Projects/House of EL/spikes/weapon-visuals/build")
 APPROVED = {"HEL-Spike.mcpack": "a25054c50420c81becc4530f34dcd6c37d26f85d",
             "HoEL-Dev-Spike.zip": "1d5218d251d9fd6ae024ca2d9590583a7a539140"}
 FIXED_TIME = (2026, 11, 4, 0, 0, 0)
-BEDROCK_VERSION = [1, 0, 65]   # 1.0.65 (Kyle 2026-12-25): the leek V2 and the Bubbler V2 together; 1.0.64 (Kyle 2026-12-24): ducky's leek V2 as a real 3D leek with Quaver, body clips and new effects; 1.0.63 (Kyle 2026-12-25): Narashi's Sunset Bubbler V2: new staff, 42 body clips, all effects anew; 1.0.62 (Kyle 2026-12-24): the anchor boat ridden anew (lands, rests, sails, backs); 1.0.61 (Kyle 2026-12-24): Hadal Knell, all moves as body clips; 1.0.60: hit 1 spins while walking, clips end where the next begins; 1.0.59 (Kyle 2026-12-24; 1.0.57 only ever ran on dev): miriyoku's scythe V2, all six skills and the one-two; 1.0.58 (Kyle 2026-12-24): Hadal Knell Heavy Bash as a real body clip; 1.0.56: the "how to get off" text on the ride bubble; 1.0.55 (Kyle 2026-12-22): Narashi's ride bubble; the Kraken's whip lands on Bedrock again; 1.0.54 (Kyle 2026-12-22): Kraken's Maw with 8 tentacles spread evenly, goo hauls at 3/4 of its first speed; 1.0.53 (Kyle 2026-12-22): Kraken's Maw twice as wide, built from more (whirl of 8 arms, 6 long outer tentacles, longer goo arms), slower haul; 1.0.52 (Kyle 2026-12-22): Kraken's Maw goo as 3D arms that grab and haul every mob, the flat goo is gone; 1.0.51 (Kyle 2026-12-19, for 12-22): Kraken's Maw goo creeping out of the anchor + strands on every enemy; 1.0.50 (Kyle 2026-12-19, fifth round): all of miriyoku's cooldowns as potion effects, the bell's wave half as high and more see-through; 1.0.49 (Kyle 2026-12-19, fourth round): scythe swings back to Kyle's own clips on Bedrock, Veil Step cooldown as a potion effect (Oozing redrawn), breaking waves; 1.0.48 (Kyle 2026-12-19, third round): our arm poses replace the game's own instead of adding to them, Veil Step icon inside the skill bar panel, anchor + chain bound to the hand, Sunset Bubbler held lower, heavier Maw slam; 1.0.47 (Kyle 2026-12-19, second round): Sunset Bubbler really bound to the hand (geometry format 1.16.0), steady scythe clips, first person = the same cleave, Veil Step cooldown icon top right, ghost Ship's Bell, lower see-through Maw water, Bubble Lift light lines, Big Bubble water waves; 1.0.46 (Kyle 2026-12-19): Kraken tentacles + swirl, Eclipse souls + void ring, Veil Step button gone (double tap), own scythe cleave both ways, Sunset Bubbler held across the body / pointed forward, one staff model only; 1.0.45: Sunset Bubbler + Hadal Knell: other players' held weapons no longer drawn as first person (Kyle 2026-12-18); 1.0.44: Sunset Bubbler head cleaned up (Kyle 2026-12-17); 1.0.43: Sunset Bubbler first person bound to the body like the scythe's; 1.0.42: Sunset Bubbler icon 64 px (56 px kept it from showing on Bedrock?), Java model inside its size limit; 1.0.41: Narashi's Sunset Bubbler as a chunky voxel staff (make_staff3d.py; Kyle 2026-12-17); 1.0.40: no Bedrock change but the number (Java: Hadal Knell charge marks font); 1.0.39: miriyoku's scythe also as a chunky voxel model (miriyoku_scythe_*_v, make_scythe3d.py; Kyle 2026-12-16); 1.0.38: + KyutiCorgi's wind staff (her branch called it 1.0.34): pinwheel icon, gust / ring / kite particles, wind_cubes + pinwheel entities, wind / mint / leaf chunks, Wind Gauge bar + her skill buttons; 1.0.37: Hadal Knell round 2 (Kyle 2026-12-15): Breakwater dome + leviathan, 3D chain pieces by angle (the flat particle chain lay crosswise), chain loops, thrown anchor at any angle; 1.0.36: Chop leek upright on Bedrock, fuller chop_ring for the wider impact (Kyle 2026-12-15); 1.0.35: Hadal Knell as a real 3D rusted anchor (held: attachable; thrown: anchor3d_* entities; rusted chain; rust chunks) + ducky's giant Chop leek for Bedrock (leek_rise / leek_slam) (Kyle 2026-12-14/15); 1.0.34: ducky aura rings flatter (foot to waist, Kyle 2026-12-14); 1.0.33: ducky round 2 (Kyle 2026-12-14): Aura Mode aura (ducky_aura: 3D notes + cubes on spinning rings), electric teal bolts (ducky_bolt_0..5), animated Aura leek; 1.0.32: Veil Step bolts longer, stay twice as long (Kyle 2026-12-13); 1.0.31: miriyoku round 3: Veil Step zigzag void bolts (void_bolt_0..5), slash/smear/crescent drawn cut-out (didn't clear water), skill buttons as see-through as the game's own; Narashi round 4: white foam bubbles on Java's lift; 1.0.30: miriyoku round 2 (Kyle 2026-12-13): Veil Step void streaks + Twin Rifts diamond tear as 3D entities (void_streak*, rift_tear*); Narashi round 3: gold glitter on Sunset Shimmer bubbles; 1.0.29: Narashi round 2 (Kyle 2026-12-13): 3D pixel bubbles (bubble3d_* / orb3d_* entities, gold glitter full feed), wand water droplets, Bubble Lift wind, bigger foam; 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
+BEDROCK_VERSION = [1, 0, 66]   # 1.0.66 (Kyle 2026-12-25): KyutiCorgi's Wind Staff V2: new staff, 24 body clips, all effects anew; 1.0.65 (Kyle 2026-12-25): the leek V2 and the Bubbler V2 together; 1.0.64 (Kyle 2026-12-24): ducky's leek V2 as a real 3D leek with Quaver, body clips and new effects; 1.0.63 (Kyle 2026-12-25): Narashi's Sunset Bubbler V2: new staff, 42 body clips, all effects anew; 1.0.62 (Kyle 2026-12-24): the anchor boat ridden anew (lands, rests, sails, backs); 1.0.61 (Kyle 2026-12-24): Hadal Knell, all moves as body clips; 1.0.60: hit 1 spins while walking, clips end where the next begins; 1.0.59 (Kyle 2026-12-24; 1.0.57 only ever ran on dev): miriyoku's scythe V2, all six skills and the one-two; 1.0.58 (Kyle 2026-12-24): Hadal Knell Heavy Bash as a real body clip; 1.0.56: the "how to get off" text on the ride bubble; 1.0.55 (Kyle 2026-12-22): Narashi's ride bubble; the Kraken's whip lands on Bedrock again; 1.0.54 (Kyle 2026-12-22): Kraken's Maw with 8 tentacles spread evenly, goo hauls at 3/4 of its first speed; 1.0.53 (Kyle 2026-12-22): Kraken's Maw twice as wide, built from more (whirl of 8 arms, 6 long outer tentacles, longer goo arms), slower haul; 1.0.52 (Kyle 2026-12-22): Kraken's Maw goo as 3D arms that grab and haul every mob, the flat goo is gone; 1.0.51 (Kyle 2026-12-19, for 12-22): Kraken's Maw goo creeping out of the anchor + strands on every enemy; 1.0.50 (Kyle 2026-12-19, fifth round): all of miriyoku's cooldowns as potion effects, the bell's wave half as high and more see-through; 1.0.49 (Kyle 2026-12-19, fourth round): scythe swings back to Kyle's own clips on Bedrock, Veil Step cooldown as a potion effect (Oozing redrawn), breaking waves; 1.0.48 (Kyle 2026-12-19, third round): our arm poses replace the game's own instead of adding to them, Veil Step icon inside the skill bar panel, anchor + chain bound to the hand, Sunset Bubbler held lower, heavier Maw slam; 1.0.47 (Kyle 2026-12-19, second round): Sunset Bubbler really bound to the hand (geometry format 1.16.0), steady scythe clips, first person = the same cleave, Veil Step cooldown icon top right, ghost Ship's Bell, lower see-through Maw water, Bubble Lift light lines, Big Bubble water waves; 1.0.46 (Kyle 2026-12-19): Kraken tentacles + swirl, Eclipse souls + void ring, Veil Step button gone (double tap), own scythe cleave both ways, Sunset Bubbler held across the body / pointed forward, one staff model only; 1.0.45: Sunset Bubbler + Hadal Knell: other players' held weapons no longer drawn as first person (Kyle 2026-12-18); 1.0.44: Sunset Bubbler head cleaned up (Kyle 2026-12-17); 1.0.43: Sunset Bubbler first person bound to the body like the scythe's; 1.0.42: Sunset Bubbler icon 64 px (56 px kept it from showing on Bedrock?), Java model inside its size limit; 1.0.41: Narashi's Sunset Bubbler as a chunky voxel staff (make_staff3d.py; Kyle 2026-12-17); 1.0.40: no Bedrock change but the number (Java: Hadal Knell charge marks font); 1.0.39: miriyoku's scythe also as a chunky voxel model (miriyoku_scythe_*_v, make_scythe3d.py; Kyle 2026-12-16); 1.0.38: + KyutiCorgi's wind staff (her branch called it 1.0.34): pinwheel icon, gust / ring / kite particles, wind_cubes + pinwheel entities, wind / mint / leaf chunks, Wind Gauge bar + her skill buttons; 1.0.37: Hadal Knell round 2 (Kyle 2026-12-15): Breakwater dome + leviathan, 3D chain pieces by angle (the flat particle chain lay crosswise), chain loops, thrown anchor at any angle; 1.0.36: Chop leek upright on Bedrock, fuller chop_ring for the wider impact (Kyle 2026-12-15); 1.0.35: Hadal Knell as a real 3D rusted anchor (held: attachable; thrown: anchor3d_* entities; rusted chain; rust chunks) + ducky's giant Chop leek for Bedrock (leek_rise / leek_slam) (Kyle 2026-12-14/15); 1.0.34: ducky aura rings flatter (foot to waist, Kyle 2026-12-14); 1.0.33: ducky round 2 (Kyle 2026-12-14): Aura Mode aura (ducky_aura: 3D notes + cubes on spinning rings), electric teal bolts (ducky_bolt_0..5), animated Aura leek; 1.0.32: Veil Step bolts longer, stay twice as long (Kyle 2026-12-13); 1.0.31: miriyoku round 3: Veil Step zigzag void bolts (void_bolt_0..5), slash/smear/crescent drawn cut-out (didn't clear water), skill buttons as see-through as the game's own; Narashi round 4: white foam bubbles on Java's lift; 1.0.30: miriyoku round 2 (Kyle 2026-12-13): Veil Step void streaks + Twin Rifts diamond tear as 3D entities (void_streak*, rift_tear*); Narashi round 3: gold glitter on Sunset Shimmer bubbles; 1.0.29: Narashi round 2 (Kyle 2026-12-13): 3D pixel bubbles (bubble3d_* / orb3d_* entities, gold glitter full feed), wand water droplets, Bubble Lift wind, bigger foam; 1.0.28: Kyle's Hadal Knell placeholder anchor icon + anchor / chain / maw / breakwater particles + abyss chunks (Claude Duet); 1.0.27: ducky's leek icons (placeholder) + note bullet / chop ring particles + teal chunks (Claude Duet); 1.0.26: miriyoku Twin Rifts ring / core particles (Claude Duet); 1.0.25: Narashi's Sunset Bubbler effects (stream / Big Bubble / purple bubble sheen sheets, chunk pops, foam, lift, fizz, shimmer sparks, gold_dust entity); 1.0.24: Cleaving Crescent's own wave art (bigger, messier) + crumbling trail; Reaper's Hook chain as textured blood chain links; 1.0.23: Cleaving Crescent drawn as the normal attacks' slash ribbon (crescent / crescent_fade entities) + classic hotbar cover made 0 wide (it widened the hotbar); 1.0.22: Cleaving Crescent button (slot 9, left of Reaper's Hook) + countdown + slot 9 cover + crescent particles; 1.0.21: slot covers fixed (replace takes one control) + classic hotbar covered too; 1.0.20: slot 7-8 covers live inside the game's own touch hotbar (were half a slot too high); 1.0.19: Reaper's Hook chain in the slash style (streak bursts per segment, Molang direction); 1.0.18: real hotbar slots 7-8 covered while the scythe is held (only the drawn buttons trigger skills); 1.0.17: skill buttons in a stack panel with per-instance collection_index (both selected slot 1 in 1.0.16); 1.0.16: Reaper's Hook button (above Veil Step, slot 7) + its countdown + chain particles, countdown readout removed; 1.0.15: Veil Step first-person streaks + temporary countdown readout; 1.0.14: skill button selects the slot like a real hotbar slot (hotbar_select); 1.0.13: Veil Step dash particles + cooldown digit on the button; 1.0.12: Narashi's staff placeholder icon (hold-to-use custom item); 1.0.1: + Umbra HUD bar; 1.0.2: bar reads a hidden tip (Geyser's method); 1.0.3: static shard pictures; 1.0.8: swing_left clip + bigger spark sizes; 1.0.9: Pact link cubes + absorb pulse; 1.0.10: Veil Step skill button (preview); 1.0.11: button size fix (1.0.10 drew it 0 px tall)
 BEDROCK_HEADER_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f10"
 BEDROCK_MODULE_UUID = "3f6c2a94-8d1e-4b7a-9c55-1e0b7d4a6f11"
 
@@ -1628,157 +1628,8 @@ def hadal_mapping():
         for m in ("hadal_knell", "hadal_chain")]}}
 
 
-# KyutiCorgi's wind healing staff, Kit 1 "Steady Breeze" (pack 1.0.34, Claude Code 2026-12-14). PLACEHOLDER art
-# (make_wind_fx.py) until the real pinwheel-staff model exists: a 16 x 16 pinwheel icon on Bedrock (the vanilla breeze
-# rod on Java). Bedrock: hel_weapons:wind_bolt (a spinning blade shard moving like the bubbles: variable.dx/dy/dz, spd,
-# size, frame, life; gusts re-send it each tick, Breeze streaks send it once with a longer life), wind_ring (Clearing Wind: pixels racing out to variable.r), kite (Sunset Kite sprite, variable.frame);
-# 3D custom entities on a HEL-WeaponsExt carrier: wind_cubes (big 3D wind cubes on three tilted, counter-turning rings
-# that widen upward: the Eye's tornado at scale = its radius, Whirl at ~1) and pinwheel (Pinwheel Post: a pole 1 block
-# tall at scale 1 with four spinning blades). Java: the same cubes / pinwheel / kite as item_display models.
+# KyutiCorgi's Wind Staff: the staff and all its effects are kyuti_v2/ (Kyle 2026-12-25). Here: the item, the skill bar, the mapping.
 KYUTI_HOLD_SECONDS = 3600
-# (ring radius px, height px, cubes, tilt) per tier: a funnel, a few big cubes (phone budget)
-KYUTI_TORNADO = [(10, 1, 3, 10), (13, 9, 3, -14), (16, 17, 3, 18)]
-
-
-def kyuti_fx(bedrock: dict[str, bytes], java: dict[str, bytes]):
-    import make_wind_fx as art
-    import math
-    icon = art.png(art.icon())
-    it = json.loads(bedrock["textures/item_texture.json"])
-    bedrock["textures/items/hel_weapons/kyuti/staff.png"] = icon
-    it["texture_data"]["hel_weapons.kyuti_staff"] = {"textures": "textures/items/hel_weapons/kyuti/staff"}
-    bedrock["textures/item_texture.json"] = dumps(it)
-    java["assets/hel_weapons/items/kyuti_staff.json"] = dumps(
-        {"model": {"type": "minecraft:model", "model": "minecraft:item/breeze_rod"}})
-    # --- particles
-    bedrock["textures/particle/hel_weapons_wind_bolt.png"] = art.png(art.bolt_sheet())
-    bedrock["particles/hel_weapons/wind_bolt.particle.json"] = _bb_particle("wind_bolt", "textures/particle/hel_weapons_wind_bolt", {
-        "minecraft:emitter_rate_instant": {"num_particles": 1},
-        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
-        "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
-        "minecraft:particle_initial_speed": "variable.spd",
-        "minecraft:particle_motion_dynamic": {},
-        "minecraft:particle_lifetime_expression": {"max_lifetime": "math.max(0.075, variable.life)"},
-        "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "rotate_xyz",
-            "uv": {"texture_width": 32, "texture_height": 8,
-                   "uv": ["math.mod(math.floor(variable.frame), 4) * 8", 0], "uv_size": [8, 8]}}})
-    step = "math.floor(v.particle_age/v.particle_lifetime*3)/3"
-    wind = {"0.0": [0.94, 1, 0.99, 1], "0.34": [0.43, 0.84, 0.81, 1], "0.67": [0.59, 0.93, 0.75, 1], "1.0": [0.24, 0.34, 0.48, 1]}
-    bedrock["particles/hel_weapons/wind_ring.particle.json"] = _bb_particle("wind_ring", "textures/particle/hel_weapons_pix", {
-        "minecraft:emitter_rate_instant": {"num_particles": 32},
-        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
-        "minecraft:emitter_shape_disc": {"radius": 0.5, "plane_normal": [0, 1, 0], "surface_only": True, "direction": "outwards"},
-        "minecraft:particle_lifetime_expression": {"max_lifetime": 0.35},
-        "minecraft:particle_initial_speed": "variable.r / 0.35",
-        "minecraft:particle_motion_dynamic": {},
-        "minecraft:particle_appearance_billboard": {"size": [f"0.17*(1-{step}*0.5)", f"0.17*(1-{step}*0.5)"], "facing_camera_mode": "rotate_xyz",
-            "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
-        "minecraft:particle_appearance_tinting": {"color": {"interpolant": step, "gradient": wind}}})
-    bedrock["textures/particle/hel_weapons_kite.png"] = art.png(art.kite_sheet())
-    bedrock["particles/hel_weapons/kite.particle.json"] = _bb_particle("kite", "textures/particle/hel_weapons_kite", {
-        "minecraft:emitter_rate_instant": {"num_particles": 1},
-        "minecraft:emitter_lifetime_once": {"active_time": 0.05},
-        "minecraft:emitter_shape_point": {},
-        "minecraft:particle_lifetime_expression": {"max_lifetime": 0.15},
-        "minecraft:particle_appearance_billboard": {"size": [0.45, 0.45], "facing_camera_mode": "rotate_y",
-            "uv": {"texture_width": 32, "texture_height": 16,
-                   "uv": ["math.mod(math.floor(variable.frame), 2) * 16", 0], "uv_size": [16, 16]}}})
-    # --- 3D entities (carrier route, like Narashi's gold dust)
-    faces = {"north": 1, "south": 2, "east": 1, "west": 2, "up": 0, "down": 3}
-    bedrock["textures/entity/hel_weapons/kyuti/wind_cube.png"] = art.png(art.cube_swatches())
-    bones = [{"name": "root", "pivot": [0, 0, 0]}]
-    spin = {}
-    k = 0
-    for t, (r, y, n, tilt) in enumerate(KYUTI_TORNADO):
-        ring = f"ring_{t}"
-        bones.append({"name": ring, "parent": "root", "pivot": [0, y, 0], "rotation": [tilt, 0, 0]})
-        spin[ring] = {"rotation": [0, f"q.life_time * {150 + t * 40} * {1 if t % 2 == 0 else -1}", 0]}
-        for i in range(n):
-            a = math.radians(i * 360 / n + t * 40)
-            cx, cz, h = round(r * math.cos(a), 3), round(r * math.sin(a), 3), 2
-            bones.append({"name": f"c{k}", "parent": ring, "pivot": [cx, y, cz],
-                          "cubes": [{"origin": [cx - h, y - h, cz - h], "size": [4, 4, 4],
-                                     "uv": {f: {"uv": [i2 * 4, 0], "uv_size": [4, 4]} for f, i2 in faces.items()}}]})
-            spin[f"c{k}"] = {"rotation": [f"q.life_time * 120 + {k * 40}", f"q.life_time * 90 + {k * 25}", 0]}
-            k += 1
-    bedrock["models/entity/hel_weapons/kyuti/wind_cubes.geo.json"] = dumps({"format_version": "1.12.0",
-        "minecraft:geometry": [{"description": {"identifier": "geometry.hel_weapons.wind_cubes", "texture_width": 16,
-                                                "texture_height": 4, "visible_bounds_width": 6, "visible_bounds_height": 6,
-                                                "visible_bounds_offset": [0, 1, 0]}, "bones": bones}]})
-    # the pinwheel: a 1 x 16 x 1 px pole (centred on the carrier, like the Java item_display) and four 0.5 px thin
-    # blades on a hub bone at its top that spins around its facing axis
-    pole_uv = {f: {"uv": [0, 4], "uv_size": [1, 4]} for f in faces}
-    pin_bones = [{"name": "root", "pivot": [0, 0, 0]},
-                 {"name": "pole", "parent": "root", "pivot": [0, 0, 0],
-                  "cubes": [{"origin": [-0.5, -8, -0.5], "size": [1, 16, 1], "uv": pole_uv}]},
-                 {"name": "hub", "parent": "root", "pivot": [0, 8, -1]}]
-    for b in range(4):
-        # each blade: a 5 x 5 square with one corner on the hub, turned 90 degrees around the axle
-        pin_bones.append({"name": f"blade{b}", "parent": "hub", "pivot": [0, 8, -1], "rotation": [0, 0, b * 90],
-                          "cubes": [{"origin": [0, 8, -1.25], "size": [5, 5, 0.5],
-                                     "uv": {f: {"uv": [(b % 2) * 4, 0], "uv_size": [4, 4]} for f in faces}}]})
-    pin_bones.append({"name": "cap", "parent": "hub", "pivot": [0, 8, -1],
-                      "cubes": [{"origin": [-1, 7, -1.75], "size": [2, 2, 1], "uv": {f: {"uv": [12, 0], "uv_size": [4, 4]} for f in faces}}]})
-    bedrock["textures/entity/hel_weapons/kyuti/pinwheel.png"] = art.png(art.pinwheel_texture())
-    bedrock["models/entity/hel_weapons/kyuti/pinwheel.geo.json"] = dumps({"format_version": "1.12.0",
-        "minecraft:geometry": [{"description": {"identifier": "geometry.hel_weapons.pinwheel", "texture_width": 16,
-                                                "texture_height": 16, "visible_bounds_width": 3, "visible_bounds_height": 3,
-                                                "visible_bounds_offset": [0, 0.5, 0]}, "bones": pin_bones}]})
-    bedrock["animations/hel_weapons_kyuti.animation.json"] = dumps({"format_version": "1.8.0", "animations": {
-        "animation.hel_weapons.wind_cubes": {"loop": True, "bones": spin},
-        "animation.hel_weapons.pinwheel": {"loop": True, "bones": {"hub": {"rotation": [0, 0, "q.life_time * 540"]}}}}})
-    for name, tex in (("wind_cubes", "wind_cube"), ("pinwheel", "pinwheel")):
-        bedrock[f"render_controllers/hel_weapons_{name}.render_controllers.json"] = dumps({"format_version": "1.8.0",
-            "render_controllers": {f"controller.render.hel_weapons.{name}": {
-                "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"],
-                "ignore_lighting": True}}})
-        bedrock[f"entity/hel_weapons/{name}.entity.json"] = dumps({"format_version": "1.10.0", "minecraft:client_entity": {
-            "description": {"identifier": f"hel_weapons:{name}", "materials": {"default": "entity_alphatest"},
-                            "textures": {"default": f"textures/entity/hel_weapons/kyuti/{tex}"},
-                            "geometry": {"default": f"geometry.hel_weapons.{name}"},
-                            "animations": {"spin": f"animation.hel_weapons.{name}"}, "scripts": {"animate": ["spin"]},
-                            "render_controllers": [f"controller.render.hel_weapons.{name}"]}}})
-    # --- Java item_display models (hel_weapons:fx/kyuti_*), 16 px = 1 block at scale 1, centred on (8, 8, 8)
-    def add(name: str, model: dict, image):
-        java[f"assets/hel_weapons/textures/item/fx/{name}.png"] = art.png(image)
-        java[f"assets/hel_weapons/models/item/fx/{name}.json"] = dumps(model)
-        java[f"assets/hel_weapons/items/fx/{name}.json"] = dumps(
-            {"model": {"type": "minecraft:model", "model": f"hel_weapons:item/fx/{name}"}})
-    from PIL import Image
-    sw = art.cube_swatches()
-    cube_tex = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    for i in range(4):
-        for j in range(4):
-            cube_tex.paste(sw.crop((i * 4, 0, i * 4 + 4, 4)), (j * 4, i * 4))
-    uv = lambda row: {"uv": [0, row * 4, 4, row * 4 + 4], "texture": "#c"}
-    els = []
-    # same sizes as the Bedrock geometry (16 px = 1 block at scale 1; the display's origin = the model's centre (8, 8, 8),
-    # the entity's origin = its feet, so the Java tiers sit 8 px higher in the model)
-    for t, (r, y, n, tilt) in enumerate(KYUTI_TORNADO):
-        for i in range(n):
-            a = math.radians(i * 360 / n + t * 40)
-            cx, cz, cy = 8 + r * math.cos(a), 8 + r * math.sin(a), 8 + y
-            els.append({"from": [round(cx - 2, 3), round(cy - 2, 3), round(cz - 2, 3)],
-                        "to": [round(cx + 2, 3), round(cy + 2, 3), round(cz + 2, 3)], "shade": False,
-                        "faces": {"up": uv(0), "north": uv(1), "south": uv(2), "east": uv(1), "west": uv(2), "down": uv(3)}})
-    add("kyuti_wind_cubes", {"textures": {"c": "hel_weapons:item/fx/kyuti_wind_cubes", "particle": "hel_weapons:item/fx/kyuti_wind_cubes"},
-                             "elements": els}, cube_tex)
-    pin = art.pinwheel_texture()
-    add("kyuti_post", {"textures": {"p": "hel_weapons:item/fx/kyuti_post", "particle": "hel_weapons:item/fx/kyuti_post"},
-                       "elements": [{"from": [7.5, 0, 7.5], "to": [8.5, 16, 8.5], "shade": False,
-                                     "faces": {f: {"uv": [0, 4, 1, 8], "texture": "#p"} for f in ("north", "south", "east", "west", "up", "down")}}]},
-        pin)
-    add("kyuti_blades", {"textures": {"b": "hel_weapons:item/fx/kyuti_blades", "particle": "hel_weapons:item/fx/kyuti_blades"},
-                         "elements": [{"from": [0, 0, 8], "to": [16, 16, 8], "shade": False,
-                                       "faces": {"south": {"uv": [0, 0, 16, 16], "texture": "#b"},
-                                                 "north": {"uv": [16, 0, 0, 16], "texture": "#b"}}}]},
-        art.blades_picture())
-    kite = art.kite_sheet().crop((0, 0, 16, 16))
-    add("kyuti_kite", {"textures": {"k": "hel_weapons:item/fx/kyuti_kite", "particle": "hel_weapons:item/fx/kyuti_kite"},
-                       "elements": [{"from": [0, 0, 8], "to": [16, 16, 8], "shade": False,
-                                     "faces": {"south": {"uv": [0, 0, 16, 16], "texture": "#k"},
-                                               "north": {"uv": [16, 0, 0, 16], "texture": "#k"}}}]},
-        kite)
 
 
 def kyuti_hud(out: dict[str, bytes]):
@@ -2348,6 +2199,42 @@ def leek_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
     f.write_text("".join(" ".join(map(str, c)) + "\n" for c in made["clips"]), encoding="utf-8", newline="\n")
 
 
+def kyuti_v2(bedrock: dict[str, bytes], java: dict[str, bytes], cache: Path):
+    """KyutiCorgi's Wind Staff V2 (Kyle 2026-12-25, kyuti_v2/): held staff, 24 body clips and every effect. Built in a process of
+    its own (the film's modules have the other weapons' names) and kept while nothing it is made from changes."""
+    import pickle
+    import subprocess
+    root = Path(__file__).resolve().parents[2]
+    here = Path(__file__).resolve().parent / "kyuti_v2"
+    made_of = sorted(p for p in [*here.rglob("*"), *(here.parent / "scythe_v2").glob("*.py")] if p.is_file() and "__pycache__" not in p.parts
+                     and p.suffix in (".py", ".json", ".csv", ".png", ".bbmodel") and p.name not in ("klook.py", "kfxlook.py", "ktry.py"))
+    cache.mkdir(parents=True, exist_ok=True)
+    key, f, mark = sha1(b"".join(p.read_bytes() for p in made_of)), cache / "kyuti-v2.pickle", cache / "kyuti-v2.key"
+    if not (f.exists() and mark.exists() and mark.read_text() == key):
+        mark.unlink(missing_ok=True)
+        subprocess.run([sys.executable, "-B", str(here / "kbuild.py"), str(f)], check=True)
+        mark.write_text(key)
+    made = pickle.loads(f.read_bytes())
+    if made["problems"]:
+        raise SystemExit("Wind Staff V2: " + "; ".join(made["problems"][:20]))
+    for p, body in made["bedrock"].items():
+        if p in bedrock:                                         # the shared list of body clips
+            d = json.loads(bedrock[p])
+            d["animations"].update(json.loads(body)["animations"])
+            body = dumps(d)
+        bedrock[p] = body
+    java.update(made["java"])
+    it = json.loads(bedrock["textures/item_texture.json"])
+    it["texture_data"]["hel_weapons.kyuti_staff"] = {"textures": "textures/items/hel_weapons/kyuti/staff"}
+    bedrock["textures/item_texture.json"] = dumps(it)
+    res = root / "HEL-Weapons/src/main/resources"
+    (res / "kyuti_java.json").write_text(json.dumps(made["table"], separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    (res / "kyuti_clips.txt").write_text(made["clips"], encoding="utf-8", newline="\n")
+    (res / "kyuti_wheels.txt").write_text(made["wheels"], encoding="utf-8", newline="\n")
+    for module in ("HEL-Weapons", "HEL-WeaponsExt"):
+        (root / module / "src/test/resources/kyuti_fx.txt").write_text(made["fx"], encoding="utf-8", newline="\n")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--bedrock-src", type=Path, default=SPIKE / "tf-streaks" / "HEL-Spike.mcpack")
@@ -2383,7 +2270,6 @@ def main(argv=None):
     ducky_fx(bedrock, java)
     hadal_fx(bedrock, java)
     cutout_effect_entities(bedrock)
-    kyuti_fx(bedrock, java)
     kyuti_hud(bedrock)
     scythe3d(bedrock, java)
     maw_fx(bedrock, java)
@@ -2391,6 +2277,7 @@ def main(argv=None):
     scythe_v2(bedrock, java, a.out)
     narashi_v2(bedrock, java, a.out)
     leek_v2(bedrock, java, a.out)
+    kyuti_v2(bedrock, java, a.out)
     hadal_charge_font(java)
     b_problems, defined = validate_bedrock(bedrock)
     j_problems = validate_java(java)
