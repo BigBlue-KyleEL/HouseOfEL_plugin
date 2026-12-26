@@ -36,6 +36,8 @@ public final class ClientChannel {
     public static final String SCYTHE_V2 = "houseofel:scythe_v2";
     /** Client mod 0.4.5+ registers this too: it has all of the Hadal Knell's clips. */
     public static final String HADAL_V2 = "houseofel:hadal_v2";
+    /** Client mod 0.5.2+ registers this too: it has all clips of KyutiCorgi's Wind Staff V2. */
+    public static final String KYUTI_V2 = "houseofel:kyuti_v2";
     /** Client mod 0.4.7+ registers this too: it has all of Narashi's clips and her moving staff. */
     public static final String NARA_V2 = "houseofel:nara_v2";
     /** Client mod 0.4.8+: ducky's leek V2. op 1 = VarInt entity id, String skill clip ("" = none), VarInt ticks it has run. */
@@ -64,6 +66,7 @@ public final class ClientChannel {
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, LEEK_V2);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, HADAL_V2);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, NARA_V2);
+        plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, KYUTI_V2);
     }
 
     public void unregister() {
@@ -72,6 +75,7 @@ public final class ClientChannel {
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, LEEK_V2);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, HADAL_V2);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, NARA_V2);
+        plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, KYUTI_V2);
     }
 
     public static boolean hasMod(Player p) {
@@ -109,6 +113,14 @@ public final class ClientChannel {
         byte[] data = animBytes(target.getEntityId(), clip), before = animBytes(target.getEntityId(), old);
         for (Player viewer : plugin.getServer().getOnlinePlayers()) {
             if (hasMod(viewer)) tell(viewer, CHANNEL, viewer.getListeningPluginChannels().contains(NARA_V2) ? data : before);
+        }
+    }
+
+    /** One of KyutiCorgi's clips, for mods that have them; the others go on seeing a plain staff in her hand. */
+    public void kyuti(Player target, String clip) {
+        byte[] data = animBytes(target.getEntityId(), clip);
+        for (Player viewer : plugin.getServer().getOnlinePlayers()) {
+            if (hasMod(viewer) && viewer.getListeningPluginChannels().contains(KYUTI_V2)) tell(viewer, CHANNEL, data);
         }
     }
 

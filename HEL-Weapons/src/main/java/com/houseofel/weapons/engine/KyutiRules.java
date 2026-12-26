@@ -83,6 +83,99 @@ public final class KyutiRules {
         return Math.max(-max, Math.min(max, v));
     }
 
+    // ------------------------------------------------------------------ enemies the wind carries (Kyle 2026-12-24)
+
+    /** Where the wind has a mob: degrees clockwise from north round the middle, blocks from it, blocks up. */
+    public record Ride(double angle, double radius, double height) {
+        /** Blocks from the middle: east, up, south. */
+        public double[] offset() {
+            double a = Math.toRadians(angle);
+            return new double[]{Math.sin(a) * radius, height, -Math.cos(a) * radius};
+        }
+
+        /** It looks where it is going: clockwise round the middle. */
+        public float yaw() {
+            return (float) wrap(angle - 90);
+        }
+    }
+
+    public static double wrap(double degrees) {
+        return Math.floorMod(Math.round(degrees * 1000), 360_000) / 1000.0 - (Math.floorMod(Math.round(degrees * 1000), 360_000) >= 180_000 ? 360 : 0);
+    }
+
+    /** Angle (clockwise from north) of a point (dx, dz) from the middle. */
+    public static double angle(double dx, double dz) {
+        return Math.toDegrees(Math.atan2(dx, -dz));
+    }
+
+    private static double smooth(double x) {
+        x = Math.max(0, Math.min(1, x));
+        return x * x * (3 - 2 * x);
+    }
+
+    /** Whirl catches whoever is this near to ITS middle, measured flat; her own place does not count. */
+    public static boolean whirled(double dx, double dy, double dz, double area) {
+        return Math.hypot(dx, dz) <= area && dy <= 4 && dy >= -4;
+    }
+
+    /** Is number {@code slot} of {@code n} on the outer circle? Eight ride inside, the rest evenly between them further out. */
+    public static boolean outer(int slot, int n) {
+        int far = Math.max(0, n - 8);
+        return (slot + 1) * far / n > slot * far / n;
+    }
+
+    /**
+     * Whirl: enemy {@code slot} of {@code n} (they keep the order they stood in, so nobody crosses), {@code u} ticks after the
+     * wind took it from angle {@code a0} and distance {@code r0}. In 12 ticks it is in its place; then a lap in two seconds, up
+     * and down like a carousel horse; in the last ten ticks of {@code ticks} it sinks and is set down where it is.
+     */
+    public static Ride whirl(int slot, int n, double u, double a0, double r0, int ticks) {
+        double k = smooth(u / 12), d = wrap(slot * 360.0 / n - a0);
+        double a = a0 + d * k + 9 * (Math.max(0, u - 12) + Math.pow(Math.max(0, Math.min(12, u)), 2) / 24);
+        double to = (slot % 2 == 0 ? 38 : 43) / 16.0 + (outer(slot, n) ? 1.6 : 0), down = 1 - smooth((u - ticks + 10) / 8);
+        double h = (13 + 9 * Math.sin(u * .21 + slot * 4 * Math.PI / Math.max(n, 2))) / 16 * smooth((u - 1) / 11) * down;
+        return new Ride(a, r0 + (to - r0) * k, Math.max(0, h));
+    }
+
+    private static final double[] WALL = {88, 95, 84, 92, 86, 97}, HIGH = {6, 24, 13, 33, 9, 19};
+
+    /** The Eye: enemy {@code i}, {@code u} ticks after the storm took it, round HER. A lap in 2.7 seconds, each at its own height. */
+    public static Ride eye(int i, double u, double a0, double r0) {
+        double k = smooth(u / 14), a = a0 + 6.6 * (Math.max(0, u - 14) + Math.pow(Math.max(0, Math.min(14, u)), 2) / 28);
+        double r = r0 + (WALL[i % 6] / 16 - r0) * k + 3 / 16.0 * Math.sin(u * .13 + i * 2) * k;
+        double h = (HIGH[i % 6] + 6 * Math.sin(u * .17 + i * 1.7)) / 16 * smooth((u - 1) / 16);
+        return new Ride(a, r, Math.max(0, h));
+    }
+
+    /** Clearing Wind: ticks until its ring reaches somebody {@code blocks} away (looks only; the healing is not delayed by it). */
+    public static int ringReaches(double blocks) {
+        return (int) Math.round(9 * (1 - Math.pow(Math.max(0, 1 - blocks / 6), 1 / 2.2)));
+    }
+
+    /**
+     * Sunset Kite, {@code u} ticks after it left: blocks to her right, up, and in front of her (seen from where she looked when it
+     * left). It climbs in 26 ticks and comes home in the last 18.
+     */
+    public static double[] kite(double u) {
+        double k = smooth(u / 26) * (1 - smooth((u - 184) / 18));
+        double[] home = {6, 54, 10}, up = {-34 + 9 * Math.sin(u * .07), 118 + 4 * Math.sin(u * .18), 62 - 5 * Math.sin(u * .05)};
+        double[] p = new double[3];
+        for (int i = 0; i < 3; i++) p[i] = (home[i] + (up[i] - home[i]) * k) / 16;
+        return p;
+    }
+
+    // ------------------------------------------------------------------ the effects' one number
+
+    /** {@code pitch} = Minecraft's (+ = down) and {@code yaw}: every effect that is aimed or has curls and hearts gets this. */
+    public static int aim(double pitch, double yaw) {
+        return (int) Math.round((Math.clamp(pitch, -90, 90) + 90) * 5) * 1000 + Math.floorMod(Math.round(yaw), 360);
+    }
+
+    /** The kite's line: which way it goes up, and how long it is in blocks. */
+    public static int line(double pitch, double blocks) {
+        return (int) Math.round((Math.clamp(pitch, -90, 90) + 90) * 5) * 1000 + Math.clamp(Math.round(blocks * 16), 1, 999);
+    }
+
     /** Eye of the Storm: is a mob at horizontal distance {@code d} from her caught by the tornado's wall? */
     public static boolean onEdge(double d, double radius, double band) {
         return d <= radius + band;
@@ -208,26 +301,17 @@ public final class KyutiRules {
         return dyeColor.toUpperCase(Locale.ROOT) + "_WOOL";
     }
 
-    /** Farm crops: miriyoku's Gale Harvest territory, never Garden Breath's. */
-    public static final Set<String> CROPS = Set.of("WHEAT", "CARROTS", "POTATOES", "BEETROOTS", "MELON_STEM",
-            "PUMPKIN_STEM", "ATTACHED_MELON_STEM", "ATTACHED_PUMPKIN_STEM", "NETHER_WART", "COCOA", "TORCHFLOWER_CROP",
-            "PITCHER_CROP");
+    /**
+     * What Garden Breath helps to grow (Kyle 2026-12-24): saplings and planted crops, nothing else. CutieCorgi makes crops grow,
+     * miriyoku harvests the ripe ones (Gale Harvest). Not torchflower and pitcher crops: they become flowers, and flowers are
+     * Narashi's. Not potted plants either.
+     */
+    public static final Set<String> GROWERS = Set.of("MANGROVE_PROPAGULE", "BAMBOO_SAPLING", "WHEAT", "CARROTS", "POTATOES", "BEETROOTS",
+            "MELON_STEM", "PUMPKIN_STEM", "NETHER_WART", "COCOA");
 
-    /** Plants that grow in the ground by themselves (random ticks): Garden Breath's targets. */
-    public static final Set<String> GROWERS = Set.of("SUGAR_CANE", "BAMBOO", "BAMBOO_SAPLING", "CACTUS",
-            "SWEET_BERRY_BUSH", "VINE", "CAVE_VINES", "CAVE_VINES_PLANT", "TWISTING_VINES", "TWISTING_VINES_PLANT",
-            "WEEPING_VINES", "WEEPING_VINES_PLANT", "KELP", "KELP_PLANT", "MANGROVE_PROPAGULE", "CHORUS_FLOWER",
-            "BROWN_MUSHROOM", "RED_MUSHROOM", "SMALL_DRIPLEAF", "BIG_DRIPLEAF_STEM", "PALE_HANGING_MOSS");
-
-    /** What Garden Breath does to a block: GROW (extra random tick chance), PUFF (potted: a leaf puff only), NONE. */
-    public enum Garden { GROW, PUFF, NONE }
-
-    public static Garden garden(String material) {
+    public static boolean garden(String material) {
         String m = material.toUpperCase(Locale.ROOT);
-        if (CROPS.contains(m)) return Garden.NONE;
-        if (m.startsWith("POTTED_")) return Garden.PUFF;
-        if (m.endsWith("_SAPLING") || GROWERS.contains(m)) return Garden.GROW;
-        return Garden.NONE;
+        return !m.startsWith("POTTED_") && (m.endsWith("_SAPLING") || GROWERS.contains(m));
     }
 
     /** In-game sunset window, and which day it is (so the kite flies once per sunset). */

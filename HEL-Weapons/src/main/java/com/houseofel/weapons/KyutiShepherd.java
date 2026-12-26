@@ -30,11 +30,17 @@ public final class KyutiShepherd implements Kyuti.Hooks {
     private final Kyuti kit;
     private final Settings s;
     private long sheared, herdSteps;
+    /** When she last beckoned; until when a sheep walks (server ticks). */
+    private final java.util.Map<java.util.UUID, Long> beckoned = new java.util.HashMap<>(), walking = new java.util.HashMap<>();
 
     public KyutiShepherd(Kyuti kit, Settings settings) {
         this.kit = kit;
         this.s = settings;
         Bukkit.getScheduler().runTaskTimer(kit.plugin(), this::herd, 13L, 10L);
+        Bukkit.getScheduler().runTaskTimer(kit.plugin(), () -> {
+            walking.values().removeIf(t -> t + 40 < Bukkit.getCurrentTick());   // a sheep that is gone
+            beckoned.values().removeIf(t -> t + 1200 < Bukkit.getCurrentTick());
+        }, 200L, 200L);
     }
 
     public Settings settings() {
@@ -48,9 +54,30 @@ public final class KyutiShepherd implements Kyuti.Hooks {
             double r = s.radius();
             for (Entity e : p.getNearbyEntities(r, r, r)) {
                 if (!(e instanceof Sheep sheep) || sheep.isLeashed() || sheep.isInsideVehicle()) continue;
-                herdStep(sheep, p.getLocation());
+                if (herdStep(sheep, p.getLocation())) follows(p, sheep);
             }
         }
+    }
+
+    /** A sheep sets out: her crook draws a circle (once a minute at most), and a thread of wind walks behind it. */
+    private void follows(Player p, Sheep sheep) {
+        long now = Bukkit.getCurrentTick();
+        Long last = beckoned.get(p.getUniqueId());
+        if (last == null || now - last > 1200) {
+            beckoned.put(p.getUniqueId(), now);
+            kit.pose().later(p, "herd");
+        }
+        Long until = walking.put(sheep.getUniqueId(), now + 14);
+        if (until != null) return;
+        if (walking.size() > 6) {
+            walking.remove(sheep.getUniqueId());
+            return;
+        }
+        kit.fx().with("sheepwind", sheep, com.houseofel.weapons.fx.ScytheFx.ALL, () -> {
+            boolean on = walking.getOrDefault(sheep.getUniqueId(), 0L) >= Bukkit.getCurrentTick();
+            if (!on) walking.remove(sheep.getUniqueId());
+            return on;
+        });
     }
 
     /** One herding step for a sheep toward {@code to}. @return true when it was sent walking */
@@ -78,7 +105,7 @@ public final class KyutiShepherd implements Kyuti.Hooks {
             Material wool = Material.matchMaterial(KyutiRules.woolFor(sheep.getColor().name()));
             if (wool != null) sheep.getWorld().dropItemNaturally(sheep.getLocation().add(0, 0.6, 0), new ItemStack(wool, s.extraWool()));
         }
-        kit.fx().puff(sheep.getWorld(), sheep.getLocation().toVector().add(new org.bukkit.util.Vector(0, 0.8, 0)), 5, 0.35);
+        kit.fx().at("shear", sheep.getLocation());
         sheared++;
         return true;
     }

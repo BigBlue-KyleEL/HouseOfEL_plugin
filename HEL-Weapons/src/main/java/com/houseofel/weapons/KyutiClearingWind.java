@@ -1,6 +1,9 @@
 package com.houseofel.weapons;
 
+import com.houseofel.weapons.engine.KyutiRules;
 import com.houseofel.weapons.engine.SkillTag;
+import com.houseofel.weapons.fx.KyutiFx;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -40,6 +43,9 @@ public final class KyutiClearingWind {
         }
     }
 
+    /** Ticks between the press and the burst. */
+    public static final int BREATH = 4;
+
     private final Kyuti kit;
     private final Settings s;
     private long casts;
@@ -53,12 +59,27 @@ public final class KyutiClearingWind {
         return s;
     }
 
-    /** The button. Always fires (the burst goes off even with nobody to help). */
+    /**
+     * The button. Always fires (the burst goes off even with nobody to help). Clip and cooldown start now; the staff hits the ground
+     * {@link #BREATH} ticks later, and only then, from where she stands then, it heals (Kyle 2026-12-24).
+     */
     public boolean press(Player p) {
         if (!s.enabled()) return false;
-        clearAt(p, p.getLocation());
-        ThreatService.record(p, SkillTag.SUPPORT, "Clearing Wind");
+        kit.pose().play(p, "clear");
+        kit.fx().clearIn(p);
+        int deaths = p.getStatistic(org.bukkit.Statistic.DEATHS);
+        burst(p, () -> !p.isOnline() || p.isDead() || p.getStatistic(org.bukkit.Statistic.DEATHS) != deaths ? null : p.getLocation());
         return true;
+    }
+
+    /** The burst, {@link #BREATH} ticks from now, from wherever {@code from} then is; null = she is gone, nothing happens. */
+    void burst(Player p, java.util.function.Supplier<Location> from) {
+        Bukkit.getScheduler().runTaskLater(kit.plugin(), () -> {
+            Location at = from.get();
+            if (at == null) return;
+            clearAt(p, at);
+            if (p != null) ThreatService.record(p, SkillTag.SUPPORT, "Clearing Wind");
+        }, BREATH);
     }
 
     /** The burst at {@code center}; {@code healer} may be null (self-test). @return {allies helped, fires put out} */
@@ -73,14 +94,17 @@ public final class KyutiClearingWind {
                     && e.getLocation().distanceSquared(center) <= r * r) allies.add(le);
         }
         for (LivingEntity a : allies) {
+            int late = KyutiRules.ringReaches(Math.hypot(a.getLocation().getX() - center.getX(), a.getLocation().getZ() - center.getZ()));
+            if (a.getFireTicks() > 0) kit.fx().tornOff(a, "doused", center, late);
+            if (a.hasPotionEffect(PotionEffectType.WITHER)) kit.fx().tornOff(a, "cleansed_wither", center, late);
+            else if (a.hasPotionEffect(PotionEffectType.POISON)) kit.fx().tornOff(a, "cleansed_poison", center, late);
             a.setFireTicks(0);
             for (PotionEffectType t : s.cleanse()) a.removePotionEffect(t);
-            kit.heal(healer, a, s.heal());
+            kit.heal(healer, a, s.heal(), KyutiFx.Heal.BIG, late);
             fires += extinguish(a.getLocation());
-            kit.fx().puff(a.getWorld(), a.getLocation().toVector().add(new org.bukkit.util.Vector(0, 1, 0)), 6, 0.45);
             helped++;
         }
-        kit.fx().ring(center.getWorld(), center.toVector().add(new org.bukkit.util.Vector(0, 0.2, 0)), r);
+        kit.fx().clear(healer, center);
         center.getWorld().playSound(center, "entity.breeze.wind_burst", 0.9f, 1.2f);
         if (fires > 0) center.getWorld().playSound(center, "block.fire.extinguish", 0.6f, 1.4f);
         return new int[]{helped, fires};

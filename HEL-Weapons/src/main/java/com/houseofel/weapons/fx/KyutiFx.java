@@ -1,318 +1,557 @@
 package com.houseofel.weapons.fx;
 
 import com.houseofel.weapons.PlatformService;
+import com.houseofel.weapons.engine.KyutiRules;
 import org.bukkit.Bukkit;
-import org.bukkit.Color;
 import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
 import org.bukkit.World;
-import org.bukkit.entity.Display;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.TextDisplay;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
-import org.joml.AxisAngle4f;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
- * KyutiCorgi's wind effects (Kit 1 "Steady Breeze", Claude Code 2026-12-14). Style Guide rule-2 structure in her wind
- * palette: near-white edge, sky-teal / mint body, slate-blue depths; crisp pixels, no glow. Hits crumble in ~1/3 s;
- * heals are small mint chunks rising.
- * <ul>
- *   <li>Bedrock viewers: pack particles {@code hel_weapons:wind_bolt} (a spinning pinwheel-blade shard), {@code
- *       wind_ring} (Clearing Wind), {@code kite} (Sunset Kite), the shared chunk particle with sheets {@code wind},
- *       {@code mint}, {@code leaf}; and 3D custom entities on a carrier (HEL-WeaponsExt): {@code wind_cubes} (a ring of
- *       big 3D wind cubes: Whirl, the Eye's tornado) and {@code pinwheel} (Pinwheel Post).</li>
- *   <li>Java viewers: crisp dust in the same colours, item crumbs for chunks, and item_displays for the 3D pieces
- *       ({@code hel_weapons:fx/kyuti_wind_cubes}, {@code kyuti_pinwheel}, {@code kyuti_kite}).</li>
- * </ul>
- * Phone budget: every effect has a capped count; the tornado is a few big cubes, not streaks.
+ * The effects of KyutiCorgi's Wind Staff V2 (approved by Kyle 2026-12-24; tools/weapons/kyuti_v2/kfx.py makes them): the pack
+ * entities {@code hel_weapons:kyuti_*}, drawn by an engine like the scythe's ({@link ScytheFx}). One language: teal, mint and white
+ * wind; peach hearts are healing and nothing else, and see-through. Looks only: nothing here decides anything, and nothing here may
+ * throw into the skills.
  */
 public final class KyutiFx {
-    public static final Color EDGE = Color.fromRGB(240, 255, 252), TEAL = Color.fromRGB(110, 214, 206),
-            MINT = Color.fromRGB(150, 236, 190), SLATE = Color.fromRGB(62, 86, 122), DEEP = Color.fromRGB(36, 48, 74),
-            LEAF = Color.fromRGB(96, 180, 84);
+    /** Every effect in the pack and how many ticks it plays; 0 = it stays until it is told to go. */
+    static final Map<String, Integer> LIFE = life();
+    /** These go round as they are until somebody ends them. */
+    static final Set<String> LOOPS = Set.of("slow", "ride", "wake", "sheepwind");
+    /** Her pinwheel in her own view, during the Breeze and with the kite: pixels from her eye. */
+    private static final double[] BREEZE_WHEEL = {21, 1.5, -41.7}, KITE_WHEEL = {19.6, 8.1, -27.7};
+    /** So many of one kind at once: a mob farm in the wind must not cost a phone its frames. */
+    private static final int MANY = 8;
 
     private final Plugin plugin;
-    private final PlatformService platforms;
-    private final BubbleFx chunks;
-    private final double viewRange;
-    private final Map<String, ItemStack> stacks = new HashMap<>();
-    private final List<Piece> pieces = new ArrayList<>();
-    private long tick;
+    private final ScytheFx fx;
+    private final Set<Runner> runners = new HashSet<>();
+    private final Map<UUID, Lasting> slowed = new HashMap<>();
+    private long ticks;
 
-    public KyutiFx(Plugin plugin, PlatformService platforms, BubbleFx chunks, double viewRange) {
+    /** Something that is moved every tick until it says no. */
+    private interface Runner {
+        boolean tick();
+    }
+
+    /** Which hearts a healing shows; the healing itself is the same. */
+    public enum Heal { SMALL, BIG, EYE, NONE }
+
+    private static Map<String, Integer> life() {
+        Map<String, Integer> m = new HashMap<>();
+        for (String s : ("breath 0;breeze_0 32;breeze_1 32;breeze_2 32;breeze_3 32;clap 24;cleansed_poison 20;cleansed_wither 20;clear 26;clear_in 4;clearown 26;"
+                + "digdirt 18;digwind 0;dizzy 26;doused 18;find 34;grow 15;gust_a 11;gust_b 11;gust_c 11;gust_hit 17;gustown_a 11;gustown_b 11;gustown_c 11;heal 26;heal_big 26;"
+                + "heal_eye 20;healown 24;healown_big 24;heap 60;herd 50;idle_blow 43;idle_twirl 48;kite 203;kite_in 24;kite_line 0;poke 20;post 324;post_in 14;post_out 38;"
+                + "post_pulse 13;post_wind 0;ride 21;shear 36;sheepwind 32;slow 18;storm 0;storm_in 12;stormown 0;tree 36;wake 20;whirl 0;whirl_in 11;whirl_out 32;"
+                + "whirl_reach 15;whirlown_reach 15;wings 33;wingsown 13").split(";")) m.put(s.split(" ")[0], Integer.parseInt(s.split(" ")[1]));
+        return Map.copyOf(m);
+    }
+
+    public static Map<String, Integer> lives() {
+        return LIFE;
+    }
+
+    public static Set<String> names() {
+        return LIFE.keySet();
+    }
+
+    public KyutiFx(Plugin plugin, PlatformService platforms, double viewRange, ScytheFxJava java) {
         this.plugin = plugin;
-        this.platforms = platforms;
-        this.chunks = chunks;
-        this.viewRange = viewRange;
-        Bukkit.getScheduler().runTaskTimer(plugin, () -> tick++, 1L, 1L);
+        fx = new ScytheFx(plugin, platforms, viewRange, "hel_weapons:kyuti_");
+        fx.java(java);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
-    public double viewRange() {
-        return viewRange;
-    }
-
-    // ------------------------------------------------------------------ particles
-
-    /** One gust shard at {@code pos} flying along unit {@code dir} at {@code perTick} blocks; size = half size. */
-    public void bolt(World w, Vector pos, Vector dir, double perTick, double size) {
-        Location at = pos.toLocation(w);
-        if (bedrock(at)) BedrockFx.particleVars(at, "hel_weapons:wind_bolt", viewRange, Map.of("dx", dir.getX(),
-                "dy", dir.getY(), "dz", dir.getZ(), "spd", perTick * 20, "size", size, "frame", (double) (tick % 4),
-                "life", 0.075));
-        List<Player> java = java(at);
-        if (java.isEmpty()) return;
-        Particle.DustOptions edge = new Particle.DustOptions(EDGE, (float) (size * 3.2)),
-                body = new Particle.DustOptions((tick & 1) == 0 ? TEAL : MINT, (float) (size * 4.5));
-        Location back = at.clone().subtract(dir.clone().multiply(perTick * 0.5));
-        for (Player v : java) {
-            v.spawnParticle(Particle.DUST, at, 1, 0, 0, 0, 0, edge, true);
-            v.spawnParticle(Particle.DUST, back, 1, 0, 0, 0, 0, body, true);
-        }
-    }
-
-    /**
-     * A Breeze streak: one shard sent once, flying {@code perTick} blocks a tick along {@code dir} for {@code life}
-     * seconds (it is a lasting effect while she holds). Java: a short dotted line of dust.
-     */
-    public void streak(World w, Vector start, Vector dir, double perTick, double life) {
-        Location at = start.toLocation(w);
-        if (bedrock(at)) BedrockFx.particleVars(at, "hel_weapons:wind_bolt", viewRange, Map.of("dx", dir.getX(),
-                "dy", dir.getY(), "dz", dir.getZ(), "spd", perTick * 20, "size", 0.13, "frame", (double) (tick % 4),
-                "life", life));
-        List<Player> java = java(at);
-        if (java.isEmpty()) return;
-        double len = perTick * life * 20;
-        int n = 4;
-        for (int i = 1; i <= n; i++) {
-            Location p = at.clone().add(dir.clone().multiply(len * i / n));
-            Particle.DustOptions d = new Particle.DustOptions(i == n ? EDGE : (i % 2 == 0 ? MINT : TEAL), 0.8f);
-            for (Player v : java) v.spawnParticle(Particle.DUST, p, 1, 0, 0, 0, 0, d, true);
-        }
-    }
-
-    /** A gust ending / hitting: a few wind chunks crumbling, gone in ~1/3 s. */
-    public void puff(World w, Vector pos, int n, double r) {
-        chunks.chunks(w, pos, "wind", Math.min(n, 10), r, 2.0, 0.07, 0.3, -4);
-    }
-
-    /** A heal on someone: small mint chunks rising off them. */
-    public void heal(World w, Vector feet, double height) {
-        Vector mid = feet.clone().add(new Vector(0, height * 0.55, 0));
-        Location at = mid.toLocation(w);
-        if (bedrock(at)) BedrockFx.particleVars(at, "hel_weapons:pop_mint", viewRange, Map.of("n", 4.0, "r", 0.35,
-                "spd", 0.35, "px", 0.07, "life", 0.5, "g", 2.5));
-        List<Player> java = java(at);
-        if (java.isEmpty()) return;
-        Particle.DustOptions mint = new Particle.DustOptions(MINT, 0.9f), edge = new Particle.DustOptions(EDGE, 0.6f);
-        for (Player v : java) {
-            v.spawnParticle(Particle.DUST, at, 3, 0.25, height * 0.3, 0.25, 0, mint, true);
-            v.spawnParticle(Particle.DUST, at.clone().add(0, height * 0.45, 0), 1, 0.15, 0.05, 0.15, 0, edge, true);
-        }
-    }
-
-    /** Green leaf pixels (Garden Breath; potted plants only get this). */
-    public void leaves(World w, Vector pos) {
-        chunks.chunks(w, pos, "leaf", 4, 0.25, 0.8, 0.06, 0.35, 1.0);
-    }
-
-    /** Wind pixels racing out over the ground to radius r (Clearing Wind). */
-    public void ring(World w, Vector pos, double r) {
-        Location at = pos.toLocation(w);
-        if (bedrock(at)) BedrockFx.particleVars(at, "hel_weapons:wind_ring", viewRange, Map.of("r", r));
-        List<Player> java = java(at);
-        if (java.isEmpty()) return;
-        int n = 28;
-        for (int i = 0; i < n; i++) {
-            double a = i * Math.PI * 2 / n;
-            Color c = i % 3 == 0 ? EDGE : i % 3 == 1 ? TEAL : SLATE;
-            Particle.DustOptions d = new Particle.DustOptions(c, 1.3f);
-            for (double f : new double[]{0.45, 1.0}) {
-                Location p = at.clone().add(Math.cos(a) * r * f, 0.15, Math.sin(a) * r * f);
-                for (Player v : java) v.spawnParticle(Particle.DUST, p, 1, 0, 0, 0, 0, d, true);
+    private void tick() {
+        ticks++;
+        for (Runner r : List.copyOf(runners)) {
+            boolean on;
+            try {
+                on = r.tick();
+            } catch (RuntimeException e) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "[kyuti fx] failed", e);
+                on = false;
             }
+            if (!on) runners.remove(r);
         }
     }
 
-    /** Crisp wind dust on Java only (Bedrock gets the pack effect drawn elsewhere). */
-    public void javaDust(World w, Vector pos, int n, double r, Color c, float size) {
-        Location at = pos.toLocation(w);
-        for (Player v : java(at)) v.spawnParticle(Particle.DUST, at, n, r, r, r, 0, new Particle.DustOptions(c, size), true);
+    // ------------------------------------------------------------------ small tools
+
+    /** Draws {@code name} where {@code at} is and the way it looks (its pitch only matters to what is aimed). */
+    private ScytheFx.Drawn draw(String name, Location at, Predicate<Player> who, Player owner) {
+        int life = LOOPS.contains(name) ? 0 : LIFE.get(name);
+        return fx.draw(name, at, 1, name.equals("breath") || name.equals("digwind") ? 0 : KyutiRules.aim(at.getPitch(), at.getYaw()), who, life, owner);
     }
 
-    /** The Sunset Kite sprite (Bedrock), re-sent every couple of ticks; Java uses {@link #piece}. */
-    public void kiteSprite(World w, Vector pos) {
-        Location at = pos.toLocation(w);
-        if (bedrock(at)) BedrockFx.particleVars(at, "hel_weapons:kite", viewRange, Map.of("frame", (double) ((tick / 4) % 2)));
+    private ScytheFx.Drawn once(String name, Location at) {
+        return draw(name, at, ScytheFx.ALL, null);
     }
 
-    // ------------------------------------------------------------------ 3D pieces (entity on Bedrock, item_display on Java)
-
-    /**
-     * A 3D piece that follows a spot: on Bedrock a pack custom entity on a hidden carrier ({@code bedrockEntity}, its
-     * scale = {@code scale}); on Java an item_display of {@code javaModel} at the same scale, turned {@code spinPerTick}
-     * degrees a tick around {@code axis}. Null ids = nothing on that platform.
-     */
-    public Piece piece(Location at, String bedrockEntity, String javaModel, double scale, Vector3f axis, float spinPerTick) {
-        Piece p = new Piece(at, bedrockEntity, javaModel, scale, axis, spinPerTick);
-        pieces.add(p);
-        return p;
+    private void later(int delay, Runnable what) {
+        if (delay <= 0) what.run();
+        else Bukkit.getScheduler().runTaskLater(plugin, what, delay);
     }
 
-    public int liveRings() {
-        return pieces.size();
+    private static Location flat(Location l) {
+        Location f = l.clone();
+        f.setPitch(0);
+        return f;
     }
 
-    /** Removes every 3D piece (plugin disable). */
+    /** Stays with {@code e} while it plays; it keeps the way it was drawn. */
+    private ScytheFx.Drawn follow(ScytheFx.Drawn d, Entity e, double up) {
+        runners.add(() -> {
+            if (d.gone() || !e.isValid() || e.getWorld() != d.at().getWorld()) {
+                if (LOOPS.contains(d.name())) d.end();
+                return false;
+            }
+            Location l = e.getLocation().add(0, up, 0);
+            l.setYaw(d.at().getYaw());
+            d.move(l);
+            return true;
+        });
+        return d;
+    }
+
+    /** Stays in front of her eyes, wherever she looks. */
+    private void withView(ScytheFx.Drawn d, Player p) {
+        runners.add(() -> {
+            if (d.gone() || !p.isValid() || p.getWorld() != d.at().getWorld()) return false;
+            Location eye = p.getEyeLocation();
+            d.move(eye);
+            d.variant(KyutiRules.aim(eye.getPitch(), eye.getYaw()));
+            return true;
+        });
+    }
+
+    /** Her pinwheel as she sees it herself. */
+    private static Location ownWheel(Player p, double[] at) {
+        Location eye = p.getEyeLocation(), l = ScytheFx.view(eye, at[0], at[1], at[2]);
+        l.setYaw(eye.getYaw());
+        l.setPitch(eye.getPitch());
+        return l;
+    }
+
+    /** The top of the ground under a point, at most {@code deep} blocks down; null = nothing there. */
+    public static Location ground(Location from, double deep) {
+        World w = from.getWorld();
+        for (double y = from.getY(); y > from.getY() - deep; y -= 1) {
+            Block b = w.getBlockAt((int) Math.floor(from.getX()), (int) Math.floor(y), (int) Math.floor(from.getZ()));
+            if (b.isPassable()) continue;
+            Location l = from.clone();
+            l.setY(Math.min(b.getBoundingBox().getMaxY(), from.getY()) + 0.02);
+            return l;
+        }
+        return null;
+    }
+
+    /** Something that stays until it is ended. */
+    public static final class Lasting {
+        private final ScytheFx.Drawn[] all;
+
+        private Lasting(ScytheFx.Drawn... all) {
+            this.all = all;
+        }
+
+        public void end() {
+            for (ScytheFx.Drawn d : all) d.end();
+        }
+
+        public void move(Location to) {
+            for (ScytheFx.Drawn d : all) d.move(to);
+        }
+
+        public boolean gone() {
+            for (ScytheFx.Drawn d : all) if (!d.gone()) return false;
+            return true;
+        }
+    }
+
+    // ------------------------------------------------------------------ Gusts
+
+    /** One gust on its way: 12 blocks straight ahead, by itself. {@code kind} = 0, 1, 2: it belongs to the clip. */
+    public Lasting gust(Player her, Location start, Vector dir, int kind) {
+        Location l = start.clone().setDirection(dir);
+        String k = "_" + (char) ('a' + kind);
+        if (her == null) return new Lasting(once("gust" + k, l));
+        Location eye = her.getEyeLocation().setDirection(dir);
+        return new Lasting(draw("gust" + k, l, ScytheFx.except(her), null), draw("gustown" + k, eye, ScytheFx.only(her), null));
+    }
+
+    public void gustHit(Location at) {
+        once("gust_hit", flat(at));
+    }
+
+    // ------------------------------------------------------------------ healing
+
+    /** Hearts over {@code e}, and small ones at the edges of the screen for whoever is healed. */
+    public void heal(LivingEntity e, Heal look, int delay) {
+        if (look == Heal.NONE) return;
+        later(delay, () -> {
+            if (!e.isValid() || e.isDead()) return;
+            String others = look == Heal.BIG ? "heal_big" : look == Heal.EYE ? "heal_eye" : "heal";
+            Player self = e instanceof Player p ? p : null;
+            Location l = flat(e.getLocation());
+            follow(draw(others, l, self == null ? ScytheFx.ALL : ScytheFx.except(self), null), e, 0.02);
+            if (self != null) withView(draw(look == Heal.BIG ? "healown_big" : "healown", self.getEyeLocation(), ScytheFx.only(self), self), self);
+        });
+    }
+
+    // ------------------------------------------------------------------ Breeze
+
+    /** Two ribbons of the breeze leave the pinwheel; one shot every seven ticks makes the cone. */
+    public void breeze(Player her, Location wheel, int shot) {
+        Location eye = her.getEyeLocation(), l = wheel.clone();
+        l.setYaw(eye.getYaw());
+        l.setPitch(eye.getPitch());
+        String n = "breeze_" + Math.floorMod(shot, 4);
+        draw(n, l, ScytheFx.except(her), null);
+        draw(n, ownWheel(her, BREEZE_WHEEL), ScytheFx.only(her), null);
+    }
+
+    /** Two curls drag at its ankles until {@code ticks} after the last call. */
+    public void slow(LivingEntity e, int linger) {
+        Lasting on = slowed.get(e.getUniqueId());
+        if (on != null) {
+            until.put(e.getUniqueId(), ticks + linger);
+            return;
+        }
+        if (slowed.size() >= MANY) return;
+        UUID id = e.getUniqueId();
+        Lasting l = new Lasting(follow(draw("slow", flat(e.getLocation()), ScytheFx.ALL, null), e, 0.02));
+        slowed.put(id, l);
+        until.put(id, ticks + linger);
+        runners.add(() -> {
+            if (!l.gone() && ticks < until.getOrDefault(id, 0L)) return true;
+            l.end();
+            slowed.remove(id);
+            until.remove(id);
+            return false;
+        });
+    }
+
+    private final Map<UUID, Long> until = new HashMap<>();
+
+    // ------------------------------------------------------------------ Clearing Wind
+
+    /** She breathes in: a small ring runs home to her feet, four ticks long. */
+    public void clearIn(Player her) {
+        follow(draw("clear_in", flat(her.getLocation()), ScytheFx.ALL, her), her, 0.02);
+    }
+
+    public void clear(Player her, Location feet) {
+        Location l = flat(feet).add(0, 0.02, 0);
+        draw("clear", l, her == null ? ScytheFx.ALL : ScytheFx.except(her), null);
+        if (her != null) draw("clearown", l, ScytheFx.only(her), null);
+    }
+
+    /** What is torn off somebody ({@code what} = "cleansed_poison", "cleansed_wither", "doused") blows away from {@code from}. */
+    public void tornOff(LivingEntity e, String what, Location from, int delay) {
+        later(delay, () -> {
+            if (!e.isValid()) return;
+            Location l = e.getLocation();
+            Vector away = l.toVector().subtract(from.toVector()).setY(0);
+            if (away.lengthSquared() > 0.01) l.setDirection(away);
+            once(what, flat(l));
+        });
+    }
+
+    // ------------------------------------------------------------------ Whirl
+
+    /** One light whirlwind; its foot stays at {@code foot}. {@code ticks} = how long it carries. */
+    public final class Whirl {
+        private final Location foot;
+        private final Lasting all;
+        private int riders;
+        private boolean gone;
+
+        private Whirl(Player her, Location foot) {
+            this.foot = flat(foot);
+            this.foot.setYaw(0);
+            all = new Lasting(draw("whirl", this.foot, ScytheFx.ALL, null));
+            once("whirl_in", this.foot);
+            if (her == null) return;
+            Location l = her.getLocation();
+            draw("whirl_reach", flat(l), ScytheFx.except(her), null);
+            draw("whirlown_reach", flat(l), ScytheFx.only(her), null);
+        }
+
+        /** A bit of wind behind an enemy that rides round. */
+        public Lasting rider(LivingEntity mob, float yaw) {
+            if (gone || riders >= MANY) return null;
+            riders++;
+            Location l = mob.getLocation();
+            l.setYaw(yaw);
+            return new Lasting(draw("ride", flat(l), ScytheFx.ALL, null));
+        }
+
+        /** It blows away: at the end of its time by itself (its last 12 ticks), {@code early} at once. */
+        public void end(boolean early) {
+            if (gone) return;
+            gone = true;
+            once("whirl_out", foot);
+            if (early) all.end();
+            else later(12, all::end);
+        }
+    }
+
+    public Whirl whirl(Player her, Location foot) {
+        return new Whirl(her, foot);
+    }
+
+    /** Curls run round a dizzy head. */
+    public void dizzy(LivingEntity mob) {
+        if (fx.playing(null).stream().filter(s -> s.startsWith("dizzy ")).count() >= MANY * 2) return;
+        double h = mob.getHeight();
+        follow(draw("dizzy", flat(mob.getLocation()).add(0, h, 0), ScytheFx.ALL, null), mob, h);
+    }
+
+    // ------------------------------------------------------------------ Pinwheel Post
+
+    /** The little post, planted at {@code at}, looking back at who planted it ({@code yaw} = the way she looked). */
+    public final class Post {
+        private final Location at;
+        private final Lasting all;
+        private final ScytheFx.Drawn it;
+
+        private Post(Location at, float yaw) {
+            this.at = flat(at);
+            this.at.setYaw(yaw);
+            it = draw("post", this.at, ScytheFx.ALL, null);
+            all = new Lasting(it, draw("post_wind", this.at, ScytheFx.ALL, null));
+            once("post_in", this.at);
+        }
+
+        public void pulse() {
+            once("post_pulse", at.clone().add(0, 0.02, 0));
+        }
+
+        /** Its time is up: it flies away by itself. {@code early}: replaced or its owner left. */
+        public void end(boolean early) {
+            once("post_out", at);
+            if (early) all.end();
+            else later(24, all::end);
+        }
+    }
+
+    public Post post(Location at, float yaw) {
+        return new Post(at, yaw);
+    }
+
+    // ------------------------------------------------------------------ Eye of the Storm
+
+    /** The storm round her: she sees one with a clear view in the middle. */
+    public final class Storm {
+        private final UUID owner;
+        private final Lasting all;
+
+        private Storm(UUID owner, Location centre) {
+            this.owner = owner;
+            Predicate<Player> her = v -> v.getUniqueId().equals(owner);
+            Location l = level(centre);
+            all = new Lasting(draw("storm", l, her.negate(), null), draw("stormown", l, her, null));
+            once("storm_in", l);
+        }
+
+        private Location level(Location centre) {
+            Location l = flat(centre).add(0, 0.02, 0);
+            l.setYaw(0);
+            return l;
+        }
+
+        public void move(Location centre) {
+            all.move(level(centre));
+        }
+
+        /** 22 ticks before it is over: it folds up into two great wings behind her. */
+        public void wings(Entity her, Location centre) {
+            Predicate<Player> self = v -> v.getUniqueId().equals(owner);
+            ScytheFx.Drawn d = draw("wings", flat(centre), self.negate(), null);
+            if (!(her instanceof Player p)) return;
+            runners.add(() -> {
+                if (d.gone() || !p.isValid() || p.getWorld() != d.at().getWorld()) return false;
+                d.move(flat(p.getLocation()));
+                return true;
+            });
+            later(13, () -> {
+                if (p.isValid() && !p.isDead()) withView(draw("wingsown", p.getEyeLocation(), self, p), p);
+            });
+        }
+
+        public void clap(Location centre) {
+            once("clap", flat(centre));
+        }
+
+        public void end() {
+            all.end();
+        }
+    }
+
+    public Storm storm(UUID owner, Location centre) {
+        return new Storm(owner, centre);
+    }
+
+    /** They land in one heap. */
+    public void heap(Location at) {
+        Location g = ground(at.clone().add(0, 0.5, 0), 6);
+        once("heap", flat(g == null ? at : g));
+    }
+
+    // ------------------------------------------------------------------ what belongs to a clip or to a small thing
+
+    /** An effect at a place, the way {@code at} looks. */
+    public void at(String name, Location at) {
+        once(name, flat(at));
+    }
+
+    /** ... for everyone but her (what she sees of it is part of the staff in her hand). */
+    public void others(String name, Location at, Player her) {
+        draw(name, flat(at), ScytheFx.except(her), her);
+    }
+
+    /** A loop that stays with {@code e} and turns with it, for as long as {@code on} says so. */
+    public void with(String name, Entity e, Predicate<Player> who, java.util.function.BooleanSupplier on) {
+        ScytheFx.Drawn d = draw(name, flat(e.getLocation()), who, null);
+        runners.add(() -> {
+            if (d.gone() || !e.isValid() || e.getWorld() != d.at().getWorld() || !on.getAsBoolean()) {
+                d.end();
+                return false;
+            }
+            Location l = e.getLocation();
+            if (e instanceof LivingEntity b) l.setYaw(b.getBodyYaw());
+            d.move(flat(l));
+            return true;
+        });
+    }
+
+    /** A wind that stays (breath, digwind) with {@code e} or at {@code at}, and fades when {@code on} says no. */
+    public void wind(String name, Entity e, Location at, java.util.function.BooleanSupplier on) {
+        ScytheFx.Drawn d = draw(name, flat(at), ScytheFx.ALL, null);
+        runners.add(() -> {
+            if (d.gone()) return false;
+            if (e != null && (!e.isValid() || e.getWorld() != d.at().getWorld())) {
+                d.end();
+                return false;
+            }
+            if (e != null) {
+                Location l = flat(e.getLocation());
+                l.setYaw(0);
+                d.move(l);
+            }
+            if (on.getAsBoolean()) return true;
+            d.variant(1);
+            d.endIn(9);
+            return false;
+        });
+    }
+
+    // ------------------------------------------------------------------ Sunset Kite
+
+    /** The kite on its line. {@code yaw} = where she looked when it left. */
+    public final class Kite {
+        private final Player her;
+        private final float yaw;
+        private final ScytheFx.Drawn kite, line, own;
+        private boolean gone;
+
+        private Kite(Player her) {
+            this.her = her;
+            Location feet = flat(her.getLocation());
+            yaw = feet.getYaw();
+            kite = draw("kite", feet, ScytheFx.ALL, null);
+            line = fx.draw("kite_line", feet, 1, 1, ScytheFx.except(her), 0, null);
+            own = fx.draw("kite_line", feet, 1, 1, ScytheFx.only(her), 0, null);
+            once("kite_in", place(0));
+        }
+
+        /** Where it is {@code u} ticks after it left. */
+        private Location place(double u) {
+            double[] k = KyutiRules.kite(u);
+            Location feet = her.getLocation();
+            feet.setYaw(yaw);
+            return ScytheFx.place(feet, k[0] * 16, k[1] * 16, -k[2] * 16, 1, yaw);
+        }
+
+        public Location at(double u) {
+            return place(u);
+        }
+
+        /** Every tick; {@code wheel} = where her pinwheel is for others. */
+        public void tick(int u, Location wheel) {
+            if (gone) return;
+            Location feet = flat(her.getLocation());
+            feet.setYaw(yaw);
+            kite.move(feet);
+            Location to = place(u + 1);
+            string(line, wheel, to);
+            string(own, ownWheel(her, KITE_WHEEL), to);
+            if (u == 199) once("kite_in", place(u));
+        }
+
+        private void string(ScytheFx.Drawn d, Location from, Location to) {
+            Vector v = to.toVector().subtract(from.toVector());
+            double n = v.length();
+            if (n < 0.05) return;
+            Location l = from.clone().setDirection(v);
+            d.move(l);
+            d.variant(KyutiRules.line(l.getPitch(), n));
+        }
+
+        public void end(boolean early) {
+            if (gone) return;
+            gone = true;
+            line.end();
+            own.end();
+            if (!early) return;
+            if (her.isOnline() && her.getWorld() == kite.at().getWorld()) once("kite_in", place(kite.age()));
+            kite.end();
+        }
+    }
+
+    public Kite kite(Player her) {
+        return new Kite(her);
+    }
+
+    // ------------------------------------------------------------------ the rest
+
+    /** /hel weapon kyuti-show: any effect by its name, in front of whoever looks at it. */
+    public void test(String name, Location at, int ticks) {
+        ScytheFx.Drawn d = name.equals("kite_line") ? fx.draw(name, at, 1, KyutiRules.line(at.getPitch(), 5), ScytheFx.ALL, 0, null) : once(name, at);
+        if (LIFE.get(name) == 0 || LOOPS.contains(name)) d.endIn(ticks);
+    }
+
+    /** What is on screen now (self-tests): "name age variant scale" each. */
+    public List<String> playing(Player viewer) {
+        return fx.playing(viewer);
+    }
+
+    public int count() {
+        return fx.count();
+    }
+
+    /** Entities in the world for it. */
+    public int entities() {
+        return fx.entities();
+    }
+
     public void clear() {
-        new ArrayList<>(pieces).forEach(Piece::remove);
-    }
-
-    public final class Piece {
-        private final World world;
-        private final String bedrockEntity, javaModel;
-        private final double scale;
-        private final Vector3f axis;
-        private final float spin;
-        private TextDisplay carrier;
-        private ItemDisplay java;
-        private final Set<UUID> shownB = new HashSet<>(), shownJ = new HashSet<>();
-        private float angle;
-        private int age;
-        private boolean removed, billboard;
-
-        Piece(Location at, String bedrockEntity, String javaModel, double scale, Vector3f axis, float spin) {
-            this.world = at.getWorld();
-            this.bedrockEntity = bedrockEntity;
-            this.javaModel = javaModel;
-            this.scale = scale;
-            this.axis = axis;
-            this.spin = spin;
-            move(at);
-        }
-
-        /** Follows {@code at} (call every tick or two). */
-        public void move(Location at) {
-            if (removed) return;
-            age++;
-            if (bedrockEntity != null && WeaponFxEvent.listened()) {
-                if (carrier == null || !carrier.isValid()) {
-                    carrier = world.spawn(at, TextDisplay.class, e -> {
-                        e.setPersistent(false);
-                        e.setVisibleByDefault(false);
-                        e.setText("");
-                        e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
-                        e.addScoreboardTag("hel_weapons_carrier");
-                        WeaponFxEvent.fire(Map.of("type", "carrier", "uuid", e.getUniqueId(), "entity", bedrockEntity,
-                                "scale", scale));
-                    });
-                    shownB.clear();
-                } else {
-                    carrier.teleport(at);
-                }
-                if (age % 10 == 1) show(carrier, at, true, shownB);
-            }
-            if (javaModel != null) {
-                if (java == null || !java.isValid()) {
-                    java = world.spawn(at, ItemDisplay.class, e -> {
-                        e.setPersistent(false);
-                        e.setVisibleByDefault(false);
-                        e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-                        e.setBrightness(new Display.Brightness(15, 15));
-                        e.setShadowRadius(0);
-                        e.setItemStack(stack("hel_weapons:fx/" + javaModel));
-                        e.setTeleportDuration(1);
-                        if (billboard) e.setBillboard(Display.Billboard.CENTER);
-                    });
-                    shownJ.clear();
-                }
-                angle += spin;
-                float s = (float) scale;
-                java.setInterpolationDelay(0);
-                java.setInterpolationDuration(2);
-                java.setTransformation(new Transformation(new Vector3f(),
-                        new Quaternionf(new AxisAngle4f((float) Math.toRadians(angle), axis)), new Vector3f(s, s, s),
-                        new Quaternionf()));
-                java.teleport(at);
-                if (age % 10 == 1) show(java, at, false, shownJ);
-            }
-        }
-
-        /** Java side always faces the viewer (a flat picture like the kite). */
-        public Piece billboard() {
-            this.billboard = true;
-            if (java != null) java.setBillboard(Display.Billboard.CENTER);
-            return this;
-        }
-
-        public void remove() {
-            if (removed) return;
-            removed = true;
-            if (carrier != null) {
-                carrier.remove();
-                WeaponFxEvent.fire(Map.of("type", "carrier_end", "uuid", carrier.getUniqueId()));
-            }
-            if (java != null) java.remove();
-            pieces.remove(this);
-        }
-
-        public boolean removed() {
-            return removed;
-        }
-
-        private void show(Entity e, Location at, boolean bedrockSide, Set<UUID> shown) {
-            double r2 = viewRange * viewRange;
-            for (Player v : at.getWorld().getPlayers()) {
-                if (platforms.isBedrock(v) != bedrockSide || v.getLocation().distanceSquared(at) > r2) continue;
-                if (shown.add(v.getUniqueId())) v.showEntity(plugin, e);
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ shared
-
-    private ItemStack stack(String model) {
-        return stacks.computeIfAbsent(model, m -> {
-            ItemStack s = new ItemStack(Material.PAPER);
-            ItemMeta meta = s.getItemMeta();
-            meta.setItemModel(NamespacedKey.fromString(m));
-            s.setItemMeta(meta);
-            return s;
-        }).clone();
-    }
-
-    private boolean bedrock(Location at) {
-        if (!WeaponFxEvent.listened()) return false;
-        double r2 = viewRange * viewRange;
-        for (Player v : at.getWorld().getPlayers()) {
-            if (platforms.isBedrock(v) && v.getLocation().distanceSquared(at) <= r2) return true;
-        }
-        return false;
-    }
-
-    private List<Player> java(Location at) {
-        List<Player> out = new ArrayList<>(2);
-        double r2 = viewRange * viewRange;
-        for (Player v : at.getWorld().getPlayers()) {
-            if (!platforms.isBedrock(v) && v.getLocation().distanceSquared(at) <= r2) out.add(v);
-        }
-        return out;
+        runners.clear();
+        slowed.clear();
+        until.clear();
+        fx.clear();
     }
 }

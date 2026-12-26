@@ -123,30 +123,71 @@ final class KyutiChecks {
         ctx.check(fire.getType() == org.bukkit.Material.AIR && r[1] >= 1, "fire next to the ally put out");
         ctx.check(camp.getType() == org.bukkit.Material.CAMPFIRE, "campfire untouched");
         ctx.check(zombie.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS), "enemy not cleansed");
+        // the burst comes 4 ticks after the press, from where she stands THEN
+        LivingEntity left = ally(ctx, 0, 0, 5), ahead = ally(ctx, 0, 0, -7);
+        left.setHealth(5);
+        ahead.setHealth(5);
+        org.bukkit.Location[] she = {ctx.at.clone().add(0, 0, 4)};
+        clear.burst(null, () -> she[0]);
+        she[0] = ctx.at.clone().add(0, 0, -4);
+        ctx.later(3, () -> ctx.check(ahead.getHealth() == 5, "3 ticks after the press: nothing yet"));
+        ctx.later(5, () -> {
+            ctx.check(Math.abs(ahead.getHealth() - 11) < 1e-6, "4 ticks after: healed from her new place (" + ahead.getHealth() + ")");
+            ctx.check(left.getHealth() == 5, "where she stood at the press: nothing");
+        });
         ctx.later(2, () -> {
             for (var b : new org.bukkit.block.Block[]{fire, camp, floor, campFloor}) b.setType(org.bukkit.Material.AIR, false);
         });
     }
 
-    /** Whirl: the 3 nearest zombies (not the 4th, not the cow) spin where they stand and take damage, then let go. */
+    /**
+     * Whirl: everyone within 5.5 of the whirlwind's middle rides round it, however many; who is further away, the cow and a boss
+     * stay where they are (the boss is hurt all the same). Never inside a block; set down as they were, and no fall hurts.
+     */
     static void whirl(NarashiTest.Ctx ctx, KyutiWhirl whirl) {
         floor(ctx, 8);
-        LivingEntity z1 = ctx.mobAi(EntityType.ZOMBIE, 2, 0, 0), z2 = ctx.mob(EntityType.ZOMBIE, 0, 0, 3),
-                z3 = ctx.mob(EntityType.ZOMBIE, -4, 0, 0), far = ctx.mob(EntityType.ZOMBIE, 0, 0, -7.5);
-        LivingEntity cow = ctx.mob(EntityType.COW, 1, 0, 1);
-        z1.setFireTicks(0);
-        var spot = z1.getLocation();
-        double hp = z1.getHealth();
+        java.util.List<LivingEntity> in = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            double a = i * Math.PI / 10 + .1, r = 1.5 + i % 4 * 1.25;
+            in.add(ctx.mobAi(EntityType.HUSK, r * Math.cos(a), 0, r * Math.sin(a)));
+        }
+        LivingEntity far = ctx.mob(EntityType.HUSK, 0, 0, -6), behind = ctx.mob(EntityType.HUSK, -7, 0, 0);
+        LivingEntity cow = ctx.mob(EntityType.COW, 1, 0, 1), boss = ctx.mob(EntityType.ELDER_GUARDIAN, 0, 0, 4.5);
+        var walls = new java.util.ArrayList<org.bukkit.block.Block>();
+        for (int y = 0; y < 3; y++) walls.add(ctx.at.clone().add(3, y, 0).getBlock());
+        walls.forEach(b -> b.setType(org.bukkit.Material.STONE, false));
+        LivingEntity z = in.get(5);
+        var spot = z.getLocation();
+        var bossSpot = boss.getLocation();
+        double hp = z.getHealth(), bossHp = boss.getHealth();
         int n = whirl.whirlAt(null, ctx.at);
-        ctx.check(n == 3, "3 caught (" + n + ")");
-        ctx.check(whirl.spinning(z1) && whirl.spinning(z2) && whirl.spinning(z3) && !whirl.spinning(far), "the nearest three, not the 4th");
+        ctx.check(n == 21, "20 husks and the boss caught, no limit (" + n + ")");
+        ctx.check(!whirl.spinning(far) && !whirl.spinning(behind), "6 and 7 blocks from its middle: not caught");
         ctx.check(!whirl.spinning(cow), "the cow is never whirled");
-        ctx.later(25, () -> {
-            double moved = Math.hypot(z1.getLocation().getX() - spot.getX(), z1.getLocation().getZ() - spot.getZ());
-            ctx.check(moved < 0.25, "held on its spot (moved " + String.format("%.2f", moved) + "), not pulled");
-            ctx.check(hp - z1.getHealth() >= 1.9, "took ~1 every 0.5 s (" + (hp - z1.getHealth()) + ")");
+        int[] stuck = {0};
+        double[] turned = {0}, last = {com.houseofel.weapons.engine.KyutiRules.angle(spot.getX() - ctx.at.getX(), spot.getZ() - ctx.at.getZ())};
+        for (int t = 1; t < whirl.settings().ticks(); t++) ctx.later(t, () -> {
+            for (LivingEntity m : in) if (m.isValid() && m.wouldCollideUsing(m.getBoundingBox().expand(-.1))) stuck[0]++;
+            double a = com.houseofel.weapons.engine.KyutiRules.angle(z.getLocation().getX() - ctx.at.getX(), z.getLocation().getZ() - ctx.at.getZ());
+            turned[0] += Math.abs(com.houseofel.weapons.engine.KyutiRules.wrap(a - last[0]));
+            last[0] = a;
         });
-        ctx.later(whirl.settings().ticks() + 10, () -> ctx.check(!whirl.spinning(z1), "let go after " + whirl.settings().ticks() / 20.0 + " s"));
+        ctx.later(25, () -> {
+            ctx.check(hp - z.getHealth() >= 1.9, "took ~1 every 0.5 s (" + (hp - z.getHealth()) + ")");
+            ctx.check(bossHp - boss.getHealth() > 0, "the boss is hurt (" + (bossHp - boss.getHealth()) + ")");
+        });
+        ctx.later(whirl.settings().ticks() + 3, () -> {
+            ctx.check(!whirl.spinning(z), "let go after " + whirl.settings().ticks() / 20.0 + " s");
+            ctx.check(in.stream().filter(LivingEntity::isValid).allMatch(m -> m.hasGravity() && ((org.bukkit.entity.Mob) m).isAware()
+                    && !m.getScoreboardTags().contains(WindCarry.TAG)), "each is itself again");
+            ctx.check(turned[0] > 180, "rode round (" + Math.round(turned[0]) + " degrees in all)");
+            ctx.check(stuck[0] == 0, "never inside a block (" + stuck[0] + ")");
+            ctx.check(boss.getLocation().distance(bossSpot) < .6, "the boss was not moved (" + String.format("%.2f", boss.getLocation().distance(bossSpot)) + ")");
+        });
+        ctx.later(whirl.settings().ticks() + 40, () -> {
+            ctx.check(Math.abs(hp - z.getHealth() - 6) < .1, "3 s = 6 damage and no fall damage (" + (hp - z.getHealth()) + ")");
+            walls.forEach(b -> b.setType(org.bukkit.Material.AIR, false));
+        });
     }
 
     /** Pinwheel Post: an ally within 4 heals 1 every 2 s, one 6 away doesn't; no block placed; a second post replaces
@@ -179,8 +220,8 @@ final class KyutiChecks {
         ctx.check(KyutiHud.gaugeBytes(50, 100, true).length == 10 && KyutiHud.gaugeBytes(50, 100, true)[0] == 8, "client-mod op 8 payload");
     }
 
-    /** Eye of the Storm: a stand-in ally inside heals; an edge zombie is held + hurt; at the end the zombies within 7
-     *  are thrown toward one heap in front; a cow is left alone. */
+    /** Eye of the Storm: a stand-in ally inside heals; an edge zombie is carried round her, goes where she goes and is hurt;
+     *  at the end the zombies within 7 are thrown toward one heap in front; a cow is left alone. */
     static void eye(NarashiTest.Ctx ctx, KyutiEye eye) {
         floor(ctx, 9);
         LivingEntity a = ally(ctx, 1, 0, 1);
@@ -200,10 +241,20 @@ final class KyutiChecks {
         ctx.check(eye.storm(owner) == st, "storm running");
         ctx.later(30, () -> {
             ctx.check(a.getHealth() >= 7.9, "ally inside healed every 0.5 s (" + a.getHealth() + ")");
-            double moved = Math.hypot(edge.getLocation().getX() - spot.getX(), edge.getLocation().getZ() - spot.getZ());
-            ctx.check(moved < 0.3 && edge.getHealth() < hp, "edge zombie held in place (" + String.format("%.2f", moved)
-                    + ") and hurt (" + (hp - edge.getHealth()) + ")");
+            ctx.check(st.carried.containsKey(edge.getUniqueId()) && edge.getLocation().distance(spot) > 1 && edge.getHealth() < hp, "edge zombie carried ("
+                    + String.format("%.1f", edge.getLocation().distance(spot)) + " blocks off) and hurt (" + (hp - edge.getHealth()) + ")");
+            ctx.check(st.carried.size() == 1, "6.8 blocks away: not caught");
         });
+        // she walks 2 blocks to the side and back
+        for (int t = 0; t < 40; t++) {
+            double x = Math.min(t, 40 - t) / 10.0;
+            ctx.later(40 + t, () -> st.center = center.clone().add(x, 0, 0));
+        }
+        ctx.later(62, () -> {
+            double d = Math.hypot(edge.getLocation().getX() - st.center.getX(), edge.getLocation().getZ() - st.center.getZ());
+            ctx.check(d > 3 && d < 6.6, "it goes round HER where she is now (" + String.format("%.1f", d) + " blocks from her)");
+        });
+        ctx.later(100, () -> st.center = center.clone());
         ctx.later(eye.settings().ticks() + 2, () -> {
             ctx.check(eye.storm(owner) == null, "ended after " + eye.settings().ticks() / 20.0 + " s");
             ctx.check(st.tossed >= 2, "both zombies tossed (" + st.tossed + ")");
@@ -257,34 +308,49 @@ final class KyutiChecks {
         ctx.later(200, () -> floor.forEach(b -> b.setType(org.bukkit.Material.AIR, false)));
     }
 
-    /** Garden Breath: sugar cane gets extra growth ticks, wheat never does, a potted sapling only puffs. */
+    /** Garden Breath: only saplings and planted crops grow; sugar cane, a flower crop, a pitcher crop and a pot never do. */
     static void garden(NarashiTest.Ctx ctx, KyutiGarden garden) {
-        var soil = ctx.at.clone().add(1, -1, 0).getBlock();
-        soil.setType(org.bukkit.Material.SAND, false);
-        var water = soil.getRelative(1, 0, 0);
-        water.setType(org.bukkit.Material.WATER, false);
-        var cane = soil.getRelative(0, 1, 0);
-        cane.setType(org.bukkit.Material.SUGAR_CANE, false);
-        var farm = ctx.at.clone().add(-1, -1, 0).getBlock();
-        farm.setType(org.bukkit.Material.FARMLAND, false);
-        var wheat = farm.getRelative(0, 1, 0);
-        wheat.setType(org.bukkit.Material.WHEAT, false);
-        var pot = ctx.at.clone().add(0, 0, 2).getBlock();
-        pot.setType(org.bukkit.Material.POTTED_OAK_SAPLING, false);
-        String wheatBefore = wheat.getBlockData().getAsString();
-        int given = 0, puffs = 0;
-        for (int i = 0; i < 400; i++) {   // ~400 seconds of walking past them
-            int[] r = garden.breathe(ctx.at);
-            given += r[0];
-            puffs += r[2];
-        }
-        ctx.check(given > 0, "sugar cane got extra growth ticks (" + given + ")");
-        ctx.check(cane.getRelative(0, 1, 0).getType() == org.bukkit.Material.SUGAR_CANE || given > 0, "cane grew or ticked");
-        ctx.check(wheat.getBlockData().getAsString().equals(wheatBefore), "wheat untouched (Gale Harvest's)");
-        ctx.check(puffs > 0 && pot.getType() == org.bukkit.Material.POTTED_OAK_SAPLING, "potted sapling: puffs only (" + puffs + ")");
-        ctx.later(2, () -> {
-            for (int y = 3; y >= 0; y--) cane.getRelative(0, y, 0).setType(org.bukkit.Material.AIR, false);
-            for (var b : new org.bukkit.block.Block[]{wheat, farm, pot, water, soil}) b.setType(org.bukkit.Material.AIR, false);
+        var used = new java.util.ArrayList<org.bukkit.block.Block>();
+        java.util.function.BiFunction<int[], org.bukkit.Material[], org.bukkit.block.Block> plant = (xz, m) -> {
+            var soil = ctx.at.clone().add(xz[0], -1, xz[1]).getBlock();
+            soil.setType(m[0], false);
+            var b = soil.getRelative(0, 1, 0);
+            b.setType(m[1], false);
+            used.add(b);
+            used.add(soil);
+            return b;
+        };
+        var wheat = plant.apply(new int[]{-1, 0}, new org.bukkit.Material[]{org.bukkit.Material.FARMLAND, org.bukkit.Material.WHEAT});
+        var sapling = plant.apply(new int[]{0, -2}, new org.bukkit.Material[]{org.bukkit.Material.DIRT, org.bukkit.Material.OAK_SAPLING});
+        var cane = plant.apply(new int[]{1, 0}, new org.bukkit.Material[]{org.bukkit.Material.SAND, org.bukkit.Material.SUGAR_CANE});
+        var torch = plant.apply(new int[]{1, 2}, new org.bukkit.Material[]{org.bukkit.Material.FARMLAND, org.bukkit.Material.TORCHFLOWER_CROP});
+        var pitcher = plant.apply(new int[]{-1, 2}, new org.bukkit.Material[]{org.bukkit.Material.FARMLAND, org.bukkit.Material.PITCHER_CROP});
+        var pot = plant.apply(new int[]{0, 2}, new org.bukkit.Material[]{org.bukkit.Material.STONE, org.bukkit.Material.POTTED_OAK_SAPLING});
+        var lamp = ctx.at.clone().add(0, 0, -1).getBlock();
+        lamp.setType(org.bukkit.Material.GLOWSTONE, false);          // crops need light, also at night
+        used.add(lamp);
+        // later: a fresh light needs a moment
+        ctx.later(5, () -> {
+            String w = wheat.getBlockData().getAsString(), s = sapling.getBlockData().getAsString(), c = cane.getBlockData().getAsString(),
+                    t = torch.getBlockData().getAsString(), pi = pitcher.getBlockData().getAsString(), po = pot.getBlockData().getAsString();
+            int found = garden.breathe(ctx.at)[2], given = 0;
+            // dry soil: about 1 growth tick in 13 counts, so this is far more than it needs
+            for (int i = 0; i < 3000 && wheat.getBlockData().getAsString().equals(w); i++) given += garden.breathe(ctx.at)[0];
+            for (int i = 0; i < 3000 && sapling.getBlockData().getAsString().equals(s); i++) given += garden.breathe(ctx.at)[0];
+            ctx.check(found == 2, "only the wheat and the sapling count (" + found + ")");
+            ctx.check(given > 0, "extra growth ticks (" + given + ")");
+            ctx.check(!wheat.getBlockData().getAsString().equals(w), "the wheat grew");
+            ctx.check(!sapling.getBlockData().getAsString().equals(s), "the sapling grew");
+            ctx.check(cane.getBlockData().getAsString().equals(c) && cane.getRelative(0, 1, 0).getType() != org.bukkit.Material.SUGAR_CANE, "sugar cane: nothing");
+            ctx.check(torch.getBlockData().getAsString().equals(t) && pitcher.getBlockData().getAsString().equals(pi), "torchflower and pitcher crop: nothing");
+            ctx.check(pot.getBlockData().getAsString().equals(po), "in a pot: nothing");
+        });
+        ctx.later(8, () -> {
+            for (int x = -4; x <= 4; x++) for (int y = 0; y < 9; y++) for (int z = -6; z <= 2; z++) {      // the sapling may have become a tree
+                var b = ctx.at.clone().add(x, y, z).getBlock();
+                if (org.bukkit.Tag.LEAVES.isTagged(b.getType()) || org.bukkit.Tag.LOGS.isTagged(b.getType())) b.setType(org.bukkit.Material.AIR, false);
+            }
+            used.forEach(b -> b.setType(org.bukkit.Material.AIR, false));
         });
     }
 
@@ -295,5 +361,7 @@ final class KyutiChecks {
                 "mid-sunset counts");
         ctx.check(!com.houseofel.weapons.engine.KyutiRules.sunset(6000, k.fromTime(), k.toTime()), "noon doesn't");
         ctx.check(k.ticks() == 200, "flies ~10 s (" + k.ticks() + " ticks)");
+        double[] at = com.houseofel.weapons.engine.KyutiRules.kite(100);
+        ctx.check(at[1] > 6 && at[2] > 3, "high and in front of her: " + String.format("%.1f up, %.1f ahead", at[1], at[2]));
     }
 }

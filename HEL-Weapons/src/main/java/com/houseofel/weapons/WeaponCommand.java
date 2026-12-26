@@ -22,6 +22,7 @@ import java.util.function.Function;
  * /hel weapon form &lt;normal|eclipse&gt; [player]  (TEST ONLY: plays the transform visuals; real Eclipse Form later)
  * /hel weapon info [player]
  * /hel weapon scythe-show &lt;player&gt; &lt;skill|all&gt; [normal|eclipse]  (plays miriyoku's skills to look at)
+ * /hel weapon kyuti-show &lt;player&gt; &lt;skill|all|clip:name|fx:name&gt;  (KyutiCorgi's)
  * /hel weapon nara-show &lt;player&gt; &lt;clip|fx:effect&gt;  (plays one of Narashi's clips or effects to look at)
  * /hel weapon pact &lt;holder&gt; &lt;player|none&gt;  (TEST ONLY: sets the holder's Pact ally; Bedrock players use the menu)
  */
@@ -31,6 +32,7 @@ public final class WeaponCommand implements TabExecutor {
     static NarashiTest narashiTest;
     /** Set by HELWeapons: plays miriyoku's skills for looking at. */
     static ScytheShow scytheShow;
+    static KyutiShow kyutiShow;
     /** Narashi's clips and effects to look at: player, name -> what happened. */
     static java.util.function.BiFunction<Player, String, String> naraShow;
     static LeekShow leekShow;
@@ -118,6 +120,12 @@ public final class WeaponCommand implements TabExecutor {
             case "kyuti-test" -> {   // KyutiCorgi's staff (Claude Code 2026-12-14): only her parts
                 if (narashiTest != null) narashiTest.run(sender, args, "kyuti-");
                 else sender.sendMessage("Self-tests are off on this server (debug.self-tests).");
+            }
+            case "kyuti-show" -> {   // /hel weapon kyuti-show <player> <skill|all|clip:name|fx:name>
+                Player t = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;
+                sender.sendMessage(kyutiShow == null || t == null || args.length < 3 ? "Usage: /hel weapon kyuti-show <player> <"
+                        + (kyutiShow == null ? "skill" : String.join("|", kyutiShow.names())) + ">" : kyutiShow.play(t, args[2].toLowerCase(Locale.ROOT)));
+                return true;
             }
             case "kyuti-gauge" -> {   // /hel weapon kyuti-gauge <player> <0-100>: set the Wind Gauge (testing)
                 Player t = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;
@@ -286,10 +294,11 @@ public final class WeaponCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (sender instanceof Player && !sender.hasPermission(ADMIN)) return List.of();
         List<String> out = new ArrayList<>();
-        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test", "kyuti-test", "kyuti-gauge", "threat", "scythe-style", "scythe-show", "scythe-test", "leek-show"));
+        if (args.length <= 1) out.addAll(List.of("give", "form", "info", "fxtest", "pact", "narashi-test", "duet-test", "kyuti-test", "kyuti-gauge", "threat", "scythe-style", "scythe-show", "scythe-test", "leek-show", "kyuti-show"));
         else if (args[0].equalsIgnoreCase("leek-show") && args.length == 3 && leekShow != null) out.addAll(leekShow.names());
-        else if ((args[0].equalsIgnoreCase("scythe-show") || args[0].equalsIgnoreCase("leek-show")) && args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+        else if ((args[0].equalsIgnoreCase("scythe-show") || args[0].equalsIgnoreCase("leek-show") || args[0].equalsIgnoreCase("kyuti-show")) && args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         else if (args[0].equalsIgnoreCase("scythe-show") && args.length == 3 && scytheShow != null) out.addAll(scytheShow.names());
+        else if (args[0].equalsIgnoreCase("kyuti-show") && args.length == 3 && kyutiShow != null) out.addAll(kyutiShow.names());
         else if (args[0].equalsIgnoreCase("scythe-show") && args.length == 4) out.addAll(List.of("normal", "eclipse"));
         else if (args[0].equalsIgnoreCase("pact") && args.length == 3) {
             out.add("none");

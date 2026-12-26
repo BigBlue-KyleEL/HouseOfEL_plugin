@@ -19,11 +19,11 @@ import org.bukkit.event.Listener;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.util.Vector;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,13 +35,14 @@ import java.util.UUID;
  * with her:
  * <ul>
  *   <li>allies inside (her included) heal ~1 HP every 0.5 s and can't be knocked back;</li>
- *   <li>enemies at its edge (within radius + edge band) spin in place where they are, taking ~1.5 every 0.5 s (bosses
- *       take it but aren't held);</li>
+ *   <li>enemies within radius + edge band are swept into its wall and carried round HER, wherever she walks (Kyle 2026-12-24),
+ *       taking ~1.5 every 0.5 s (bosses take it but are never moved);</li>
  *   <li>at the end, enemies within ~7 are tossed into one heap a few blocks in front of her (+~4 damage); bosses aren't
  *       moved.</li>
  * </ul>
- * Threat: Support (when it starts). Look: the pack's 3D wind cubes on three tilted rings widening upward (a few big
- * cubes, not streaks), scaled to the radius; the gauge bar turns mint while it runs.
+ * Whoever is carried is let go when she dies, leaves, changes world or puts the staff away. Threat: Support (when it starts).
+ * Look: the storm of the Wind Staff V2, seen from above her pinwheel; at the end it folds into two great wings that clap. The
+ * gauge bar turns mint while it runs.
  */
 public final class KyutiEye implements Listener {
     public record Settings(boolean enabled, int ticks, double radius, double heal, int healEveryTicks, double edgeBand,
@@ -59,21 +60,50 @@ public final class KyutiEye implements Listener {
         }
     }
 
+    /** One enemy in the wall. */
+    private static final class Caught {
+        final WindCarry.Rider rider;
+        final double angle, distance;
+        final int number;
+        int age;
+
+        Caught(WindCarry.Rider rider, double angle, double distance, int number) {
+            this.rider = rider;
+            this.angle = angle;
+            this.distance = distance;
+            this.number = number;
+        }
+    }
+
     public final class Storm {
         final UUID owner;
         Location center;
-        final KyutiFx.Piece tornado;
-        /** enemy -> the spot it is held on */
-        final Map<UUID, Location> held = new HashMap<>();
-        int age;
+        final KyutiFx.Storm look;
+        final Map<UUID, Caught> carried = new LinkedHashMap<>();
+        int age, seen;
         public int heals, hits, tossed;
 
         Storm(UUID owner, Location center) {
             this.owner = owner;
             this.center = center;
-            this.tornado = kit.fx().piece(center, "hel_weapons:wind_cubes", "kyuti_wind_cubes", s.radius(), new Vector3f(0, 1, 0), 14f);
+            this.look = kit.fx().storm(owner, center);
+        }
+
+        void letGo() {
+            carried.values().forEach(c -> c.rider.letGo());
+            carried.clear();
+        }
+
+        void remove() {
+            letGo();
+            look.end();
         }
     }
+
+    /** eye_throw begins so long before the end: the throw is on its 24th tick. The wings unfold two ticks later. */
+    private static final int THROW = 24, WINGS = 22;
+    /** She walked away and a wall holds it: further than this from its place, the wind lets go. */
+    private static final double LOST = 4;
 
     private final Kyuti kit;
     private final Settings s;
@@ -97,8 +127,11 @@ public final class KyutiEye implements Listener {
 
     /** Starts an Eye on {@code p} now (the auto trigger, and the self-test with a stand-in). */
     public Storm start(UUID owner, Location center) {
+        Storm old = storms.remove(owner);
+        if (old != null) old.remove();
         Storm st = new Storm(owner, center.clone());
         storms.put(owner, st);
+        kit.pose().play(Bukkit.getPlayer(owner), "eye_start");
         fired++;
         center.getWorld().playSound(center, "entity.breeze.wind_burst", 1.0f, 0.7f);
         center.getWorld().playSound(center, "item.trident.riptide_3", 0.7f, 1.3f);
@@ -117,7 +150,7 @@ public final class KyutiEye implements Listener {
             Player owner = Bukkit.getPlayer(st.owner);
             if (owner != null) {
                 if (owner.isDead() || owner.getWorld() != st.center.getWorld()) {
-                    st.tornado.remove();
+                    st.remove();
                     it.remove();
                     continue;
                 }
@@ -149,45 +182,45 @@ public final class KyutiEye implements Listener {
         World w = st.center.getWorld();
         double r = s.radius(), edge = r + s.edgeBand();
         boolean healNow = st.age % s.healEveryTicks() == 0, hitNow = st.age % s.damageEveryTicks() == 0;
-        java.util.Set<UUID> seen = new java.util.HashSet<>();
+        boolean hers = owner == null || kit.holdsStaff(owner);        // the staff put away: it lets go of them
+        if (!hers) st.letGo();
         for (Entity e : w.getNearbyEntities(st.center, edge, edge, edge)) {
             if (!(e instanceof LivingEntity le)) continue;
             double d = horizontal(le.getLocation(), st.center);
             if (Kyuti.ally(le)) {
-                if (healNow && d <= r && kit.heal(owner, le, s.heal()) > 0) st.heals++;
+                // hearts only every second time: one a second is enough to see
+                KyutiFx.Heal look = st.age / s.healEveryTicks() % 2 == 1 ? KyutiFx.Heal.EYE : KyutiFx.Heal.NONE;
+                if (healNow && d <= r && kit.heal(owner, le, s.heal(), look, 0) > 0) st.heals++;
                 continue;
             }
             if (!kit.enemy(le) || !KyutiRules.onEdge(d, r, s.edgeBand())) continue;
-            seen.add(le.getUniqueId());
-            boolean boss = s.bosses().contains(le.getType().name());
-            if (!boss) {
-                Location spot = st.held.computeIfAbsent(le.getUniqueId(), k -> le.getLocation());
-                Location to = spot.clone();
-                Location now = le.getLocation();
-                to.setY(Math.min(now.getY(), spot.getY() + 0.05));
-                to.setYaw(now.getYaw() + 40);
-                to.setPitch(now.getPitch());
-                le.teleport(to);
-                le.setVelocity(new Vector(0, Math.min(0, le.getVelocity().getY()), 0));
+            if (hers && !s.bosses().contains(le.getType().name()) && !st.carried.containsKey(le.getUniqueId())) {
+                WindCarry.Rider rider = kit.carry().take(le);
+                if (rider != null) st.carried.put(le.getUniqueId(), new Caught(rider, KyutiRules.angle(le.getX() - st.center.getX(), le.getZ() - st.center.getZ()), d, st.seen++));
             }
-            if (hitNow && kit.damage(le, owner, s.edgeDamage())) st.hits++;
+            if (hitNow && !st.carried.containsKey(le.getUniqueId()) && kit.damage(le, owner, s.edgeDamage())) st.hits++;
         }
-        st.held.keySet().retainAll(seen);   // she walked away from it: let go
-        st.tornado.move(st.center.clone().add(0, 0.1, 0));
-        if (st.age % 6 == 0) {
-            double a = st.age * 0.35;
-            for (int i = 0; i < 2; i++) {
-                double b = a + i * Math.PI;
-                Vector from = st.center.toVector().add(new Vector(Math.cos(b) * r, 0.4 + (st.age % 18) / 6.0, Math.sin(b) * r));
-                Vector tangent = new Vector(-Math.sin(b), 0.15, Math.cos(b)).normalize();
-                kit.fx().streak(w, from, tangent, 0.45, 0.3);
+        st.carried.values().removeIf(c -> {
+            KyutiRules.Ride at = KyutiRules.eye(c.number, ++c.age, c.angle, c.distance);
+            double[] o = at.offset();
+            Location goal = st.center.clone().add(o[0], o[1], o[2]);
+            boolean on = c.rider.to(goal, KyutiWhirl.turned(c.rider.at().getYaw(), at.yaw())) && horizontal(c.rider.at(), goal) <= LOST;
+            if (on && hitNow) {
+                if (kit.damage(c.rider.mob, owner, s.edgeDamage())) st.hits++;
+                on = c.rider.mob.isValid() && !c.rider.mob.isDead();
             }
-        }
+            if (!on) c.rider.letGo();
+            return !on;
+        });
+        st.look.move(st.center);
+        if (owner != null && st.age < s.ticks() - THROW) kit.pose().keep(owner, "eye", 3);
+        if (owner != null && hers && st.age == s.ticks() - THROW) kit.pose().play(owner, "eye_throw");
+        if (st.age == s.ticks() - WINGS) st.look.wings(owner, st.center);
     }
 
     /** The end: enemies within toss-range are thrown into one heap a few blocks in front of her (+damage). */
     private void finish(Storm st, Player owner) {
-        st.tornado.remove();
+        st.remove();
         World w = st.center.getWorld();
         Vector facing = st.center.getDirection().setY(0);
         if (facing.lengthSquared() < 1e-6) facing = new Vector(0, 0, 1);
@@ -206,13 +239,15 @@ public final class KyutiEye implements Listener {
             double[] v = KyutiRules.tossVelocity(to.getX(), to.getY(), to.getZ(), 15, 0.08, 0.91, 2.5);
             // next tick, so the hit's own knockback doesn't override the throw
             Bukkit.getScheduler().runTaskLater(kit.plugin(), () -> {
-                if (le.isValid() && !le.isDead()) le.setVelocity(new Vector(v[0], v[1], v[2]));
+                if (!le.isValid() || le.isDead()) return;
+                le.setVelocity(new Vector(v[0], v[1], v[2]));
+                kit.carry().softFall(le);
             }, 1L);
             st.tossed++;
             i++;
         }
-        kit.fx().ring(w, st.center.toVector().add(new Vector(0, 0.2, 0)), s.radius());
-        kit.fx().puff(w, heap.toVector().add(new Vector(0, 0.8, 0)), 10, 0.8);
+        st.look.clap(st.center);
+        if (st.tossed > 0) Bukkit.getScheduler().runTaskLater(kit.plugin(), () -> kit.fx().heap(heap), 15L);
         w.playSound(st.center, "entity.breeze.wind_burst", 1.0f, 0.9f);
     }
 
@@ -233,14 +268,20 @@ public final class KyutiEye implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
+        Storm st = storms.remove(event.getEntity().getUniqueId());
+        if (st != null) st.remove();
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Storm st = storms.remove(event.getPlayer().getUniqueId());
-        if (st != null) st.tornado.remove();
+        if (st != null) st.remove();
     }
 
     public void clear() {
-        storms.values().forEach(st -> st.tornado.remove());
+        storms.values().forEach(Storm::remove);
         storms.clear();
     }
 

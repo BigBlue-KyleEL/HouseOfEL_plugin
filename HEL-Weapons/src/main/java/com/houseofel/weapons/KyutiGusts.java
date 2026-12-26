@@ -25,7 +25,7 @@ import java.util.UUID;
  * within 1 block heals 1 HP (at most once per ally per second); allies don't stop it. Passive mobs and pets are never
  * hurt (config {@code tap-hurts-passive}): the gust only pushes them and wakes the hidden features
  * ({@link Kyuti.Hooks#touchedPassive}). Fire-rate cap ~300 ms. A small aim help bends it toward the enemy closest to her
- * aim (phone). Simulated server-side like Narashi's bubbles (no entities); drawn by {@link com.houseofel.weapons.fx.KyutiFx#bolt}.
+ * aim (phone). Simulated server-side like Narashi's bubbles (no entities); drawn by {@link com.houseofel.weapons.fx.KyutiFx#gust}.
  */
 public final class KyutiGusts implements Kyuti.Hooks {
     public record Settings(double range, double speed, double damage, double knockback, long minTapMs, double hitRadius,
@@ -47,6 +47,8 @@ public final class KyutiGusts implements Kyuti.Hooks {
         Vector pos, dir;
         final LivingEntity target;
         double travelled;
+        /** The wind that is drawn; it flies by itself. */
+        com.houseofel.weapons.fx.KyutiFx.Lasting wind;
 
         Bolt(UUID shooter, World world, Vector pos, Vector dir, LivingEntity target) {
             this.shooter = shooter;
@@ -86,14 +88,20 @@ public final class KyutiGusts implements Kyuti.Hooks {
         Vector right = new Vector(-dir.getZ(), 0, dir.getX());
         if (right.lengthSquared() < 1e-6) right = new Vector(1, 0, 0);
         Vector start = eye.toVector().add(dir.clone().multiply(0.6)).add(right.normalize().multiply(0.25)).add(new Vector(0, -0.15, 0));
-        live.add(new Bolt(p.getUniqueId(), p.getWorld(), start, dir, assistTarget(p)));
+        Bolt b = new Bolt(p.getUniqueId(), p.getWorld(), start, dir, assistTarget(p));
+        // the aim help bends its way: what is drawn flies straight there
+        Vector to = b.target == null ? dir : b.target.getLocation().add(0, b.target.getHeight() / 2, 0).toVector().subtract(start).normalize();
+        b.wind = kit.fx().gust(p, start.toLocation(p.getWorld()), to, kit.pose().gust(p));
+        live.add(b);
         fired++;
         p.getWorld().playSound(eye, "entity.breeze.shoot", 0.45f, 1.6f);
     }
 
     /** Fires one gust from a spot (self-test: no player needed for the flight itself). */
     public void spawn(UUID shooter, World w, Vector start, Vector dir) {
-        live.add(new Bolt(shooter, w, start.clone(), dir.clone().normalize(), null));
+        Bolt b = new Bolt(shooter, w, start.clone(), dir.clone().normalize(), null);
+        b.wind = kit.fx().gust(null, start.toLocation(w), b.dir, 0);
+        live.add(b);
     }
 
     public int liveCount() {
@@ -150,10 +158,7 @@ public final class KyutiGusts implements Kyuti.Hooks {
             if (to.lengthSquared() > 1e-4) b.dir = b.dir.clone().multiply(1 - s.assistTurn()).add(to.normalize().multiply(s.assistTurn())).normalize();
         }
         double len = Math.min(s.speed(), s.range() - b.travelled);
-        if (len <= 0) {
-            kit.fx().puff(b.world, b.pos, 4, 0.15);
-            return false;
-        }
+        if (len <= 0) return false;      // it met nothing: the wind thins out by itself
         RayTraceResult hit = b.world.rayTrace(b.pos.toLocation(b.world), b.dir, len, FluidCollisionMode.NEVER, true,
                 s.hitRadius(), e -> !e.getUniqueId().equals(b.shooter) && (kit.tapEnemy(e) || kit.gentle(e)));
         Vector end = hit == null ? b.pos.clone().add(b.dir.clone().multiply(len)) : hit.getHitPosition();
@@ -172,11 +177,11 @@ public final class KyutiGusts implements Kyuti.Hooks {
                     if (shooter != null) kit.passiveTouched(shooter, le);
                 }
             }
-            kit.fx().puff(b.world, end, 6, 0.2);
+            if (b.wind != null) b.wind.end();
+            kit.fx().gustHit(end.toLocation(b.world));
             if (shooter != null) b.world.playSound(end.toLocation(b.world), "entity.breeze.wind_burst", 0.35f, 1.7f);
             return false;
         }
-        kit.fx().bolt(b.world, end, b.dir, len, 0.22);
         b.pos = end;
         b.travelled += len;
         return true;

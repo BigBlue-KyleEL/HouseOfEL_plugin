@@ -343,7 +343,7 @@ hadal:
   skipping-stone: {enabled: true, max-skips: 4, min-speed: 0.5, max-pitch: 20}   # low tap throws (aim within 20 degrees of level) skip on water
   anchor-boat: {enabled: true, speed: 0.25}   # throw the anchor into water, jump on, W / S to sail, sneak off
 
-# KyutiCorgi's wind healing staff, Kit 1 "Steady Breeze" (kit Kyle 2026-12-14; built by Claude Code 2026-12-14).
+# KyutiCorgi's wind healing staff, Kit 1 "Steady Breeze" (kit Kyle 2026-12-14; Wind Staff V2 and new rules 2026-12-24).
 # Role: Healer. All names are working names; every number is a STARTING value for the family playtest.
 # Controls (phone): tap = Gusts, hold = Breeze (on blocks and on empty sky); skill buttons on slots 7 / 8 / 9
 # (Java: hotbar keys 7 / 8 / 9 with the staff in hand). Healing her allies fills the Wind Gauge.
@@ -378,7 +378,6 @@ kyuti:
     heal-per-second: 1          # allies inside
     slowness-level: 1           # enemies inside: Slowness I while inside (refreshed every pulse)
     pulse-ticks: 5
-    streaks-per-pulse: 3        # wind shards drawn per pulse (phone budget)
   skill-bar:                    # Bedrock: drawn buttons that select these slots; Java: hotbar keys 7 / 8 / 9 (staff in hand)
     enabled: true
     clearing-wind-slot: 7       # the pack's buttons select 7 / 8 / 9: change both together
@@ -390,7 +389,7 @@ kyuti:
     java-mod-bar: true          # client-mod bar (houseofel:weapon op 8); mods older than the one built with it ignore it
     java-text-fallback: true    # also the action-bar text for modded Java (until the client mod with the bar is installed)
     hidden-resend-ms: 4000
-  clearing-wind:                # slot 7: burst around her
+  clearing-wind:                # slot 7: burst around her, 4 ticks after the press, from where she stands then
     enabled: true
     radius: 6
     cooldown-seconds: 12
@@ -398,19 +397,18 @@ kyuti:
     cleanse: [POISON, WITHER, SLOWNESS]   # + fire (always)
     extinguish-radius: 2        # fire blocks this close to each ally go out
     fire-blocks: [FIRE, SOUL_FIRE]        # only these; campfires, candles and every other block are never touched
-  whirl:                        # slot 8: the nearest enemies spin in place (a hold in place only: no pull, no pin)
+  whirl:                        # slot 8: ONE light whirlwind that stays where she made it; everyone in it rides round
     enabled: true
-    radius: 8
-    max-targets: 3
+    ahead: 5                    # its middle is this many blocks in front of her
+    area: 5.5                   # catches every enemy this close to ITS middle (no limit on their number)
     seconds: 3
     damage: 1
     damage-interval-ms: 500
     cooldown-seconds: 10        # starts only when at least one enemy was caught
-    spin-degrees-per-tick: 36
-    bosses: [WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN]   # take the damage, aren't held
+    bosses: [WITHER, ENDER_DRAGON, WARDEN, ELDER_GUARDIAN]   # take the damage, are never moved
   pinwheel-post:                # slot 9: a planted pinwheel (display / entity, never a real block) that heals around it
     enabled: true
-    range: 5                    # planted where she looks, up to this far; else at her feet
+    range: 5                    # planted where she looks, up to this far; else 2.8 blocks in front of her
     radius: 4
     heal: 1
     heal-interval-seconds: 2
@@ -422,7 +420,7 @@ kyuti:
     radius: 5                   # moves with her
     heal: 1                     # allies inside (her included), every heal-interval-ms; no knockback while inside
     heal-interval-ms: 500
-    edge-band: 1.5              # enemies within radius + this spin in place where they are ...
+    edge-band: 1.5              # enemies within radius + this are carried round HER, wherever she walks ...
     edge-damage: 1.5            # ... taking this every damage-interval-ms
     damage-interval-ms: 500
     toss-range: 7               # at the end: enemies within this are tossed into one heap ...
@@ -441,18 +439,16 @@ kyuti:
     enabled: true
     cooldown-seconds: 60        # per Sniffer
     dig-ticks: 120              # how long the dig lasts before the find pops up
-  garden-breath:                # walking with the staff: plants that grow by themselves get a small extra growth chance
-    enabled: true               # (never farm crops: those are miriyoku's Gale Harvest)
+  garden-breath:                # walking with the staff: saplings and planted crops get a small extra growth chance
+    enabled: true               # (no flowers, no torchflower / pitcher crops, nothing in a pot)
     radius: 3
     chance-per-second: 0.08     # per plant: one extra vanilla growth tick (vanilla gives a plant ~0.015 a second)
-    potted-puff-chance: 0.25    # potted plants can't grow in vanilla: a leaf puff only
     min-walk-per-second: 0.6    # she has to be walking
-  sunset-kite:                  # cosmetic only: once per in-game sunset, staff in hand, a small kite floats above her
+  sunset-kite:                  # cosmetic only: once per in-game sunset, staff in hand, a small kite flies high in front of her on a line
     enabled: true
     from-time: 12000            # world time window counted as sunset
     to-time: 13000
     seconds: 10
-    height: 2.6
 # [kyuti end]
 
 # Shared threat / aggro (Masterfile Section 3.A; built by Claude Duet 2026-12-12). Utility / Support / Control / Tank

@@ -12,8 +12,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.util.Vector;
-import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -23,9 +21,9 @@ import java.util.UUID;
 /**
  * Pinwheel Post (skill button, slot 9): she plants a small pinwheel (a display / entity, never a real block) up to ~5
  * blocks where she looks, or at her feet. Allies within ~4 of it heal ~1 HP every 2 s for ~15 s. One at a time: a new
- * one replaces the old. Cooldown ~20 s. Threat: Support (each pulse that healed someone). Look: Bedrock = the pack's
- * 3D {@code hel_weapons:pinwheel} (a pole with spinning blades); Java = two item_displays (pole + spinning blades);
- * every heal pulse sends a wind ring out to its radius.
+ * one replaces the old. Cooldown ~20 s. Threat: Support (each pulse that healed someone). Look: a
+ * little staff of its own that pops out of the ground, breathes in before every pulse, tires and flies away (V2, 2026-12-24)
+ * and every heal pulse sends a wind ring out to its radius.
  */
 public final class KyutiPost implements Listener {
     public record Settings(boolean enabled, double range, double radius, double heal, int healEveryTicks, int ticks,
@@ -41,21 +39,19 @@ public final class KyutiPost implements Listener {
     public final class Post {
         final UUID owner;
         public final Location at;
-        final KyutiFx.Piece pole, blades;
+        final KyutiFx.Post look;
         int age;
         public int pulses, healed;
 
         Post(UUID owner, Location at) {
             this.owner = owner;
             this.at = at;
-            this.pole = kit.fx().piece(at.clone().add(0, 0.5, 0), "hel_weapons:pinwheel", "kyuti_post", 1, new Vector3f(0, 1, 0), 0);
-            this.blades = kit.fx().piece(at.clone().add(0, 1.0, 0), null, "kyuti_blades", 0.7, new Vector3f(0, 0, 1), 27f);
+            Location ground = KyutiFx.ground(at.clone().add(0, 0.6, 0), 2);         // a slab, a path
+            this.look = kit.fx().post(ground == null ? at : ground, at.getYaw() + 180);
         }
 
         void remove() {
-            pole.remove();
-            blades.remove();
-            kit.fx().puff(at.getWorld(), at.toVector().add(new Vector(0, 1, 0)), 6, 0.4);
+            look.end(age < 300);        // its own clip is 300 ticks long and then flies off
         }
     }
 
@@ -74,12 +70,13 @@ public final class KyutiPost implements Listener {
         return s;
     }
 
-    /** The button: plants it where she looks (within range), else at her feet. Always fires. */
+    /** The button: plants it where she looks (within range), else just in front of her feet. Always fires. */
     public boolean press(Player p) {
         if (!s.enabled()) return false;
         Location at = kit.aimedGround(p, s.range());
         at.setYaw(p.getLocation().getYaw() + 180);   // blades face her
         at.setPitch(0);
+        kit.pose().play(p, "plant");
         plant(p.getUniqueId(), at);
         p.getWorld().playSound(at, "entity.breeze.land", 0.8f, 1.5f);
         return true;
@@ -92,7 +89,6 @@ public final class KyutiPost implements Listener {
         Post post = new Post(owner, at.clone());
         posts.put(owner, post);
         planted++;
-        kit.fx().puff(at.getWorld(), at.toVector().add(new Vector(0, 0.3, 0)), 6, 0.3);
         return post;
     }
 
@@ -109,10 +105,6 @@ public final class KyutiPost implements Listener {
                 it.remove();
                 continue;
             }
-            if (post.age % 2 == 0) {
-                post.pole.move(post.at.clone().add(0, 0.5, 0));
-                post.blades.move(post.at.clone().add(0, 1.0, 0));
-            }
             if (post.age % s.healEveryTicks() == 0) pulse(post);
         }
     }
@@ -128,7 +120,7 @@ public final class KyutiPost implements Listener {
         post.pulses++;
         post.healed += healed;
         if (healed > 0 && owner != null) ThreatService.record(owner, SkillTag.SUPPORT, "Pinwheel Post");
-        kit.fx().ring(post.at.getWorld(), post.at.toVector().add(new Vector(0, 0.15, 0)), r);
+        post.look.pulse();
     }
 
     @EventHandler

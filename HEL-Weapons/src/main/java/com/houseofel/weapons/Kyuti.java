@@ -37,8 +37,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * KyutiCorgi's wind healing staff, Kit 1 "Steady Breeze" (kit Kyle 2026-12-14; built by Claude Code 2026-12-14 on a
- * PLACEHOLDER item: a breeze rod on Java, a 16 x 16 pixel pinwheel on Bedrock). All names are working names.
+ * KyutiCorgi's wind healing staff, Kit 1 "Steady Breeze" (kit Kyle 2026-12-14; Wind Staff V2 with its clips and effects
+ * 2026-12-24: {@link WindPose}, {@link KyutiFx}). All names are working names.
  * <p>
  * This class is the kit's core: the item (hold-to-use like Narashi's staff, so a Bedrock phone reports a finger held on
  * empty sky), her input (tap = Gusts, hold = Breeze, on blocks and on empty sky), the shared ally / enemy filter, healing
@@ -91,6 +91,8 @@ public final class Kyuti implements Listener {
     private final WeaponItems items;
     private final Sweep sweep;
     private final KyutiFx fx;
+    private final WindPose pose;
+    private final WindCarry carry;
     private final String weaponId;
     private final List<Hooks> hooks = new ArrayList<>();
     private final Map<UUID, KyutiRules.Gauge> gauges = new HashMap<>();
@@ -98,12 +100,14 @@ public final class Kyuti implements Listener {
     private final Map<UUID, long[]> presses = new HashMap<>();
     private long ticks, gusts, breezeTicks;
 
-    public Kyuti(Plugin plugin, Settings settings, WeaponItems items, Sweep sweep, KyutiFx fx, String weaponId) {
+    public Kyuti(Plugin plugin, Settings settings, WeaponItems items, Sweep sweep, KyutiFx fx, WindPose pose, WindCarry carry, String weaponId) {
         this.plugin = plugin;
         this.s = settings;
         this.items = items;
         this.sweep = sweep;
         this.fx = fx;
+        this.pose = pose;
+        this.carry = carry;
         this.weaponId = weaponId;
         items.customize(weaponId, BubbleStream::holdToUse);   // the same never-finishing consumable as Narashi's staff
         CombatListener.ROUTES.put(DEFINITION.id(), this::input);
@@ -117,6 +121,16 @@ public final class Kyuti implements Listener {
 
     public KyutiFx fx() {
         return fx;
+    }
+
+    /** Her clips. */
+    WindPose pose() {
+        return pose;
+    }
+
+    /** The enemies her wind carries. */
+    WindCarry carry() {
+        return carry;
     }
 
     public Plugin plugin() {
@@ -281,12 +295,17 @@ public final class Kyuti implements Listener {
 
     // ------------------------------------------------------------------ healing + the gauge
 
+    public double heal(Player healer, LivingEntity target, double amount) {
+        return heal(healer, target, amount, KyutiFx.Heal.SMALL, 0);
+    }
+
     /**
-     * Heals {@code target} by {@code amount} HP (a real regain event, so other plugins see it), with the mint chunks.
+     * Heals {@code target} by {@code amount} HP (a real regain event, so other plugins see it) and shows its hearts ({@code look},
+     * {@code delay} ticks later: only the hearts wait).
      * HP she restores on OTHERS fills her Wind Gauge (+per-hp-healed a point); her own heals don't.
      * @return HP actually restored
      */
-    public double heal(Player healer, LivingEntity target, double amount) {
+    public double heal(Player healer, LivingEntity target, double amount, KyutiFx.Heal look, int delay) {
         if (target.isDead() || amount <= 0) return 0;
         var maxAttr = target.getAttribute(Attribute.MAX_HEALTH);
         double max = maxAttr == null ? 20 : maxAttr.getValue();
@@ -295,7 +314,7 @@ public final class Kyuti implements Listener {
         target.heal(amount, EntityRegainHealthEvent.RegainReason.CUSTOM);
         double healed = Math.max(0, target.getHealth() - before);
         if (healed <= 0) return 0;
-        fx.heal(target.getWorld(), target.getLocation().toVector(), target.getHeight());
+        fx.heal(target, look, delay);
         if (healer != null && !target.getUniqueId().equals(healer.getUniqueId()) && !gaugeLocked(healer)) {
             gauge(healer).add(healed * s.perHpHealed());
         }
@@ -344,12 +363,12 @@ public final class Kyuti implements Listener {
         Bukkit.getOnlinePlayers().forEach(this::save);
     }
 
-    /** A spot on the ground at most {@code reach} blocks along her look (else at her feet). */
+    /** A spot on the ground at most {@code reach} blocks along her look (else 2.8 blocks in front of her). */
     public Location aimedGround(Player p, double reach) {
         Location eye = p.getEyeLocation();
         var hit = p.getWorld().rayTraceBlocks(eye, eye.getDirection(), reach, org.bukkit.FluidCollisionMode.NEVER, true);
         Location at;
-        if (hit == null || hit.getHitBlock() == null) return p.getLocation();
+        if (hit == null || hit.getHitBlock() == null) return groundAhead(p.getLocation(), p.getEyeHeight(), 2.8);   // not on her feet: it would fill her view
         at = hit.getHitPosition().toLocation(p.getWorld());
         if (hit.getHitBlockFace() != null) at.add(hit.getHitBlockFace().getDirection().multiply(0.3));
         // settle onto the ground below (at most 4 blocks down)
@@ -360,6 +379,43 @@ public final class Kyuti implements Listener {
         at.setY(Math.floor(at.getY() + 0.05));
         if (!at.getBlock().isPassable()) at.add(0, 1, 0);
         return at;
+    }
+
+    /**
+     * The ground {@code reach} blocks in front of her, whichever way she looks up or down (Whirl); where there is none, or a wall is
+     * in between, the nearest free spot before it, at last her own feet.
+     */
+    public static Location groundAhead(Location feet, double eyes, double reach) {
+        double a = Math.toRadians(feet.getYaw());
+        org.bukkit.util.Vector way = new org.bukkit.util.Vector(-Math.sin(a), 0, Math.cos(a));
+        var wall = feet.getWorld().rayTraceBlocks(feet.clone().add(0, eyes, 0), way, reach, org.bukkit.FluidCollisionMode.NEVER, true);
+        double far = wall == null ? reach : Math.max(0, wall.getHitPosition().distance(feet.toVector().add(new org.bukkit.util.Vector(0, eyes, 0))) - 0.6);
+        for (double d = far; d >= 0.9; d -= 0.5) {
+            Location at = floor(feet.clone().add(way.clone().multiply(d)));
+            if (at != null) return at;
+        }
+        Location own = feet.clone();
+        own.setPitch(0);
+        return own;
+    }
+
+    /** The top of the ground (or of water) from two blocks above to four below; null = none, or no room on it. */
+    private static Location floor(Location at) {
+        org.bukkit.block.Block b = at.clone().add(0, 2, 0).getBlock();
+        if (!open(b)) return null;
+        for (int i = 0; i < 6; i++, b = b.getRelative(0, -1, 0)) {
+            org.bukkit.block.Block under = b.getRelative(0, -1, 0);
+            if (open(under)) continue;
+            Location l = at.clone();
+            l.setPitch(0);
+            l.setY(under.isLiquid() ? under.getY() + 0.9 : under.getBoundingBox().getMaxY());
+            return l;
+        }
+        return null;
+    }
+
+    private static boolean open(org.bukkit.block.Block b) {
+        return b.isPassable() && !b.isLiquid();
     }
 
     public long breezeTicks() {

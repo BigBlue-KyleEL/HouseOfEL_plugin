@@ -102,6 +102,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private KyutiEye kyutiEye;
     private KyutiKite kyutiKite;
     private com.houseofel.weapons.fx.KyutiFx kyutiFx;
+    private WindCarry windCarry;
 
     /** Narashi's Big Bubble feeding; ducky's weapon calls {@link BubbleFeeding#feedFromNotes} on it (Notes x Big Bubble). */
     public BubbleFeeding narashiFeeding() {
@@ -295,7 +296,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         var duc = cfg.getConfigurationSection("ducky");
         java.util.function.Function<Player, Boolean> leekForm = p -> items.held(p).filter(it -> it.weapon().id().equals(DUCKY_LEEK))
                 .map(it -> it.isForm(DuckyLeek.AURA)).orElse(null);
-        leekPose = new LeekPose(this, leekForm, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF).contains(it.weapon().id())).isPresent(), channel);
+        leekPose = new LeekPose(this, leekForm, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF, KYUTI_STAFF).contains(it.weapon().id())).isPresent(), channel);
         pm.registerEvents(leekPose, this);
         duckyLeek = new DuckyLeek(this, DuckyLeek.Settings.from(section(duc, "modes")), items, leekFx, leekPose, DUCKY_LEEK);
         duckyAura = new DuckyAura(this, duckyLeek, leekFx);
@@ -356,7 +357,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal), this);
         HadalMelee hadalMelee = new HadalMelee(this, HadalMelee.Settings.from(section(had, "melee")), hadal, sweep, bubbleFx);
         pm.registerEvents(hadalMelee, this);
-        HadalClip hadalClip = new HadalClip(this, hadal::holdsWeapon, hadal::inHand, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, DUCKY_LEEK).contains(it.weapon().id())).isPresent(), channel);
+        HadalClip hadalClip = new HadalClip(this, hadal::holdsWeapon, hadal::inHand, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, DUCKY_LEEK, KYUTI_STAFF).contains(it.weapon().id())).isPresent(), channel);
         hadalClip.skill = p -> leekPose != null && leekPose.playing(p) != null;
         hadal.clips = hadalClip;
         thirdPerson.replaced = p -> hadalClip.on(p) || leekPose.on(p);
@@ -411,9 +412,13 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         CombatListener.log = getLogger();
         // KyutiCorgi's wind healing staff (Claude Code 2026-12-14; docs/KYUTI-DUET-BUILD.md)
         var kyu = cfg.getConfigurationSection("kyuti");
-        kyutiFx = new com.houseofel.weapons.fx.KyutiFx(this, platforms, bubbleFx,
-                kyu == null ? 64 : kyu.getDouble("effects.view-range", 64));
-        kyuti = new Kyuti(this, Kyuti.Settings.from(kyu), items, sweep, kyutiFx, KYUTI_STAFF);
+        kyutiFx = new com.houseofel.weapons.fx.KyutiFx(this, platforms, kyu == null ? 64 : kyu.getDouble("effects.view-range", 64), javaWind());
+        WindPose windPose = new WindPose(this, p -> items.held(p).filter(it -> it.weapon().id().equals(KYUTI_STAFF)).isPresent(),
+                p -> hadalClip.on(p) || items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, NARASHI_STAFF, DUCKY_LEEK).contains(it.weapon().id())).isPresent(),
+                channel, kyutiFx, staffRings("kyuti_wheels.txt"));
+        pm.registerEvents(windPose, this);
+        windCarry = new WindCarry(this);
+        kyuti = new Kyuti(this, Kyuti.Settings.from(kyu), items, sweep, kyutiFx, windPose, windCarry, KYUTI_STAFF);
         pm.registerEvents(kyuti, this);
         narashiTest.add("kyuti-item", ctx -> KyutiChecks.item(ctx, weapons, items, kyuti));
         KyutiGusts kyutiGusts = new KyutiGusts(kyuti, KyutiGusts.Settings.from(section(kyu, "gusts")));
@@ -431,6 +436,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         kyutiBar.bind(0, "Clearing Wind", clearingWind.settings().cooldownMs(), clearingWind::press);
         narashiTest.add("kyuti-clearing-wind", ctx -> KyutiChecks.clearingWind(ctx, clearingWind));
         kyutiWhirl = new KyutiWhirl(kyuti, KyutiWhirl.Settings.from(section(kyu, "whirl")));
+        pm.registerEvents(kyutiWhirl, this);
         kyutiBar.bind(1, "Whirl", kyutiWhirl.settings().cooldownMs(), kyutiWhirl::press);
         narashiTest.add("kyuti-whirl", ctx -> KyutiChecks.whirl(ctx, kyutiWhirl));
         kyutiPost = new KyutiPost(kyuti, KyutiPost.Settings.from(section(kyu, "pinwheel-post")));
@@ -456,6 +462,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         kyutiKite = new KyutiKite(kyuti, KyutiKite.Settings.from(section(kyu, "sunset-kite")));
         pm.registerEvents(kyutiKite, this);
         narashiTest.add("kyuti-kite", ctx -> KyutiChecks.kite(ctx, kyutiKite));
+        WeaponCommand.kyutiShow = new KyutiShow(kyuti, kyutiGusts, kyutiBreeze, clearingWind, kyutiWhirl, kyutiPost, kyutiEye, shepherd, sniffer, kyutiKite);
         // [kyuti end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);
         pm.registerEvents(pact, this);
@@ -477,7 +484,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 p -> !transform.changing(p) && items.held(p).filter(it -> it.weapon().id().equals(MIRIYOKU_SCYTHE) && it.isForm("eclipse")).isPresent());
         pm.registerEvents(eclipseShroud, this);
         StaffPose staffPose = new StaffPose(this, p -> items.held(p).filter(it -> it.weapon().id().equals(NARASHI_STAFF)).isPresent(),
-                p -> hadalClip.on(p) || items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, DUCKY_LEEK).contains(it.weapon().id())).isPresent(), channel);
+                p -> hadalClip.on(p) || items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, DUCKY_LEEK, KYUTI_STAFF).contains(it.weapon().id())).isPresent(), channel);
         pm.registerEvents(staffPose, this);
         staffPose.sunset(shimmer::active);
         staffPose.effects(bubbleFx.nara());
@@ -491,7 +498,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         deepBreath.pose(staffPose);
         creeperScare.pose(staffPose);
         fireFizz.pose(staffPose);
-        StaffShow staffShow = new StaffShow(bubbleFx.nara(), staffRings(), staffPose);
+        StaffShow staffShow = new StaffShow(bubbleFx.nara(), staffRings("nara_rings.txt"), staffPose);
         creeperScare.onBoo(staffShow::boo);
         new SunsetChecks(new SunsetChecks.Kit(this, items, weapons.get(NARASHI_STAFF).orElseThrow(), bubbleStream, bigBubble, bubbleFeeding,
                 bubbleShield, bubbleLift, bubbleRide, bubbleCarry, soap, staffPose, bubbleFx.nara(),
@@ -602,6 +609,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (kyutiPost != null) kyutiPost.clear();
         if (kyutiEye != null) kyutiEye.clear();
         if (kyutiKite != null) kyutiKite.clear();
+        if (windCarry != null) windCarry.clear();      // whatever happens, nobody stays hanging in the air
         if (kyutiFx != null) kyutiFx.clear();
         getServer().getOnlinePlayers().forEach(this::save);
         if (pack != null) pack.stop();
@@ -662,9 +670,19 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         }
     }
 
-    private com.houseofel.weapons.engine.StaffRings staffRings() {
+    /** KyutiCorgi's effects for Java viewers, in the same way. */
+    private com.houseofel.weapons.fx.ScytheFxJava javaWind() {
+        try (var in = new java.io.InputStreamReader(java.util.Objects.requireNonNull(getResource("kyuti_java.json")), java.nio.charset.StandardCharsets.UTF_8)) {
+            return new com.houseofel.weapons.fx.KyutiDisplays(this, new com.houseofel.weapons.engine.KyutiFrames(in));
+        } catch (java.io.IOException | RuntimeException e) {
+            getLogger().log(java.util.logging.Level.WARNING, "[kyuti fx] no effects for Java", e);
+            return null;
+        }
+    }
+
+    private com.houseofel.weapons.engine.StaffRings staffRings(String file) {
         return new com.houseofel.weapons.engine.StaffRings(new java.io.InputStreamReader(
-                java.util.Objects.requireNonNull(getResource("nara_rings.txt")), java.nio.charset.StandardCharsets.UTF_8));
+                java.util.Objects.requireNonNull(getResource(file)), java.nio.charset.StandardCharsets.UTF_8));
     }
 
     /** miriyoku's skills for Java viewers. Its list of pictures missing or broken = they see the poses only, never an error. */

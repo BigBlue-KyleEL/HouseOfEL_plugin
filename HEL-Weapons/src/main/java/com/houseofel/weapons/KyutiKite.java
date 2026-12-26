@@ -3,7 +3,6 @@ package com.houseofel.weapons;
 import com.houseofel.weapons.engine.KyutiRules;
 import com.houseofel.weapons.fx.KyutiFx;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
@@ -11,7 +10,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -19,25 +17,36 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Sunset Kite (hidden, cosmetic only): once per in-game sunset, while she holds the staff (overworld), a small kite
- * floats above her for ~10 s, bobbing on the wind. No gameplay effect. Bedrock: the pack's kite sprite; Java: an
- * item_display that always faces the viewer.
+ * Sunset Kite (hidden, cosmetic only): once per in-game sunset, while she holds the staff (overworld), a small kite flies for
+ * ~10 s high up and in front of her (7.4 blocks up, 3.9 ahead of where she looked when it left, 2.1 to her left; Kyle 2026-12-24)
+ * on a line to the staff. No gameplay effect. The path is {@link KyutiRules#kite}. Put the staff away and it comes down.
  */
 public final class KyutiKite implements Listener {
-    public record Settings(boolean enabled, long fromTime, long toTime, int ticks, double height) {
+    public record Settings(boolean enabled, long fromTime, long toTime, int ticks) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getBoolean("enabled", true), c.getLong("from-time", 12000), c.getLong("to-time", 13000),
-                    (int) Math.round(c.getDouble("seconds", 10) * 20), c.getDouble("height", 2.6));
+                    (int) Math.round(c.getDouble("seconds", 10) * 20));
         }
     }
 
-    private final class Kite {
-        final KyutiFx.Piece java;
-        int age;
+    /** Her clip begins; the kite leaves her hand on its 11th tick. The clip in which it comes home begins this long after that. */
+    private static final int LEAVES = 11, HOME = 169;
 
-        Kite(Location at) {
-            java = kit.fx().piece(at, null, "kyuti_kite", 0.6, new Vector3f(0, 1, 0), 0).billboard();
+    private static final class Kite {
+        final Player her;
+        final World world;
+        /** -LEAVES .. 0: she winds up. */
+        int age = -LEAVES;
+        KyutiFx.Kite look;
+
+        Kite(Player her) {
+            this.her = her;
+            world = her.getWorld();
+        }
+
+        void end(boolean early) {
+            if (look != null) look.end(early);
         }
     }
 
@@ -76,33 +85,31 @@ public final class KyutiKite implements Listener {
             Map.Entry<UUID, Kite> e = it.next();
             Kite k = e.getValue();
             Player p = Bukkit.getPlayer(e.getKey());
-            if (p == null || ++k.age > s.ticks()) {
-                k.java.remove();
+            boolean here = p == k.her && p != null && !p.isDead() && p.getWorld() == k.world && kit.holdsStaff(p);
+            if (!here || ++k.age > s.ticks() + 3) {
+                k.end(!here);
+                kit.pose().drop(k.her, "kite");
                 it.remove();
                 continue;
             }
-            Location at = spot(p, k.age);
-            k.java.move(at);
-            if (k.age % 2 == 0) kit.fx().kiteSprite(at.getWorld(), at.toVector());
+            if (k.age < 0) continue;
+            if (k.age == 0) k.look = kit.fx().kite(p);
+            if (k.age < HOME) kit.pose().keep(p, "kite", 3);
+            else if (k.age == HOME) {
+                kit.pose().drop(p, "kite");
+                if ("kite".equals(kit.pose().current(p))) kit.pose().play(p, "kite_end");
+            }
+            k.look.tick(k.age, kit.pose().wheel(p));
         }
     }
 
-    /** Above and a little behind her, bobbing on the wind. */
-    private Location spot(Player p, int age) {
-        Location l = p.getLocation();
-        org.bukkit.util.Vector back = l.getDirection().setY(0);
-        if (back.lengthSquared() < 1e-6) back = new org.bukkit.util.Vector(0, 0, 1);
-        back.normalize().multiply(-0.9);
-        double bob = Math.sin(age * 0.18) * 0.25, sway = Math.sin(age * 0.07) * 0.35;
-        return l.add(back).add(new org.bukkit.util.Vector(-back.getZ() * sway, s.height() + bob, back.getX() * sway));
-    }
-
-    /** Flies her kite now (also the self-test / a manual trigger). */
+    /** Flies her kite now (also a manual trigger). */
     public void fly(Player p) {
         Kite old = kites.remove(p.getUniqueId());
-        if (old != null) old.java.remove();
-        kites.put(p.getUniqueId(), new Kite(spot(p, 0)));
+        if (old != null) old.end(true);
+        kites.put(p.getUniqueId(), new Kite(p));
         flown++;
+        kit.pose().play(p, "kite_launch");
         p.getWorld().playSound(p.getLocation(), "entity.breeze.idle_air", 0.4f, 1.7f);
     }
 
@@ -113,11 +120,11 @@ public final class KyutiKite implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Kite k = kites.remove(event.getPlayer().getUniqueId());
-        if (k != null) k.java.remove();
+        if (k != null) k.end(true);
     }
 
     public void clear() {
-        kites.values().forEach(k -> k.java.remove());
+        kites.values().forEach(k -> k.end(true));
         kites.clear();
     }
 

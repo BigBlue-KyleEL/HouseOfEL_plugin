@@ -48,16 +48,20 @@ public final class KyutiSniffer implements Kyuti.Hooks {
 
     @Override
     public void touchedPassive(Player p, LivingEntity mob) {
-        if (s.enabled() && mob instanceof Sniffer sniffer) snack(sniffer);
+        if (s.enabled() && mob instanceof Sniffer sniffer) snack(sniffer, p);
     }
 
     /** @return "dig" (started digging), "cooldown", or "sniff" (can't dig here) */
     public String snack(Sniffer sniffer) {
+        return snack(sniffer, null);
+    }
+
+    /** ... for {@code her}, who watches it dig and is glad of what it finds. */
+    String snack(Sniffer sniffer, Player her) {
         long now = System.currentTimeMillis();
         Long until = cooldown.get(sniffer.getUniqueId());
         if (until != null && now < until) return "cooldown";
-        Location head = sniffer.getLocation().add(sniffer.getLocation().getDirection().setY(0).normalize().multiply(1.2));
-        kit.fx().puff(sniffer.getWorld(), head.toVector().add(new org.bukkit.util.Vector(0, 0.8, 0)), 6, 0.4);
+        kit.fx().at("poke", nose(sniffer));
         if (!sniffer.canDig()) {
             sniffer.setState(Sniffer.State.SNIFFING);
             return "sniff";
@@ -65,8 +69,28 @@ public final class KyutiSniffer implements Kyuti.Hooks {
         cooldown.put(sniffer.getUniqueId(), now + s.cooldownMs());
         sniffer.setState(Sniffer.State.DIGGING);
         digs++;
+        kit.pose().later(her, "peek");
+        Location hole = nose(sniffer);
+        boolean[] digging = {true};
+        // it was only told to look as if it digs: its own mind would walk on
+        Bukkit.getScheduler().runTaskTimer(kit.plugin(), task -> {
+            if (!digging[0] || !sniffer.isValid()) task.cancel();
+            else sniffer.getPathfinder().stopPathfinding();
+        }, 1L, 1L);
+        Bukkit.getScheduler().runTaskLater(kit.plugin(), () -> kit.fx().wind("digwind", null, hole, () -> digging[0] && sniffer.isValid()), 14L);
+        for (int t = 30; t < s.digTicks() - 8; t += 14) {
+            boolean again = t == 72;        // the clip is 70 ticks long, the dig 120
+            Bukkit.getScheduler().runTaskLater(kit.plugin(), () -> {
+                if (!sniffer.isValid()) return;
+                kit.fx().at("digdirt", nose(sniffer));
+                if (again && her != null && her.getLocation().distanceSquared(hole) < 100) kit.pose().later(her, "peek");
+            }, t);
+        }
         Bukkit.getScheduler().runTaskLater(kit.plugin(), () -> {
+            digging[0] = false;
             if (!sniffer.isValid() || sniffer.isDead()) return;
+            kit.fx().at("find", nose(sniffer));
+            if (her != null && her.getWorld() == hole.getWorld() && her.getLocation().distanceSquared(hole) < 100) kit.pose().later(her, "cheer");
             Location at = sniffer.getLocation().add(sniffer.getLocation().getDirection().setY(0).normalize().multiply(1.2)).add(0, 0.3, 0);
             var table = LootTables.SNIFFER_DIGGING.getLootTable();
             if (table != null) {
@@ -80,6 +104,13 @@ public final class KyutiSniffer implements Kyuti.Hooks {
             }, 20L);
         }, s.digTicks());
         return "dig";
+    }
+
+    /** The ground under its nose. */
+    private static Location nose(Sniffer sniffer) {
+        Location l = sniffer.getLocation();
+        l.setPitch(0);
+        return l.add(l.getDirection().multiply(1.7)).add(0, 0.02, 0);
     }
 
     public long digs() {

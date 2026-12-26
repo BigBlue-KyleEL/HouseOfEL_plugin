@@ -104,16 +104,58 @@ class KyutiRulesTest {
         assertFalse(KyutiRules.sheepWalks(1.5, 12, 2), "stops ~2 blocks away");
         assertFalse(KyutiRules.sheepWalks(13, 12, 2));
         assertEquals("LIGHT_BLUE_WOOL", KyutiRules.woolFor("light_blue"));
-        assertEquals(KyutiRules.Garden.GROW, KyutiRules.garden("OAK_SAPLING"));
-        assertEquals(KyutiRules.Garden.GROW, KyutiRules.garden("SUGAR_CANE"));
-        assertEquals(KyutiRules.Garden.GROW, KyutiRules.garden("KELP"));
-        assertEquals(KyutiRules.Garden.NONE, KyutiRules.garden("WHEAT"), "crops are Gale Harvest's");
-        assertEquals(KyutiRules.Garden.NONE, KyutiRules.garden("TORCHFLOWER_CROP"));
-        assertEquals(KyutiRules.Garden.PUFF, KyutiRules.garden("POTTED_OAK_SAPLING"), "potted: a puff only");
-        assertEquals(KyutiRules.Garden.NONE, KyutiRules.garden("STONE"));
+        for (String yes : new String[]{"OAK_SAPLING", "MANGROVE_PROPAGULE", "WHEAT", "CARROTS", "POTATOES", "BEETROOTS", "MELON_STEM", "PUMPKIN_STEM"})
+            assertTrue(KyutiRules.garden(yes), yes);
+        for (String no : new String[]{"SUGAR_CANE", "KELP", "BAMBOO", "TORCHFLOWER_CROP", "PITCHER_CROP", "POTTED_OAK_SAPLING", "POPPY", "SUNFLOWER", "STONE", "PINK_PETALS"})
+            assertFalse(KyutiRules.garden(no), no);
         assertTrue(KyutiRules.sunset(12500, 12000, 13000));
         assertTrue(KyutiRules.sunset(24000 * 3 + 12100, 12000, 13000), "any day");
         assertFalse(KyutiRules.sunset(6000, 12000, 13000));
         assertEquals(3, KyutiRules.day(24000 * 3 + 5));
+    }
+
+    @Test
+    void whirlCatchesRoundItsOwnMiddle() {
+        assertTrue(KyutiRules.whirled(5.4, 0, 0, 5.5));
+        assertTrue(KyutiRules.whirled(3, 1, -4, 5.5));
+        assertFalse(KyutiRules.whirled(4, 0, 4, 5.5), "5.7 blocks");
+        assertFalse(KyutiRules.whirled(0, 0, -5.6, 5.5), "just behind her: the middle is 5 blocks in front");
+        assertFalse(KyutiRules.whirled(1, 9, 0, 5.5), "a storey higher");
+    }
+
+    /** Whoever rides begins where they stood and never jumps: no tick is longer than a mob can go. */
+    @Test
+    void ridesAreSmooth() {
+        for (int n : new int[]{1, 6, 20}) for (int slot = 0; slot < n; slot++) for (double r0 : new double[]{.3, 3, 5.4}) {
+            double a0 = slot * 360.0 / n - 180;
+            double[] last = null;
+            double way = 0;
+            for (int t = 0; t <= 60; t++) {
+                double[] at = KyutiRules.whirl(slot, n, t, a0, r0, 60).offset();
+                if (last != null) {
+                    double d = Math.sqrt(Math.pow(at[0] - last[0], 2) + Math.pow(at[1] - last[1], 2) + Math.pow(at[2] - last[2], 2));
+                    assertTrue(d < 1.6, n + "/" + slot + " tick " + t + ": " + d);
+                    way += d;
+                } else assertTrue(Math.abs(Math.hypot(at[0], at[2]) - r0) < .3 && at[1] < .1, "starts where it stood");
+                last = at;
+            }
+            assertTrue(last[1] < .3, "set down on the ground: " + last[1]);
+            assertTrue(way > 4, "it went round: " + way);
+        }
+        for (int i = 0; i < 6; i++) {
+            double[] last = null;
+            for (int t = 0; t <= 150; t++) {
+                double[] at = KyutiRules.eye(i, t, i * 60, 5).offset();
+                if (last != null) assertTrue(Math.hypot(at[0] - last[0], at[2] - last[2]) < 1.6, "eye tick " + t);
+                last = at;
+            }
+        }
+    }
+
+    @Test
+    void kiteFliesHighAndInFront() {
+        double[] k = KyutiRules.kite(100);
+        assertTrue(k[1] > 6 && k[2] > 3 && Math.abs(k[0]) < 3);
+        assertTrue(KyutiRules.line(-90, 1) >= 0 && KyutiRules.line(90, 60) % 1000 < 1000);
     }
 }

@@ -41,7 +41,7 @@ class FxMessageTest {
             }
         }
         assertNull(FxMessage.parse(Map.of("type", "carrier", "uuid", id, "entity", "hel_weapons:pact_link_7")));
-        assertEquals(90 + ScytheEntities.ALL.size() + NaraEntities.ALL.size() + LeekEntities.ALL.size(), FxMessage.ENTITIES.size(), "the shared ones + the scythe's + Narashi's + the leek's");
+        assertEquals(88 + ScytheEntities.ALL.size() + NaraEntities.ALL.size() + LeekEntities.ALL.size() + KyutiEntities.ALL.size(), FxMessage.ENTITIES.size(), "the shared ones + the scythe's + Narashi's + the leek's + KyutiCorgi's");
         assertEquals(69, ScytheEntities.ALL.size());
         assertEquals(FxMessage.ENTITIES.size(), new java.util.HashSet<>(FxMessage.ENTITIES).size());
     }
@@ -52,6 +52,14 @@ class FxMessageTest {
         try (var in = getClass().getResourceAsStream("/nara_fx.txt")) {
             var pack = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines().map(l -> "hel_weapons:nara_" + l.split(" ")[0]).collect(java.util.stream.Collectors.toSet());
             assertEquals(pack, new java.util.HashSet<>(NaraEntities.ALL));
+        }
+    }
+
+    @Test
+    void kyutisEffects() throws Exception {
+        try (var in = getClass().getResourceAsStream("/kyuti_fx.txt")) {
+            var pack = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines().map(l -> "hel_weapons:kyuti_" + l.split(" ")[0]).collect(java.util.stream.Collectors.toSet());
+            assertEquals(pack, new java.util.HashSet<>(KyutiEntities.ALL));
         }
     }
 
