@@ -76,6 +76,10 @@ public final class AllMightChop implements Listener {
     java.util.function.BiConsumer<Player, Boolean> camera = (p, third) -> { };
     /** Camera kick for players near the impact; set by HELWeapons. */
     java.util.function.BiConsumer<Location, Double> thump = (at, strength) -> { };
+    /** This click is for something else (he throws Kyle's anchor on); set by HELWeapons. */
+    java.util.function.Predicate<Player> taken = p -> false;
+    /** (player, where it came down); set by HELWeapons. */
+    java.util.function.BiConsumer<Player, Location> landed = (p, at) -> { };
     private final Map<UUID, Long> cooldown = new HashMap<>();
     private long chops;
 
@@ -94,7 +98,7 @@ public final class AllMightChop implements Listener {
     }
 
     private void start(Player p) {
-        if (!s.enabled() || stances.containsKey(p.getUniqueId())) return;
+        if (!s.enabled() || stances.containsKey(p.getUniqueId()) || taken.test(p)) return;
         Long cd = cooldown.get(p.getUniqueId());
         long now = System.currentTimeMillis();
         if (cd != null && now < cd) {
@@ -160,6 +164,7 @@ public final class AllMightChop implements Listener {
             w.playSound(impact, "block.heavy_core.fall", 1.6f, 0.5f);
             w.playSound(impact, "entity.warden.attack_impact", 1.2f, 0.6f);
             thump.accept(impact, 1.0);
+            landed.accept(p, impact);
         }
         if (t == ChopSwing.IMPACT + 6) root(p, false);
         if (t == ChopSwing.END + 1) camera.accept(p, false);      // he watched it land, and the giant leek is gone again

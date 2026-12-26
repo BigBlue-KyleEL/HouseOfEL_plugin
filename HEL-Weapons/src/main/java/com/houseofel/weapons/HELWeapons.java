@@ -353,7 +353,19 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(hadal, this);
         narashiTest.add("hadal-snare", ctx -> HadalChecks.snare(ctx, hadal));
         narashiTest.add("hadal-heavy", ctx -> HadalChecks.heavy(ctx, items, weapons.get(HADAL_KNELL).orElseThrow()));
-        pm.registerEvents(new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal), this);
+        HadalTeam hadalTeam = new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal);
+        pm.registerEvents(hadalTeam, this);
+        // Bell Brawl (Kyle 2026-12-24): ducky's Chop with Kyle's anchor in his arms
+        hadalTeam.tolls = kyle -> hadalShield != null && hadalShield.tolls(kyle);
+        hadalTeam.auraLeek = p -> Boolean.TRUE.equals(leekForm.apply(p));
+        hadalTeam.chopping = allMightChop::in;
+        hadal.chopping = allMightChop::in;
+        allMightChop.taken = hadalTeam::throwsOn;
+        allMightChop.landed = (p, at) -> hadalShield.chopLanded(p, at);
+        return39.before = p -> {
+            allMightChop.cancel(p);
+            hadalTeam.letGo(p);
+        };
         HadalMelee hadalMelee = new HadalMelee(this, HadalMelee.Settings.from(section(had, "melee")), hadal, sweep, bubbleFx);
         pm.registerEvents(hadalMelee, this);
         HadalClip hadalClip = new HadalClip(this, hadal::holdsWeapon, hadal::inHand, p -> items.held(p).filter(it -> java.util.Set.of(MIRIYOKU_SCYTHE, DUCKY_LEEK).contains(it.weapon().id())).isPresent(), channel);
@@ -383,6 +395,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 settings.viewRange);
         pm.registerEvents(hadalShield, this);
         narashiTest.add("hadal-shield", ctx -> HadalChecks.shield(ctx));
+        narashiTest.addAlone("hadal-brawl", ctx -> HadalSim.brawl(ctx, hadal, hadalShield, hadalTeam, allMightChop, items, weapons.get(DUCKY_LEEK).orElseThrow()));
         narashiTest.addAlone("hadal-bell", ctx -> HadalSim.bell(ctx, hadal, hadalShield));
         krakensMaw = new KrakensMaw(this, KrakensMaw.Settings.from(section(had, "krakens-maw")), hadal, hadalShield, sweep,
                 bubbleFx, platforms, settings.viewRange);

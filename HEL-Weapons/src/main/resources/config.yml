@@ -325,7 +325,7 @@ hadal:
     ballast: {enabled: true, damage-reduction: 0.15}   # anchor in hand: knockback immunity + 15% less damage
   f-key:                        # F: Ship's Bell (anchor in hand: planted at his feet first); sneak + F = Kraken's Maw
     breakwater: {radius: 14, damage-reduction: 0.3}   # the protection round the tolling bell and round him
-    ships-bell: {range: 100, taunt-seconds: 16, cooldown-ms: 30000, lock-seconds: 5, speed-bonus: 0.5, max-mobs: 80}   # lock: chained mobs can't move; every hostile mob in range runs to the anchor while it tolls (16 s, baked into the Bedrock bell)
+    ships-bell: {range: 100, taunt-seconds: 16, cooldown-ms: 30000, lock-seconds: 5, speed-bonus: 0.5, max-mobs: 80, min-hit-damage: 3, hit-seconds: 1}   # lock: chained mobs can't move; every hostile mob in range runs to the anchor while it tolls (16 s, baked into the Bedrock bell)
   krakens-maw:                  # big moment: sneak + F at full Pressure
     pressure:                   # snare 10 a mob, every hit 4-5 a mob, hook 5, Ship's Bell 5, 2 x damage soaked round the bell
       max: 100

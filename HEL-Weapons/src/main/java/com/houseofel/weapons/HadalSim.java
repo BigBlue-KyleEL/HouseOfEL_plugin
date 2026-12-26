@@ -337,6 +337,152 @@ final class HadalSim {
         });
     }
 
+    /**
+     * Bell Brawl (Kyle 2026-12-24): a test player carries the anchor while the bell tolls. Five kinds of mobs run after them
+     * and hit; nobody has a target, no creeper goes off, lit or not; thrown on, they leave the friend and run to the anchor;
+     * back in Kyle's hand they stay where they were sent last; then everything is as before.
+     */
+    static void brawl(NarashiTest.Ctx ctx, HadalKnell hadal, HadalShield shield, HadalTeam team, AllMightChop chop, WeaponItems items,
+                      com.houseofel.weapons.engine.WeaponDefinition leek) {
+        Player f = org.bukkit.Bukkit.getPlayerExact("HelTest1");
+        if (f == null) {
+            ctx.fail("needs the test players: /heltest spawn 1 (dev only)");
+            return;
+        }
+        play(ctx, hadal, 420, s -> {
+            for (int x = -9; x <= 16; x++) for (int z = -9; z <= 9; z++) s.block(x, -1, z);
+            for (int x = -9; x <= 16; x++) for (int z : new int[]{-9, 9}) for (int y = 0; y < 3; y++) s.block(x, y, z);
+            for (int z = -9; z <= 9; z++) for (int x : new int[]{-9, 16}) for (int y = 0; y < 3; y++) s.block(x, y, z);
+            Location home = f.getLocation(), spot = ctx.at.clone().add(4, 0, 0);
+            var most = f.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+            var held = f.getInventory().getItemInMainHand().clone();
+            var mode = f.getGameMode();
+            f.teleport(spot);
+            f.setGameMode(org.bukkit.GameMode.SURVIVAL);
+            f.setInvulnerable(false);
+            most.setBaseValue(400);
+            f.setHealth(400);
+            f.getInventory().setItemInMainHand(items.create(leek, leek.form(DuckyLeek.AURA).orElseThrow()));
+            List<org.bukkit.entity.Mob> mobs = new ArrayList<>();
+            EntityType[] kinds = {EntityType.HUSK, EntityType.SKELETON, EntityType.CREEPER, EntityType.SPIDER, EntityType.ENDERMAN};
+            for (int i = 0; i < kinds.length; i++) {
+                var m = (org.bukkit.entity.Mob) ctx.at.getWorld().spawnEntity(ctx.at.clone().add(9, 0, -4 + 2 * i), kinds[i]);   // not ctx.mob: this takes longer than those live
+                m.setPersistent(false);
+                m.setRemoveWhenFarAway(false);
+                if (kinds[i] == EntityType.SKELETON) m.getEquipment().setHelmet(new org.bukkit.inventory.ItemStack(Material.IRON_HELMET));
+                m.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(200);   // they outlive the Chop
+                m.setHealth(200);
+                mobs.add(m);
+            }
+            // what the game says it would have done to them, before anybody's protection, without what the last hit has already taken
+            double[] raw = {0};
+            double[] shove = {0, 0};   // (the stand-in itself is no measure: the game lets a crowd push it about, a real player's own game decides that)
+            var ears = new org.bukkit.event.Listener() {
+                @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+                public void onShove(io.papermc.paper.event.entity.EntityKnockbackEvent e) {
+                    if (!e.getEntity().equals(f)) return;
+                    shove[0]++;
+                    shove[1] = Math.max(shove[1], e.getKnockback().clone().setY(0).length());
+                }
+
+                @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.LOWEST, ignoreCancelled = true)
+                public void onHurt(org.bukkit.event.entity.EntityDamageEvent e) {
+                    if (!e.getEntity().equals(f) || !chop.in(f)) return;
+                    raw[0] += e.getDamage();
+                }
+            };
+            org.bukkit.Bukkit.getPluginManager().registerEvents(ears, org.bukkit.Bukkit.getPluginManager().getPlugin("HEL-Weapons"));
+            ctx.later(400, () -> org.bukkit.event.HandlerList.unregisterAll(ears));
+            var creeper = (org.bukkit.entity.Creeper) mobs.get(2);
+            int[] arrows = {0}, targets = {0}, fuse = {0};
+            boolean[] near = new boolean[kinds.length];
+            for (int t = 22; t < 334; t++) ctx.later(t, () -> {
+                for (int i = 0; i < mobs.size(); i++) {
+                    if (mobs.get(i).getTarget() != null) targets[0]++;
+                    near[i] |= HadalTaunt.reaches(mobs.get(i), f);
+                }
+                fuse[0] = Math.max(fuse[0], creeper.getFuseTicks());
+                arrows[0] += (int) ctx.at.getNearbyEntities(20, 8, 20).stream().filter(org.bukkit.entity.Arrow.class::isInstance).count();
+            });
+            UUID kyle = s.a.owner;
+            ctx.later(10, () -> creeper.setIgnited(true));                      // already swelling when it is called
+            ctx.later(20, () -> {
+                s.a.pos = ctx.at.toVector().add(new Vector(4, 0.3, 0));
+                s.a.state = HadalKnell.State.LYING;
+                int n = shield.ring(s.p, s.a.pos.toLocation(s.a.world), System.currentTimeMillis());
+                ctx.check(n == 5 && !creeper.isIgnited(), "called " + n + " of 5; the creeper that was already swelling stopped");
+            });
+            ctx.later(50, () -> {                                               // picked up after it rang
+                ctx.check(shield.brawl(kyle)[0] == 0, "nobody carries it: no hits");
+                s.a.carrier = f.getUniqueId();
+                s.a.state = HadalKnell.State.CARRIED;
+                ctx.check(!team.throwsOn(f), "the Aura leek in hand while it tolls: the click is the Chop's");
+                creeper.setIgnited(true);                                       // flint and steel
+                ctx.check(!creeper.isIgnited(), "a called creeper cannot be lit");
+            });
+            ctx.later(130, () -> {
+                double[] b = shield.brawl(kyle);
+                ctx.check(b[0] >= 3 && b[1] > 3, "in 4 s the five did " + (int) b[0] + " hits, " + BigBubble.round(b[1]) + " damage after the protection");
+                ctx.check(near[0] && near[1] && near[2] && near[3] && near[4], "all five got to the friend " + java.util.Arrays.toString(near) + mobs.stream().map(m -> " " + m.getType() + " " + BigBubble.round(m.getLocation().distance(f.getLocation()))).toList());
+                ctx.check(chop.begin(f, 78), "the Chop starts with the anchor in the arms");
+                ctx.check(shove[1] > 0 && shove[1] < 0.2, "a hit shoves whoever carries it only a little (at most " + BigBubble.round(shove[1]) + ")");
+                shove[0] = 0;
+                ctx.later(75, () -> ctx.check(shove[0] == 0, "in the Chop no hit shoves the friend at all"));
+                ctx.later(76, () -> {
+                    double[] d = shield.brawl(kyle);
+                    double taken = chop.taken(f), after = d[1] - b[1];
+                    ctx.check(Math.abs(raw[0] - taken) < 0.01, "it counted what came in before any protection (" + BigBubble.round(raw[0]) + ")");
+                    ctx.check(taken > 0 && Math.abs(after - taken * 0.7) < 0.3, "3.8 s of the Chop: " + (int) (d[0] - b[0]) + " hits, it counted " + BigBubble.round(taken)
+                            + ", the friend lost " + BigBubble.round(after) + " (30% less)");
+                    ctx.check(s.a.stood != null && s.a.state == HadalKnell.State.CARRIED, "the anchor stands beside the friend meanwhile");
+                });
+            });
+            Vector to = new Vector();                                           // thrown on: seven blocks from where they have pushed the friend
+            ctx.later(260, () -> {
+                ctx.check(chop.cooling(f), "the Chop has landed");
+                f.getInventory().setItemInMainHand(null);
+                ctx.check(team.throwsOn(f), "without the leek the click throws the anchor on");
+                s.a.carrier = null;                                             // thrown on, to the far corner
+                s.a.state = HadalKnell.State.LYING;
+                Location fl = f.getLocation();
+                to.copy(new Vector(fl.getX() + (fl.getX() > ctx.at.getX() + 3 ? -7 : 7), ctx.at.getY() + 0.3, fl.getZ() * 0.5 + ctx.at.getZ() * 0.5));
+                s.a.pos = to.clone();
+            });
+            double[] hits = {0};
+            java.util.function.DoubleSupplier off = () -> mobs.stream().filter(m -> m.isValid() && !(m instanceof org.bukkit.entity.Enderman))
+                    .mapToDouble(m -> m.getLocation().toVector().distance(to)).max().orElse(99);
+            ctx.later(263, () -> hits[0] = shield.brawl(kyle)[0]);
+            ctx.later(318, () -> {
+                ctx.check(shield.brawl(kyle)[0] == hits[0], "thrown on: not one more hit on the friend");
+                ctx.check(off.getAsDouble() < 4.5, "they ran to the anchor again (the last one " + BigBubble.round(off.getAsDouble()) + " blocks off)");
+                hadal.home(s.a, s.p, null);
+            });
+            ctx.later(334, () -> {
+                ctx.check(off.getAsDouble() < 4.5, "back in his hand: they stay at its last spot (" + BigBubble.round(off.getAsDouble()) + ")");
+                ctx.check(targets[0] == 0 && arrows[0] == 0 && fuse[0] == 0, "never a target, an arrow or a fuse (" + targets[0] + " " + arrows[0] + " " + fuse[0] + ")");
+                f.teleport(home);
+            });
+            ctx.later(360, () -> {
+                boolean free = mobs.stream().noneMatch(m -> shield.taunt.called(m.getUniqueId())
+                        || m.getAttribute(org.bukkit.attribute.Attribute.MOVEMENT_SPEED).getModifiers().stream().anyMatch(x -> x.getKey().getKey().equals("hadal_called")));
+                ctx.check(free, "the bell is over: they are as before");
+                var fresh = (org.bukkit.entity.Creeper) ctx.mob(EntityType.CREEPER, 0, 0, 5);
+                fresh.setIgnited(true);
+                ctx.check(fresh.isIgnited(), "... and a creeper is a creeper again");
+                fresh.remove();
+                creeper.remove();
+            });
+            ctx.later(400, () -> {
+                mobs.forEach(org.bukkit.entity.Entity::remove);
+                f.getInventory().setItemInMainHand(held);
+                f.setGameMode(mode);
+                most.setBaseValue(20);
+                f.setHealth(20);
+                f.setInvulnerable(true);
+            });
+        });
+    }
+
     /** Note 4: standing on an anchor stuck in a wall; note 2: a far throw leaves him where he is. */
     static void perch(NarashiTest.Ctx ctx, HadalKnell hadal) {
         play(ctx, hadal, 160, s -> {

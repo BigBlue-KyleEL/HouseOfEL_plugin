@@ -52,6 +52,9 @@ public final class HadalTeam implements Listener {
     private long now;
     /** Kyle -> who holds his chain. */
     final Map<UUID, Set<UUID>> holders = new HashMap<>();
+    /** Bell Brawl (Kyle 2026-12-24), set by HELWeapons: Kyle's bell tolls; this one has the Aura leek in hand; this one is in the Chop. */
+    java.util.function.Predicate<UUID> tolls = kyle -> false;
+    java.util.function.Predicate<Player> auraLeek = p -> false, chopping = p -> false;
 
     public HadalTeam(Plugin plugin, Settings settings, HadalKnell hadal) {
         this.s = settings;
@@ -64,7 +67,7 @@ public final class HadalTeam implements Listener {
         now++;
         if (!s.enabled()) return;
         for (HadalKnell.Anchor a : List.copyOf(hadal.anchors.values())) {
-            Player kyle = Bukkit.getPlayer(a.owner);
+            Player kyle = hadal.player(a.owner);
             Set<UUID> held = holders.computeIfAbsent(a.owner, k -> new HashSet<>());
             if (kyle == null || a.state == HadalKnell.State.HAND) {
                 held.clear();
@@ -114,13 +117,16 @@ public final class HadalTeam implements Listener {
     }
 
     private void carry(HadalKnell.Anchor a, Player kyle) {
-        Player carrier = a.carrier == null ? null : Bukkit.getPlayer(a.carrier);
+        Player carrier = a.carrier == null ? null : hadal.player(a.carrier);
         if (carrier == null || carrier.isDead() || carrier.getWorld() != kyle.getWorld()) {
             a.carrier = null;
             a.state = HadalKnell.State.LYING;
             return;
         }
-        hadal.clips.keep(carrier, hadal.clips.still(carrier) < 6 ? "mate_carry" : "mate_rest");
+        if (chopping.test(carrier)) {                        // his Chop's own clip; the anchor stands beside him (HadalKnell.draw)
+            String c = hadal.clips.current(carrier);
+            if (c != null && c.startsWith("mate_")) hadal.clips.off(carrier);
+        } else hadal.clips.keep(carrier, hadal.clips.still(carrier) < 6 ? "mate_carry" : "mate_rest");
         a.pos = carrier.getLocation().add(carrier.getLocation().getDirection().setY(0).normalize().multiply(0.4)).add(0, 0.9, 0).toVector();
         if (kyle.isHandRaised() && hadal.holdsWeapon(kyle)) {   // tug-of-war: the carrier comes to Kyle
             Vector to = kyle.getLocation().toVector().subtract(carrier.getLocation().toVector());
@@ -133,13 +139,37 @@ public final class HadalTeam implements Listener {
         }
     }
 
+    /** Whose anchor he carries, or null. */
+    HadalKnell.Anchor carries(Player p) {
+        for (HadalKnell.Anchor a : hadal.anchors.values()) {
+            if (a.state == HadalKnell.State.CARRIED && p.getUniqueId().equals(a.carrier)) return a;
+        }
+        return null;
+    }
+
+    /** His right click throws the anchor on, unless it is for the Chop: the Aura leek in hand while the bell tolls, or already in it. */
+    boolean throwsOn(Player p) {
+        HadalKnell.Anchor a = carries(p);
+        return a != null && !chopping.test(p) && !(auraLeek.test(p) && tolls.test(a.owner));
+    }
+
+    /** It drops where he stands (he is about to be somewhere else: Return to 39 s Ago). */
+    void letGo(Player p) {
+        HadalKnell.Anchor a = carries(p);
+        if (a == null) return;
+        a.carrier = null;
+        a.state = HadalKnell.State.LYING;
+        a.pos = p.getLocation().add(0, 0.3, 0).toVector();
+        a.vel = new Vector();
+    }
+
     /** The carrier's one throw. */
     @EventHandler
     public void onCarrierThrow(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND || (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK)) return;
         Player p = event.getPlayer();
         for (HadalKnell.Anchor a : hadal.anchors.values()) {
-            if (a.state != HadalKnell.State.CARRIED || !p.getUniqueId().equals(a.carrier)) continue;
+            if (a.state != HadalKnell.State.CARRIED || !p.getUniqueId().equals(a.carrier) || !throwsOn(p)) continue;
             a.carrier = null;
             a.state = HadalKnell.State.FLYING;
             a.returning = false;

@@ -159,6 +159,9 @@ public final class HadalKnell implements Listener {
         Vector clearLast, clearMe;
         final Map<UUID, Long> struck = new HashMap<>();
         UUID carrier;
+        /** Set down beside the friend who carries it, while his hands are full of leek (the Chop). */
+        Vector stood;
+        double stoodYaw;
         /** Where the crown points (unit), kept while it isn't moving. */
         Vector face = new Vector(0, -1, 0);
         long homeAt;
@@ -270,6 +273,8 @@ public final class HadalKnell implements Listener {
     java.util.function.Predicate<UUID> swingRunning = id -> false;
     /** What his body does (set by HELWeapons). */
     HadalClip clips;
+    /** A friend who carries the anchor needs both hands (ducky's Chop); set by HELWeapons. */
+    java.util.function.Predicate<Player> chopping = p -> false;
     /** This throw is going to skip over water (Skipping Stone). */
     java.util.function.Predicate<Player> skips = p -> false;
     private final Map<UUID, Location> lastSpot = new HashMap<>();
@@ -1113,6 +1118,12 @@ public final class HadalKnell implements Listener {
     private static final List<org.bukkit.attribute.Attribute> PIN = List.of(org.bukkit.attribute.Attribute.MOVEMENT_SPEED,
             org.bukkit.attribute.Attribute.FLYING_SPEED, org.bukkit.attribute.Attribute.JUMP_STRENGTH);
 
+    /** Whether the lock holds this one right now. */
+    boolean pinned(org.bukkit.entity.Mob m) {
+        for (Anchor a : anchors.values()) for (Held h : a.loops) if (h.pin != null && h.mob.equals(m)) return true;
+        return false;
+    }
+
     /** F with the anchor out (Kyle 2026-12-19): everything on the chain cannot move for {@code ms}. @return how many. */
     int lockAll(Anchor a, long now, long ms) {
         a.lockedUntil = Math.max(a.lockedUntil, now + ms);
@@ -1538,12 +1549,26 @@ public final class HadalKnell implements Listener {
                     .at(HadalMoves.get(clips.current(carrier)), clips.time(carrier));
             face = arms.face;
             at = AnchorFx.middle(arms.pos, face);
-        }
+            a.stood = null;
+        } else if (carrier != null && (chopping.test(carrier) || a.stood != null)) {   // crown down by his left foot until his arms have it again
+            if (a.stood == null) {
+                double yaw = Math.toRadians(carrier.getBodyYaw());
+                a.stood = carrier.getLocation().toVector().add(new Vector(Math.cos(yaw), 0, Math.sin(yaw)).multiply(0.8))
+                        .add(new Vector(-Math.sin(yaw), 0, Math.cos(yaw)).multiply(-0.15));
+                carrier.getWorld().playSound(carrier.getLocation(), "block.anvil.land", 0.5f, 0.6f);
+            }
+            if (chopping.test(carrier) || a.stood.distanceSquared(carrier.getLocation().toVector()) < 2.25) {
+                at = a.stood;
+                face = new Vector(0, -1, 0);
+                pose = AnchorFx.Pose.STUCK;
+            } else a.stood = null;
+        } else a.stood = null;
         if (a.snapped) {   // it strains in its hole
             var r = java.util.concurrent.ThreadLocalRandom.current();
             at = at.clone().add(new Vector(r.nextDouble(-0.05, 0.05), r.nextDouble(-0.03, 0.05), r.nextDouble(-0.05, 0.05)));
         }
         if (a.state == State.FLYING && sp > 0.8) at = at.clone().add(a.vel.clone().multiply(1.5));   // drawn where it will be when the picture arrives
+        a.drawn.swung(a.swinging);
         Vector ring = a.drawn.draw(a.world, at, face, pose);
         a.age++;   // carried by a teammate too: the chain runs from their hands to his (Kyle 2026-12-17: it vanished)
         List<Vector> pts = points(a, p);

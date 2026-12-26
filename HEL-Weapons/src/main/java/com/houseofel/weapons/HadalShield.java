@@ -31,10 +31,12 @@ import java.util.function.Consumer;
  * and every hostile mob within 100 blocks is drawn to the ANCHOR, 50% faster, forgetting whoever it was after
  * ({@link HadalTaunt}). While it tolls, he and everyone round the bell take less damage, and mob projectiles there stop dead.
  * Sneak + F is Kraken's Maw (handed off).
+ * <p>A friend who carries the anchor while it tolls has them all on them (Bell Brawl, Kyle 2026-12-24): the called mobs, the bell and
+ * the protection go where the friend goes, see {@link #follow}.
  */
 public final class HadalShield implements Listener {
     public record Settings(double radius, double reduction, double bellRange, long tauntMs,
-                           long bellCooldownMs, long lockMs, double hurry, int maxCalled) {
+                           long bellCooldownMs, long lockMs, double hurry, int maxCalled, double leastHit, int hitTicks) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getDouble("breakwater.radius", 14),
@@ -42,7 +44,8 @@ public final class HadalShield implements Listener {
                     c.getDouble("ships-bell.range", 100), Math.round(c.getDouble("ships-bell.taunt-seconds", 16) * 1000),
                     c.getLong("ships-bell.cooldown-ms", 30000),
                     Math.round(c.getDouble("ships-bell.lock-seconds", 5) * 1000),
-                    c.getDouble("ships-bell.speed-bonus", 0.5), c.getInt("ships-bell.max-mobs", 80));
+                    c.getDouble("ships-bell.speed-bonus", 0.5), c.getInt("ships-bell.max-mobs", 80),
+                    c.getDouble("ships-bell.min-hit-damage", 3), (int) Math.round(c.getDouble("ships-bell.hit-seconds", 1) * 20));
         }
     }
 
@@ -56,8 +59,12 @@ public final class HadalShield implements Listener {
     /** A tolling bell. */
     private static final class Ring {
         final UUID owner;
-        final Location at;
+        /** Where it hangs and protects. */
+        Location at;
         final long until;
+        final HadalTaunt.Goal goal;
+        /** A friend has carried the anchor since it rang: from then on everything goes with the anchor. */
+        boolean roams;
         int age;
         final com.houseofel.weapons.fx.GhostBell bell;
 
@@ -65,6 +72,7 @@ public final class HadalShield implements Listener {
             this.owner = owner;
             this.at = at;
             this.until = until;
+            this.goal = new HadalTaunt.Goal(at, until);
             this.bell = bell;
         }
     }
@@ -82,7 +90,8 @@ public final class HadalShield implements Listener {
         this.fx = fx;
         this.platforms = platforms;
         this.viewRange = viewRange;
-        this.taunt = new HadalTaunt(settings.hurry(), 5, settings.maxCalled());
+        this.taunt = new HadalTaunt(settings.hurry(), 5, settings.maxCalled(), settings.leastHit(), settings.hitTicks());
+        this.taunt.pinned = hadal::pinned;
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
@@ -158,8 +167,61 @@ public final class HadalShield implements Listener {
 
     /** Rings the bell at {@code at} for {@code kyle}. @return how many mobs come. */
     int ring(Player kyle, Location at, long now) {
-        rings.add(new Ring(kyle.getUniqueId(), at.clone(), now + s.tauntMs(), hadal.fx().bell(at)));
-        return taunt.call(at, s.bellRange(), now + s.tauntMs());
+        Ring r = new Ring(kyle.getUniqueId(), at.clone(), now + s.tauntMs(), hadal.fx().bell(at));
+        rings.add(r);
+        follow(r, now);
+        return taunt.call(r.goal, s.bellRange());
+    }
+
+    /** Whether {@code kyle}'s bell tolls now. */
+    boolean tolls(UUID kyle) {
+        return ring(kyle, System.currentTimeMillis()) != null;
+    }
+
+    private Ring ring(UUID kyle, long now) {
+        for (int i = rings.size() - 1; i >= 0; i--) if (rings.get(i).owner.equals(kyle) && now <= rings.get(i).until) return rings.get(i);
+        return null;
+    }
+
+    /**
+     * Bell Brawl: who the called mobs are after, and where the bell hangs. In a friend's arms: the friend. Thrown on or
+     * dropped: the anchor again (the bell and its protection come after it once it has come to rest). On its way back to
+     * Kyle, swung by him or in his hand: all stays where it was last. Until a friend has had it, nothing moves at all.
+     */
+    private void follow(Ring r, long now) {
+        HadalKnell.Anchor a = hadal.anchors.get(r.owner);
+        r.goal.holder = null;
+        if (a == null || now > r.until || a.world != r.at.getWorld()) return;
+        if (a.state == HadalKnell.State.CARRIED) {
+            Player p = a.carrier == null ? null : hadal.player(a.carrier);
+            if (p == null || p.getWorld() != a.world || p.isDead()) return;
+            r.roams = true;
+            r.goal.at = p.getLocation();
+            if (HadalTaunt.mayBeHit(p)) r.goal.holder = p;
+        } else if (r.roams && a.state != HadalKnell.State.HAND && !a.returning && !a.pulling && !a.swinging && !a.tow) {
+            r.goal.at = a.pos.toLocation(a.world);
+            if (a.state == HadalKnell.State.FLYING) return;
+        } else return;
+        r.at = r.goal.at.clone();
+        r.bell.moveTo(r.at);
+    }
+
+    /** ducky's Chop comes down while the bell tolls over him: one last toll and one great ring of water from there. Only for show. */
+    boolean chopLanded(Player p, Location impact) {
+        long now = System.currentTimeMillis();
+        for (Ring r : rings) {
+            HadalKnell.Anchor a = hadal.anchors.get(r.owner);
+            if (now > r.until || a == null || a.state != HadalKnell.State.CARRIED || !p.getUniqueId().equals(a.carrier)) continue;
+            r.bell.crash(impact);
+            return true;
+        }
+        return false;
+    }
+
+    /** For the checks: {hits, damage} on whoever carried the anchor under {@code kyle}'s bell. */
+    double[] brawl(UUID kyle) {
+        for (int i = rings.size() - 1; i >= 0; i--) if (rings.get(i).owner.equals(kyle)) return new double[]{rings.get(i).goal.hits, rings.get(i).goal.dealt};
+        return new double[2];
     }
 
     /** Where the protection holds now: round a tolling bell and round whoever rang it. */
@@ -177,6 +239,7 @@ public final class HadalShield implements Listener {
     private void tick() {
         long now = System.currentTimeMillis();
         double r = s.radius();
+        for (Ring x : rings) follow(x, now);
         for (Zone z : zones(now)) {   // incoming mob projectiles stop dead
             for (Entity e : z.at().getWorld().getNearbyEntities(z.at(), r, r, r)) {
                 if (e instanceof Projectile pr && !(pr.getShooter() instanceof Player) && e.getLocation().distanceSquared(z.at()) <= r * r) {
@@ -186,7 +249,11 @@ public final class HadalShield implements Listener {
             }
         }
         for (Ring x : rings) vigil(x);
-        rings.removeIf(x -> !x.bell.tick() && now > x.until);
+        rings.removeIf(x -> {
+            if (x.bell.tick() || now <= x.until) return false;
+            if (x.goal.hits > 0) Bukkit.getLogger().info("[hadal] the bell is over: " + x.goal.hits + " hits on whoever held the anchor, " + Math.round(x.goal.dealt * 10) / 10.0 + " damage after protection");
+            return true;
+        });
         taunt.tick(now);
     }
 
@@ -232,5 +299,31 @@ public final class HadalShield implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onTarget(org.bukkit.event.entity.EntityTargetEvent event) {
         if (event.getTarget() != null && taunt.called(event.getEntity().getUniqueId())) event.setCancelled(true);
+    }
+
+    /**
+     * Whoever has the anchor in the arms is heavy: a crowd's hits would shove them forty blocks across the land while the bell
+     * tolls (2026-12-26). In the Chop they stand like a rock.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onShove(io.papermc.paper.event.entity.EntityKnockbackEvent event) {
+        if (taunt.hitting == null || !event.getEntity().equals(taunt.hitting)) return;
+        if (hadal.chopping.test(taunt.hitting)) event.setCancelled(true);
+        else event.setKnockback(event.getKnockback().multiply(0.25));
+    }
+
+    /** ... and no creeper blows up on its way there or while it brawls, flint and steel or not. */
+    @EventHandler(ignoreCancelled = true)
+    public void onIgnite(com.destroystokyo.paper.event.entity.CreeperIgniteEvent event) {
+        if (event.isIgnited() && taunt.called(event.getEntity().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPrime(org.bukkit.event.entity.ExplosionPrimeEvent event) {
+        if (event.getEntity() instanceof org.bukkit.entity.Creeper c && taunt.called(c.getUniqueId())) {
+            event.setCancelled(true);
+            c.setIgnited(false);
+            HadalTaunt.calm(c);
+        }
     }
 }
