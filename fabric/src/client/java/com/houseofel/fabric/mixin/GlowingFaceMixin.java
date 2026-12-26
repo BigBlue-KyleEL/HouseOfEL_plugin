@@ -15,7 +15,7 @@ public abstract class GlowingFaceMixin {
     /** Narashi's: all of hers are made to be seen through. */
     @Unique
     private static boolean houseofel$bubble(String sprite) {
-        return sprite.startsWith("item/fx/nara") || sprite.startsWith("item/maw/ride_");
+        return sprite.startsWith("item/fx/nara") || sprite.startsWith("item/fx/kyuti_soft") || sprite.startsWith("item/maw/ride_");
     }
 
     @ModifyReturnValue(method = "of", at = @At("RETURN"))
