@@ -444,7 +444,7 @@ def _hold(grip_y: float, tilt: float, scale: float, out: float = 2.5, turn: floa
 DISPLAY = {
     "anchor": {
         "thirdperson_righthand": _hold(14, -22, HOLD_SCALE),
-        "firstperson_righthand": {'rotation': [-38.21, -15.59, -170.68], 'translation': [5.27, -0.46, -8.71], 'scale': [0.55, 0.55, 0.55]},   # solved: crown up front, low in the right corner
+        "firstperson_righthand": {'rotation': [-177.01, 16.52, 173.55], 'translation': [5.23, -0.54, -8.08], 'scale': [0.648, 0.648, 0.648]},   # as the client mod's first person stands (hadal_clips/build_first.py, "ready"), for those without the mod (Kyle 2026-12-26)
         "ground": {"rotation": [0, 0, 0], "translation": [0, 6, 0], "scale": [0.5] * 3},
         "fixed": {"rotation": [0, 180, 0], "translation": [0, 0.8, 0], "scale": [0.4] * 3},
         "head": {"rotation": [0, 0, 0], "translation": [0, 14, 0], "scale": [0.5] * 3}},

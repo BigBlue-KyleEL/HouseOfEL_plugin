@@ -34,7 +34,7 @@ public final class GhostBell {
     private final Location at;
     private final List<ItemDisplay> java = new ArrayList<>();
     private TextDisplay bedrock;
-    private int t, shown;
+    private int t, shown, moved;
 
     GhostBell(AnchorFx fx, Plugin plugin, Location at) {
         this.fx = fx;
@@ -42,6 +42,24 @@ public final class GhostBell {
         this.at = at.clone();
         this.at.setYaw(0);
         this.at.setPitch(0);
+    }
+
+    /** It hangs over whoever carries the anchor (Bell Brawl, Kyle 2026-12-24) and glides along. */
+    public void moveTo(Location to) {
+        if (to.getWorld() != at.getWorld() || to.distanceSquared(at) < 1e-3 || t - moved < 2 && to.distanceSquared(at) < 16) return;
+        moved = t;
+        at.set(to.getX(), to.getY(), to.getZ());
+        for (int i = 0; i < java.size(); i++) if (java.get(i).isValid()) java.get(i).teleport(at.clone().add(0, STANDS[i], 0));
+        if (bedrock != null && bedrock.isValid()) bedrock.teleport(at);
+    }
+
+    /** ducky's Chop has landed under it: one last deep toll and a great ring of water from there. */
+    public void crash(Location impact) {
+        WaveFx.run(fx, plugin, impact, 1, WaveFx.SLAM);
+        impact.getWorld().playSound(at, "block.bell.use", 8f, 0.5f);
+        impact.getWorld().playSound(at, "block.bell.resonate", 6f, 0.5f);
+        impact.getWorld().playSound(impact, "entity.generic.splash", 2f, 0.5f);
+        impact.getWorld().playSound(impact, "ambient.underwater.enter", 2f, 0.5f);
     }
 
     /** Every tick. @return false once it is over. */
@@ -52,9 +70,10 @@ public final class GhostBell {
         }
         List<Player> j = fx.viewers(at, false), b = fx.viewers(at, true);
         if (bedrock == null && t < 10 && !b.isEmpty() && WeaponFxEvent.listened()) bedrock = fx.carrier(at, "hel_weapons:ship_bell", SCALE, b);
+        if (bedrock != null && t < 12) bedrock.setTeleportDuration(3);
         if (java.isEmpty() && !j.isEmpty() && t < TICKS) {
             for (String m : List.of("ship_bell", "bell_yoke", "bell_clapper")) {
-                ItemDisplay d = fx.display(at.clone().add(0, STANDS[java.size()], 0), "hel_weapons:fx/" + m, 0);
+                ItemDisplay d = fx.display(at.clone().add(0, STANDS[java.size()], 0), "hel_weapons:fx/" + m, 3);
                 d.setViewRange(3);
                 d.setBrightness(new Display.Brightness(13, 15));
                 java.add(d);

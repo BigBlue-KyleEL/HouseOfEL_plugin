@@ -110,8 +110,14 @@ public final class AnchorFx {
         public void glide(int ticks) {
             if (ticks == glide) return;
             glide = ticks;
-            if (java != null) java.setTeleportDuration(ticks == 1 ? 2 : ticks);
-            if (bedrock != null) bedrock.setTeleportDuration(ticks);
+            if (java != null) java.setTeleportDuration(ticks == 1 ? 2 : Math.max(1, ticks));
+            if (bedrock != null) bedrock.setTeleportDuration(Math.max(1, ticks));
+        }
+
+        /** Swung round him the anchor glides exactly as long as its chain: at 2 ticks it trailed 30 degrees behind the chain's end (2026-12-26). */
+        public void swung(boolean on) {
+            if (on) glide(0);
+            else if (glide == 0) glide(1);
         }
 
         private final List<ItemDisplay> links = new ArrayList<>(), rings = new ArrayList<>();
@@ -204,7 +210,7 @@ public final class AnchorFx {
                 java.teleport(at);
                 if (lastFace.distanceSquared(face) > 1e-4) {
                     java.setInterpolationDelay(0);
-                    java.setInterpolationDuration(2);
+                    java.setInterpolationDuration(glide == 0 ? 1 : 2);
                     java.setTransformation(turned(face, SCALE, SCALE));
                     lastFace = face.clone();
                 }
