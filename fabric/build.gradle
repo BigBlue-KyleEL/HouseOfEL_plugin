@@ -36,7 +36,9 @@ base {
 // 0.5.4: the Bubbler's jitter fix (calm lantern and tassels)
 // 0.5.5: KyutiCorgi's Wind Staff V2 (24 clips)
 // 0.5.6: the Hadal Knell in his own view: both arms, the anchor's weight, every move (HadalFirst)
-version = "0.5.6"
+// 0.5.7: the chest panel keeps clear of the chest and shows item names at the pointer
+// 0.5.8: all of these together (the weapons round of 2027-01-01)
+version = "0.5.8"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }

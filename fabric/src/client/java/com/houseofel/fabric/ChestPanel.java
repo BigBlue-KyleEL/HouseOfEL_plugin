@@ -6,13 +6,17 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -32,6 +36,10 @@ final class ChestPanel {
     private static final int PAD = 10;
     private static final int ROW_H = 18;
     private static final int CHEST_W = 176;
+    private static final int LINE_H = 10;
+    /** Space between the panel and the chest window, and to the edge of the screen. */
+    private static final int GAP = 4;
+    private static final int MARGIN = 2;
 
     private static volatile ChestPanelPayload current;
     private static Screen bound;
@@ -67,26 +75,39 @@ final class ChestPanel {
         if (bound != screen) return;
         Font font = Minecraft.getInstance().font;
 
-        int textW = font.width(panel.title());
-        for (ChestPanelPayload.Row row : panel.rows()) textW = Math.max(textW, 30 + font.width(count(row)));
-        int w = PAD + 10 + 4 + 16 + 4 + textW - 30 + PAD;
-        w = Math.max(w, PAD * 2 + font.width(panel.title()));
-        int h = PAD + 12 + panel.rows().size() * ROW_H + PAD - 4;
-
-        int chestRows = screen.getMenu().getRowCount();
-        int chestH = 114 + chestRows * 18;
+        int rowW = 0;
+        for (ChestPanelPayload.Row row : panel.rows()) rowW = Math.max(rowW, 34 + font.width(count(row)));
+        int chestH = 114 + screen.getMenu().getRowCount() * 18;
         int chestLeft = (screen.width - CHEST_W) / 2;
         int chestTop = (screen.height - chestH) / 2;
-        int x = Math.max(2, chestLeft - w - 4);
-        int y = Math.max(2, chestTop);
 
-        frame(g, x, y, w, h);
-        g.text(font, panel.title(), x + PAD, y + PAD, 0xFFE0B860, true);
+        // The panel only gets the room beside the chest window: a long title wraps, and where even
+        // the rows are too wide or too many (small windows, big GUI scale) the whole panel shrinks.
+        int room = Math.max(1, chestLeft - GAP - MARGIN);
+        int most = Math.max(rowW, room - PAD * 2);
+        // "Walter's build (+10 more)" breaks before the bracket, not inside it.
+        String text = font.width(panel.title()) <= most ? panel.title() : panel.title().replace(" (+", "\n(+");
+        List<FormattedCharSequence> title = font.split(Component.literal(text), most);
+        int inner = rowW;
+        for (FormattedCharSequence line : title) inner = Math.max(inner, font.width(line));
+        int titleH = title.size() * LINE_H + 2;
+        int w = inner + PAD * 2;
+        int h = PAD + titleH + panel.rows().size() * ROW_H + PAD - 4;
+        float scale = Math.min(1f, Math.min(room / (float) w, (screen.height - MARGIN * 2) / (float) h));
+        float x = chestLeft - GAP - w * scale;
+        float y = Math.max(MARGIN, Math.min(chestTop, screen.height - MARGIN - h * scale));
 
-        int ry = y + PAD + 12;
-        String tooltip = null;
+        String hovered = null;
+        float mx = (mouseX - x) / scale;
+        float my = (mouseY - y) / scale;
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(scale, scale);
+        frame(g, 0, 0, w, h);
+        for (int i = 0; i < title.size(); i++) g.text(font, title.get(i), PAD, PAD + i * LINE_H, 0xFFE0B860, true);
+        int ry = PAD + titleH;
         for (ChestPanelPayload.Row row : panel.rows()) {
-            int cx = x + PAD;
+            int cx = PAD;
             int cy = ry + 4;
             // Checkbox: a framed square, ticked green once the chest has enough.
             g.fill(cx, cy, cx + 10, cy + 10, 0xFF8B6B3D);
@@ -95,10 +116,18 @@ final class ChestPanel {
             g.item(icon(row.itemId()), cx + 14, ry + 1);
             int colour = row.done() ? 0xFF8EE08E : 0xFFE8E0D0;
             g.text(font, count(row), cx + 34, ry + 5, colour, true);
-            if (mouseX >= x && mouseX < x + w && mouseY >= ry && mouseY < ry + ROW_H) tooltip = row.label();
+            if (mx >= 0 && mx < w && my >= ry && my < ry + ROW_H) hovered = row.label();
             ry += ROW_H;
         }
-        if (tooltip != null) g.setTooltipForNextFrame(Component.literal(tooltip), mouseX, mouseY);
+        g.pose().popMatrix();
+
+        // Drawn right here: the screen's own tooltips are already done by now, so one that is
+        // only asked for ("setTooltipForNextFrame") would never show.
+        if (hovered != null) {
+            g.nextStratum();
+            g.tooltip(font, List.of(ClientTooltipComponent.create(Component.literal(hovered).getVisualOrderText())),
+                    mouseX, mouseY, DefaultTooltipPositioner.INSTANCE, null, false);
+        }
     }
 
     private static String count(ChestPanelPayload.Row row) {
