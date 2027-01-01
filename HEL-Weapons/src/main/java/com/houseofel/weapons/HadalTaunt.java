@@ -171,6 +171,10 @@ final class HadalTaunt {
                 if (k.getFuseTicks() > 0) c.calm = 6;
                 if (c.calm-- > 0) calm(k);
             }
+            if (!c.mob.isAware()) {                              // in KyutiCorgi's wind, a bubble, ducky's encore: it does nothing at all
+                c.next = -1;
+                continue;
+            }
             Player holder = giant(c.mob) ? null : c.goal.holder;
             boolean reach = holder != null && holder.getWorld() == c.mob.getWorld() && reaches(c.mob, holder);
             if (holder == null) c.next = -1;

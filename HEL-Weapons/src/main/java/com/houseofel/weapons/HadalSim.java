@@ -481,6 +481,104 @@ final class HadalSim {
         });
     }
 
+    /**
+     * KyutiCorgi's wind and Kyle's bell on the same mobs (2027-01-01): while the wind has them they do nothing, so they do not hit
+     * the friend with the anchor either; set down, they go on. What is locked on the chain is hurt by the wind, but stays there.
+     */
+    static void windAndBell(NarashiTest.Ctx ctx, HadalKnell hadal, HadalShield shield, KyutiWhirl whirl, KyutiEye eye, WindCarry wind) {
+        Player f = org.bukkit.Bukkit.getPlayerExact("HelTest1");
+        if (f == null) {
+            ctx.fail("needs the test players: /heltest spawn 1 (dev only)");
+            return;
+        }
+        play(ctx, hadal, 330, s -> {
+            for (int x = -9; x <= 16; x++) for (int z = -9; z <= 9; z++) s.block(x, -1, z);
+            for (int x = -9; x <= 16; x++) for (int z : new int[]{-9, 9}) for (int y = 0; y < 3; y++) s.block(x, y, z);
+            for (int z = -9; z <= 9; z++) for (int x : new int[]{-9, 16}) for (int y = 0; y < 3; y++) s.block(x, y, z);
+            Location home = f.getLocation(), spot = ctx.at.clone().add(4, 0, 0);
+            var most = f.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+            var mode = f.getGameMode();
+            f.teleport(spot);
+            f.setGameMode(org.bukkit.GameMode.SURVIVAL);
+            f.setInvulnerable(false);
+            most.setBaseValue(400);
+            f.setHealth(400);
+            List<org.bukkit.entity.Mob> mobs = new ArrayList<>();
+            EntityType[] kinds = {EntityType.HUSK, EntityType.HUSK, EntityType.SKELETON, EntityType.CREEPER, EntityType.SPIDER};
+            for (int i = 0; i < kinds.length; i++) {
+                var m = (org.bukkit.entity.Mob) ctx.at.getWorld().spawnEntity(ctx.at.clone().add(8, 0, -4 + 2 * i), kinds[i]);
+                m.setPersistent(false);
+                m.setRemoveWhenFarAway(false);
+                if (kinds[i] == EntityType.SKELETON) m.getEquipment().setHelmet(new org.bukkit.inventory.ItemStack(Material.IRON_HELMET));
+                m.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).setBaseValue(200);
+                m.setHealth(200);
+                mobs.add(m);
+            }
+            UUID kyle = s.a.owner, kyuti = UUID.randomUUID();
+            int[] fuse = {0}, carried = {0}, most_ = {0};
+            for (int t = 22; t < 300; t++) ctx.later(t, () -> fuse[0] = Math.max(fuse[0], ((org.bukkit.entity.Creeper) mobs.get(3)).getFuseTicks()));
+            ctx.later(20, () -> {
+                s.a.pos = spot.toVector().add(new Vector(0, 0.3, 0));
+                s.a.carrier = f.getUniqueId();
+                s.a.state = HadalKnell.State.CARRIED;
+                shield.ring(s.p, spot, System.currentTimeMillis());
+            });
+            double[] hits = new double[4];
+            ctx.later(90, () -> {
+                hits[0] = shield.brawl(kyle)[0];
+                ctx.check(hits[0] >= 2, "before the wind they hit the friend (" + (int) hits[0] + ")");
+                most_[0] = whirl.whirlAt(null, f.getLocation());
+                ctx.check(most_[0] == 5 && mobs.stream().allMatch(wind::carries), "the Whirl has all five (" + most_[0] + ")");
+            });
+            for (int t = 92; t < 148; t++) ctx.later(t, () -> carried[0] = Math.max(carried[0], (int) mobs.stream().filter(wind::carries).count()));
+            ctx.later(148, () -> ctx.check(shield.brawl(kyle)[0] == hits[0], "not one hit on the friend while the wind has them ("
+                    + (int) (shield.brawl(kyle)[0] - hits[0]) + ")"));
+            ctx.later(200, () -> {
+                hits[1] = shield.brawl(kyle)[0];
+                ctx.check(hits[1] > hits[0] && mobs.stream().allMatch(org.bukkit.entity.Mob::isAware), "set down, they go on hitting (" + (int) (hits[1] - hits[0]) + ")");
+                eye.start(kyuti, f.getLocation().add(5.6, 0, 0));           // her Eye, its wall goes right through the crowd
+            });
+            ctx.later(230, () -> {
+                var in = mobs.stream().filter(wind::carries).toList();
+                ctx.check(!in.isEmpty(), "the Eye's wall has some of them (" + in.size() + ")");
+                eye.storm(kyuti).remove();
+                ctx.check(in.stream().allMatch(m -> m.isAware() && m.hasGravity()), "let go in the middle: each is itself again");
+            });
+            ctx.later(232, eye::clear);
+            ctx.later(300, () -> {
+                ctx.check(shield.brawl(kyle)[0] > hits[1], "and they hit again after it (" + (int) (shield.brawl(kyle)[0] - hits[1]) + ")");
+                ctx.check(fuse[0] == 0, "the creeper never swelled, in the wind or out of it (" + fuse[0] + ")");
+                hadal.home(s.a, s.p, null);
+                mobs.forEach(org.bukkit.entity.Entity::remove);
+                f.teleport(home);
+                f.setGameMode(mode);
+                most.setBaseValue(20);
+                f.setHealth(20);
+                f.setInvulnerable(true);
+            });
+        });
+        NarashiTest.Ctx next = ctx.moved(0, 20, 0);
+        play(next, hadal, 200, s -> {
+            s.wall();
+            LivingEntity a = next.mobAi(EntityType.HUSK, 5.5, 0, 0.3), b = next.mobAi(EntityType.HUSK, 6.5, 0, -0.3);
+            s.launch(1.3, 0.5);
+            Location[] at = new Location[2];
+            double[] hp = new double[1], off = {0};
+            next.later(20, () -> {
+                next.check(hadal.lockAll(s.a, System.currentTimeMillis(), 5000) == 2, "two husks locked on the chain");
+                at[0] = a.getLocation();
+                at[1] = b.getLocation();
+                hp[0] = a.getHealth();
+                next.check(whirl.whirlAt(null, next.at.clone().add(6, 0, 1)) == 2, "the Whirl reaches both");
+            });
+            for (int t = 21; t < 80; t++) next.later(t, () -> off[0] = Math.max(off[0], Math.max(a.getLocation().distance(at[0]), b.getLocation().distance(at[1]))));
+            next.later(80, () -> {
+                next.check(off[0] < 0.35 && !wind.carries(a), "the chain is stronger: they stay (" + BigBubble.round(off[0]) + " blocks off at most)");
+                next.check(hp[0] - a.getHealth() > 2, "but the wind hurts them (" + BigBubble.round(hp[0] - a.getHealth()) + ")");
+            });
+        });
+    }
+
     /** Note 4: standing on an anchor stuck in a wall; note 2: a far throw leaves him where he is. */
     static void perch(NarashiTest.Ctx ctx, HadalKnell hadal) {
         play(ctx, hadal, 160, s -> {

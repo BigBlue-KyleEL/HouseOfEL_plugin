@@ -431,6 +431,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 channel, kyutiFx, staffRings("kyuti_wheels.txt"));
         pm.registerEvents(windPose, this);
         windCarry = new WindCarry(this);
+        windCarry.locked = m -> m instanceof org.bukkit.entity.Mob mob && hadal.pinned(mob);
         kyuti = new Kyuti(this, Kyuti.Settings.from(kyu), items, sweep, kyutiFx, windPose, windCarry, KYUTI_STAFF);
         pm.registerEvents(kyuti, this);
         narashiTest.add("kyuti-item", ctx -> KyutiChecks.item(ctx, weapons, items, kyuti));
@@ -475,6 +476,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         kyutiKite = new KyutiKite(kyuti, KyutiKite.Settings.from(section(kyu, "sunset-kite")));
         pm.registerEvents(kyutiKite, this);
         narashiTest.add("kyuti-kite", ctx -> KyutiChecks.kite(ctx, kyutiKite));
+        narashiTest.addAlone("wind-bell", ctx -> HadalSim.windAndBell(ctx, hadal, hadalShield, kyutiWhirl, kyutiEye, windCarry));
         WeaponCommand.kyutiShow = new KyutiShow(kyuti, kyutiGusts, kyutiBreeze, clearingWind, kyutiWhirl, kyutiPost, kyutiEye, shepherd, sniffer, kyutiKite);
         // [kyuti end]
         pm.registerEvents(new CombatListener(items, platforms, settings, sweep, reapingArc, this::state, pactMenu, bubbleStream), this);

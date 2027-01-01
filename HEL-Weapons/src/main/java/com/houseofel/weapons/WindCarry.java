@@ -57,6 +57,10 @@ public final class WindCarry implements Listener {
         /** Towards {@code goal}, looking {@code yaw}. @return false when it is gone (dead, removed, another world) */
         public boolean to(Location goal, float yaw) {
             if (gone || !mob.isValid() || mob.isDead() || mob.getWorld() != goal.getWorld()) return false;
+            if (locked.test(mob)) {                               // locked while it rode: it hangs where the chain has it
+                at = mob.getLocation();
+                return true;
+            }
             Vector from = at.toVector(), way = goal.toVector().subtract(from);
             double n = way.length();
             if (n > MOST) way.multiply(MOST / n);
@@ -137,9 +141,12 @@ public final class WindCarry implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> soft.values().removeIf(t -> t < Bukkit.getCurrentTick()), 100L, 100L);
     }
 
-    /** @return null when the wind has it already */
+    /** Locked on Kyle's chain: that is stronger than the wind, or the two would pull it to and fro every tick. */
+    public java.util.function.Predicate<LivingEntity> locked = m -> false;
+
+    /** @return null when the wind has it already, or when Kyle's chain holds it */
     public Rider take(LivingEntity mob) {
-        if (riders.containsKey(mob.getUniqueId())) return null;
+        if (riders.containsKey(mob.getUniqueId()) || locked.test(mob)) return null;
         Rider r = new Rider(mob);
         riders.put(mob.getUniqueId(), r);
         return r;
