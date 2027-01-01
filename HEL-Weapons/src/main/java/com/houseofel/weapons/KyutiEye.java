@@ -221,6 +221,12 @@ public final class KyutiEye implements Listener {
         if (st.age == s.ticks() - WINGS) st.look.wings(owner, st.center);
     }
 
+    /** For the self-tests: this storm ends now, with its throw. */
+    void burst(UUID id) {
+        Storm st = storms.remove(id);
+        if (st != null) finish(st, null);
+    }
+
     /** The end: enemies within toss-range are thrown into one heap a few blocks in front of her (+damage). */
     private void finish(Storm st, Player owner) {
         st.remove();
@@ -236,7 +242,7 @@ public final class KyutiEye implements Listener {
         int i = 0;
         for (LivingEntity le : toss) {
             kit.damage(le, owner, s.tossDamage());
-            if (s.bosses().contains(le.getType().name()) || le.isDead()) continue;
+            if (s.bosses().contains(le.getType().name()) || le.isDead() || kit.carry().locked.test(le)) continue;   // Kyle's chain is stronger
             double jitter = 0.5;
             Vector to = heap.toVector().add(new Vector(Math.cos(i) * jitter, 0, Math.sin(i) * jitter)).subtract(le.getLocation().toVector());
             double[] v = KyutiRules.tossVelocity(to.getX(), to.getY(), to.getZ(), 15, 0.08, 0.91, 2.5);

@@ -575,6 +575,15 @@ final class HadalSim {
             next.later(80, () -> {
                 next.check(off[0] < 0.35 && !wind.carries(a), "the chain is stronger: they stay (" + BigBubble.round(off[0]) + " blocks off at most)");
                 next.check(hp[0] - a.getHealth() > 2, "but the wind hurts them (" + BigBubble.round(hp[0] - a.getHealth()) + ")");
+                LivingEntity free = next.mobAi(EntityType.HUSK, 3, 0, 2.5);
+                UUID her = UUID.randomUUID();
+                eye.start(her, next.at.clone().add(6, 0, 3));
+                off[0] = 0;
+                next.later(1, () -> eye.burst(her));
+                for (int t = 2; t < 14; t++) next.later(t, () -> off[0] = Math.max(off[0], Math.max(a.getLocation().distance(at[0]), b.getLocation().distance(at[1]))));
+                Location was = free.getLocation();
+                next.later(14, () -> next.check(off[0] < 0.35 && free.getLocation().distance(was) > 1, "the Eye's last throw leaves them too ("
+                        + BigBubble.round(off[0]) + "), a free one flies (" + BigBubble.round(free.getLocation().distance(was)) + ")"));
             });
         });
     }
