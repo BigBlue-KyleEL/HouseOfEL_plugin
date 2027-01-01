@@ -92,5 +92,7 @@ Mod: `LeekV2` (state, clips, hologram strength), `LeekArt`, `LeekDraw`. Build al
 - Found on the way: the crash sounds of the slam reach 16 blocks, the camera is 17.3 from the impact in the open. So with our mod the one who chops hears
   none of them, except with a wall behind him. Not changed in this round.
 - **New words** on the item; the old line (only exactly that one) is replaced in the inventory within a second, `WeaponItems.replaceTagline`.
+- **The heave back has its own sound** (Kyle heard Hadal's anchor in it: both had `entity.iron_golem.attack` at pitch 0.5): `entity.ender_dragon.flap` 0.8 / 0.5 and
+  `block.sweet_berry_bush.break` 0.6 / 0.6, on every Chop; the cloth stays. Recorded with a wall behind him: louder than the golem was, still well under the come-down and the slam.
 - Checks: unit tests, `leek-return`, `chop-boom`, `leek-words`, `chop-return`; hidden real Java client with its sound recorded: the boom is equally loud
   (0.98 to 1.01) in the open, with the back to a wall and from a friend 47 blocks away. **Not proven on any Bedrock client**, nobody has heard it in game.

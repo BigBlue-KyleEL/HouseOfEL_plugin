@@ -146,7 +146,9 @@ public final class AllMightChop implements Listener {
                 st.full = st.ticks >= s.maxTicks();
                 st.yaw = p.getLocation().getYaw();
                 st.look.swing(st.yaw);
-                p.getWorld().playSound(p.getLocation(), "entity.iron_golem.attack", 1f, 0.5f);   // the heave back
+                // the heave back: a deep slow whoosh and its leaves (the iron golem it had is the sound of Hadal's anchor; Kyle 2027-01-01)
+                p.getWorld().playSound(p.getLocation(), "entity.ender_dragon.flap", 0.8f, 0.5f);
+                p.getWorld().playSound(p.getLocation(), "block.sweet_berry_bush.break", 0.6f, 0.6f);
                 p.getWorld().playSound(p.getLocation(), "block.wool.step", 1.2f, 0.5f);
             }
         }
