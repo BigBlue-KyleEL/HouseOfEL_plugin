@@ -33,8 +33,10 @@ base {
 // 0.5.0: the base movement for every player (standing, walking, running, jumping, sneaking, swimming, ladders, riding, rowing,
 //        eating, the bow) and knees for all weapon clips; needs Bendable Cuboids 2.1.0+26.3; /hoel movement off = as in 0.4.6
 // 0.5.1: the base movement together with Narashi's V2 and the leek V2: her clips and his stand on the new legs, with knees
-// 0.5.5: KyutiCorgi's Wind Staff V2 (24 clips), on top of 0.5.4 (calm lantern and tassels of the Bubbler)
-version = "0.5.5"
+// 0.5.4: the Bubbler's jitter fix (calm lantern and tassels)
+// 0.5.5: KyutiCorgi's Wind Staff V2 (24 clips)
+// 0.5.6: the Hadal Knell in his own view: both arms, the anchor's weight, every move (HadalFirst)
+version = "0.5.6"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }
