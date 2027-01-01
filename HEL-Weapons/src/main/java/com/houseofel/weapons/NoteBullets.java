@@ -187,10 +187,10 @@ public final class NoteBullets {
         return true;
     }
 
-    /** Holding right click in Leek Mode keeps firing (hold-to-use item). */
+    /** Holding right click in Leek Mode keeps firing (hold-to-use item); not with the button he still holds from before a Return. */
     void holdTick() {
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p.isHandRaised() && !p.isSneaking()) leek.leek(p).filter(h -> h.isForm(DuckyLeek.LEEK)).ifPresent(h -> fire(p, true));
+            if (p.isHandRaised() && !p.isSneaking() && !leek.gripped(p)) leek.leek(p).filter(h -> h.isForm(DuckyLeek.LEEK)).ifPresent(h -> fire(p, true));
         }
     }
 

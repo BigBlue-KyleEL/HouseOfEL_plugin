@@ -70,7 +70,7 @@ public final class WeaponItems {
         ItemMeta meta = stack.getItemMeta();
         meta.customName(Component.text(weapon.displayName(), TextColor.color(0xC9A0DC))
                 .decoration(TextDecoration.ITALIC, false));
-        meta.lore(List.of(Component.text(weapon.tagline(), NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, true)));
+        meta.lore(List.of(tagline(weapon)));
         meta.setUnbreakable(true);
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_UNBREAKABLE);
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
@@ -79,6 +79,37 @@ public final class WeaponItems {
         stack.setItemMeta(meta);
         extras.getOrDefault(weapon.id(), s -> { }).accept(stack);
         return stack;
+    }
+
+    private static Component tagline(WeaponDefinition weapon) {
+        return Component.text(weapon.tagline(), NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, true);
+    }
+
+    /**
+     * Items of this weapon that still say {@code old} say today's tagline instead. Only that one line of the lore changes,
+     * everything else on the item stays. @return how many changed.
+     */
+    public int replaceTagline(org.bukkit.inventory.Inventory inv, String weaponId, String old) {
+        int n = 0;
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack it = inv.getItem(i);
+            Optional<Held> h = read(it).filter(x -> x.weapon().id().equals(weaponId) && !x.weapon().tagline().equals(old));
+            if (h.isEmpty() || !it.getItemMeta().hasLore()) continue;
+            ItemMeta meta = it.getItemMeta();
+            List<Component> lore = new java.util.ArrayList<>(meta.lore());
+            boolean changed = false;
+            for (int k = 0; k < lore.size(); k++) {
+                if (!net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(lore.get(k)).equals(old)) continue;
+                lore.set(k, tagline(h.get().weapon()));
+                changed = true;
+            }
+            if (!changed) continue;
+            meta.lore(lore);
+            it.setItemMeta(meta);
+            inv.setItem(i, it);
+            n++;
+        }
+        return n;
     }
 
     /**

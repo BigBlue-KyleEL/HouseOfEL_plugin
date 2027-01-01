@@ -32,7 +32,7 @@ import java.util.UUID;
  * Aura Mode (falling into the void too) is cancelled and he is put back where he was 39 s earlier, with the health he had
  * then. "3.9 per day": 3 full returns, the 4th at 90% of that health, then none until the next real-life day (server
  * clock), kept on the player across restarts. Safety: a saved spot that is now lava / fire / solid / over the void is
- * skipped for the next newer safe one. A real Totem of Undying in a hand goes first (vanilla), this doesn't fire then.
+ * skipped for the next newer safe one. Every return ends in Leek Mode ({@link DuckyLeek#backInLeek}, ducky 2027-01-01). A real Totem of Undying in a hand goes first (vanilla), this doesn't fire then.
  */
 public final class ReturnTo39 implements Listener {
     private static final NamespacedKey DAY = new NamespacedKey(WeaponItems.NAMESPACE, "return39_day"),
@@ -99,6 +99,7 @@ public final class ReturnTo39 implements Listener {
         }
         event.setCancelled(true);
         before.accept(p);
+        leek.backInLeek(p);                                   // ducky 2027-01-01: he can fly off at once; before the look, which sets his pose
         Location from = p.getLocation();
         setUsed(p, used + 1);
         var max = p.getAttribute(Attribute.MAX_HEALTH);

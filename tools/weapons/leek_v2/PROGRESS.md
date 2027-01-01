@@ -81,3 +81,16 @@ Mod: `LeekV2` (state, clips, hologram strength), `LeekArt`, `LeekDraw`. Build al
 - Not tested: any Bedrock client, several real players at once. (Return during Note Bullets can't happen: one needs Aura Mode, the other Leek Mode.)
 - `channel-seconds` must be 2.0 (tick 40 = the flash). Live has 2.0, and `stun-ticks` 117.
 - Suggestion, not built: a server stop during the Encore's stun may leave those mobs without their mind for good (`setAware(false)` is saved).
+
+# ducky's feedback, round 1 (2027-01-01, branch `ducky-feedback-1` from e725c5a, packs 1.0.73, client mod unchanged 0.5.8)
+- **Return to 39 s Ago ends in Leek Mode** (`DuckyLeek.backInLeek`, called by `ReturnTo39` only after a return really happened): every Aura leek he
+  carries, normal switch cooldown, a channelled switch is off, the last switch's flash and wings end, mode listeners run. No sound or text of its own.
+  A right button still held from before does nothing until he lets go (`engine/Grip`): in Leek Mode it would fire at once.
+- **Boom for a Chop held to the end** (`AllMightChop.boom`, config `ducky.chop.boom`): `make_chop_boom.py` -> `sounds/chop_boom.ogg`, 1.9 s, main body
+  35-65 Hz, a second one 90-155 Hz. Each player within `effects.view-range` gets it at his own ear. **Java hears with the camera**, and our mod pulls
+  that 8 to 14 blocks back here; so the file is stereo (the game does not fade stereo with distance). On Bedrock `is3D: false`, name `hel_weapons.chop_boom`.
+- Found on the way: the crash sounds of the slam reach 16 blocks, the camera is 17.3 from the impact in the open. So with our mod the one who chops hears
+  none of them, except with a wall behind him. Not changed in this round.
+- **New words** on the item; the old line (only exactly that one) is replaced in the inventory within a second, `WeaponItems.replaceTagline`.
+- Checks: unit tests, `leek-return`, `chop-boom`, `leek-words`, `chop-return`; hidden real Java client with its sound recorded: the boom is equally loud
+  (0.98 to 1.01) in the open, with the back to a wall and from a friend 47 blocks away. **Not proven on any Bedrock client**, nobody has heard it in game.

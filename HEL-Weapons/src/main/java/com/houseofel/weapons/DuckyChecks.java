@@ -116,11 +116,13 @@ final class DuckyChecks {
                 p.damage(1000);
                 ctx.check(!p.isDead() && p.getLocation().distance(home) < 1, w + ": he returned");
                 ctx.check(!chop.in(p) && speed.getValue() == was[0] && jump.getValue() == was[1], w + ": out of the Chop, walks and jumps");
+                ctx.check(items.held(p).orElseThrow().isForm(DuckyLeek.LEEK), w + ": back in Leek Mode");
                 ctx.check(chop.cooling(p) == landed, w + (landed ? ": the slam that landed keeps its cooldown" : ": no cooldown spent"));
             });
             ctx.later(45 + at + 50, () -> {
                 ctx.check(husk[0].getHealth() == was[2], w + ": nothing lands afterwards");
                 ctx.check(!chop.in(p) && speed.getValue() == was[0], w + ": still free");
+                ctx.check(items.held(p).orElseThrow().isForm(DuckyLeek.LEEK), w + ": still in Leek Mode");
                 husk[0].remove();
                 back.setUsed(p, used);
                 p.setInvulnerable(true);
@@ -135,6 +137,122 @@ final class DuckyChecks {
                 .filter(m -> m.matches(".*leek_(giant|rider|fed\\d|stage.*|slam.*|after|hit)")).toList();
         ctx.later(88, () -> ctx.check(!pieces.get().isEmpty(), "while one of them slams: " + pieces.get().size() + " pieces are up"));
         ctx.later(140, () -> ctx.check(look.count() == 0 && pieces.get().isEmpty(), "no piece of a giant leek left " + pieces.get() + " " + look.count()));
+    }
+
+    /** Every return ends in Leek Mode (ducky 2027-01-01): while he channels a switch, with leeks anywhere on him, the day's 4th; none left = no change. */
+    static void leekReturn(NarashiTest.Ctx ctx, DuckyLeek leek, ReturnTo39 back, WeaponRegistry weapons, WeaponItems items, LeekPose pose) {
+        var def = weapons.get(HELWeapons.DUCKY_LEEK).orElseThrow();
+        java.util.function.Supplier<org.bukkit.inventory.ItemStack> aura = () -> items.create(def, def.form(DuckyLeek.AURA).orElseThrow());
+        String[] when = {"channelling a switch", "two Aura leeks, in the off hand and the bag", "the 4th return", "none left today"};
+        for (int i = 0; i < 4; i++) {
+            org.bukkit.entity.Player p = org.bukkit.Bukkit.getPlayerExact("HelTest" + (i + 1));
+            if (p == null) {
+                ctx.fail("needs the test players: /heltest spawn 4 (dev only)");
+                return;
+            }
+            int k = i, used = back.usedToday(p);
+            String w = when[i];
+            var inv = p.getInventory();
+            var before = inv.getContents();
+            org.bukkit.Location home = p.getLocation();
+            inv.clear();
+            if (k == 1) {
+                inv.setItemInOffHand(aura.get());
+                inv.setItem(20, aura.get());
+                inv.setItem(21, items.create(def, def.form(DuckyLeek.LEEK).orElseThrow()));
+            } else inv.setItemInMainHand(aura.get());
+            p.setGameMode(org.bukkit.GameMode.SURVIVAL);
+            p.setInvulnerable(false);
+            p.setHealth(20);
+            back.setUsed(p, k == 2 ? 3 : k == 3 ? 4 : 0);
+            ctx.later(45, () -> {
+                p.teleport(home.clone().add(5, 0, 0));
+                if (k == 0) ctx.check(leek.beginSwitch(p), w + ": the channel runs");
+            });
+            ctx.later(65, () -> {
+                p.setNoDamageTicks(0);
+                if (k == 3) {                                 // a hit that would kill him, without the dying
+                    @SuppressWarnings("removal") var hit = new org.bukkit.event.entity.EntityDamageEvent(p, org.bukkit.event.entity.EntityDamageEvent.DamageCause.CUSTOM,
+                            org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.GENERIC).build(), 1000d);
+                    back.onDamage(hit);
+                    ctx.check(!hit.isCancelled() && leek.aura(p) && !leek.cooling(p), w + ": no return, still Aura Mode, no cooldown");
+                    return;
+                }
+                p.damage(1000);
+                ctx.check(!p.isDead() && p.getLocation().distance(home) < 1, w + ": he returned");
+                ctx.check(!leek.aura(p) && leek.channelProgress(p.getUniqueId()) < 0 && leek.cooling(p), w + ": Leek Mode, no channel, the switch waits");
+                if (k != 1) ctx.check(pose.playing(p) == com.houseofel.weapons.engine.LeekClip.RETURN_39, w + ": the return's own clip plays");
+                if (k == 2) ctx.check(Math.abs(p.getHealth() - 18) < .01, w + ": 90% health (" + p.getHealth() + ")");
+                if (k == 1) ctx.check(java.util.Arrays.stream(inv.getContents()).filter(x -> items.read(x).isPresent()).count() == 3, w + ": all three leeks still there");
+            });
+            ctx.later(120, () -> {
+                if (k != 3) ctx.check(!leek.aura(p), w + ": still Leek Mode, nothing switched later");
+                inv.setContents(before);
+                back.setUsed(p, used);
+                p.setInvulnerable(true);
+                p.setHealth(20);
+                p.teleport(home);
+            });
+        }
+    }
+
+    /** The boom: only for a Chop held to the end, for everyone who sees it. 1 chops to the end, 2 lets go early, 3 stands at the edge, 4 just outside. */
+    static void chopBoom(NarashiTest.Ctx ctx, AllMightChop chop, WeaponRegistry weapons, WeaponItems items, double range) {
+        org.bukkit.entity.Player[] p = new org.bukkit.entity.Player[4];
+        org.bukkit.inventory.ItemStack[] held = new org.bukkit.inventory.ItemStack[4];
+        org.bukkit.Location[] home = new org.bukkit.Location[4];
+        var def = weapons.get(HELWeapons.DUCKY_LEEK).orElseThrow();
+        for (int i = 0; i < 4; i++) {
+            p[i] = org.bukkit.Bukkit.getPlayerExact("HelTest" + (i + 1));
+            if (p[i] == null) {
+                ctx.fail("needs the test players: /heltest spawn 4 (dev only)");
+                return;
+            }
+            held[i] = p[i].getInventory().getItemInMainHand().clone();
+            home[i] = p[i].getLocation();
+        }
+        org.bukkit.Location at = home[0].clone();
+        p[2].teleport(at.clone().add(range - 1, 0, 0));
+        p[3].teleport(at.clone().add(range + 1, 0, 0));
+        for (int i = 0; i < 2; i++) p[i].getInventory().setItemInMainHand(items.create(def, def.form(DuckyLeek.AURA).orElseThrow()));
+        int end = com.houseofel.weapons.engine.ChopSwing.IMPACT + 3, full = chop.settings().maxTicks();
+        ctx.later(5, () -> {
+            chop.heard = null;
+            ctx.check(chop.begin(p[1], full - 2), "let go a moment early");
+        });
+        ctx.later(5 + full + end, () -> {
+            ctx.check(chop.cooling(p[1]) && chop.heard == null, "it slams, without the boom");
+            ctx.check(chop.begin(p[0], 1000), "held to the end");
+        });
+        ctx.later(5 + 2L * (full + end), () -> {
+            var ears = chop.heard == null ? java.util.List.<org.bukkit.entity.Player>of() : chop.heard;
+            ctx.check(chop.cooling(p[0]) && ears.contains(p[0]), "it slams with the boom, he hears it himself");
+            ctx.check(ears.contains(p[2]) && !ears.contains(p[3]), "heard " + (range - 1) + " blocks away, not at " + (range + 1));
+            for (int i = 0; i < 4; i++) {
+                p[i].getInventory().setItemInMainHand(held[i]);
+                p[i].teleport(home[i]);
+            }
+        });
+    }
+
+    /** A leek from before 2027-01-01 gets its new words and nothing else. */
+    static void words(NarashiTest.Ctx ctx, WeaponRegistry weapons, WeaponItems items) {
+        var def = weapons.get(HELWeapons.DUCKY_LEEK).orElseThrow();
+        var fresh = items.create(def, def.form(DuckyLeek.AURA).orElseThrow());
+        ctx.check(fresh.lore().size() == 1 && net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(fresh.lore().get(0)).equals(def.tagline()),
+                "a new one says: " + def.tagline());
+        var gray = fresh.lore().get(0).style();
+        var mine = net.kyori.adventure.text.Component.text("ducky's own line");
+        var old = fresh.clone();
+        old.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.LOOTING, 2);
+        old.editMeta(m -> m.customName(net.kyori.adventure.text.Component.text("Leeky")));
+        var want = old.clone();
+        want.lore(java.util.List.of(mine, fresh.lore().get(0)));
+        old.lore(java.util.List.of(mine, net.kyori.adventure.text.Component.text(DuckyLeek.OLD_TAGLINE, gray)));
+        var inv = org.bukkit.Bukkit.createInventory(null, 9);
+        inv.setItem(4, old);
+        ctx.check(items.replaceTagline(inv, def.id(), DuckyLeek.OLD_TAGLINE) == 1 && want.equals(inv.getItem(4)), "the old one: new words; name, enchantment, mode and his own line stay");
+        ctx.check(items.replaceTagline(inv, def.id(), DuckyLeek.OLD_TAGLINE) == 0, "only once");
     }
 
     /** The looks of skills 6 and 7 on three test players: each begins, ends by itself or with whoever has it, and nothing stays. */

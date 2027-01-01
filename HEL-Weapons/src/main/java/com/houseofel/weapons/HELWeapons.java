@@ -152,7 +152,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         String d = "weapons." + DUCKY_LEEK + ".";
         weapons.register(new WeaponDefinition(DUCKY_LEEK, cfg.getString(d + "owner", "ducky"),
                 cfg.getString(d + "display-name", "Electric Angel's Blessing"),
-                cfg.getString(d + "tagline", "Mi-Ku: thirty-nine, always."),
+                cfg.getString(d + "tagline", "Leek-shaped. Brimming with turquoise-tinted energy."),
                 // not STICK (Kyle 2026-12-13): a stick is Litematica's tool item, its overlay took every click
                 cfg.getString(d + "base-item", "AMETHYST_SHARD"),
                 List.of(new WeaponForm(DuckyLeek.LEEK, "hel_weapons:ducky_leek_v2"), new WeaponForm(DuckyLeek.AURA, "hel_weapons:ducky_aura_v2")),
@@ -332,6 +332,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         allMightChop.camera = (p, third) -> channel.send(p, ClientChannel.cameraBytes(third));
         narashiTest.add("chop", ctx -> DuckyChecks.chop(ctx, allMightChop));
         narashiTest.addAlone("chop-return", ctx -> DuckyChecks.chopReturn(ctx, allMightChop, return39, weapons, items, chopLook));
+        narashiTest.addAlone("leek-return", ctx -> DuckyChecks.leekReturn(ctx, duckyLeek, return39, weapons, items, leekPose));
+        narashiTest.addAlone("chop-boom", ctx -> DuckyChecks.chopBoom(ctx, allMightChop, weapons, items, settings.viewRange));
+        narashiTest.add("leek-words", ctx -> DuckyChecks.words(ctx, weapons, items));
         pearlLook = new PearlLook(this, leekFx, leekPose);
         pm.registerEvents(pearlLook, this);
         LeekPearl leekPearl = new LeekPearl(LeekPearl.Settings.from(section(duc, "leek-pearl")), duckyLeek, pearlLook);

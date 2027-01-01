@@ -79,6 +79,15 @@ public final class ChopLook {
         return new Show(p, fixed);
     }
 
+    /** Close enough to see a Chop at {@code at}: the giant leek is shown to him, and he hears its boom. */
+    boolean sees(Player v, Location at) {
+        return v.getWorld() == at.getWorld() && v.getLocation().distanceSquared(at) <= viewRange * viewRange;
+    }
+
+    boolean bedrock(Player v) {
+        return fx.bedrock().test(v);
+    }
+
     private static ItemStack picture(String sheet, int n) {
         return ScytheDisplays.picture(new ItemStack(Material.PAPER), sheet, n);
     }
@@ -121,7 +130,7 @@ public final class ChopLook {
 
         void viewers(Location at) {
             for (Player v : at.getWorld().getPlayers()) {
-                if (fx.java().test(v) && v.getLocation().distanceSquared(at) <= viewRange * viewRange && shown.add(v.getUniqueId())) v.showEntity(plugin, d);
+                if (fx.java().test(v) && sees(v, at) && shown.add(v.getUniqueId())) v.showEntity(plugin, d);
             }
         }
     }

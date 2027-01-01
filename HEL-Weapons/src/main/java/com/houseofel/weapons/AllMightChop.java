@@ -40,13 +40,14 @@ public final class AllMightChop implements Listener {
             ROOT_JUMP = new NamespacedKey(WeaponItems.NAMESPACE, "chop_stance_jump");
 
     public record Settings(boolean enabled, int maxTicks, double cap, double radius, double reach, double knockback,
-                           long cooldownMs, double impactWidth, boolean fixed) {
+                           long cooldownMs, double impactWidth, boolean fixed, boolean boom, float boomVolume) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getBoolean("enabled", true), (int) Math.round(c.getDouble("max-stance-seconds", 3.9) * 20),
                     c.getDouble("damage-cap", 39), c.getDouble("radius", 6), c.getDouble("slam-distance", 3),
                     c.getDouble("knockback", 0.9), c.getLong("cooldown-ms", 9000),
-                    c.getDouble("impact-width", 9), "fixed".equalsIgnoreCase(c.getString("leek", "hands")));
+                    c.getDouble("impact-width", 9), "fixed".equalsIgnoreCase(c.getString("leek", "hands")),
+                    c.getBoolean("boom.enabled", true), (float) Math.max(0, Math.min(1, c.getDouble("boom.volume", 1.0))));
         }
     }
 
@@ -57,11 +58,16 @@ public final class AllMightChop implements Listener {
         World world;
         // the swing (Kyle 2026-12-14: vertical, pulled back first, with weight): engine/ChopSwing
         boolean swinging;
+        /** Held for as long as it goes: this one booms. */
+        boolean full;
         int t;
         /** He cannot let go before this tick of the stance. */
         int hold = 4;
         float yaw;
     }
+
+    /** Geyser passes a name it does not know on as it is, but Bedrock's own names have no ":". */
+    static final String BOOM = "hel_weapons:chop_boom", BOOM_BEDROCK = "hel_weapons.chop_boom";
 
     /** Quaver is on his head and the slam's last pieces have begun: nothing is left to steer. */
     private static final int OVER = ChopSwing.IMPACT + 23;
@@ -137,6 +143,7 @@ public final class AllMightChop implements Listener {
             boolean released = !p.isHandRaised() && st.ticks > st.hold;
             if (released || st.ticks >= s.maxTicks()) {
                 st.swinging = true;
+                st.full = st.ticks >= s.maxTicks();
                 st.yaw = p.getLocation().getYaw();
                 st.look.swing(st.yaw);
                 p.getWorld().playSound(p.getLocation(), "entity.iron_golem.attack", 1f, 0.5f);   // the heave back
@@ -163,6 +170,7 @@ public final class AllMightChop implements Listener {
             plugin.getLogger().info("[chop] " + p.getName() + " slams: took " + Math.round(st.taken) + " in the stance, hit " + n);
             w.playSound(impact, "block.heavy_core.fall", 1.6f, 0.5f);
             w.playSound(impact, "entity.warden.attack_impact", 1.2f, 0.6f);
+            if (st.full && s.boom()) boom(p);
             thump.accept(impact, 1.0);
             landed.accept(p, impact);
         }
@@ -170,6 +178,24 @@ public final class AllMightChop implements Listener {
         if (t == ChopSwing.END + 1) camera.accept(p, false);      // he watched it land, and the giant leek is gone again
         return t >= OVER;
     }
+
+    /**
+     * A Chop held to the end lands with a deep boom on top of the crash (ducky 2027-01-01), as loud for everyone who sees the Chop
+     * as for himself. So each hears it at his own ear, not at the impact; and because Java's ear is the camera, which our mod
+     * pulls up to 14 blocks back here, the sound itself knows no distance: stereo on Java (the game only fades mono), "is3D"
+     * off on Bedrock (tools/weapons/port_spike_packs.py, chop_boom). @return who heard it.
+     */
+    java.util.List<Player> boom(Player p) {
+        Location at = p.getLocation();
+        java.util.List<Player> ears = at.getWorld().getPlayers().stream().filter(v -> v == p || look.sees(v, at)).toList();
+        for (Player v : ears) v.playSound(v.getEyeLocation(), look.bedrock(v) ? BOOM_BEDROCK : BOOM, s.boomVolume(), 1f);
+        heard = ears;
+        plugin.getLogger().info("[chop] " + p.getName() + "'s full Chop booms, heard by " + ears.size());
+        return ears;
+    }
+
+    /** For the checks: who heard the last boom; null = none yet. */
+    java.util.List<Player> heard;
 
     /** Three Nines: damage he takes in the stance, BEFORE anyone's protection (LOWEST runs first). It still hurts. */
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)

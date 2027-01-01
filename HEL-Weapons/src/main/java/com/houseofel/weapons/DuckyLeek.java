@@ -1,11 +1,13 @@
 package com.houseofel.weapons;
 
+import com.houseofel.weapons.engine.Grip;
 import com.houseofel.weapons.engine.LeekClip;
 import com.houseofel.weapons.engine.SkillDefinition;
 import com.houseofel.weapons.engine.SkillTag;
 import com.houseofel.weapons.fx.LeekFx;
 import com.houseofel.weapons.fx.ScytheFx;
 import org.bukkit.Bukkit;
+import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.entity.Player;
@@ -34,6 +36,8 @@ import java.util.function.BiConsumer;
 public final class DuckyLeek implements Listener {
     public static final SkillDefinition DEFINITION = new SkillDefinition("leek_modes", "Leek / Aura Mode", java.util.Set.of(SkillTag.UTILITY));
     public static final String LEEK = "leek", AURA = "aura";
+    /** What a leek made before 2027-01-01 still says; that line becomes today's. */
+    static final String OLD_TAGLINE = "Mi-Ku: thirty-nine, always.";
 
     public record Settings(int channelTicks, long cooldownMs) {
         static Settings from(ConfigurationSection c) {
@@ -56,6 +60,10 @@ public final class DuckyLeek implements Listener {
     private final Map<UUID, Integer> channel = new HashMap<>();
     /** What the running channel has drawn, in case it is broken off. */
     private final Map<UUID, java.util.List<ScytheFx.Drawn>> drawn = new HashMap<>();
+    /** What the last switch is still drawing: the flash, the wings. */
+    private final Map<UUID, java.util.List<ScytheFx.Drawn>> flash = new HashMap<>();
+    /** Came back from Return to 39 s Ago with the right button down: it does nothing until he lets go. */
+    private final Map<UUID, Grip> grips = new HashMap<>();
     /** mode + input ("leek:swing", "leek:use", "aura:use", ...) -> handler. */
     private final Map<String, java.util.List<Handler>> handlers = new HashMap<>();
     private final java.util.List<BiConsumer<Player, String>> modeListeners = new java.util.ArrayList<>();
@@ -98,7 +106,19 @@ public final class DuckyLeek implements Listener {
         return false;
     }
 
+    /** His right button is still the one he held when he was put back: nothing in Leek Mode may take it for a shot. */
+    public boolean gripped(Player p) {
+        return grips.containsKey(p.getUniqueId());
+    }
+
+    @EventHandler
+    public void onLetGo(PlayerStopUsingItemEvent event) {
+        Grip g = grips.get(event.getPlayer().getUniqueId());
+        if (g != null) g.released();
+    }
+
     private void input(Player p, String kind) {
+        if (kind.equals("use") && gripped(p)) return;
         leek(p).ifPresent(h -> {
             for (Handler handler : handlers.getOrDefault(h.form().id() + ":" + kind, java.util.List.of())) {
                 handler.accept(p, p.isSneaking());
@@ -130,8 +150,15 @@ public final class DuckyLeek implements Listener {
     }
 
     private void tick() {
-        // a leek out of a chest may still have the look it had before V2
-        if (Bukkit.getCurrentTick() % 20 == 0) for (Player p : Bukkit.getOnlinePlayers()) if (leek(p).isPresent()) items.refreshLooks(p.getInventory());
+        // a leek out of a chest may still have the look it had before V2, or its old words
+        if (Bukkit.getCurrentTick() % 20 == 0) for (Player p : Bukkit.getOnlinePlayers()) {
+            if (leek(p).isPresent()) items.refreshLooks(p.getInventory());
+            if (!p.isHandRaised() && !channel.containsKey(p.getUniqueId())) items.replaceTagline(p.getInventory(), weaponId, OLD_TAGLINE);
+        }
+        grips.entrySet().removeIf(e -> {
+            Player p = Bukkit.getPlayer(e.getKey());
+            return p == null || e.getValue().tick(p.isHandRaised());
+        });
         if (channel.isEmpty()) return;
         for (var it = channel.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
@@ -166,8 +193,9 @@ public final class DuckyLeek implements Listener {
         java.util.List<ScytheFx.Drawn> d = drawn.remove(p.getUniqueId());
         if (d != null) d.forEach(ScytheFx.Drawn::end);
         pose.itemChanged(p);
-        fx.on(p, toAura ? "leek_up2" : "leek_down2", false);
-        if (toAura) fx.on(p, "leek_wings", true);
+        java.util.List<ScytheFx.Drawn> now = new java.util.ArrayList<>(fx.on(p, toAura ? "leek_up2" : "leek_down2", false));
+        if (toAura) now.addAll(fx.on(p, "leek_wings", true));
+        flash.put(p.getUniqueId(), now);
     }
 
     private void breakOff(UUID id, Player p) {
@@ -192,6 +220,59 @@ public final class DuckyLeek implements Listener {
         modeListeners.forEach(l -> l.accept(p, next));
     }
 
+    /**
+     * Return to 39 s Ago has caught him (ducky 2027-01-01: "I want to be able to fly away ... the instant I get revived"): every
+     * Aura leek he carries is a Leek again, at once. No channel, flash, sound or words of its own: those are the return's. A
+     * switch he was channelling is off, what the last one still draws is gone, the next one waits its normal cooldown.
+     */
+    void backInLeek(Player p) {
+        UUID id = p.getUniqueId();
+        if (channel.remove(id) != null) breakOff(id, p);
+        java.util.List<ScytheFx.Drawn> d = flash.remove(id);
+        if (d != null) d.forEach(ScytheFx.Drawn::end);
+        int n = toLeek(p.getInventory());
+        ItemStack cursor = p.getItemOnCursor();
+        if (toLeek(cursor)) {                                 // he was just moving it about
+            p.setItemOnCursor(cursor);
+            n++;
+        }
+        var open = p.getOpenInventory().getTopInventory();
+        if (open.getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) n += toLeek(open);   // his own 2 x 2 squares
+        cooldown.put(id, System.currentTimeMillis() + s.cooldownMs());
+        if (p.isHandRaised()) grips.put(id, new Grip(fx.bedrock().test(p)));
+        plugin.getLogger().info("[ducky] " + p.getName() + " -> leek mode (returned, " + n + " leek" + (n == 1 ? "" : "s") + ")");
+        modeListeners.forEach(l -> l.accept(p, LEEK));
+    }
+
+    private int toLeek(org.bukkit.inventory.Inventory inv) {
+        int n = 0;
+        ItemStack[] all = inv.getContents();
+        for (int i = 0; i < all.length; i++) {
+            if (!toLeek(all[i])) continue;
+            inv.setItem(i, all[i]);
+            n++;
+        }
+        return n;
+    }
+
+    /** @return whether it was an Aura leek. */
+    private boolean toLeek(ItemStack stack) {
+        var h = items.read(stack).filter(x -> x.weapon().id().equals(weaponId) && x.isForm(AURA));
+        h.flatMap(x -> x.weapon().form(LEEK)).ifPresent(f -> items.setForm(stack, f));
+        return h.isPresent();
+    }
+
+    /** For the checks: the switch key, and whether it has to wait. */
+    boolean beginSwitch(Player p) {
+        cooldown.remove(p.getUniqueId());
+        onSwap(new PlayerSwapHandItemsEvent(p, p.getInventory().getItemInMainHand(), p.getInventory().getItemInOffHand()));
+        return channel.containsKey(p.getUniqueId());
+    }
+
+    boolean cooling(Player p) {
+        return cooldown.getOrDefault(p.getUniqueId(), 0L) > System.currentTimeMillis();
+    }
+
     /** How far his mode-switch channel is (0..1), or -1 when he isn't channelling (the aura draws the channel). */
     public double channelProgress(UUID id) {
         Integer t = channel.get(id);
@@ -199,6 +280,8 @@ public final class DuckyLeek implements Listener {
     }
 
     public void forget(UUID id) {
+        flash.remove(id);
+        grips.remove(id);
         if (channel.remove(id) != null) breakOff(id, Bukkit.getPlayer(id));
     }
 }
