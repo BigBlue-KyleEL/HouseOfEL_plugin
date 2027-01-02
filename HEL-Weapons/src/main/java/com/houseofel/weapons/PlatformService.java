@@ -20,6 +20,18 @@ public final class PlatformService {
         return isBedrock(p.getUniqueId());
     }
 
+    /** A Bedrock player's own ping, 0 if Geyser does not know (Paper only sees the way to Geyser). */
+    public int ping(Player p) {
+        if (!isBedrock(p)) return 0;
+        try {
+            Object api = Class.forName("org.geysermc.geyser.api.GeyserApi").getMethod("api").invoke(null);
+            Object c = Class.forName("org.geysermc.geyser.api.GeyserApi").getMethod("connectionByUuid", UUID.class).invoke(api, p.getUniqueId());
+            return c == null ? 0 : (int) Class.forName("org.geysermc.geyser.api.connection.GeyserConnection").getMethod("ping").invoke(c);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError x) {
+            return 0;
+        }
+    }
+
     public boolean isBedrock(UUID id) {
         if (!PRETEND.isEmpty() && PRETEND.contains(id)) return true;
         if (floodgate) {

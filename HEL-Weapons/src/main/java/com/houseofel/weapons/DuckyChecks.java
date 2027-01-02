@@ -22,6 +22,101 @@ final class DuckyChecks {
                 && String.valueOf(stack.getItemMeta().getItemModel()).equals("hel_weapons:ducky_aura_v2"), "Aura form + its model");
     }
 
+    /** Rocket flight (Kyle 2027-01-02): what a shot does on the ground, at a wall, in the air, sitting, and what ends it. */
+    static void flight(NarashiTest.Ctx ctx, LeekFlight flight, WeaponRegistry weapons, WeaponItems items) {
+        org.bukkit.entity.Player p = org.bukkit.Bukkit.getPlayerExact("HelTest1");
+        if (p == null) {
+            ctx.fail("needs the test players: /heltest spawn 3 (dev only)");
+            return;
+        }
+        org.bukkit.inventory.ItemStack held = p.getInventory().getItemInMainHand().clone();
+        org.bukkit.Location home = p.getLocation(), high = home.clone().add(0, 30, 0);
+        var def = weapons.get(HELWeapons.DUCKY_LEEK).orElseThrow();
+        p.getInventory().setItemInMainHand(items.create(def, def.defaultForm()));
+        org.bukkit.util.Vector down = new org.bukkit.util.Vector(0, -1, 0), ahead = new org.bukkit.util.Vector(0, 0, 1), up = new org.bukkit.util.Vector(0, 1, 0);
+        boolean flew = p.getAllowFlight();
+        ctx.later(2, () -> {
+            if (p.isOnGround()) {
+                flight.stepped(p, new org.bukkit.util.Vector(0, 0, .28));
+                ctx.check(flight.shot(p, ahead) == LeekFlight.NONE && flight.idle(p), "on the ground, nothing close: no push");
+                ctx.check(flight.shot(p, down) == LeekFlight.LIFTED && Math.abs(flight.given.getY() - .47) < .02 && flight.given.getZ() > .1,
+                        "on the ground, firing down: lifted, and his running speed goes along (" + flight.given + ")");
+            } else ctx.fail("HelTest1 does not stand on the ground");
+            p.teleport(high);
+        });
+        ctx.later(4, () -> {
+            p.setFallDistance(20);
+            ctx.check(!p.isOnGround(), "in the air");
+            flight.given = new org.bukkit.util.Vector();
+            ctx.check(flight.shot(p, ahead) == LeekFlight.NONE && flight.given.lengthSquared() == 0 && flight.idle(p), "not a step from his game in the air: it hangs, no push");
+            flight.stepped(p, new org.bukkit.util.Vector());
+            ctx.check(flight.shot(p, ahead) == LeekFlight.NONE && flight.given.getZ() < -.1 && !flight.idle(p), "a level shot pushes him backwards (" + flight.given + ")");
+            ctx.check(p.getFallDistance() < 1, "what is left of his fall is counted (" + p.getFallDistance() + ")");
+            p.setFallDistance(20);
+            flight.stepped(p, new org.bukkit.util.Vector(0, -2, 0));
+            ctx.check(flight.shot(p, up) == LeekFlight.NONE && flight.given.getY() < 0 && p.getFallDistance() > 10, "firing up pushes him down and protects from nothing");
+            flight.stepped(p, new org.bukkit.util.Vector(0, -2, 0));
+            ctx.check(flight.shot(p, down) == LeekFlight.LIFTED && flight.given.getY() > 2 && p.getFallDistance() == 0, "firing down catches his fall at once (" + flight.given + ")");
+            double cap = flight.settings().cap();
+            flight.stepped(p, new org.bukkit.util.Vector(0, 0, -cap));
+            for (int i = 0; i < 6; i++) flight.shot(p, ahead);
+            ctx.check(flight.given.length() < cap, "the cap is " + Math.round(cap * 200) / 10.0 + " blocks a second");
+        });
+        ctx.later(5, () -> {
+            p.getInventory().setItemInMainHand(null);
+            flight.shot(p, ahead);
+        });
+        ctx.later(7, () -> {
+            ctx.check(flight.idle(p), "leek put away: the push is over");
+            flight.shot(p, ahead);
+            p.teleport(home);
+            ctx.check(flight.idle(p), "teleported: the push is over");
+            org.bukkit.entity.Entity cart = p.getWorld().spawn(home, org.bukkit.entity.Minecart.class);
+            cart.addPassenger(p);
+            ctx.check(flight.shot(p, down) == LeekFlight.NONE && flight.idle(p), "sitting in something: no push");
+            cart.eject();
+            cart.remove();
+            p.getInventory().setItemInMainHand(held);
+            p.setAllowFlight(flew);
+            p.setFallDistance(0);
+            p.teleport(home);
+        });
+    }
+
+    /** He switches to Aura Mode and is killed in the same moment: Return to 39 s Ago has a place for him. */
+    static void auraSpot(NarashiTest.Ctx ctx, DuckyLeek leek, ReturnTo39 back, WeaponRegistry weapons, WeaponItems items) {
+        org.bukkit.entity.Player p = org.bukkit.Bukkit.getPlayerExact("HelTest1");
+        if (p == null) {
+            ctx.fail("needs the test players: /heltest spawn 3 (dev only)");
+            return;
+        }
+        org.bukkit.inventory.ItemStack held = p.getInventory().getItemInMainHand().clone();
+        org.bukkit.Location home = p.getLocation();
+        org.bukkit.GameMode mode = p.getGameMode();
+        int used = back.usedToday(p);
+        var def = weapons.get(HELWeapons.DUCKY_LEEK).orElseThrow();
+        p.setGameMode(org.bukkit.GameMode.SURVIVAL);
+        boolean safe = p.isInvulnerable();
+        p.setInvulnerable(false);                             // test players are
+        back.setUsed(p, 0);
+        p.getInventory().setItemInMainHand(items.create(def, def.defaultForm()));
+        ctx.later(25, () -> {                                 // Leek Mode for over a second: nothing is saved from before
+            p.setHealth(15);
+            p.setNoDamageTicks(0);
+            leek.switchMode(p, leek.leek(p).orElseThrow());
+            p.damage(1000);
+            ctx.check(!p.isDead() && back.usedToday(p) == 1, "killed in the tick of the switch: he returns");
+            ctx.check(!p.isDead() && p.getHealth() == 15 && leek.leek(p).map(h -> h.isForm(DuckyLeek.LEEK)).orElse(false), "with the health he had, in Leek Mode");
+        });
+        ctx.later(40, () -> {
+            back.setUsed(p, used);
+            p.getInventory().setItemInMainHand(held);
+            p.setGameMode(mode);
+            p.setInvulnerable(safe);
+            p.teleport(home);
+        });
+    }
+
     /** Notes x Big Bubble: a note segment reaching a Big Bubble feeds it (counted as notes). */
     static void noteFeed(NarashiTest.Ctx ctx, BigBubble big, BubbleFeeding feeding) {
         org.bukkit.util.Vector c = ctx.at.toVector().add(new org.bukkit.util.Vector(0, 2, 0));

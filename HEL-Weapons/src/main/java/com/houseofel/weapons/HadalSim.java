@@ -160,6 +160,46 @@ final class HadalSim {
         });
     }
 
+    /** 2027-01-02: ducky crouches by the chain in the air and fires: he stays on it; lets go of Shift: his shots push him again. */
+    static void chainFlight(NarashiTest.Ctx ctx, HadalKnell hadal, HadalTeam team, LeekFlight flight, WeaponItems items, com.houseofel.weapons.engine.WeaponDefinition leek) {
+        Player d = org.bukkit.Bukkit.getPlayerExact("HelTest1");
+        if (d == null) {
+            ctx.fail("needs the test players: /heltest spawn 3 (dev only)");
+            return;
+        }
+        Location home = d.getLocation();
+        var held = d.getInventory().getItemInMainHand().clone();
+        Vector ahead = new Vector(0, 0, 1);
+        play(ctx, hadal, 80, s -> {
+            s.wall();
+            s.launch(1.3, 0.5);
+            d.getInventory().setItemInMainHand(items.create(leek, leek.defaultForm()));
+            Location by = ctx.at.clone().add(4, 0.3, 0);
+            ctx.later(8, () -> d.teleport(by.clone().add(0, 6, 0)));             // really falling: else he still counts as standing
+            for (int t = 18; t < 40; t += 2) ctx.later(t, () -> d.teleport(by));
+            ctx.later(16, () -> d.setSneaking(true));
+            ctx.later(22, () -> {
+                ctx.check(s.a.state == HadalKnell.State.STUCK && !d.isOnGround() && team.holdsOn(d), "he hangs on the chain in the air (" + s.a.state
+                        + (d.isOnGround() ? ", but stands" : "") + (team.holdsOn(d) ? "" : ", but does not hold on") + ")");
+                flight.stepped(d, new Vector());
+                flight.given = new Vector();
+                ctx.check(flight.shot(d, ahead) == LeekFlight.NONE && flight.given.lengthSquared() == 0 && flight.idle(d), "fires while he hangs on it: not torn off");
+                d.setSneaking(false);
+            });
+            ctx.later(26, () -> {
+                ctx.check(!team.holdsOn(d), "lets go of Shift: off the chain");
+                flight.stepped(d, new Vector());
+                flight.shot(d, ahead);
+                ctx.check(flight.given.getZ() < -.1, "and his shots push him again (" + flight.given + ")");
+            });
+            ctx.later(42, () -> {
+                d.getInventory().setItemInMainHand(held);
+                d.setFallDistance(0);
+                d.teleport(home);
+            });
+        });
+    }
+
     /** 2026-12-17: spinning beside a "mountain" (a wall 3 blocks to his side): never inside it, and let go clear of it. */
     static void mountain(NarashiTest.Ctx ctx, HadalKnell hadal, HadalMelee melee) {
         play(ctx, hadal, 200, s -> {
@@ -409,7 +449,8 @@ final class HadalSim {
                 s.a.pos = ctx.at.toVector().add(new Vector(4, 0.3, 0));
                 s.a.state = HadalKnell.State.LYING;
                 int n = shield.ring(s.p, s.a.pos.toLocation(s.a.world), System.currentTimeMillis());
-                ctx.check(n == 5 && !creeper.isIgnited(), "called " + n + " of 5; the creeper that was already swelling stopped");
+                long own = mobs.stream().filter(m -> shield.taunt.called(m.getUniqueId())).count();      // a stray one from another part is called, too
+                ctx.check(own == 5 && !creeper.isIgnited(), "called " + own + " of 5 (" + n + " in all); the creeper that was already swelling stopped");
             });
             ctx.later(50, () -> {                                               // picked up after it rang
                 ctx.check(shield.brawl(kyle)[0] == 0, "nobody carries it: no hits");
@@ -528,7 +569,12 @@ final class HadalSim {
                 hits[0] = shield.brawl(kyle)[0];
                 ctx.check(hits[0] >= 2, "before the wind they hit the friend (" + (int) hits[0] + ")");
                 most_[0] = whirl.whirlAt(null, f.getLocation());
-                ctx.check(most_[0] == 5 && mobs.stream().allMatch(wind::carries), "the Whirl has all five (" + most_[0] + ")");
+                StringBuilder out = new StringBuilder();
+                for (var m : mobs) {
+                    Vector d = m.getLocation().toVector().subtract(f.getLocation().toVector());
+                    if (!wind.carries(m)) out.append(String.format(" %s %.1f %.1f %.1f%s", m.getType(), d.getX(), d.getY(), d.getZ(), m.isValid() ? "" : " gone"));
+                }
+                ctx.check(out.isEmpty(), "the Whirl has all five (" + most_[0] + " in all)" + out);   // now and then something else wanders in
             });
             for (int t = 92; t < 148; t++) ctx.later(t, () -> carried[0] = Math.max(carried[0], (int) mobs.stream().filter(wind::carries).count()));
             ctx.later(148, () -> ctx.check(shield.brawl(kyle)[0] == hits[0], "not one hit on the friend while the wind has them ("
@@ -565,16 +611,27 @@ final class HadalSim {
             Location[] at = new Location[2];
             double[] hp = new double[1], off = {0};
             next.later(20, () -> {
-                next.check(hadal.lockAll(s.a, System.currentTimeMillis(), 5000) == 2, "two husks locked on the chain");
+                int locked = hadal.lockAll(s.a, System.currentTimeMillis(), 5000);
+                StringBuilder who = new StringBuilder();
+                for (LivingEntity m : List.of(a, b)) {
+                    Vector d = m.getLocation().subtract(next.at).toVector();
+                    if (!hadal.pinned((org.bukkit.entity.Mob) m)) who.append(String.format(" not: %.1f %.1f %.1f%s", d.getX(), d.getY(), d.getZ(), m.isValid() ? "" : " gone"));
+                }
+                if (locked != 2) for (var e : next.at.getNearbyEntities(12, 6, 12)) if (e instanceof LivingEntity && e != a && e != b) {
+                    Vector d = e.getLocation().subtract(next.at).toVector();
+                    who.append(String.format(" also here: %s %.1f %.1f %.1f, %d ticks old", e.getType(), d.getX(), d.getY(), d.getZ(), e.getTicksLived()));
+                }
+                next.check(hadal.pinned((org.bukkit.entity.Mob) a) && hadal.pinned((org.bukkit.entity.Mob) b), "both husks locked on the chain (" + locked + " in all, anchor " + s.a.state + ")" + who);
                 at[0] = a.getLocation();
                 at[1] = b.getLocation();
                 hp[0] = a.getHealth();
-                next.check(whirl.whirlAt(null, next.at.clone().add(6, 0, 1)) == 2, "the Whirl reaches both");
+                int reached = whirl.whirlAt(null, next.at.clone().add(6, 0, 1));
+                next.check(reached >= 2, "the Whirl reaches both (" + reached + " in all)");
             });
             for (int t = 21; t < 80; t++) next.later(t, () -> off[0] = Math.max(off[0], Math.max(a.getLocation().distance(at[0]), b.getLocation().distance(at[1]))));
             next.later(80, () -> {
                 next.check(off[0] < 0.35 && !wind.carries(a), "the chain is stronger: they stay (" + BigBubble.round(off[0]) + " blocks off at most)");
-                next.check(hp[0] - a.getHealth() > 2, "but the wind hurts them (" + BigBubble.round(hp[0] - a.getHealth()) + ")");
+                next.check(hp[0] - a.getHealth() > 2 && hp[0] - b.getHealth() > 2, "but the wind hurts them (" + BigBubble.round(hp[0] - a.getHealth()) + ", " + BigBubble.round(hp[0] - b.getHealth()) + ")");
                 LivingEntity free = next.mobAi(EntityType.HUSK, 3, 0, 2.5);
                 UUID her = UUID.randomUUID();
                 eye.start(her, next.at.clone().add(6, 0, 3));

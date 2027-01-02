@@ -64,20 +64,32 @@ public final class ReturnTo39 implements Listener {
         this.leek = leek;
         this.look = look;
         Bukkit.getScheduler().runTaskTimer(plugin, this::record, 20L, 20L);
+        leek.onModeChange((p, mode) -> {                      // not only with the next full second: until then a killing hit really killed him
+            if (mode.equals(DuckyLeek.AURA) && s.enabled()) save(p);
+        });
     }
 
     /** Once a second: where he is and his health (Aura Mode only; leaving it clears the history). */
     private void record() {
-        long now = System.currentTimeMillis();
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!s.enabled() || !leek.aura(p)) {
                 history.remove(p.getUniqueId());
                 continue;
             }
-            Deque<Snap> h = history.computeIfAbsent(p.getUniqueId(), k -> new ArrayDeque<>());
-            h.addLast(new Snap(p.getLocation(), p.getHealth(), now));
-            while (h.size() > s.seconds() + 1) h.removeFirst();
+            save(p);
         }
+    }
+
+    private void save(Player p) {
+        Deque<Snap> h = history.computeIfAbsent(p.getUniqueId(), k -> new ArrayDeque<>());
+        h.addLast(new Snap(p.getLocation(), p.getHealth(), System.currentTimeMillis()));
+        while (h.size() > s.seconds() + 1) h.removeFirst();
+    }
+
+    /** He logs in with an Aura leek. */
+    @EventHandler
+    public void onJoin(org.bukkit.event.player.PlayerJoinEvent event) {
+        if (s.enabled() && leek.aura(event.getPlayer())) save(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

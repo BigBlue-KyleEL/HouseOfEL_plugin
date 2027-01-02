@@ -170,8 +170,8 @@ public final class AllMightChop implements Listener {
             cooldown.put(p.getUniqueId(), System.currentTimeMillis() + s.cooldownMs());
             int n = slamAt(impact, p, st.taken);
             plugin.getLogger().info("[chop] " + p.getName() + " slams: took " + Math.round(st.taken) + " in the stance, hit " + n);
-            w.playSound(impact, "block.heavy_core.fall", 1.6f, 0.5f);
-            w.playSound(impact, "entity.warden.attack_impact", 1.2f, 0.6f);
+            crash(impact, p, "block.heavy_core.fall", 1.6f, 0.5f, AFAR);
+            crash(impact, p, "entity.warden.attack_impact", 1.2f, 0.6f, AFAR);
             if (st.full && s.boom()) boom(p);
             thump.accept(impact, 1.0);
             landed.accept(p, impact);
@@ -195,6 +195,29 @@ public final class AllMightChop implements Listener {
         plugin.getLogger().info("[chop] " + p.getName() + "'s full Chop booms, heard by " + ears.size());
         return ears;
     }
+
+    /** As loud for him, his camera 17 blocks from the impact, as for someone who stands beside it. */
+    private static final float AFAR = 4.4f;
+
+    /**
+     * One of the slam's crash sounds. They fade out 16 blocks away, and our mod has his camera (Java's ear) about 17 from the
+     * impact: he heard none of them in the open (Kyle 2027-01-02). So his own copy carries further; everyone else's is as it was.
+     */
+    private void crash(Location at, Player owner, String sound, float volume, float pitch, float his) {
+        World w = at.getWorld();
+        if (owner == null || owner.getWorld() != w || !outside.test(owner)) {
+            w.playSound(at, sound, volume, pitch);
+            return;
+        }
+        double reach = 16 * Math.max(1, volume);
+        for (Player v : w.getPlayers()) {
+            if (v != owner && v.getLocation().distanceSquared(at) < reach * reach) v.playSound(at, sound, volume, pitch);
+        }
+        owner.playSound(at, sound, his, pitch);
+    }
+
+    /** His game moves the camera out for the Chop (our mod); set by HELWeapons. */
+    java.util.function.Predicate<Player> outside = p -> false;
 
     /** For the checks: who heard the last boom; null = none yet. */
     java.util.List<Player> heard;
@@ -269,8 +292,8 @@ public final class AllMightChop implements Listener {
             n++;
         }
         chops++;
-        impact.getWorld().playSound(impact, "block.anvil.land", 1f, 0.6f);
-        impact.getWorld().playSound(impact, "entity.generic.explode", 0.7f, 1.3f);
+        crash(impact, owner, "block.anvil.land", 1f, 0.6f, AFAR);
+        crash(impact, owner, "entity.generic.explode", 0.7f, 1.3f, AFAR / 2);
         return n;
     }
 

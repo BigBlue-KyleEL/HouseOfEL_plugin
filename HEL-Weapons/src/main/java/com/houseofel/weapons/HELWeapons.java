@@ -304,7 +304,10 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         WeaponCommand.leekShow = new LeekShow(this, items, duckyLeek);
         pm.registerEvents(duckyLeek, this);
         narashiTest.add("ducky-item", ctx -> DuckyChecks.item(ctx, weapons, items));
-        noteBullets = new NoteBullets(this, NoteBullets.Settings.from(section(duc, "note-bullets")), sweep, noteLook = new NoteLook(this, leekFx, leekPose), duckyLeek,
+        LeekFlight leekFlight = new LeekFlight(this, LeekFlight.Settings.from(section(duc, "note-bullets")), platforms::isBedrock, p -> Boolean.FALSE.equals(leekForm.apply(p)));
+        pm.registerEvents(leekFlight, this);
+        LeekFlight.PING = platforms::ping;
+        noteBullets = new NoteBullets(this, NoteBullets.Settings.from(section(duc, "note-bullets")), sweep, noteLook = new NoteLook(this, leekFx, leekPose), duckyLeek, leekFlight,
                 () -> bubbleFeeding);
         narashiTest.add("note-bullets", ctx -> DuckyChecks.noteFeed(ctx, bigBubble, bubbleFeeding));
         WeaponCommand.leekShow.notes(noteBullets);
@@ -329,11 +332,14 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         }, this);
         WeaponCommand.leekShow.chop(chopLook, allMightChop.settings().fixed());
         allMightChop.thump = this::thump;
+        allMightChop.outside = ClientChannel::hasMod;
         allMightChop.camera = (p, third) -> channel.send(p, ClientChannel.cameraBytes(third));
         narashiTest.add("chop", ctx -> DuckyChecks.chop(ctx, allMightChop));
         narashiTest.addAlone("chop-return", ctx -> DuckyChecks.chopReturn(ctx, allMightChop, return39, weapons, items, chopLook));
         narashiTest.addAlone("leek-return", ctx -> DuckyChecks.leekReturn(ctx, duckyLeek, return39, weapons, items, leekPose));
         narashiTest.addAlone("chop-boom", ctx -> DuckyChecks.chopBoom(ctx, allMightChop, weapons, items, settings.viewRange));
+        narashiTest.addAlone("leek-flight", ctx -> DuckyChecks.flight(ctx, leekFlight, weapons, items));
+        narashiTest.addAlone("aura-spot", ctx -> DuckyChecks.auraSpot(ctx, duckyLeek, return39, weapons, items));
         narashiTest.add("leek-words", ctx -> DuckyChecks.words(ctx, weapons, items));
         pearlLook = new PearlLook(this, leekFx, leekPose);
         pm.registerEvents(pearlLook, this);
@@ -359,6 +365,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         narashiTest.add("hadal-heavy", ctx -> HadalChecks.heavy(ctx, items, weapons.get(HADAL_KNELL).orElseThrow()));
         HadalTeam hadalTeam = new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal);
         pm.registerEvents(hadalTeam, this);
+        leekFlight.holdsOn = hadalTeam::holdsOn;
         // Bell Brawl (Kyle 2026-12-24): ducky's Chop with Kyle's anchor in his arms
         hadalTeam.tolls = kyle -> hadalShield != null && hadalShield.tolls(kyle);
         hadalTeam.auraLeek = p -> Boolean.TRUE.equals(leekForm.apply(p));
@@ -399,6 +406,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
                 settings.viewRange);
         pm.registerEvents(hadalShield, this);
         narashiTest.add("hadal-shield", ctx -> HadalChecks.shield(ctx));
+        narashiTest.addAlone("leek-chain", ctx -> HadalSim.chainFlight(ctx, hadal, hadalTeam, leekFlight, items, weapons.get(DUCKY_LEEK).orElseThrow()));
         narashiTest.addAlone("hadal-brawl", ctx -> HadalSim.brawl(ctx, hadal, hadalShield, hadalTeam, allMightChop, items, weapons.get(DUCKY_LEEK).orElseThrow()));
         narashiTest.addAlone("hadal-bell", ctx -> HadalSim.bell(ctx, hadal, hadalShield));
         krakensMaw = new KrakensMaw(this, KrakensMaw.Settings.from(section(had, "krakens-maw")), hadal, hadalShield, sweep,

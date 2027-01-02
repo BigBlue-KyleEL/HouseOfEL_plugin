@@ -96,3 +96,34 @@ Mod: `LeekV2` (state, clips, hologram strength), `LeekArt`, `LeekDraw`. Build al
   `block.sweet_berry_bush.break` 0.6 / 0.6, on every Chop; the cloth stays. Recorded with a wall behind him: louder than the golem was, still well under the come-down and the slam.
 - Checks: unit tests, `leek-return`, `chop-boom`, `leek-words`, `chop-return`; hidden real Java client with its sound recorded: the boom is equally loud
   (0.98 to 1.01) in the open, with the back to a wall and from a friend 47 blocks away. **Not proven on any Bedrock client**, nobody has heard it in game.
+
+# ducky's feedback, round 2, part A: rocket flight (2027-01-02, branch `ducky-feedback-2` from b7eff07, packs 1.0.73 and client mod 0.5.8 unchanged)
+- **Why firing down stopped him:** `getVelocity` on a player is only what knockback left over, never what he walks; `setVelocity` then replaces what he has.
+  Measured: sprint 0.28 blocks a tick -> 0.05. Now 0.25 to 0.31 (ping 0 to 200 ms, Java and Bedrock).
+- **`LeekFlight`** (Bukkit side), **`engine/Rocket`** (physics, cap, aim; pure), **`engine/Track`** (Bedrock's speed; pure), **`fx/Shove`** (reflection).
+  Java gets an explosion packet with only a knockback: his game ADDS it (a third per tick, so it is even). Bedrock knows only "this is your speed now"
+  (Geyser turns the packet into one too, with a bang), so it gets the sum once a shot.
+- **Never work out Bedrock's speed from the ping alone.** One tick off and a whole shot is missing from every sum: the same 100 ms gave 47 blocks a second in one
+  flight and 35 in the next. `Track` keeps the speed he should have per tick, finds the tick his reported step fits, and carries only the difference over.
+- Aim within 15 degrees of straight down is pure lift (else the few degrees cancel his running), from 60 degrees up exactly opposite to the aim.
+- **Cap:** level elytra with rockets all the time = 33.65 blocks a second on our server (26.3); times 1.39 = 46.8. While gliding 33.65, walls hurt there.
+- Ground as before: the lift of the first shot and the push at a wall are the old numbers (compared with the live jar). New: higher up the lift adds up, too.
+- **A landing that hurts** makes the game send him "your speed is 0": from full flight he stood still in one tick. That one message is taken back (`Shove.untold`);
+  cancelling its event alone is not enough, the game asks again every tick.
+- Checks with the hidden Java client and a screenless Bedrock client (real Geyser): cap 2.34 blocks a tick on both, 0 / 100 / 200 ms (Java 2.13 to 2.34 at 100 ms);
+  full braking takes about 0.7 s; soft landing slides 6 to 8 blocks, hard one 2, elytra 5. Real terrain with live's view distance: 900 blocks of NEW land at the cap,
+  never less than 152 blocks loaded ahead, no "moved too quickly/wrongly", tick 4 to 15 ms. Walls: he stops and slides along, never stuck.
+  Broken off by letting go, item switch, mode switch, death, log-off, server stop: no push after it.
+- Safe spot for Return to 39 s Ago is saved at the switch to Aura and when he logs in with an Aura leek (`aura-spot`).
+- The Chop's four crash sounds: louder copy only for the owner with our mod (his ear is 17.2 blocks away, they reach 35 and 70); others get the old loudness.
+- `wind-bell` and `hadal-brawl` counted every creature in reach. The test strips are used in turn, so strays from earlier parts got counted (6 or 7 or 11 instead of
+  5). Both now look at their own five. The second half of `wind-bell` (two husks on the chain) failed once in the same way right after the big block, 3 of 3 alone;
+  it now says who is missing or too many. The one miss of round 1 was never seen again, so its cause is not proven.
+  `hadal-pull` once dragged 1.96 instead of 3 blocks with 59 parts running at once; alone 4 of 4 right.
+- **Push at a wall on the ground** is sent as "this is your speed now" like before (adding it up made it weaker for a walking player); compared with the live jar
+  shot for shot: he ends 1.9 instead of 2.3 blocks back standing, 1.6 instead of 1.5 walking. Higher up the lift now adds up (4 shots: 27 instead of 12 blocks).
+- **When his game freezes** (no step for 10 ticks in the air) the pushes stop, else they all land at once. Stalled for 0.4, 0.8 and 1.5 s on purpose: never over
+  the cap. On a PC busy with other things single ticks came out at up to 2.87 blocks a tick; the one caught with a clock (`clock.sh`) came right after a 313 ms freeze.
+- **Hadal's chain:** who crouches by it and fires with the left button in the air is not pushed (`HadalTeam.holdsOn`), else his own shots tear him off. Test `leek-chain`.
+  Notes still feed the Big Bubble (`note-bullets`); KyutiCorgi's Eye only moves mobs.
+- The test bot has to answer Geyser's NetworkStackLatency packets, or the server waits for its teleport for ever and knows none of its steps.

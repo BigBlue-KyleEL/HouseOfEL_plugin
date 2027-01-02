@@ -22,20 +22,17 @@ import java.util.UUID;
 
 /**
  * ducky's Leek Mode attack, <b>Musical Note Bullets</b> (kit 2026-10-11): rapid-fire notes, chip damage, and the
- * jetpack / recoil: firing straight down lifts him, firing at a wall close in front pushes him back. Server-simulated
+ * recoil, which lifts him, pushes him back and lets him fly: {@link LeekFlight}. Server-simulated
  * like Narashi's stream (no entity per note). Left click = one note; holding right click (not sneaking) keeps firing.
  * A note that reaches Narashi's Big Bubble feeds it instead of hitting anything (Synergies: Notes x Big Bubble).
  * Numbers 39-flavoured (kit): 39 blocks a second, 39 blocks range.
  */
 public final class NoteBullets {
-    public record Settings(long minGapMs, double speed, double range, double damage, double hitRadius, double jetpackPitch,
-                           double lift, double maxLiftVy, double wallRange, double push, int maxLive) {
+    public record Settings(long minGapMs, double speed, double range, double damage, double hitRadius, int maxLive) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
             return new Settings(c.getLong("min-gap-ms", 130), c.getDouble("speed", 1.95), c.getDouble("range", 39),
-                    c.getDouble("damage", 1.0), c.getDouble("hit-radius", 0.3), c.getDouble("jetpack.min-pitch", 60),
-                    c.getDouble("jetpack.lift", 0.39), c.getDouble("jetpack.max-vertical-speed", 0.78),
-                    c.getDouble("recoil.wall-range", 3.9), c.getDouble("recoil.push", 0.39), c.getInt("max-live", 39));
+                    c.getDouble("damage", 1.0), c.getDouble("hit-radius", 0.3), c.getInt("max-live", 39));
         }
     }
 
@@ -74,19 +71,21 @@ public final class NoteBullets {
     private final Sweep sweep;
     private final NoteLook look;
     private final DuckyLeek leek;
+    private final LeekFlight flight;
     private final java.util.function.Supplier<BubbleFeeding> narashi;
     private final List<Note> live = new ArrayList<>();
     private final Map<UUID, Long> lastShot = new HashMap<>();
     private final List<Listener> listeners = new ArrayList<>();
     private long shots, hits, fed;
 
-    public NoteBullets(Plugin plugin, Settings settings, Sweep sweep, NoteLook look, DuckyLeek leek,
+    public NoteBullets(Plugin plugin, Settings settings, Sweep sweep, NoteLook look, DuckyLeek leek, LeekFlight flight,
                        java.util.function.Supplier<BubbleFeeding> narashi) {
         this.plugin = plugin;
         this.s = settings;
         this.sweep = sweep;
         this.look = look;
         this.leek = leek;
+        this.flight = flight;
         this.narashi = narashi;
         leek.on(DuckyLeek.LEEK, "swing", (p, sneaking) -> fire(p, false));
         leek.on(DuckyLeek.LEEK, "use", (p, sneaking) -> {
@@ -120,27 +119,10 @@ public final class NoteBullets {
         float pitch = com.houseofel.weapons.engine.DuckyRules.mikuPitch(java.util.concurrent.ThreadLocalRandom.current().nextInt(1 << 20));
         p.getWorld().playSound(eye, "block.note_block.pling", 0.5f, pitch);
         p.getWorld().playSound(eye, "block.note_block.bell", 0.12f, pitch);
-        int push = recoil(p, dir);
-        List<com.houseofel.weapons.fx.ScytheFx.Drawn> drawn = look.shot(p, eye.clone().add(0, -0.2, 0), held, push == LIFTED, push == PUSHED);
+        int push = flight.shot(p, dir);
+        List<com.houseofel.weapons.fx.ScytheFx.Drawn> drawn = look.shot(p, eye.clone().add(0, -0.2, 0), held, push == LeekFlight.LIFTED, push == LeekFlight.PUSHED);
         if (note != null) note.drawn = drawn;
         else drawn.forEach(com.houseofel.weapons.fx.ScytheFx.Drawn::end);
-    }
-
-    private static final int LIFTED = 1, PUSHED = 2;
-
-    /** Jetpack (firing down) / recoil (firing at a close wall). */
-    private int recoil(Player p, Vector dir) {
-        if (p.getLocation().getPitch() >= s.jetpackPitch()) {
-            Vector v = p.getVelocity();
-            v.setY(Math.min(s.maxLiftVy(), Math.max(v.getY(), 0) + s.lift()));
-            p.setVelocity(v);
-            p.setFallDistance(0);
-            return LIFTED;
-        }
-        RayTraceResult wall = p.getWorld().rayTraceBlocks(p.getEyeLocation(), dir, s.wallRange(), FluidCollisionMode.NEVER, true);
-        if (wall == null) return 0;
-        p.setVelocity(p.getVelocity().add(dir.clone().setY(0).multiply(-s.push())));
-        return PUSHED;
     }
 
     private void tick() {

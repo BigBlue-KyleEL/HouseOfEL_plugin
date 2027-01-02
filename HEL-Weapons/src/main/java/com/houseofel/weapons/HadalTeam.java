@@ -139,6 +139,12 @@ public final class HadalTeam implements Listener {
         }
     }
 
+    /** He crouches by somebody's chain and holds on to it. */
+    boolean holdsOn(Player p) {
+        for (Set<UUID> held : holders.values()) if (held.contains(p.getUniqueId())) return true;
+        return false;
+    }
+
     /** Whose anchor he carries, or null. */
     HadalKnell.Anchor carries(Player p) {
         for (HadalKnell.Anchor a : hadal.anchors.values()) {

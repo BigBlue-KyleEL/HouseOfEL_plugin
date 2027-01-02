@@ -234,9 +234,16 @@ ducky:
       min-pitch: 60
       lift: 0.39
       max-vertical-speed: 0.78
-    recoil:                     # firing at a wall this close pushes him back
+    recoil:                     # on the ground: firing at a wall this close pushes him back
       wall-range: 3.9
       push: 0.39
+    flight:                     # in mid-air every shot pushes him the other way (ducky + Kyle 2027-01-02)
+      enabled: true             # false = only the jetpack and the wall, as on the ground
+      elytra-speed: 33.65       # blocks a second, level elytra flight with rockets all the time, measured on our server (26.3)
+      top-speed: 1.39           # times that = the most his shots give him (46.8 blocks a second); while gliding: 1.0
+      push: 0.39                # the first shot ...
+      full-push: 0.68           # ... and from the 4th in a row on
+      in-water: 0.39            # times as much push in water and lava
   return-39:                    # Aura Mode: a killing hit (or the void) -> back where he was 39 s ago, in Leek Mode
     enabled: true
     seconds: 39
