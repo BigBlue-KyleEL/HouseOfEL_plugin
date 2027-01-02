@@ -42,6 +42,8 @@ public final class ClientChannel {
     public static final String NARA_V2 = "houseofel:nara_v2";
     /** Client mod 0.4.8+: ducky's leek V2. op 1 = VarInt entity id, String skill clip ("" = none), VarInt ticks it has run. */
     public static final String LEEK_V2 = "houseofel:leek_v2";
+    /** Client mod 0.5.9+ registers this too: it has the leek's stance, slash-throw, shot behind him and guard. */
+    public static final String LEEK_GUARD = "houseofel:leek_guard";
     public static final byte OP_ANIM = 1, OP_SPARK = 2, OP_UMBRA = 3, OP_PACT_LINK = 4, OP_PACT_PULSE = 5, OP_CAMERA = 6, OP_THUMP = 7;
 
     /** Op 7: a camera kick, strength 0..1; up to 1.27 = a long, hard shake (mod 0.4.1+; older ones stop at 1). */
@@ -64,6 +66,7 @@ public final class ClientChannel {
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, SCYTHE_V2);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, LEEK_V2);
+        plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, LEEK_GUARD);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, HADAL_V2);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, NARA_V2);
         plugin.getServer().getMessenger().registerOutgoingPluginChannel(plugin, KYUTI_V2);
@@ -73,6 +76,7 @@ public final class ClientChannel {
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, CHANNEL);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, SCYTHE_V2);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, LEEK_V2);
+        plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, LEEK_GUARD);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, HADAL_V2);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, NARA_V2);
         plugin.getServer().getMessenger().unregisterOutgoingPluginChannel(plugin, KYUTI_V2);
@@ -133,13 +137,28 @@ public final class ClientChannel {
     /** ducky's skill clip for everyone near who can draw it. @return clients reached */
     public int leek(Player target, String clip, int late) {
         byte[] data = leekBytes(target.getEntityId(), clip, late);
+        String old = beforeGuard(clip);
+        byte[] before = old == null ? null : leekBytes(target.getEntityId(), old, late);
         int sent = 0;
         for (Player v : target.getWorld().getPlayers()) {
             if (!v.getListeningPluginChannels().contains(LEEK_V2)) continue;
-            tell(v, LEEK_V2, data);
+            byte[] d = hasGuard(v) ? data : before;
+            if (d == null) continue;
+            tell(v, LEEK_V2, d);
             sent++;
         }
         return sent;
+    }
+
+    /** His game can draw the guard and the stance. */
+    public static boolean hasGuard(Player v) {
+        return v.getListeningPluginChannels().contains(LEEK_GUARD);
+    }
+
+    /** What a mod from before 0.5.9 gets instead of one of the newer leek clips; "" = the skill before it is over. */
+    static String beforeGuard(String clip) {
+        if (clip.equals("slash_throw")) return "pearl_throw";     // the leek has to leave his hand there too
+        return clip.startsWith("back_") || clip.startsWith("guard") ? "" : clip;
     }
 
     static byte[] leekBytes(int entityId, String clip, int late) {

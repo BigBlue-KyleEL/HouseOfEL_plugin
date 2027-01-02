@@ -141,7 +141,7 @@ public final class ScytheFrames {
                         : phase > 1 && since < 4 ? "flare" + since : "both" + age / 2 % 24;
                 return new Look(k == null ? -1 : frame(s, k), 1, 0);
             }
-            case "leek_note" -> {                              // born where Quaver is, then it flies (fx_note.py)
+            case "leek_note" -> {                              // born where Quaver is (or behind him), then it flies (fx_note.py)
                 int n = Math.max(0, phase - 1);
                 if (age < 2) return new Look(frame(s, "w" + n / 10 + "k" + n % 10 + "t" + age), 1, 0);
                 return new Look(frame(s, "k" + n % 10 + "f" + age % 3), 1, NOTE_SPEED * (age + .5));

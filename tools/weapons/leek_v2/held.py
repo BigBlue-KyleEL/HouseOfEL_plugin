@@ -8,19 +8,22 @@ import json
 
 import numpy as np
 
-from clips import BIG, BIG_FP, BODY, FS, HERE, LEEK, PARENT, PIVOT, SC, inv, mul, outside, own  # first: it sets the paths
+from clips import BIG, BIG_FP, BODY, FS, HERE, LEEK, PARENT, PIVOT, SC, TURNED, inv, level, mul, outside, own  # first: it sets the paths
 import art
 import s2
+import s8
 import spell
+import stance
 
 cube, dumps, euler, near, png, r3, rot, thin, tkey = SC.cube, SC.dumps, SC.euler, SC.near, SC.png, SC.r3, SC.rot, SC.thin, SC.tkey
 TP, GID, AID, RID = 'animation.hel_weapons.tp.ducky_', 'geometry.hel_weapons.leek.', 'animation.hel_weapons.leek.', 'controller.render.hel_weapons.leek.'
 OUT, OWN = outside(), own()
 IDS = {n: i + 1 for i, n in enumerate(OUT)}                       # the number a clip has on the player
 UP = ('leek_ready', 'aura_ready', 'to_aura', 'to_leek', 'note_tap_a', 'note_tap_b', 'note_solo_in', 'note_solo', 'note_solo_out',
-      'chop_swing', 'return_39', 'pearl_throw', 'pearl_land', 'encore')
+      'chop_swing', 'return_39', 'pearl_throw', 'pearl_land', 'encore', 'slash_throw', 'guard_in', 'guard', 'guard_hit', 'guard_down')
 # blocks of limb swing (the game's own step counter: 4 x the ground covered, at most 1 a tick) per clip tick: feet that don't slide
-STEP = {'leek_walk': .8634, 'aura_walk': .8634, 'leek_run': 1., 'aura_run': 1.}
+STEP = {'leek_walk': .8634, 'aura_walk': .8634, 'leek_run': 1., 'aura_run': 1.,
+        **{n: round(4 * s8.SP8 / 16, 4) for n in ('leek_st_walk', 'aura_st_walk', 'guard_low_walk')}}
 # what he sees himself in each of them
 SELF = {**{n: n for n in OWN}, 'aura_ready': 'aura_idle', 'note_tap_a': 'note_tap', 'note_tap_b': 'note_tap', 'note_solo_in': 'note_solo', 'note_solo_out': 'leek_ready',
         'note_jet_in': 'note_jet', 'note_jet_out': 'leek_ready', 'note_jet_fall': 'leek_ready', 'note_jet_land': 'leek_ready', 'note_push': 'note_solo', **{f'sonic_hop{i}_{s}': f'sonic_hop{i}' for i in (1, 2, 3) for s in 'rl'},
@@ -286,16 +289,21 @@ def body(c, up):
     """The clip for the player: his own arms, legs and hips instead of the game's, his look on top, nothing in his own view."""
     ts, bones = list(range(c.n + 1)), {}
     X = [local(w, PARENT) for w in c.body]
+    low = c.name in stance.CL and not up                          # the game's own crouch moves him too: here every place is ours alone
+    if up and c.name in TURNED:
+        X = [{**x, 'body': mul(inv(level(w)), w['body'])} for x, w in zip(X, c.body)]
     for b in BODY:
         if up and b in ('root', 'waist', 'rightLeg', 'leftLeg'):
             continue
         k = tracks(ts, [x[b] for x in X], np.array(PIVOT[b], float), tol=(.03, .4), ref=np.zeros(3))
         look = ' + q.target_x_rotation', ' + q.target_y_rotation', ''
-        own_ = lambda v, i, tail: f'v.is_first_person ? 0 : {num(v)}{look[i] if b == "head" and tail else ""}{" - this" if tail else ""}'
-        w = lambda v, tail: {t: [own_(x, i, tail) for i, x in enumerate(q)] for t, q in v.items()} if isinstance(v, dict) else [own_(x, i, tail) for i, x in enumerate(v)]
+        own_ = lambda v, i, turn: f'v.is_first_person ? 0 : {num(v)}{look[i] if b == "head" and turn else ""}{" - this" if turn or low else ""}'
+        w = lambda v, turn: {t: [own_(x, i, turn) for i, x in enumerate(q)] for t, q in v.items()} if isinstance(v, dict) else [own_(x, i, turn) for i, x in enumerate(v)]
         bones[b] = {'rotation': w(k.get('rotation', [0, 0, 0]), True)}
         if 'position' in k:
             bones[b]['position'] = w(k['position'], False)
+        elif low:
+            bones[b]['position'] = w([0, 0, 0], False)
         elif b in ('rightArm', 'leftArm', 'rightLeg', 'leftLeg', 'root'):
             bones[b]['position'] = [0, 0, 0]
     bones['rightItem'] = {'rotation': ['v.is_first_person ? 0 : 0 - this'] * 3}
@@ -375,10 +383,10 @@ def carrier(c, on, var):
 
 def logic(base):
     I = IDS
-    dur = {i: num(99999 if OUT[n].loop else OUT[n].n / 20 + {'chop_stance': 3, 'pearl_throw': 12}.get(n, .5)) for n, i in I.items()}
+    dur = {i: num(99999 if OUT[n].loop else OUT[n].n / 20 + {'chop_stance': 3, 'pearl_throw': 12, 'slash_throw': 12}.get(n, .5)) for n, i in I.items()}
     time = {i: (f'math.mod(c.owning_entity->q.modified_distance_moved * {num(1 / STEP[n], 5)}, {OUT[n].n})' if n in STEP else f'math.mod(v.st, {OUT[n].n})' if OUT[n].loop
                 else f'math.min(v.st, {OUT[n].n})') for n, i in I.items()}
-    aura = lambda n: 1 if n.startswith(('aura', 'sonic', 'chop')) else 0
+    aura = lambda n: 1 if n.startswith(('aura', 'sonic', 'chop', 'guard')) else 0
     ta, tl = I['to_aura'], I['to_leek']
     here = {}
     for n, i in I.items():
@@ -404,7 +412,7 @@ def logic(base):
         *[f'v.f{i} = v.m == 0 ? {base} : (v.m == 1 ? v.t >= {UPAT.get(p, FLASH)} : v.t < {DOWNAT.get(p, FLASH)});' for i, p in enumerate(('roots', 'leaf0', 'leaf1', 'leaf2', 'leaf3', 'leaf4', 'halo'))],
         f'v.fl = (v.m > 0 && v.t >= {FLASH - .4} && v.t < {FLASH + 1.4}) ? (v.t < {FLASH + .7} ? 1 : 2) : 0;',
         # his own leek is away while he holds the giant one, and while it flies
-        f"v.gi = v.sk == {I['pearl_throw']} || (v.sk == {I['chop_swing']} ? v.t < {num(CHOP_BACK)} : (v.sk >= {I['chop_stance']} && v.sk <= {I['chop_hurt_3']}));",
+        f"v.gi = v.sk == {I['pearl_throw']} || (v.sk == {I['slash_throw']} && v.t >= {num(s8.REL)}) || (v.sk == {I['chop_swing']} ? v.t < {num(CHOP_BACK)} : (v.sk >= {I['chop_stance']} && v.sk <= {I['chop_hurt_3']}));",
         f'v.z = math.mod(math.floor(v.now * 40 / 3) * 7, {BOLTS + 3});',
         # the hologram: how big, and whether it is there this very moment
         f"v.hs = v.m == 1 ? {curve('v.t', [FLASH, FLASH + 2, FLASH + 5], [3.2, 2.2, 1.5])} : (v.m == 2 ? {curve('v.t', [26, 37], [1.5, 1.02])} : 1.5);",
@@ -554,6 +562,7 @@ def build(out):
     for n, c in OUT.items():
         d['animations'][TP + n] = layer(c, OUT['chop_stance'].body[20]) if n.startswith('chop_hurt') else body(c, False)
         if n in UP:
+            assert n + '_up' not in OUT, n                   # its twin without legs would take that clip's name
             up = d['animations'][TP + n + '_up'] = body(c, True)
             if not c.loop:                                        # he starts to walk in the middle of it: the same clip goes on without legs
                 go = d['animations'][TP + n + '_go'] = {k: v for k, v in up.items() if k != 'timeline'}

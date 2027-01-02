@@ -11,7 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MODULES = [m for m in ('fx_switch', 'fx_note', 'fx_sonic', 'fx_chop', 'fx_return', 'fx_encore') if (HERE / f'{m}.py').exists()]
+MODULES = [m for m in ('fx_switch', 'fx_note', 'fx_sonic', 'fx_chop', 'fx_return', 'fx_encore', 'fx_guard') if (HERE / f'{m}.py').exists()]
 
 
 def first():
@@ -52,7 +52,7 @@ def the_path(_):
 
 
 def sources(module):
-    files = [HERE / 'record.py', HERE / 'clips.py', HERE / f'{module}.py', *sorted(p for d in ('film', 'source') for p in (HERE / d).rglob('*') if p.is_file() and '__pycache__' not in p.parts)]
+    files = [HERE / 'record.py', HERE / 'clips.py', HERE / 'stance.py', HERE / f'{module}.py', *sorted(p for d in ('film', 'source') for p in (HERE / d).rglob('*') if p.is_file() and '__pycache__' not in p.parts)]
     return hashlib.sha1(b''.join(p.read_bytes() for p in files)).hexdigest()
 
 

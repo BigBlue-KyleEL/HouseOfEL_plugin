@@ -127,3 +127,31 @@ Mod: `LeekV2` (state, clips, hologram strength), `LeekArt`, `LeekDraw`. Build al
 - **Hadal's chain:** who crouches by it and fires with the left button in the air is not pushed (`HadalTeam.holdsOn`), else his own shots tear him off. Test `leek-chain`.
   Notes still feed the Big Bubble (`note-bullets`); KyutiCorgi's Eye only moves mobs.
 - The test bot has to answer Geyser's NetworkStackLatency packets, or the server waits for its teleport for ever and knows none of its steps.
+
+## Part B, stance and guard: animations drawn, waiting for approval (2027-01-02)
+Only films so far: nothing is in the packs, the plugin or the mod. STOP until Kyle and ducky approve the look.
+- `film/s8.py` has all poses, clips (third and first person) and the two films; `film/film8.py <folder> 12` renders both (`JOBS=4`), `film8.py <folder> s <film> <cols> seg:tick,...` gives stills.
+  Run with Python 3.12 (numba). `film/raster.py` replaces the compiled renderer that is missing on this PC and has to be imported first.
+- Java with our mod bends the knees (legs come from the mod). Bedrock has one-piece legs: narrower stance, upper body sinks into the legs. First person is the same on both.
+  Java without the mod: vanilla crouch for the body.
+- When building it in: new clips go LAST in `clips.py` (`LATE`), knees into `weapon-legs*.json`.
+- **Legs, version 2** (Kyle 2027-01-02: version 1 "looks crabby", with three samurai photos): long and uneven. Front knee softly bent (about 40 degrees) over a flat foot, back leg nearly straight, hips at 9.5 of 12,
+  knees point ahead (`kr`) and out to the left (`kl`), never backwards. `solve8` lowers the hips as far as the longer leg asks.
+- This needs an ankle on Java: the lowest 3 units (the shoe) stay level under a slanted shin. Our mod has to learn it (`BentShape.draw` already has every corner; not built, not tested).
+  Bedrock: one piece, so the soles tilt with the leg there (about 20 degrees in the stance).
+- **Stance, version 3** (Kyle 2027-01-02): Java takes the exact stance of Bedrock (`rg=1`: straight legs, narrower, their tops go up into the body) and the upper body comes back (neck 2.3 units; `lean` 8.5, `side` -6), on both.
+  Knees only bend while a foot is lifted and in the lunge of the slash-throw. Soles stay level on Java (still needs the ankle in our mod), tilted on Bedrock.
+- **Stance, version 4** (Kyle 2027-01-02, "make the feet completely straight too"): no ankle any more. Shin and shoe are one piece, the leg is straight whenever the foot stands (same as Bedrock), the knee only gives while a foot is in the air.
+  The sole stands on its edge like any leg in the game (17 to 24 degrees in the stance). The deep lunge of the throw is gone. Our mod needs NO ankle: thigh + shin of `weapon-legs*.json` is enough.
+
+## Part B, stance and guard: BUILT IN (packs 1.0.74, mod 0.5.9), ON LIVE since 2027-01-02 20:38
+- Look approved by Kyle (version 4). 23 new clips (ids 39 to 61). Never name a clip X + "_up": that is the legless twin of X (`guard_up` was one, now `guard_in`); `held.py` and `client_data.py` stop on it.
+- `engine/LeekLow` (down, in, out), `LeekPose.low/free/flat`: no stance while swimming, gliding, sitting in something, climbing or holding on to Hadal's chain. The shot behind him still fires there, without the body clip.
+- Shift + left: `NoteBullets.behind`, same flight rules and cap as part A. Shift + right: today's Leek Pearl from the hip, plus a slide of about 0.7 blocks (`leek-pearl.step`).
+- `LeekGuard`: our mod sends the held button (`houseofel:leek_guard`), else one click = 20 ticks. Stops what a shield stops, after 5 ticks, 90 degrees to either side; axes 5 s out, Warden too.
+  Damage is cancelled at LOW, before Return to 39 s Ago (HIGHEST) sees it. `walk-speed` 0.7, not a shield's 0.2: every slowing zooms his view.
+- `leek_ward`: the shimmer for everyone whose game cannot show the guard (no mod, or 0.5.8). His own sits just over his hotbar; at the first height (9) he could not see it.
+- With mod 0.5.8 the server picks clips that one knows (`ClientChannel.beforeGuard`).
+- Our renderer shows him upright during these clips (`LeekV2.upright`), so Java needs no own crouch handling.
+- Self-tests `leek-stance`, `leek-guard`. They need difficulty above peaceful (else no blow hurts) and only one test at a time: `D:\leek-test\t.sh <names>`.
+- Rig scripts: `brk.sh 1|2|3` (broken off), `off.sh <guard|low|stance|flight> [server]` (log-off, server stop), `misc.sh` (chest, water, elytra, vindicator), `nomod.sh`, `bed/g1.txt`, `bed/g2.txt` (Bedrock).

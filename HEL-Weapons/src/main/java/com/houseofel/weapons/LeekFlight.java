@@ -98,6 +98,11 @@ public final class LeekFlight implements Listener {
 
     /** A note leaves the leek along {@code dir}. @return what it did, for the looks */
     int shot(Player p, Vector dir) {
+        return shot(p, dir, false);
+    }
+
+    /** {@code behind}: out of the stance, away from where he looks; that pushes him on the ground too. */
+    int shot(Player p, Vector dir, boolean behind) {
         if (p.isInsideVehicle()) return NONE;
         int now = Bukkit.getCurrentTick();
         State st = states.computeIfAbsent(p.getUniqueId(), k -> new State());
@@ -123,7 +128,7 @@ public final class LeekFlight implements Listener {
                 p.setFallDistance(0);
                 return LIFTED;
             }
-            if (p.getWorld().rayTraceBlocks(p.getEyeLocation(), dir, s.wallRange(), FluidCollisionMode.NEVER, true) != null) {
+            if (behind && m == Medium.GROUND || p.getWorld().rayTraceBlocks(p.getEyeLocation(), dir, s.wallRange(), FluidCollisionMode.NEVER, true) != null) {
                 Vector back = dir.clone().setY(0), to = m == Medium.GROUND ? st.step.clone().setY(has.getY()) : has.clone();
                 if (back.lengthSquared() > 1e-6) {              // walking at the wall does not make it weaker
                     Vector flat = back.clone().normalize();
@@ -150,6 +155,16 @@ public final class LeekFlight implements Listener {
         }
         p.setFallDistance(down ? 0 : (float) Math.min(p.getFallDistance(), Rocket.fallen(has.getY() + by.getY())));
         return down ? LIFTED : NONE;
+    }
+
+    /** One step that comes with a slash: only from the ground, and not off Hadal's chain. */
+    void slide(Player p, Vector by) {
+        int now = Bukkit.getCurrentTick();
+        State st = states.computeIfAbsent(p.getUniqueId(), k -> new State());
+        if (p.isInsideVehicle() || medium(p, st, now) != Medium.GROUND || holdsOn.test(p)) return;
+        if (now - st.stepped > 5) st.step = new Vector();
+        Vector has = has(p, st, Medium.GROUND, now);
+        tell(p, st, has, st.step.clone().setY(has.getY()).add(by), now);
     }
 
     private static boolean hangs(State st, Medium m, int now) {

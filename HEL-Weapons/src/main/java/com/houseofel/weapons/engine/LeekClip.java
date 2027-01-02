@@ -19,7 +19,14 @@ public enum LeekClip {
     CHOP_STANCE(28, 78, false, false), CHOP_HURT_1(29, 11, false, false), CHOP_HURT_2(30, 15, false, false),
     CHOP_HURT_3(31, 17, false, false), CHOP_SWING(32, 58, false, true),
     NOTE_JET_FALL(33, 39, true, false), NOTE_JET_LAND(34, 19, false, false),
-    RETURN_39(35, 78, false, true), PEARL_THROW(36, 16, false, true), PEARL_LAND(37, 30, false, true), ENCORE(38, 58, false, true);
+    RETURN_39(35, 78, false, true), PEARL_THROW(36, 16, false, true), PEARL_LAND(37, 30, false, true), ENCORE(38, 58, false, true),
+    // the Shift stance, what is done out of it, and the guard (ducky's feedback 2, 2027-01-02)
+    LEEK_ST_IN(39, 10, false, false), AURA_ST_IN(40, 10, false, false), LEEK_ST(41, 156, true, false), AURA_ST(42, 156, true, false),
+    LEEK_ST_WALK(43, 39, true, false), AURA_ST_WALK(44, 39, true, false), LEEK_ST_OUT(45, 11, false, false), AURA_ST_OUT(46, 11, false, false),
+    SLASH_THROW(47, 18, false, true), BACK_SHOT(48, 11, false, false), BACK_NEXT_A(49, 11, false, false), BACK_NEXT_B(50, 11, false, false),
+    GUARD_IN(51, 7, false, true), GUARD(52, 78, true, true), GUARD_HIT(53, 10, false, true), GUARD_DOWN(54, 9, false, true),
+    GUARD_LOW_IN(55, 7, false, false), GUARD_LOW(56, 78, true, false), GUARD_LOW_WALK(57, 39, true, false), GUARD_LOW_HIT(58, 10, false, false),
+    GUARD_LOW_DOWN(59, 8, false, false), GUARD_SINK(60, 7, false, false), GUARD_RISE(61, 7, false, false);
 
     /** The tick of both mode-switch clips on which the leek flashes and is the other one. */
     public static final int SWAP = 40;
@@ -27,12 +34,15 @@ public enum LeekClip {
     public final int id, ticks;
     /** Plays on and on / also exists without legs, for when his own are busy. */
     public final boolean loop, up;
+    /** He is down in the stance in it: crouching is no reason to leave his legs to the game. */
+    public final boolean low;
 
     LeekClip(int id, int ticks, boolean loop, boolean up) {
         this.id = id;
         this.ticks = ticks;
         this.loop = loop;
         this.up = up;
+        this.low = id >= 39 && (id <= 50 || name().startsWith("GUARD_LOW"));
     }
 
     public String clip() {
@@ -41,7 +51,22 @@ public enum LeekClip {
 
     /** Waits on its last frame for whatever comes next, instead of ending. */
     public boolean holds() {
-        return this == CHOP_STANCE || this == PEARL_THROW || this == NOTE_SOLO_IN || this == NOTE_JET_IN || name().startsWith("SONIC_") && this != SONIC_STOP;
+        return this == CHOP_STANCE || thrown() || guards() && !loop && this != GUARD_DOWN && this != GUARD_LOW_DOWN || this == NOTE_SOLO_IN || this == NOTE_JET_IN || name().startsWith("SONIC_") && this != SONIC_STOP;
+    }
+
+    /** The leek has left his hand and is not back yet. */
+    public boolean thrown() {
+        return this == PEARL_THROW || this == SLASH_THROW;
+    }
+
+    /** Of the guard, from the way up to the way down. */
+    public boolean guards() {
+        return id >= 51;
+    }
+
+    /** Nothing but carrying it: standing, walking, the stance. */
+    public boolean carries() {
+        return id <= AURA_RUN.id || id >= LEEK_ST_IN.id && id <= AURA_ST_OUT.id;
     }
 
     /** What he does when he does nothing: standing, playing about after a while, walking, running. */

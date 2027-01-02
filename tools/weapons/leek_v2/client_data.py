@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from clips import BIG, FS, SC, inv, mul, outside, own  # first: it sets the paths of the film's scripts
+from clips import BIG, FS, SC, TURNED, inv, level, mul, outside, own  # first: it sets the paths of the film's scripts
 import art
 import pose
 import spell
@@ -23,7 +23,7 @@ PARTS = {'body': ('torso', (0, 24., 0), (0, 0, 0)), 'head': ('head', (0, 24., 0)
          'rightLeg': ('right_leg', (1.9, 12, 0), (-1.9, 12, 0)), 'leftLeg': ('left_leg', (-1.9, 12, 0), (1.9, 12, 0))}
 # clips he can walk through: they also come without legs and lift. Standing still while he sneaks or rides uses the ready ones
 UP = ('leek_ready', 'aura_ready', 'to_aura', 'to_leek', 'note_tap_a', 'note_tap_b', 'note_solo_in', 'note_solo', 'note_solo_out',
-      'chop_swing', 'return_39', 'pearl_throw', 'pearl_land', 'encore')
+      'chop_swing', 'return_39', 'pearl_throw', 'pearl_land', 'encore', 'slash_throw', 'guard_in', 'guard', 'guard_hit', 'guard_down')
 FACES = ('north', 'south', 'east', 'west', 'up', 'down')
 
 
@@ -45,7 +45,7 @@ def body_rows(c, up):
     rows = {n: ([], []) for k, (n, _, _) in PARTS.items() if not up or 'Leg' not in k}
     for W in c.body:
         if up:
-            w = inv(W['waist'])
+            w = inv(level(W) if c.name in TURNED else W['waist'])
             W = {b: mul(w, v) for b, v in W.items()}
         for b, (n, pv, at) in PARTS.items():
             if n in rows:
@@ -211,6 +211,7 @@ def main(root):
     for c in outside().values():
         clips[f'ducky_{c.name}'] = layer_clip(c, outside()['chop_stance'].body[20]) if c.name.startswith('chop_hurt') else body_clip(c, False)
         if c.name in UP:
+            assert c.name + '_up' not in outside(), c.name
             clips[f'ducky_{c.name}_up'] = body_clip(c, True)
     spell.files(clips, 'ducky_', True)
     f = base / 'player_animations/ducky_leek.json'

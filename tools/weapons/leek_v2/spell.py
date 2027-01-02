@@ -16,6 +16,10 @@ CHAIN = [(a, b) for a in HOPS for b in HOPS if a[-1] != b[-1]] + [(a, b) for a i
        ('note_jet_in', 'note_jet'), ('note_jet', 'note_jet_out'), ('note_jet', 'note_jet_fall'), ('note_jet_out', 'note_jet_fall'),
        ('note_jet_fall', 'note_jet_land'), ('chop_stance', 'chop_swing'),
        ('pearl_throw', 'pearl_land'), ('note_solo', 'encore'), ('note_tap_a', 'encore'), ('note_tap_b', 'encore'), ('encore', 'note_solo_in')]
+LOW = [[f'{f}_st{x}' for x in ('', '_in', '_walk', '_out')] for f in ('leek', 'aura')]     # the Shift stance and all that is done out of it
+LOW[0] += ['slash_throw', 'back_shot', 'back_next_a', 'back_next_b']
+LOW[1] += ['guard', *(f'guard_{x}' for x in ('in', 'hit', 'down', 'low', 'low_in', 'low_walk', 'low_hit', 'low_down', 'sink', 'rise'))]
+CHAIN += [(a, b) for f in LOW for a in f for b in f if a != b] + [(a, 'chop_stance') for a in LOW[1]] + [('slash_throw', 'pearl_land')]
 LOOPS = [f'{f}_{x}' for f in ('leek', 'aura') for x in ('ready', 'walk', 'run', 'idle')]
 SHIFTS = np.array(list(itertools.product((-360., 0, 360.), repeat=3)))
 

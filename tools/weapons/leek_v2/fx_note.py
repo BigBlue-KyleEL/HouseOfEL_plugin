@@ -19,7 +19,8 @@ cube = SC.cube
 V = s3.V                                                          # units a tick the server's note flies (1.95 blocks)
 KINDS = ('8t', '2t', '8w', '8p', '4t')
 # where a note is born, seen from the server's line (x right, y up, z ahead is -): Quaver's beak, his own Quaver, the leek's tip under him
-BORN = ((.5, 10.5, -2.2), (13.3, -3.1, -27.1), (2.3, 9.9, -19.7), (8.5, -7., -20.))
+# (twice: others, himself), the leek's end behind him
+BORN = ((.5, 10.5, -2.2), (13.3, -3.1, -27.1), (2.3, 9.9, -19.7), (8.5, -7., -20.), (0., 0., -5.))
 JOIN, RANGE = 2.2, 20                                             # ticks until it is on that line / that it lives
 TAKES = {}
 PALROW = np.repeat(np.array([[(*c, 255) for c in PAL]], np.uint8), 2, 0)      # every colour of the films, one texel each
@@ -39,7 +40,7 @@ class Note(Rig):
         super().__init__('v2_leek_note', bounds=(90, 90))
         self.t0, self.t1, self.ts = 0, RANGE, (1.,)
         pal, pick = PALROW, pal_u
-        at = lambda i: 'v.wh == 3 ? {} : (v.wh == 2 ? {} : (v.wh == 1 ? {} : {}))'.format(*(f'{BORN[k][i]:g}' for k in (3, 2, 1, 0)))
+        at = lambda i: 'v.wh == 4 ? {} : (v.wh == 3 ? {} : (v.wh == 2 ? {} : (v.wh == 1 ? {} : {})))'.format(*(f'{BORN[k][i]:g}' for k in (4, 3, 2, 1, 0)))
         self.pre += ['v.n = math.max(0, v.p - 1);', 'v.wh = math.floor(v.n / 10);', 'v.kd = v.n - v.wh * 10;', f'v.w = math.clamp(v.t / {JOIN}, 0, 1);',
                      'v.w = v.w * v.w * (3 - 2 * v.w);', f'v.x = ({at(0)}) * (1 - v.w);', f'v.y = ({at(1)}) * (1 - v.w);',
                      f'v.z = v.goal == 1 && v.t >= 2 ? 0 : (({at(2)}) - {V * .8:g} * v.t) * (1 - v.w) - math.max(9.6, {V:g} * v.t) * v.w;',

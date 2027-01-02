@@ -46,9 +46,9 @@ def pieces(sheet, drawn, bad):
 
 def moments(name, life):
     """[(name of the picture, variant, tick)]"""
-    if name == 'leek_note':                                       # ScytheFrames.look: born (4 places), then flying (the plugin moves it)
+    if name == 'leek_note':                                       # ScytheFrames.look: born (5 places), then flying (the plugin moves it)
         v = lambda n, still: (1 + n) * 1000000 + 450 * 1000 + still
-        return [(f'w{w}k{k}t{t}', v(k + 10 * w, 0), t + .5) for w in range(4) for k in range(5) for t in (0, 1)] + \
+        return [(f'w{w}k{k}t{t}', v(k + 10 * w, 0), t + .5) for w in range(5) for k in range(5) for t in (0, 1)] + \
             [(f'k{k}f{i}', v(k, 1), t + .5) for k in range(5) for i, t in ((0, 3), (1, 4), (2, 5))]
     if name == 'leek_tail':                                      # sixteen pixels long, level; the plugin stretches and tilts it
         return [(f'n{n}t{t}', (1 + n) * 1000000 + 450 * 1000 + 16, t + .5) for n in range(6) for t in range((5, 8, 12)[n % 3])]

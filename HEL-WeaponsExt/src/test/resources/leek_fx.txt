@@ -8,6 +8,8 @@ leek_bars 39
 leek_bars_in 39
 leek_bars_off 5
 leek_big 30
+leek_block 9
+leek_block_me 8
 leek_boom1 16
 leek_boom1_me 16
 leek_boom2 16
@@ -39,6 +41,7 @@ leek_hop2_l 12
 leek_hop2_r 12
 leek_hop3_l 12
 leek_hop3_r 12
+leek_kick 9
 leek_land 12
 leek_landed 54
 leek_landed_me 54
@@ -59,6 +62,8 @@ leek_sign 40
 leek_skid 20
 leek_slam 22
 leek_slam_me 22
+leek_slash 15
+leek_slash_me 15
 leek_stage 78
 leek_stage2 19
 leek_stage2_me 19
@@ -72,5 +77,7 @@ leek_up1 40
 leek_up1_me 40
 leek_up2 38
 leek_up2_me 38
+leek_ward 20
+leek_ward_me 20
 leek_wings 23
 leek_wings_me 20

@@ -65,6 +65,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
     private BubbleLift bubbleLift;
     private DuckyAura duckyAura;
     private LeekPose leekPose;
+    private LeekGuard leekGuard;
     private NoteLook noteLook;
     private SonicLook sonicLook;
     private LeekPlain leekPlain;
@@ -300,7 +301,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(leekPose, this);
         duckyLeek = new DuckyLeek(this, DuckyLeek.Settings.from(section(duc, "modes")), items, leekFx, leekPose, DUCKY_LEEK);
         duckyAura = new DuckyAura(this, duckyLeek, leekFx);
-        leekPlain = new LeekPlain(this, platforms, p -> ChopLook.rides(leekPose, p) || ReturnLook.alone(leekPose, p) || leekPose.playing(p) == com.houseofel.weapons.engine.LeekClip.PEARL_THROW ? null : leekForm.apply(p), settings.viewRange);
+        leekPlain = new LeekPlain(this, platforms, p -> ChopLook.rides(leekPose, p) || ReturnLook.alone(leekPose, p) || leekPose.playing(p) != null && leekPose.playing(p).thrown() ? null : leekForm.apply(p), settings.viewRange);
         WeaponCommand.leekShow = new LeekShow(this, items, duckyLeek);
         pm.registerEvents(duckyLeek, this);
         narashiTest.add("ducky-item", ctx -> DuckyChecks.item(ctx, weapons, items));
@@ -324,6 +325,8 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         pm.registerEvents(allMightChop, this);
         chopLook.frames(javaFrames);
         return39.before = allMightChop::cancel;
+        leekGuard = new LeekGuard(this, LeekGuard.Settings.from(section(duc, "guard")), duckyLeek, leekPose, leekFx, allMightChop::in);
+        pm.registerEvents(leekGuard, this);
         pm.registerEvents(new org.bukkit.event.Listener() {        // while his mod can still be told: camera back, giant leek gone
             @org.bukkit.event.EventHandler
             public void onDisable(org.bukkit.event.server.PluginDisableEvent event) {
@@ -340,17 +343,21 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         narashiTest.addAlone("chop-boom", ctx -> DuckyChecks.chopBoom(ctx, allMightChop, weapons, items, settings.viewRange));
         narashiTest.addAlone("leek-flight", ctx -> DuckyChecks.flight(ctx, leekFlight, weapons, items));
         narashiTest.addAlone("aura-spot", ctx -> DuckyChecks.auraSpot(ctx, duckyLeek, return39, weapons, items));
+        narashiTest.addAlone("leek-guard", ctx -> DuckyChecks.guard(ctx, leekGuard, leekPose, return39, weapons, items));
         narashiTest.add("leek-words", ctx -> DuckyChecks.words(ctx, weapons, items));
         pearlLook = new PearlLook(this, leekFx, leekPose);
         pm.registerEvents(pearlLook, this);
         LeekPearl leekPearl = new LeekPearl(LeekPearl.Settings.from(section(duc, "leek-pearl")), duckyLeek, pearlLook);
+        leekPearl.slide = leekFlight::slide;
         Concert concert = new Concert(duc == null || duc.getBoolean("concert.enabled", true));
         noteBullets.listen(concert);
         narashiTest.add("concert", ctx -> DuckyChecks.concert(ctx, concert));
         Encore encore = new Encore(this, Encore.Settings.from(section(duc, "encore")), sweep, encoreLook = new EncoreLook(this, leekFx, leekPose, noteLook));
         noteBullets.listen(encore);
+        narashiTest.addAlone("leek-stance", ctx -> DuckyChecks.stance(ctx, leekPose, noteBullets, leekFlight, leekPearl, pearlLook, bigBubble, weapons, items));
         narashiTest.addAlone("leek-looks", ctx -> DuckyChecks.looks(ctx, weapons, items, leekPose, returnLook, leekPearl, pearlLook, encoreLook, scytheFx));
         WeaponCommand.leekShow.hidden(returnLook, leekPearl, encoreLook);
+        WeaponCommand.leekShow.low(noteBullets, leekPearl, leekGuard);
         narashiTest.add("encore", ctx -> DuckyChecks.encore(ctx, encore));
         pm.registerEvents(new GlowingElytra(this, duc == null || duc.getBoolean("glowing-elytra.enabled", true), duckyLeek), this);
         narashiTest.add("glowing-elytra", ctx -> DuckyChecks.elytra(ctx));
@@ -366,6 +373,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         HadalTeam hadalTeam = new HadalTeam(this, HadalTeam.Settings.from(section(had, "team")), hadal);
         pm.registerEvents(hadalTeam, this);
         leekFlight.holdsOn = hadalTeam::holdsOn;
+        leekPose.holdsOn = hadalTeam::holdsOn;
         // Bell Brawl (Kyle 2026-12-24): ducky's Chop with Kyle's anchor in his arms
         hadalTeam.tolls = kyle -> hadalShield != null && hadalShield.tolls(kyle);
         hadalTeam.auraLeek = p -> Boolean.TRUE.equals(leekForm.apply(p));
@@ -389,7 +397,9 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         // what the client mod tells us (0.3.7+): one byte, 1 = left click is down, 0 = up
         getServer().getMessenger().registerIncomingPluginChannel(this, ClientChannel.INPUT,
                 (channelName, player, data) -> {
-                    if (data.length > 0) hadal.attackHeld(player.getUniqueId(), data[0] == 1);
+                    if (data.length == 0) return;
+                    hadal.attackHeld(player.getUniqueId(), data[0] == 1);
+                    leekGuard.held(player, data[0] == 1);
                 });
         narashiTest.addAlone("hadal-land", ctx -> HadalSim.land(ctx, hadal));
         narashiTest.add("hadal-beside", ctx -> HadalSim.beside(ctx, hadal));
@@ -629,6 +639,7 @@ public final class HELWeapons extends JavaPlugin implements Listener {
         if (pearlLook != null) pearlLook.clear();
         if (leekPlain != null) leekPlain.clear();
         if (noteLook != null) noteLook.clear();
+        if (leekGuard != null) leekGuard.clear();
         if (leekPose != null) leekPose.clear();
         if (kyuti != null) kyuti.saveAll();
         if (kyutiWhirl != null) kyutiWhirl.clear();

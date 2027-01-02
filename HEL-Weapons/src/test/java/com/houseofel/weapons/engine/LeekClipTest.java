@@ -38,8 +38,8 @@ class LeekClipTest {
             if (l.endsWith("-")) continue;                      // the aura: Java has its rings and sparks instead
             assertNotNull(f.of(name), name);
             int life = (int) Math.ceil(Double.parseDouble(l.split(" ")[1]));
-            if (name.equals("leek_note")) {                     // twenty kinds and places, then five that fly
-                for (int n = 0; n < 40; n++) {
+            if (name.equals("leek_note")) {                     // twenty-five kinds and places, then five that fly
+                for (int n = 0; n < 50; n++) {
                     if (n % 10 > 4) continue;
                     for (int t = 0; t < life; t++) assertTrue(f.look(name, ScytheSkill.rig(1 + n, 12, 0), t, t, false).frame() >= 0, name + " tick " + t);
                 }

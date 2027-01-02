@@ -274,11 +274,18 @@ ducky:
       enabled: true
       volume: 1.0               # 0 to 1; the same for everyone within effects.view-range, himself too
     leek: hands                 # the giant leek (look only): hands = it follows his hands, fixed = it stays 0.45 blocks ahead of him
+  guard:                        # Aura Mode, left click: the leek held up like a shield (ducky + Kyle 2027-01-02)
+    enabled: true
+    tap-seconds: 1.0            # without our mod and on Bedrock: one click holds it up this long, clicking on keeps it up
+    delay-ticks: 5              # up this long before it stops anything, like a shield
+    angle: 90                   # degrees to either side, like a shield
+    walk-speed: 0.7             # times his speed while it is up (a shield: 0.2, but every slowing also zooms his view a little); crouching is slow enough already
   # ---- hidden features (kit 2026-10-11) ----
   leek-pearl:                   # sneak + right click in Leek Mode: throw the leek like an Ender Pearl
     enabled: true
     cooldown-ms: 9000
     speed: 1.5
+    step: 0.31                  # out of the Shift stance he slides after his slash (about 0.7 blocks); 0 = not at all
   concert:                      # a Note Bullet hitting a note block plays it
     enabled: true
   encore:                       # 39 Note Bullet hits in a row without a miss: note burst + jingle + stun nearby mobs

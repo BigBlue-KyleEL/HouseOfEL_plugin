@@ -87,7 +87,10 @@ public final class NoteBullets {
         this.leek = leek;
         this.flight = flight;
         this.narashi = narashi;
-        leek.on(DuckyLeek.LEEK, "swing", (p, sneaking) -> fire(p, false));
+        leek.on(DuckyLeek.LEEK, "swing", (p, sneaking) -> {
+            if (sneaking && !flight.holdsOn.test(p)) behind(p);       // on Hadal's chain crouching means holding on
+            else fire(p, false);
+        });
         leek.on(DuckyLeek.LEEK, "use", (p, sneaking) -> {
             if (!sneaking) fire(p, true);
         });
@@ -104,23 +107,52 @@ public final class NoteBullets {
     }
 
     void fire(Player p, boolean held) {
-        long now = System.currentTimeMillis();
-        Long last = lastShot.get(p.getUniqueId());
-        if (last != null && now - last < s.minGapMs()) return;
-        lastShot.put(p.getUniqueId(), now);
+        if (tooSoon(p)) return;
         Location eye = p.getEyeLocation();
         Vector dir = eye.getDirection().normalize();
+        Location from = eye.clone().add(0, -0.2, 0);
+        Note note = born(p, from, dir);
+        int push = flight.shot(p, dir);
+        land(note, look.shot(p, from, held, push == LeekFlight.LIFTED, push == LeekFlight.PUSHED));
+    }
+
+    /** How high the leek lies at his hip. */
+    private static final double HIP = 0.85;
+
+    /** Sneak + left click: the same note, out of the leek's other end, away from where he looks. So it pushes him there. */
+    void behind(Player p) {
+        if (tooSoon(p)) return;
+        Location from = p.getLocation().add(0, HIP, 0);
+        Vector dir = p.getEyeLocation().getDirection().normalize().multiply(-1);
+        Note note = born(p, from, dir);
+        boolean ground = p.isOnGround();
+        flight.shot(p, dir, true);
+        land(note, look.behind(p, from, dir, ground));
+    }
+
+    private boolean tooSoon(Player p) {
+        long now = System.currentTimeMillis();
+        Long last = lastShot.get(p.getUniqueId());
+        if (last != null && now - last < s.minGapMs()) return true;
+        lastShot.put(p.getUniqueId(), now);
+        return false;
+    }
+
+    /** @return the note on its way, null = there are too many already */
+    private Note born(Player p, Location from, Vector dir) {
         Note note = null;
         if (live.size() < s.maxLive() * 4) {
-            live.add(note = new Note(p.getUniqueId(), p.getWorld(), eye.toVector().add(dir.clone().multiply(0.6)).add(new Vector(0, -0.2, 0)), dir));
+            live.add(note = new Note(p.getUniqueId(), p.getWorld(), from.toVector().add(dir.clone().multiply(0.6)), dir));
             shots++;
         }
         // round 2 (Kyle 2026-12-14): "a random spread of pitches in her range" (Miku), not a tune
         float pitch = com.houseofel.weapons.engine.DuckyRules.mikuPitch(java.util.concurrent.ThreadLocalRandom.current().nextInt(1 << 20));
-        p.getWorld().playSound(eye, "block.note_block.pling", 0.5f, pitch);
-        p.getWorld().playSound(eye, "block.note_block.bell", 0.12f, pitch);
-        int push = flight.shot(p, dir);
-        List<com.houseofel.weapons.fx.ScytheFx.Drawn> drawn = look.shot(p, eye.clone().add(0, -0.2, 0), held, push == LeekFlight.LIFTED, push == LeekFlight.PUSHED);
+        p.getWorld().playSound(p.getEyeLocation(), "block.note_block.pling", 0.5f, pitch);
+        p.getWorld().playSound(p.getEyeLocation(), "block.note_block.bell", 0.12f, pitch);
+        return note;
+    }
+
+    private static void land(Note note, List<com.houseofel.weapons.fx.ScytheFx.Drawn> drawn) {
         if (note != null) note.drawn = drawn;
         else drawn.forEach(com.houseofel.weapons.fx.ScytheFx.Drawn::end);
     }

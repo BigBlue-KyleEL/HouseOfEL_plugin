@@ -26,6 +26,7 @@ import art  # noqa: E402
 import film  # noqa: E402
 import pose  # noqa: E402
 import s1, s2, s3, s4, s5, s6, s7  # noqa: E401,E402
+import stance  # noqa: E402
 
 SR, LS = pose.SR, art.LS
 BIG, BIG_FP = 1.25, 1.25 * .72                    # Quaver next to him / in front of his own eye
@@ -132,8 +133,8 @@ def _fp_quaver():
 
 
 @functools.lru_cache(None)
-def outside():
-    """{name: Clip} of everything the others see."""
+def outside(knees=False):
+    """{name: Clip} of everything the others see. knees: the legs of our Java mod (only stance.py has both kinds)."""
     o = {}
 
     def add(mods):
@@ -144,6 +145,8 @@ def outside():
     o.update(sinking())
     add(LATE)
     riding(o)
+    for k, (_, form, _, lp) in stance.CL.items():
+        o[k] = Clip(k, form, bool(lp), stance.solve(k, knees))
     return o
 
 
@@ -193,7 +196,20 @@ def own():
                 pose.quaver('pt:-17,-7,-30', face=((0, 20),))     # from the third landing on he holds on to the leek (film 4)
             F = films.get(k) or film.fpsolve(fn(), form, q, bool(lp))
             o[k] = Clip(k, form, bool(lp), F, 'fp')
+    for k, (_, form, lp) in stance.FPC.items():
+        o[k] = Clip(k, form, bool(lp), stance.own(k), 'fp')
     return o
+
+
+def level(w):
+    """What a clip without legs hangs on (`_up`): his hips as they are. The guard is turned in the hips, and has to stay in front of him:
+    there only their place is taken out, and his chest turns instead."""
+    R, t = w['waist']
+    p = np.array([0, 12., 0])
+    return np.eye(3), R @ p + t - p
+
+
+TURNED = ('guard_in', 'guard', 'guard_hit', 'guard_down', 'slash_throw')
 
 
 if __name__ == '__main__':

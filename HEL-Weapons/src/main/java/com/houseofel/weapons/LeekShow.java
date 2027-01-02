@@ -102,6 +102,30 @@ public final class LeekShow {
         });
     }
 
+    /** The Shift stance and the guard: he crouches for it, if he does as he is told (a real player's own Shift key wins). */
+    void low(NoteBullets notes, LeekPearl pearl, LeekGuard guard) {
+        add("stance", DuckyLeek.LEEK, 70, p -> crouch(p, 40));
+        add("aura-stance", DuckyLeek.AURA, 70, p -> crouch(p, 40));
+        add("back", DuckyLeek.LEEK, 80, p -> {
+            crouch(p, 55);
+            every(p, 15, 6, 4, () -> notes.behind(p));
+        });
+        add("slash", DuckyLeek.LEEK, 140, p -> {
+            crouch(p, 45);
+            later(15, p, () -> leek.leek(p).ifPresent(h -> pearl.launch(p, h.stack())));
+        });
+        add("guard", DuckyLeek.AURA, 70, p -> every(p, 0, 8, 5, () -> guard.click(p)));
+        add("guard-low", DuckyLeek.AURA, 100, p -> {
+            every(p, 0, 8, 8, () -> guard.click(p));
+            later(25, p, () -> crouch(p, 30));
+        });
+    }
+
+    private void crouch(Player p, int ticks) {
+        p.setSneaking(true);
+        later(ticks, p, () -> p.setSneaking(false));
+    }
+
     private void chop(Player p, ChopLook look, boolean fixed, int held, int... hits) {
         ChopLook.Show s = look.start(p, fixed);
         for (int t = 1; t <= held; t++) {

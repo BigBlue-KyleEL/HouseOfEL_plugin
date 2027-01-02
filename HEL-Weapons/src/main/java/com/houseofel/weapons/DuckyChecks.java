@@ -83,6 +83,165 @@ final class DuckyChecks {
         });
     }
 
+    /** A test player gets his leek; {@code back} puts everything about him back as it was. */
+    private static org.bukkit.entity.Player lend(NarashiTest.Ctx ctx, WeaponRegistry weapons, WeaponItems items, String form, int after) {
+        org.bukkit.entity.Player p = org.bukkit.Bukkit.getPlayerExact("HelTest1");
+        if (p == null) {
+            ctx.fail("needs the test players: /heltest spawn 3 (dev only)");
+            return null;
+        }
+        org.bukkit.inventory.ItemStack held = p.getInventory().getItemInMainHand().clone();
+        org.bukkit.Location home = p.getLocation();
+        org.bukkit.GameMode mode = p.getGameMode();
+        boolean safe = p.isInvulnerable();
+        double hp = p.getHealth();
+        p.setGameMode(org.bukkit.GameMode.SURVIVAL);
+        p.setInvulnerable(false);
+        var def = weapons.get(HELWeapons.DUCKY_LEEK).orElseThrow();
+        p.getInventory().setItemInMainHand(items.create(def, def.form(form).orElseThrow()));
+        ctx.later(after, () -> {
+            p.setSneaking(false);
+            p.getInventory().setItemInMainHand(held);
+            p.setGameMode(mode);
+            p.setInvulnerable(safe);
+            p.setHealth(hp);
+            p.setFallDistance(0);
+            p.teleport(home);
+        });
+        return p;
+    }
+
+    /** One blow from this side (degrees from where he looks). @return it did him harm */
+    private static boolean hurt(org.bukkit.entity.Player p, org.bukkit.entity.LivingEntity by, double side, double damage) {
+        org.bukkit.Location l = p.getLocation();
+        double a = Math.toRadians(l.getYaw() + side);
+        by.teleport(l.clone().add(-Math.sin(a) * 2, 0, Math.cos(a) * 2));
+        p.setNoDamageTicks(0);
+        p.setHealth(20);
+        p.damage(damage, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.MOB_ATTACK).withDirectEntity(by).withCausingEntity(by).build());
+        return p.isDead() || p.getHealth() < 20;
+    }
+
+    /** The guard (ducky + Kyle 2027-01-02): like a shield in front, nothing behind him, an axe takes it down, nothing stays. */
+    static void guard(NarashiTest.Ctx ctx, LeekGuard guard, LeekPose pose, ReturnTo39 back, WeaponRegistry weapons, WeaponItems items) {
+        org.bukkit.entity.Player p = lend(ctx, weapons, items, DuckyLeek.AURA, 330);
+        if (p == null) return;
+        int used = back.usedToday(p);
+        back.setUsed(p, 0);
+        org.bukkit.entity.Mob[] mob = new org.bukkit.entity.Mob[1];
+        ctx.later(2, () -> {
+            mob[0] = (org.bukkit.entity.Mob) ctx.mob(org.bukkit.entity.EntityType.HUSK, 3, 0, 0);
+            mob[0].setAI(false);
+            mob[0].getEquipment().clear();
+            ctx.check(hurt(p, mob[0], 0, 2), "no guard: a blow hurts");
+            guard.click(p);
+            ctx.check(hurt(p, mob[0], 0, 2), "just raised: not yet");
+        });
+        ctx.later(9, () -> {
+            ctx.check(guard.up(p) && pose.playing(p) != null && pose.playing(p).guards(), "one click: the guard is up (" + pose.playing(p) + ")");
+            ctx.check(!hurt(p, mob[0], 0, 6) && !hurt(p, mob[0], 85, 6) && !hurt(p, mob[0], -85, 6), "from the front half: nothing gets through");
+            ctx.check(pose.playing(p) == com.houseofel.weapons.engine.LeekClip.GUARD_HIT, "he shows the blow");
+            ctx.check(hurt(p, mob[0], 95, 2) && hurt(p, mob[0], 180, 2), "from the side behind him and from his back: it hurts");
+            p.setNoDamageTicks(0);
+            p.setHealth(20);
+            p.damage(2, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.MAGIC).withDirectEntity(mob[0]).withCausingEntity(mob[0]).build());
+            ctx.check(p.getHealth() < 20, "what goes through a shield goes through it, too");
+            ctx.check(!hurt(p, mob[0], 0, 1000) && back.usedToday(p) == 0, "a deadly blow is stopped and Return to 39 s Ago stays unused");
+        });
+        ctx.later(40, () -> ctx.check(!guard.up(p) && guard.idle(p), "a second after the click it is down again"));
+        for (int t = 50; t <= 98; t += 8) ctx.later(t, () -> guard.held(p, true));          // as our mod says it
+        ctx.later(60, () -> p.setSneaking(true));
+        ctx.later(85, () -> {
+            ctx.check(guard.up(p) && pose.playing(p) == com.houseofel.weapons.engine.LeekClip.GUARD_LOW, "held down and crouching: he goes on guarding (" + pose.playing(p) + ")");
+            ctx.check(!hurt(p, mob[0], 0, 6) && pose.playing(p) == com.houseofel.weapons.engine.LeekClip.GUARD_LOW_HIT, "and it holds");
+            p.setSneaking(false);
+        });
+        ctx.later(97, () -> ctx.check(guard.up(p), "still up after " + 47 + " ticks"));
+        ctx.later(130, () -> {
+            ctx.check(guard.idle(p), "the mod has gone quiet: down by itself");
+            guard.held(p, true);
+        });
+        ctx.later(145, () -> {
+            ctx.check(guard.up(p), "up again");
+            mob[0].getEquipment().setItemInMainHand(new org.bukkit.inventory.ItemStack(org.bukkit.Material.IRON_AXE));
+            ctx.check(!hurt(p, mob[0], 0, 6), "an axe: this blow is stopped");
+            ctx.check(!guard.up(p) && guard.broken(p) == 100, "but the guard is out for 5 s (" + guard.broken(p) + " ticks)");
+            guard.held(p, true);
+            guard.click(p);
+        });
+        ctx.later(155, () -> {
+            ctx.check(!guard.up(p) && guard.idle(p), "and cannot be raised");
+            guard.held(p, false);
+        });
+        ctx.later(250, () -> guard.click(p));
+        ctx.later(257, () -> {
+            ctx.check(guard.up(p), "after 5 s it can");
+            p.getInventory().setItemInMainHand(null);
+        });
+        ctx.later(259, () -> {
+            ctx.check(guard.idle(p) && pose.playing(p) == null, "leek put away: nothing of it is left");
+            back.setUsed(p, used);
+            mob[0].remove();
+        });
+    }
+
+    /** The Shift stance: down and up, the shot behind him, the slash-throw. */
+    static void stance(NarashiTest.Ctx ctx, LeekPose pose, NoteBullets bullets, LeekFlight flight, LeekPearl pearl, PearlLook flights, BigBubble big, WeaponRegistry weapons, WeaponItems items) {
+        org.bukkit.entity.Player p = lend(ctx, weapons, items, DuckyLeek.LEEK, 260);
+        if (p == null) return;
+        ctx.later(4, () -> p.setSneaking(true));
+        ctx.later(8, () -> ctx.check(pose.shown(p) == com.houseofel.weapons.engine.LeekClip.LEEK_ST_IN, "he goes down (" + pose.shown(p) + ")"));
+        ctx.later(20, () -> {
+            ctx.check(pose.shown(p) == com.houseofel.weapons.engine.LeekClip.LEEK_ST && pose.low(p), "he is down (" + pose.shown(p) + ")");
+            org.bukkit.util.Vector look = p.getLocation().getDirection();
+            flight.given = new org.bukkit.util.Vector();
+            flight.stepped(p, new org.bukkit.util.Vector());
+            bullets.behind(p);
+            ctx.check(flight.given.dot(look) > .1, "the shot behind him pushes him to where he looks (" + flight.given + ")");
+            ctx.check(pose.playing(p) == com.houseofel.weapons.engine.LeekClip.BACK_SHOT, "he fires backwards");
+        });
+        ctx.later(24, () -> {
+            bullets.behind(p);
+            ctx.check(pose.playing(p) != null && pose.playing(p).name().startsWith("BACK_NEXT"), "the next one only kicks (" + pose.playing(p) + ")");
+        });
+        ctx.later(45, () -> {
+            ctx.check(pose.playing(p) == null && pose.shown(p) == com.houseofel.weapons.engine.LeekClip.LEEK_ST, "then he is in the stance again (" + pose.shown(p) + ")");
+            p.setSneaking(false);
+        });
+        ctx.later(48, () -> ctx.check(pose.shown(p) == com.houseofel.weapons.engine.LeekClip.LEEK_ST_OUT, "he gets up (" + pose.shown(p) + ")"));
+        ctx.later(62, () -> {
+            ctx.check(pose.shown(p) == com.houseofel.weapons.engine.LeekClip.LEEK_READY, "and stands (" + pose.shown(p) + ")");
+            p.setSneaking(true);
+        });
+        ctx.later(80, () -> {
+            org.bukkit.Location up = p.getLocation();
+            up.setPitch(-35);
+            p.teleport(up);
+            pearl.launch(p, p.getInventory().getItemInMainHand());
+            ctx.check(pose.playing(p) == com.houseofel.weapons.engine.LeekClip.SLASH_THROW && flights.count() == 1, "the slash: the leek flies (" + pose.playing(p) + ")");
+        });
+        ctx.later(190, () -> ctx.check(flights.count() == 0 && (pose.playing(p) == null || pose.playing(p) == com.houseofel.weapons.engine.LeekClip.PEARL_LAND), "landed, the leek is back (" + pose.playing(p) + ")"));
+        BigBubble.Bubble[] bubble = new BigBubble.Bubble[1];
+        ctx.later(203, () -> {
+            org.bukkit.util.Vector back = p.getEyeLocation().getDirection().normalize().multiply(-3.5);
+            bubble[0] = big.spawnFloating(java.util.UUID.randomUUID(), p.getWorld(), p.getLocation().toVector().add(new org.bukkit.util.Vector(0, .85, 0)).add(back), 1.0);
+            bubble[0].pinned = true;
+            bullets.behind(p);
+        });
+        ctx.later(212, () -> {
+            ctx.check(bubble[0].notesFed == 1 && !bubble[0].popped, "a note fired backwards feeds Narashi's Big Bubble (" + bubble[0].notesFed + ")");
+            bubble[0].popped = true;
+        });
+        ctx.later(240, () -> {
+            ctx.check(pose.playing(p) == null, "and all is over");
+            org.bukkit.entity.Entity cart = p.getWorld().spawn(p.getLocation(), org.bukkit.entity.Minecart.class);
+            cart.addPassenger(p);
+            ctx.check(!pose.low(p), "sitting in something: no stance");
+            cart.eject();
+            cart.remove();
+        });
+    }
+
     /** He switches to Aura Mode and is killed in the same moment: Return to 39 s Ago has a place for him. */
     static void auraSpot(NarashiTest.Ctx ctx, DuckyLeek leek, ReturnTo39 back, WeaponRegistry weapons, WeaponItems items) {
         org.bukkit.entity.Player p = org.bukkit.Bukkit.getPlayerExact("HelTest1");

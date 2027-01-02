@@ -65,7 +65,7 @@ class Look:
     def item(self, clip, t, fp=False, form=None, how='clip', before=0):
         """The faces of the item in its own space. how: clip = the body clip told it, mark = only the server's number did."""
         i = self.ids[clip]
-        form = form or ('aura' if clip.startswith(('aura', 'sonic', 'chop', 'to_leek', 'return')) else 'leek')
+        form = form or ('aura' if clip.startswith(('aura', 'sonic', 'chop', 'to_leek', 'return', 'guard')) else 'leek')
         d = self.pk.att[f'hel_weapons:ducky_{form}_v2']
         own = {'q': {'life_time': 5 + t / 20, 'mark_variant': 0. if how == 'clip' else float(i + 64), 'is_local_player': 1. if fp else 0., 'modified_distance_moved': 0.},
                'v': {'fp_melee_spear_use_attachable_rotation_z': float(i) if how == 'clip' else 0., 'fp_melee_spear_attack_attachable_rotation_z': 5.}}

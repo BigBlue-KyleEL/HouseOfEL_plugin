@@ -1,6 +1,7 @@
 package com.houseofel.weapons;
 
 import com.houseofel.weapons.engine.LeekClip;
+import com.houseofel.weapons.engine.LeekLow;
 import com.houseofel.weapons.fx.BedrockFx;
 import com.houseofel.weapons.fx.ClientChannel;
 import org.bukkit.Bukkit;
@@ -39,6 +40,8 @@ public final class LeekPose implements Listener {
         LeekClip want;
         Location last;
         double pace;
+        final LeekLow low = new LeekLow();
+        boolean fits, moving;
     }
 
     private final Function<Player, Boolean> aura;
@@ -46,6 +49,8 @@ public final class LeekPose implements Listener {
     private final ClientChannel channel;
     private final Map<UUID, On> on = new HashMap<>();
     private int now;
+    /** He holds on to Hadal's chain by crouching: that is not the stance. Set by HELWeapons. */
+    Predicate<Player> holdsOn = p -> false;
 
     /** {@code aura}: null = the leek is not in his hand, else its form. {@code otherClips}: what he holds now brings a clip itself. */
     public LeekPose(Plugin plugin, Function<Player, Boolean> aura, Predicate<Player> otherClips, ClientChannel channel) {
@@ -72,6 +77,33 @@ public final class LeekPose implements Listener {
     public int ticks(Player p) {
         On o = on.get(p.getUniqueId());
         return o == null ? 0 : now - o.start;
+    }
+
+    /** He crouches and nothing is in the way of the Shift stance: a skill may use the clips that start and end down there. */
+    public boolean low(Player p) {
+        On o = on.get(p.getUniqueId());
+        return p.isSneaking() && !flat(p) && !busy(p, o) && !p.isFlying() && !holdsOn.test(p);
+    }
+
+    /** He is on his feet, or in the air on his own: a clip with legs fits. */
+    static boolean free(Player p) {
+        return !flat(p) && !p.isInsideVehicle() && !p.isClimbing() && !p.isInWater();
+    }
+
+    /** For the checks: the clip that is on him now. */
+    LeekClip shown(Player p) {
+        On o = on.get(p.getUniqueId());
+        return o == null ? null : o.shown;
+    }
+
+    boolean moving(Player p) {
+        On o = on.get(p.getUniqueId());
+        return o != null && o.moving;
+    }
+
+    /** His legs are the game's, whether he crouches or not. */
+    private static boolean busy(Player p, On o) {
+        return p.isInsideVehicle() || o != null && o.air > 3 || p.isClimbing() || p.isInWater();
     }
 
     /** Plays a skill's clip from its first tick; it replaces the one before. */
@@ -132,7 +164,9 @@ public final class LeekPose implements Listener {
         boolean ahead = -Math.sin(yaw) * dx + Math.cos(yaw) * dz > .5 * step, moving = o.pace > .03, ground = p.isOnGround();
         o.still = moving || !ground || o.skill != null ? 0 : o.still + 1;
         o.air = ground ? 0 : o.air + 1;
-        boolean loose = p.isInsideVehicle() || p.isSneaking() || o.air > 3 || p.isClimbing() || p.isInWater();
+        boolean loose = busy(p, o) || p.isSneaking();
+        o.moving = moving;
+        o.fits = low(p);
         if (o.skill != null && !o.skill.loop && !o.skill.holds() && now - o.start >= o.skill.ticks) o.skill = null;   // the mod ends it by itself
 
         if (flat(p)) {
@@ -143,14 +177,16 @@ public final class LeekPose implements Listener {
         }
         o.flat = false;
         if (o.skill != null) {
+            o.low.skip(o.fits);
             if (o.shown != o.skill) show(p, o, o.skill);
-            else if (o.skill.up && !o.skill.loop && !o.up && (loose || moving)) {   // he walks off in the middle of it
+            else if (o.skill.up && !o.skill.loop && !o.up && (o.skill.low ? !o.fits : loose || moving)) {   // he walks off in the middle of it
                 o.up = true;
                 BedrockFx.tpClip(p, "ducky_" + o.skill.clip() + "_go");
             } else if (o.skill.loop) again(p, o, o.skill, loose || moving);
             return;
         }
-        LeekClip want = LeekClip.carry(form, moving && ahead && !loose, p.isSprinting(), o.still > BORED);
+        LeekClip low = o.low.tick(form, o.fits, moving);
+        LeekClip want = low != null ? low : LeekClip.carry(form, moving && ahead && !loose, p.isSprinting(), o.still > BORED);
         if (want == o.shown) {
             o.want = null;
             again(p, o, want, loose || moving);
@@ -160,8 +196,8 @@ public final class LeekPose implements Listener {
             o.want = want;
             o.wantFor = 0;
         }
-        boolean carrying = o.shown != null && o.shown.id <= LeekClip.AURA_RUN.id;
-        if (!carrying || ++o.wantFor >= 2) show(p, o, want);         // one odd tick is no change of mind
+        boolean carrying = o.shown != null && o.shown.carries(), turn = !want.loop || o.shown != null && !o.shown.loop;   // down or up: at once
+        if (!carrying || turn || ++o.wantFor >= 2) show(p, o, want);         // one odd tick is no change of mind
     }
 
     /** The same loop again at the end of a round, or at once when his legs change hands. */
@@ -172,11 +208,12 @@ public final class LeekPose implements Listener {
         else if (t >= clip.again()) {
             o.sent = now;
             BedrockFx.tpClip(p, "ducky_" + clip.clip() + (o.up ? "_up" : ""));
+            if (clip.guards()) channel.leek(p, clip.clip(), 0);   // held for as long as he likes: for whoever came by since (the mod goes on with it)
         }
     }
 
     private void show(Player p, On o, LeekClip clip) {
-        boolean busy = p.isInsideVehicle() || p.isSneaking() || o.air > 3 || p.isInWater() || o.pace > .03, same = o.shown == clip;
+        boolean busy = clip.low ? !low(p) : busy(p, o) || p.isSneaking() || o.pace > .03, same = o.shown == clip;
         o.want = null;
         o.up = clip.up && busy;
         o.sent = now;

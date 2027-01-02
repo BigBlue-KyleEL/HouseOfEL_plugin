@@ -38,7 +38,7 @@ final class PearlLook implements Listener {
         final List<ScytheFx.Drawn> leek = new ArrayList<>();
         final Location from;
         Location was;
-        boolean mine, there;
+        boolean mine, there, slash;
         int age, pieces;
 
         Flight(Player p, EnderPearl pearl) {
@@ -60,15 +60,33 @@ final class PearlLook implements Listener {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
-    /** It has just left his hand. */
-    void thrown(Player p, EnderPearl pearl) {
+    /** Out of the stance the leek still is in his hand for so long (the slash), and leaves it this much lower than his eye, blocks. */
+    private static final int CUT = 2, LEVELS = 8;
+    private static final double LOWER = .55;
+
+    /** He throws it. @return with a slash, out of the Shift stance */
+    boolean thrown(Player p, EnderPearl pearl) {
         pearl.setVisibleByDefault(false);
         end(flights.remove(p.getUniqueId()));
         Flight f = new Flight(p, pearl);
         flights.put(p.getUniqueId(), f);
+        if (pose.low(p)) {
+            f.slash = true;
+            pose.play(p, LeekClip.SLASH_THROW);
+            Location at = ReturnLook.flat(p.getLocation());
+            fx.fx().draw("leek_slash", at, ScytheFx.BODY, 0, ScytheFx.except(p), fx.ticks("leek_slash"), p);
+            fx.fx().draw("leek_slash_me", at, ScytheFx.BODY, 0, ScytheFx.only(p), fx.ticks("leek_slash_me"), p);
+            return true;
+        }
         if (!LeekPose.flat(p)) pose.play(p, LeekClip.PEARL_THROW);
         fx.follow("leek_toss", () -> ReturnLook.flat(p.getLocation()), ScytheFx.except(p), fx.ticks("leek_toss"), p);
         f.leek.add(leek(f, ScytheFx.except(p), pearl.getLocation(), pearl.getVelocity()));
+        return false;
+    }
+
+    /** Where it is seen: a slashed one comes from his hip and is on the pearl's own way after a few ticks. */
+    private static Location seen(Flight f, Location at) {
+        return f.slash && f.age < LEVELS ? at.clone().subtract(0, LOWER * (1 - f.age / (double) LEVELS), 0) : at;
     }
 
     private ScytheFx.Drawn leek(Flight f, java.util.function.Predicate<Player> who, Location at, Vector way) {
@@ -105,12 +123,13 @@ final class PearlLook implements Listener {
                 f.was = now;
                 continue;
             }
+            if (f.slash && f.age == CUT) f.leek.add(leek(f, ScytheFx.except(f.p), seen(f, now), way));
             if (!f.mine && now.distanceSquared(f.from) > CLEAR * CLEAR) {
                 f.mine = true;
-                f.leek.add(leek(f, ScytheFx.only(f.p), now, way));
+                f.leek.add(leek(f, ScytheFx.only(f.p), seen(f, now), way));
             }
             for (ScytheFx.Drawn d : f.leek) {
-                d.move(turned(now, way));
+                d.move(turned(seen(f, now), way));
                 d.variant(number(way));
             }
             if (f.age % 2 == 0) tail(f, now);
@@ -142,8 +161,8 @@ final class PearlLook implements Listener {
         fx.follow("leek_landed", () -> at, ScytheFx.except(p), fx.ticks("leek_landed"), p);
         fx.follow("leek_landed_me", () -> at, ScytheFx.only(p), fx.ticks("leek_landed_me"), p);
         LeekClip on = pose.playing(p);
-        if (on != null && on != LeekClip.PEARL_THROW) return;       // he is at something else already
-        if (LeekPose.flat(p)) pose.stop(p, LeekClip.PEARL_THROW);
+        if (on != null && !on.thrown()) return;       // he is at something else already
+        if (LeekPose.flat(p)) pose.stop(p, null);
         else if (pose.on(p)) pose.play(p, LeekClip.PEARL_LAND);
     }
 
@@ -151,7 +170,8 @@ final class PearlLook implements Listener {
     private void end(Flight f) {
         if (f == null) return;
         f.leek.forEach(ScytheFx.Drawn::end);
-        if (!f.there) pose.stop(f.p, LeekClip.PEARL_THROW);
+        LeekClip on = pose.playing(f.p);
+        if (!f.there && on != null && on.thrown()) pose.stop(f.p, on);
     }
 
     int count() {

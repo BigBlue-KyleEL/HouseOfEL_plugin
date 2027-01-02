@@ -14,16 +14,18 @@ import java.util.UUID;
  * Mode throws the leek like an Ender Pearl (a real pearl that looks like his leek; normal pearl landing), cooldown.
  */
 public final class LeekPearl {
-    public record Settings(boolean enabled, long cooldownMs, double speed) {
+    public record Settings(boolean enabled, long cooldownMs, double speed, double step) {
         static Settings from(ConfigurationSection c) {
             if (c == null) c = new MemoryConfiguration();
-            return new Settings(c.getBoolean("enabled", true), c.getLong("cooldown-ms", 9000), c.getDouble("speed", 1.5));
+            return new Settings(c.getBoolean("enabled", true), c.getLong("cooldown-ms", 9000), c.getDouble("speed", 1.5), c.getDouble("step", 0.31));
         }
     }
 
     private final Settings s;
     private final PearlLook fx;
     private final Map<UUID, Long> cooldown = new HashMap<>();
+    /** (player, push): he slides after his slash; set by HELWeapons. */
+    java.util.function.BiConsumer<Player, org.bukkit.util.Vector> slide = (p, by) -> { };
 
     public LeekPearl(Settings settings, DuckyLeek leek, PearlLook look) {
         this.s = settings;
@@ -45,7 +47,10 @@ public final class LeekPearl {
     void launch(Player p, org.bukkit.inventory.ItemStack look) {
         EnderPearl pearl = p.launchProjectile(EnderPearl.class, p.getEyeLocation().getDirection().multiply(s.speed()));
         pearl.setItem(look.clone());   // the V2 look flies in its place, see PearlLook
-        fx.thrown(p, pearl);
         p.getWorld().playSound(p.getLocation(), "entity.ender_pearl.throw", 0.8f, 1.39f);
+        if (!fx.thrown(p, pearl)) return;
+        p.getWorld().playSound(p.getLocation(), "entity.player.attack.sweep", 0.7f, 1.39f);      // one flat cut out of the stance
+        org.bukkit.util.Vector ahead = p.getLocation().getDirection().setY(0);
+        if (ahead.lengthSquared() > 1e-6) slide.accept(p, ahead.normalize().multiply(s.step()));
     }
 }

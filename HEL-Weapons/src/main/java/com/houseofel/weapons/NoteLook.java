@@ -35,7 +35,7 @@ public final class NoteLook {
 
     private static final class State {
         Mode mode = Mode.NONE;
-        int since, last, shots, still, chordAt = -1;
+        int since, last, shots, still, chordAt = -1, behind = -100;
         boolean backhand, pushed, landed, tapped;
         Location was;
         final Skid skid = new Skid();
@@ -125,6 +125,36 @@ public final class NoteLook {
         return List.of(fx.fx().draw("leek_note", at, 1, ScytheSkill.rig(1 + kind + 10 * where, pitch, 0), ScytheFx.except(p), 20, p),
                 fx.fx().draw("leek_note", at, 1, ScytheSkill.rig(1 + kind + 10 * (where + 1), pitch, 0), ScytheFx.only(p), 20, p));
     }
+
+    /** Ticks after a shot behind him in which he still holds the aimed pose: the next one only kicks. */
+    private static final int AIMED = 8;
+
+    /** He has fired behind him, out of the stance, along {@code dir}. @return the note on its way */
+    List<ScytheFx.Drawn> behind(Player p, Location from, Vector dir, boolean ground) {
+        State st = states.computeIfAbsent(p.getUniqueId(), k -> new State());
+        int since = now - st.behind, kind = st.shots++ % KINDS;
+        st.last = st.behind = now;
+        LeekClip on = pose.playing(p);
+        if (on == null || ours(on) || on.name().startsWith("BACK_")) {
+            quiet(st, p);
+            st.mode = Mode.NONE;
+            if (LeekPose.free(p)) {
+                boolean again = since <= AIMED && on != null && on.name().startsWith("BACK_");
+                st.backhand = again && !st.backhand;
+                pose.play(p, !again ? LeekClip.BACK_SHOT : st.backhand ? LeekClip.BACK_NEXT_A : LeekClip.BACK_NEXT_B);
+            } else {
+                pose.stop(p, null);
+            }
+        }
+        if (ground) fx.at("leek_kick", ReturnLook.flat(p.getLocation()), 1, p);
+        Location at = from.clone();
+        at.setYaw(p.getLocation().getYaw() + 180);
+        at.setPitch(0);
+        return List.of(fx.fx().draw("leek_note", at, 1, ScytheSkill.rig(1 + kind + 10 * BEHIND, Math.toDegrees(-Math.asin(Math.clamp(dir.getY(), -1, 1))), 0), ScytheFx.ALL, 20, p));
+    }
+
+    /** Where such a note is born (fx_note.py, BORN). */
+    private static final int BEHIND = 4;
 
     /** A note has ended at something. */
     void hit(Player p, World w, Vector at, Vector dir, RayTraceResult hit) {
