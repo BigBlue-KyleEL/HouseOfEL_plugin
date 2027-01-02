@@ -38,7 +38,8 @@ base {
 // 0.5.6: the Hadal Knell in his own view: both arms, the anchor's weight, every move (HadalFirst)
 // 0.5.7: the chest panel keeps clear of the chest and shows item names at the pointer
 // 0.5.8: all of these together (the weapons round of 2027-01-01)
-version = "0.5.8"
+// 0.5.9: ducky's Shift stance, slash-throw, shot behind him and guard; held left click also for the Aura leek
+version = "0.5.9"
 
 repositories {
 	maven { url "https://maven.fabricmc.net/" }

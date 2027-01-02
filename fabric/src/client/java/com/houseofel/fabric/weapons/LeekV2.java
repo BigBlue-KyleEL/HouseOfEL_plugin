@@ -74,6 +74,20 @@ public final class LeekV2 {
         }
     }
 
+    /** houseofel:leek_guard carries nothing: registering it tells the server that this mod has his stance, slash, shot behind him and guard (0.5.9). */
+    public record Guard() implements CustomPacketPayload {
+        public static final Type<Guard> TYPE = new Type<>(Identifier.fromNamespaceAndPath("houseofel", "leek_guard"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Guard> CODEC = StreamCodec.of((buf, p) -> { }, buf -> {
+            buf.skipBytes(buf.readableBytes());
+            return new Guard();
+        });
+
+        @Override
+        public Type<Guard> type() {
+            return TYPE;
+        }
+    }
+
     private static final Identifier LAYER = Identifier.fromNamespaceAndPath("houseofel", "leek");
     private static final Identifier HIT = Identifier.fromNamespaceAndPath("houseofel", "leek_hit");
     private static final Identifier LEEK = Identifier.fromNamespaceAndPath("hel_weapons", "ducky_leek_v2");
@@ -83,7 +97,9 @@ public final class LeekV2 {
     /** On the base movement he keeps running through a sprint jump, this many ticks in the air at most (as the scythe does). */
     private static final int LEAP = 16;
     /** Speeds (blocks a second) the walk and the run were made for. */
-    private static final float WALK = 4.317f, RUN = 5.612f;
+    private static final float WALK = 4.317f, RUN = 5.612f, CREEP = 1.295f;
+    /** The tick of the slash at which the leek leaves his hand (stance.py, REL). */
+    private static final float GONE = 1.7f;
     private static final Vector3f NECK = new Vector3f(0, 24, 0);
 
     /** What one player is doing with it. */
@@ -94,6 +110,8 @@ public final class LeekV2 {
         float time, speed = 1, wasTime, fade;
         /** A skill from the server, else null. */
         String skill;
+        /** Down in the Shift stance, or on the way. */
+        final LeekLow low = new LeekLow();
         int still, air, held;
         double pace;
         String body = "";
@@ -126,6 +144,8 @@ public final class LeekV2 {
         ClientPlayNetworking.registerGlobalReceiver(Payload.TYPE, (p, ctx) -> {
             if (p.op() == 1) skill(p.entityId(), p.clip(), p.late());
         });
+        PayloadTypeRegistry.clientboundPlay().register(Guard.TYPE, Guard.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(Guard.TYPE, (p, ctx) -> { });
         ClientTickEvents.END_CLIENT_TICK.register(LeekV2::tick);
     }
 
@@ -177,6 +197,7 @@ public final class LeekV2 {
         }
         LeekArt.Clip c = LeekArt.outside(clip);
         if (c == null) return;                                // a newer server's clip
+        if (c.loop() && guards(clip) && clip.equals(h.skill)) return;   // said again for whoever came by since: it just goes on
         h.skill = clip;
         h.held = 0;
         h.body = "";                                          // the same clip again starts again
@@ -188,8 +209,8 @@ public final class LeekV2 {
             h.was = h.clip;
             h.wasTime = h.time;
         }
-        if (h.clip != null && h.clip.name().equals("pearl_throw")) h.was = null;     // it was not in his hand: it does not come from there
-        h.fade = h.was == null ? 0 : FADE;
+        if (h.clip != null && thrown(h.clip.name())) h.was = null;     // it was not in his hand: it does not come from there
+        h.fade = h.was == null ? 0 : fade(c.name());
         h.clip = c;
         h.time = at;
         h.speed = 1;
@@ -237,21 +258,43 @@ public final class LeekV2 {
         boolean loose = p.isPassenger() || p.isCrouching() || h.air > (base != null && p.isSprinting() && h.skill == null && h.clip != null && h.clip.name().endsWith("_run") ? LEAP : 3) || p.onClimbable() || p.isInWater();   // his legs are the game's
         boolean away = p.isVisuallySwimming() || p.isFallFlying() || p.isAutoSpinAttack() || p.isSleeping()
                 || p.isUsingItem() && p.getUsedItemHand() == InteractionHand.OFF_HAND;                           // all of him is
-        if (h.skill != null && !h.clip.loop() && h.time >= h.clip.length() && (++h.held > (h.skill.equals("pearl_throw") ? AIRBORNE : HOLD) || !holds(h.skill))) h.skill = null;
+        if (h.skill != null && !h.clip.loop() && h.time >= h.clip.length() && (++h.held > (thrown(h.skill) ? AIRBORNE : HOLD) || !holds(h.skill))) h.skill = null;
+        boolean low = low(p, h, away);
+        if (h.skill != null) h.low.skip(low);
         if (h.skill == null) {
-            String name = (h.aura ? "aura_" : "leek_") + (loose || away || moving && !ahead ? "ready" : moving ? p.isSprinting() ? "run" : "walk" : h.still > BORED ? "idle" : "ready");
+            String st = h.low.tick(low, moving);
+            String name = (h.aura ? "aura_" : "leek_") + (st != null ? st : loose || away || moving && !ahead ? "ready" : moving ? p.isSprinting() ? "run" : "walk" : h.still > BORED ? "idle" : "ready");
             LeekArt.Clip c = LeekArt.outside(name);
             if (h.clip != c) start(h, c, 0);
             if (base != null && gait(c) != null) {
                 h.speed = 1;
                 h.time = time(p.getId(), h, 0);
-            } else h.speed = name.endsWith("_walk") ? pace(h, WALK) : name.endsWith("_run") ? pace(h, RUN) : 1;
+            } else h.speed = name.endsWith("_st_walk") ? pace(h, CREEP) : name.endsWith("_walk") ? pace(h, WALK) : name.endsWith("_run") ? pace(h, RUN) : 1;
         }
         // in a skill his body faces where he looks, as the game does it when somebody hits: that is where the effects are, too
-        else if (!away) p.yBodyRot += net.minecraft.util.Mth.wrapDegrees(p.getYHeadRot() - p.yBodyRot) * .45f;
+        else if (h.skill.equals("guard_low_walk")) h.speed = pace(h, CREEP);
+        if (h.skill != null && !away) p.yBodyRot += net.minecraft.util.Mth.wrapDegrees(p.getYHeadRot() - p.yBodyRot) * .45f;
         String body = away ? null : h.clip.name();
-        if (body != null && (loose || moving && (!ahead || h.skill != null)) && free(body)) body += "_up";
+        if (body != null && (body.equals("slash_throw") ? !low : loose && !(low && guards(body)) || moving && (!ahead || h.skill != null)) && free(body)) body += "_up";
         body(p.level() instanceof ClientLevel l ? l : null, p.getId(), body, h, h.time);
+    }
+
+    /** He crouches and nothing is in the way of the Shift stance (holding on to Hadal's chain is crouching, too). */
+    private static boolean low(Player p, Holder h, boolean away) {
+        return !away && p.isCrouching() && !p.isPassenger() && h.air <= 3 && !p.onClimbable() && !p.isInWater() && !p.getAbilities().flying && !HadalAnim.posing(p.getId());
+    }
+
+    /** Over how many ticks a clip takes over from the one before. Quick ones start where he stands: they may not lose their first moment. */
+    private static int fade(String clip) {
+        return clip.startsWith("slash_throw") ? 1 : clip.startsWith("back_") || guards(clip) && clip.contains("_hit") ? 2 : FADE;
+    }
+
+    private static boolean thrown(String clip) {
+        return clip.equals("pearl_throw") || clip.equals("slash_throw");
+    }
+
+    private static boolean guards(String clip) {
+        return clip.startsWith("guard");
     }
 
     private static float pace(Holder h, float made) {
@@ -260,14 +303,14 @@ public final class LeekV2 {
 
     /** Skill clips that wait on their last frame for the server's next one. */
     private static boolean holds(String clip) {
-        return clip.equals("chop_stance") || clip.equals("pearl_throw") || clip.equals("note_solo_in") || clip.equals("note_jet_in") || clip.startsWith("sonic_") && !clip.equals("sonic_stop");
+        return clip.equals("chop_stance") || thrown(clip) || guards(clip) && !clip.endsWith("_down") || clip.equals("note_solo_in") || clip.equals("note_jet_in") || clip.startsWith("sonic_") && !clip.equals("sonic_stop");
     }
 
     /** Clips that also come without legs (client_data.py, UP). */
     private static boolean free(String clip) {
         return switch (clip) {
             case "leek_ready", "aura_ready", "to_aura", "to_leek", "note_tap_a", "note_tap_b", "note_solo_in", "note_solo", "note_solo_out", "chop_swing",
-                 "return_39", "pearl_throw", "pearl_land", "encore" -> true;
+                 "return_39", "pearl_throw", "pearl_land", "encore", "slash_throw", "guard_in", "guard", "guard_hit", "guard_down" -> true;
             default -> false;
         };
     }
@@ -294,10 +337,10 @@ public final class LeekV2 {
         }
         Identifier id = Identifier.fromNamespaceAndPath("houseofel", "ducky_" + clip);
         if (own != null) {
-            own.fadeTo(id, FADE, at);
+            own.fadeTo(id, fade(clip), at);
             return;
         }
-        c.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(FADE, EasingType.EASE_IN_OUT_SINE), id, true);
+        c.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(fade(clip), EasingType.EASE_IN_OUT_SINE), id, true);
         if (at >= 1) c.triggerAnimation(id, at);              // the fade starts it at 0: go on from where he is
     }
 
@@ -377,7 +420,7 @@ public final class LeekV2 {
         int form = form(stack);
         if (form == 0 || arm != HumanoidArm.RIGHT || state.mainArm != HumanoidArm.RIGHT || h == null || h.clip == null || state.isBaby) return false;
         float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), time = time(state.id, h, partial);
-        float w = h.was == null ? 1 : Math.clamp(1 - (h.fade - partial) / FADE, 0, 1);
+        float w = h.was == null ? 1 : Math.clamp(1 - (h.fade - partial) / fade(h.clip.name()), 0, 1);
         boolean aura = aura(h, time, form);
         LeekArt.Model shape = LeekArt.MODELS.get("aura");
         LeekDraw.Spot[] leek = leek(h.clip, time);
@@ -535,7 +578,7 @@ public final class LeekV2 {
 
     /** He holds the giant leek (the server's), or his own is in the air: not this one. */
     private static boolean giant(Holder h, float time) {
-        return h.clip.name().equals("chop_stance") || h.clip.name().equals("pearl_throw") || h.clip.name().equals("chop_swing") && time < OWN_AGAIN;
+        return h.clip.name().equals("chop_stance") || h.clip.name().equals("pearl_throw") || h.clip.name().equals("slash_throw") && time >= GONE || h.clip.name().equals("chop_swing") && time < OWN_AGAIN;
     }
 
     /** Which form he holds: during the switch the clip decides, not the item, which comes when the server says so. */
@@ -595,7 +638,7 @@ public final class LeekV2 {
         if (c == null) return false;
         float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), time = time(entityId, h, partial);
         if (giant(h, time)) return true;                      // up there, and Quaver with it
-        float w = h.was == null ? 1 : Math.clamp(1 - (h.fade - partial) / FADE, 0, 1);
+        float w = h.was == null ? 1 : Math.clamp(1 - (h.fade - partial) / fade(h.clip.name()), 0, 1);
         boolean aura = aura(h, time, form);
         LeekDraw.Spot[] leek = leek(c, time), bird = quaver(c, time, null, null);
         LeekArt.Clip was = h.was == null ? null : LeekArt.own(own(h.was.name()));

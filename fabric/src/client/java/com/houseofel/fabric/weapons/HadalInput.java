@@ -19,11 +19,13 @@ import net.minecraft.world.item.ItemStack;
  *       its own click timer on top, which ate clicks the game then refused too: dead clicks for seconds (0.3.8).</li>
  *   <li>Holding left click keeps the thrown anchor spinning. Minecraft never tells the server that a button is held, so
  *       this does: houseofel:weapon_input, one byte, 1 = down (repeated twice a second), 0 = let go.</li>
+ *   <li>ducky's leek in Aura Mode is held the same way for its guard (0.5.9), and digs nothing either.</li>
  * </ul>
  */
 public final class HadalInput {
     private static final Identifier ANCHOR = Identifier.fromNamespaceAndPath("hel_weapons", "hadal_knell"),
-            CHAIN = Identifier.fromNamespaceAndPath("hel_weapons", "hadal_chain");
+            CHAIN = Identifier.fromNamespaceAndPath("hel_weapons", "hadal_chain"),
+            AURA = Identifier.fromNamespaceAndPath("hel_weapons", "ducky_aura_v2");
 
     public record Held(boolean down) implements CustomPacketPayload {
         public static final Type<Held> TYPE = new Type<>(Identifier.fromNamespaceAndPath("houseofel", "weapon_input"));
@@ -51,7 +53,7 @@ public final class HadalInput {
         if (mc.player == null) return null;
         ItemStack stack = mc.player.getMainHandItem();
         Identifier model = stack.isEmpty() ? null : stack.get(DataComponents.ITEM_MODEL);
-        return ANCHOR.equals(model) || CHAIN.equals(model) ? model : null;
+        return ANCHOR.equals(model) || CHAIN.equals(model) || AURA.equals(model) ? model : null;
     }
 
     private static void tick(Minecraft mc) {
@@ -60,7 +62,8 @@ public final class HadalInput {
             return;
         }
         // isDown is false while a screen is open
-        boolean down = CHAIN.equals(held(mc)) && mc.options.keyAttack.isDown();
+        Identifier held = held(mc);
+        boolean down = (CHAIN.equals(held) || AURA.equals(held)) && mc.options.keyAttack.isDown();
         if (down == sent && !(down && ++ticks >= 8)) return;
         ticks = 0;
         sent = down;
